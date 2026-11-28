@@ -9,6 +9,7 @@ import { SafetyMenu } from '@/components/SafetyMenu';
 import { Avatar } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage, getServerUrl } from '@/lib/api';
+import { LIVE_WELCOME } from '@/lib/liveNotice';
 import { emitRealtime, onRealtime, onRealtimeConnect } from '@/lib/realtime';
 import type { LiveChatMessage, LiveDetail } from '@/lib/types';
 
@@ -170,6 +171,14 @@ export default function LiveRoom() {
           keyExtractor={(m) => m.id}
           style={s.chatList}
           showsVerticalScrollIndicator={false}
+          ListHeaderComponent={
+            <View style={s.notice}>
+              <Text style={s.msgText}>
+                <Text style={s.noticeTag}>Pemberitahuan  </Text>
+                {LIVE_WELCOME}
+              </Text>
+            </View>
+          }
           renderItem={({ item }) => (
             <View style={s.msg}>
               <Text style={s.msgText}>
@@ -217,6 +226,8 @@ const s = StyleSheet.create({
   close: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12 },
   chatList: { maxHeight: 200, marginBottom: 8 },
+  notice: { alignSelf: 'flex-start', backgroundColor: 'rgba(16,64,32,0.8)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 4, maxWidth: '88%' },
+  noticeTag: { color: '#86EFAC', fontWeight: '700' },
   msg: { alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.38)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, marginBottom: 4, maxWidth: '85%' },
   msgText: { color: '#fff', fontSize: 13.5, lineHeight: 19 },
   msgName: { color: '#C4B5FD', fontWeight: '800' },

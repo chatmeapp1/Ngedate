@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GradientButton, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
+import { LIVE_WELCOME } from '@/lib/liveNotice';
 import { onRealtime } from '@/lib/realtime';
 import { colors, radius } from '@/lib/theme';
 import type { LiveCurrent, LiveIngest } from '@/lib/types';
@@ -54,6 +55,7 @@ export default function LiveHost() {
   const [perm, requestPerm] = useCameraPermissions();
   const [front, setFront] = useState(true);
   const [policy, setPolicy] = useState(false);
+  const [preview, setPreview] = useState(false);
   const [cur, setCur] = useState<LiveCurrent | null | undefined>(undefined);
   const [ingest, setIngest] = useState<LiveIngest | null>(null);
   const [title, setTitle] = useState('');
@@ -120,7 +122,7 @@ export default function LiveHost() {
         {perm?.granted ? <CameraView style={StyleSheet.absoluteFill} facing={front ? 'front' : 'back'} mirror={front} /> : null}
         <LinearGradient colors={['rgba(0,0,0,0.55)', 'transparent', 'rgba(0,0,0,0.65)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
 
-        <View style={[s.setupTop, { paddingTop: insets.top + 8 }]}>
+        <View style={[s.setupTop, { paddingTop: insets.top + 8 }, preview && { display: 'none' }]}>
           <Pressable onPress={() => router.back()} hitSlop={12} style={s.setupBtn}>
             <Ionicons name="close" size={26} color="#fff" />
           </Pressable>
@@ -138,7 +140,7 @@ export default function LiveHost() {
           </View>
         ) : null}
 
-        <View style={s.titleRow}>
+        <View style={[s.titleRow, preview && { display: 'none' }]}>
           <View style={s.cover}>
             {user?.avatarUrl ? <Image source={{ uri: user.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: '#7C3AED' }]} />}
           </View>
@@ -153,7 +155,12 @@ export default function LiveHost() {
           />
         </View>
 
-        <View style={[s.setupBottom, { paddingBottom: insets.bottom + 18 }]}>
+        <Pressable onPress={() => setPreview(true)} style={[s.previewLink, preview && { display: 'none' }]} hitSlop={10}>
+          <Text style={s.previewText}>Pratinjau Live</Text>
+          <Ionicons name="arrow-forward" size={22} color="#fff" />
+        </Pressable>
+
+        <View style={[s.setupBottom, { paddingBottom: insets.bottom + 18 }, preview && { display: 'none' }]}>
           <View style={s.tools}>
             <Pressable onPress={() => setFront((f) => !f)} style={s.tool} hitSlop={8}>
               <Ionicons name="camera-reverse-outline" size={30} color="#fff" />
@@ -166,6 +173,49 @@ export default function LiveHost() {
             </LinearGradient>
           </Pressable>
         </View>
+
+        {preview ? (
+          <View style={StyleSheet.absoluteFill}>
+            <View style={[s.pvTop, { paddingTop: insets.top + 8 }]}>
+              <View style={s.pvHost}>
+                {user?.avatarUrl ? <Image source={{ uri: user.avatarUrl }} style={s.pvAvatar} contentFit="cover" /> : <View style={[s.pvAvatar, { backgroundColor: '#7C3AED' }]} />}
+                <View style={{ maxWidth: 150 }}>
+                  <Text style={s.pvName} numberOfLines={1}>
+                    {user?.displayName ?? ''}
+                  </Text>
+                  <Text style={s.pvSub} numberOfLines={1}>
+                    {title.trim() || 'Live'}
+                  </Text>
+                </View>
+              </View>
+              <View style={{ flex: 1 }} />
+              <Pressable onPress={start} disabled={busy || !perm?.granted} style={[s.pvGo, (!perm?.granted || busy) && { opacity: 0.6 }]}>
+                {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.pvGoText}>Mulai Live</Text>}
+              </Pressable>
+              <View style={s.pvViews}>
+                <Ionicons name="eye" size={13} color="#fff" />
+                <Text style={s.pvViewsText}>0</Text>
+              </View>
+              <Pressable onPress={() => setPreview(false)} hitSlop={10} style={s.setupBtn}>
+                <Ionicons name="close" size={26} color="#fff" />
+              </Pressable>
+            </View>
+
+            <View style={[s.pvBottom, { paddingBottom: insets.bottom + 12 }]}>
+              <View style={s.pvNotice}>
+                <Text style={s.pvNoticeText}>
+                  <Text style={s.pvNoticeTag}>Pemberitahuan  </Text>
+                  {LIVE_WELCOME}
+                </Text>
+              </View>
+              <View style={s.pvComposer}>
+                <Text style={s.pvInput}>Katakan sesuatu…</Text>
+                <Ionicons name="happy-outline" size={26} color="#fff" />
+                <Ionicons name="gift" size={26} color="#F59E0B" />
+              </View>
+            </View>
+          </View>
+        ) : null}
 
         <Modal visible={policy} transparent animationType="fade" onRequestClose={() => setPolicy(false)}>
           <Pressable style={s.modalBack} onPress={() => setPolicy(false)}>
@@ -246,6 +296,23 @@ export default function LiveHost() {
 }
 
 const s = StyleSheet.create({
+  previewLink: { position: 'absolute', right: 22, top: '46%', flexDirection: 'row', alignItems: 'center', gap: 8 },
+  previewText: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  pvTop: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 },
+  pvHost: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 26, paddingRight: 16, padding: 4 },
+  pvAvatar: { width: 40, height: 40, borderRadius: 20 },
+  pvName: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  pvSub: { color: 'rgba(255,255,255,0.8)', fontSize: 11.5 },
+  pvGo: { backgroundColor: '#FF3D9A', borderRadius: 22, paddingHorizontal: 18, height: 38, alignItems: 'center', justifyContent: 'center' },
+  pvGoText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  pvViews: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.4)', paddingHorizontal: 10, height: 30, borderRadius: 15 },
+  pvViewsText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  pvBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12, gap: 10 },
+  pvNotice: { alignSelf: 'flex-start', backgroundColor: 'rgba(16,64,32,0.85)', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, maxWidth: '88%' },
+  pvNoticeText: { color: '#fff', fontSize: 14, lineHeight: 20 },
+  pvNoticeTag: { color: '#86EFAC', fontWeight: '700' },
+  pvComposer: { flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 24, height: 48, paddingHorizontal: 18 },
+  pvInput: { flex: 1, color: 'rgba(255,255,255,0.7)', fontSize: 15 },
   setupTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 },
   setupBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   policy: { backgroundColor: '#8B5CF6', borderRadius: 20, paddingHorizontal: 18, height: 38, alignItems: 'center', justifyContent: 'center' },
