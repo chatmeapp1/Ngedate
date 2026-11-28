@@ -120,11 +120,10 @@ export default function LiveHost() {
     return (
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#000' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {perm?.granted ? <CameraView style={StyleSheet.absoluteFill} facing={front ? 'front' : 'back'} mirror={front} /> : null}
-        <LinearGradient colors={['rgba(0,0,0,0.55)', 'transparent', 'rgba(0,0,0,0.65)']} style={StyleSheet.absoluteFill} pointerEvents="none" />
 
         <View style={[s.setupTop, { paddingTop: insets.top + 8 }, preview && { display: 'none' }]}>
           <Pressable onPress={() => router.back()} hitSlop={12} style={s.setupBtn}>
-            <Ionicons name="close" size={26} color="#fff" />
+            <Ionicons name="close" size={22} color="#fff" />
           </Pressable>
           <Pressable onPress={() => setPolicy(true)} style={s.policy}>
             <Text style={s.policyText}>Kebijakan Siaran Langsung</Text>
@@ -157,13 +156,13 @@ export default function LiveHost() {
 
         <Pressable onPress={() => setPreview(true)} style={[s.previewLink, preview && { display: 'none' }]} hitSlop={10}>
           <Text style={s.previewText}>Pratinjau Live</Text>
-          <Ionicons name="arrow-forward" size={22} color="#fff" />
+          <Ionicons name="arrow-forward" size={16} color="#fff" />
         </Pressable>
 
         <View style={[s.setupBottom, { paddingBottom: insets.bottom + 18 }, preview && { display: 'none' }]}>
           <View style={s.tools}>
             <Pressable onPress={() => setFront((f) => !f)} style={s.tool} hitSlop={8}>
-              <Ionicons name="camera-reverse-outline" size={30} color="#fff" />
+              <Ionicons name="camera-reverse-outline" size={24} color="#fff" />
               <Text style={s.toolText}>Putar</Text>
             </Pressable>
           </View>
@@ -197,7 +196,7 @@ export default function LiveHost() {
                 <Text style={s.pvViewsText}>0</Text>
               </View>
               <Pressable onPress={() => setPreview(false)} hitSlop={10} style={s.setupBtn}>
-                <Ionicons name="close" size={26} color="#fff" />
+                <Ionicons name="close" size={22} color="#fff" />
               </Pressable>
             </View>
 
@@ -210,8 +209,8 @@ export default function LiveHost() {
               </View>
               <View style={s.pvComposer}>
                 <Text style={s.pvInput}>Katakan sesuatu…</Text>
-                <Ionicons name="happy-outline" size={26} color="#fff" />
-                <Ionicons name="gift" size={26} color="#F59E0B" />
+                <Ionicons name="happy-outline" size={22} color="#fff" />
+                <Ionicons name="gift" size={22} color="#F59E0B" />
               </View>
             </View>
           </View>
@@ -295,44 +294,46 @@ export default function LiveHost() {
   );
 }
 
+const SHADOW = { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 } as const;
+
 const s = StyleSheet.create({
   previewLink: { position: 'absolute', right: 22, top: '46%', flexDirection: 'row', alignItems: 'center', gap: 8 },
-  previewText: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  previewText: { color: '#fff', fontSize: 13, fontWeight: '400', ...SHADOW },
   pvTop: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 },
   pvHost: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 26, paddingRight: 16, padding: 4 },
-  pvAvatar: { width: 40, height: 40, borderRadius: 20 },
-  pvName: { color: '#fff', fontWeight: '800', fontSize: 14 },
-  pvSub: { color: 'rgba(255,255,255,0.8)', fontSize: 11.5 },
-  pvGo: { backgroundColor: '#FF3D9A', borderRadius: 22, paddingHorizontal: 18, height: 38, alignItems: 'center', justifyContent: 'center' },
-  pvGoText: { color: '#fff', fontWeight: '800', fontSize: 15 },
-  pvViews: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.4)', paddingHorizontal: 10, height: 30, borderRadius: 15 },
-  pvViewsText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  pvAvatar: { width: 34, height: 34, borderRadius: 17 },
+  pvName: { color: '#fff', fontWeight: '500', fontSize: 12 },
+  pvSub: { color: 'rgba(255,255,255,0.8)', fontSize: 10, fontWeight: '400' },
+  pvGo: { backgroundColor: '#FF3D9A', borderRadius: 18, paddingHorizontal: 14, height: 32, alignItems: 'center', justifyContent: 'center' },
+  pvGoText: { color: '#fff', fontWeight: '500', fontSize: 12 },
+  pvViews: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.4)', paddingHorizontal: 9, height: 26, borderRadius: 13 },
+  pvViewsText: { color: '#fff', fontWeight: '400', fontSize: 11 },
   pvBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12, gap: 10 },
   pvNotice: { alignSelf: 'flex-start', backgroundColor: 'rgba(16,64,32,0.85)', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, maxWidth: '88%' },
-  pvNoticeText: { color: '#fff', fontSize: 14, lineHeight: 20 },
-  pvNoticeTag: { color: '#86EFAC', fontWeight: '700' },
-  pvComposer: { flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 24, height: 48, paddingHorizontal: 18 },
-  pvInput: { flex: 1, color: 'rgba(255,255,255,0.7)', fontSize: 15 },
+  pvNoticeText: { color: '#fff', fontSize: 12, lineHeight: 17, fontWeight: '400' },
+  pvNoticeTag: { color: '#86EFAC', fontWeight: '500' },
+  pvComposer: { flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 22, height: 42, paddingHorizontal: 16 },
+  pvInput: { flex: 1, color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '400' },
   setupTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 },
   setupBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  policy: { backgroundColor: '#8B5CF6', borderRadius: 20, paddingHorizontal: 18, height: 38, alignItems: 'center', justifyContent: 'center' },
-  policyText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  policy: { backgroundColor: '#8B5CF6', borderRadius: 16, paddingHorizontal: 14, height: 30, alignItems: 'center', justifyContent: 'center' },
+  policyText: { color: '#fff', fontWeight: '400', fontSize: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, marginTop: 22 },
-  cover: { width: 84, height: 84, borderRadius: 14, overflow: 'hidden', backgroundColor: '#222' },
-  titleInput: { flex: 1, color: '#fff', fontSize: 17, fontWeight: '700', minHeight: 52, textAlignVertical: 'center' },
+  cover: { width: 64, height: 64, borderRadius: 14, overflow: 'hidden', backgroundColor: '#222' },
+  titleInput: { flex: 1, color: '#fff', fontSize: 13, fontWeight: '400', minHeight: 44, textAlignVertical: 'center', ...SHADOW },
   permBox: { position: 'absolute', left: 30, right: 30, top: '36%', alignItems: 'center', gap: 14 },
-  permText: { color: '#fff', fontSize: 15, fontWeight: '600', textAlign: 'center' },
+  permText: { color: '#fff', fontSize: 13, fontWeight: '400', textAlign: 'center' },
   setupBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 22, gap: 26 },
   tools: { flexDirection: 'row', justifyContent: 'center', gap: 40 },
   tool: { alignItems: 'center', gap: 6 },
-  toolText: { color: '#fff', fontSize: 13, fontWeight: '600' },
+  toolText: { color: '#fff', fontSize: 11, fontWeight: '400', ...SHADOW },
   go: { borderRadius: 30, overflow: 'hidden' },
-  goBg: { height: 56, alignItems: 'center', justifyContent: 'center' },
-  goText: { color: '#fff', fontSize: 19, fontWeight: '800' },
+  goBg: { height: 46, alignItems: 'center', justifyContent: 'center' },
+  goText: { color: '#fff', fontSize: 15, fontWeight: '500' },
   modalBack: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   modalCard: { width: '100%', maxWidth: 380, backgroundColor: colors.surface, borderRadius: radius.lg, padding: 20, gap: 12 },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 16, gap: 12 },
-  h: { fontSize: 16, fontWeight: '800', color: colors.text },
+  h: { fontSize: 14, fontWeight: '500', color: colors.text },
   input: { height: 48, borderRadius: 14, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, fontSize: 15, color: colors.text, backgroundColor: colors.bg },
   hint: { color: colors.textSub, fontSize: 12.5, lineHeight: 18 },
   step: { color: colors.text, fontSize: 14, lineHeight: 20 },
