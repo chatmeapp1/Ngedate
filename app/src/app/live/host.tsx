@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
 import { LiveHostMenu } from '@/components/LiveHostMenu';
 import { LiveViewers } from '@/components/LiveViewers';
-import { GradientButton, ScreenHeader } from '@/components/ui';
+import { Avatar, GradientButton, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
@@ -248,13 +248,21 @@ export default function LiveHost() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={kbShown}>
         {camOk ? cameraBg : null}
         <View style={[s.setupTop, { paddingTop: insets.top + 8, gap: 8 }]}>
-          <View style={[s.liveBadge, { backgroundColor: badge[1] }]}>
-            <Text style={s.liveBadgeText}>{badge[0]}</Text>
+          <View style={s.hostPill}>
+            <Avatar uri={user?.avatarUrl} name={user?.displayName} size={34} />
+            <View style={{ maxWidth: 130 }}>
+              <Text style={s.hostName} numberOfLines={1}>
+                {user?.displayName ?? ''}
+              </Text>
+              <Text style={[s.hostSub, !(cur.status === 'live' && connected) && { color: badge[1] === '#EF4444' ? '#fff' : '#FCD34D' }]} numberOfLines={1}>
+                {cur.status === 'live' && connected ? cur.title || 'Live' : badge[0].charAt(0) + badge[0].slice(1).toLowerCase()}
+              </Text>
+            </View>
           </View>
-          <LiveViewers count={room.viewers} list={room.viewerList} />
           <View style={{ flex: 1 }} />
-          <Pressable onPress={confirmEnd} style={s.endBtn}>
-            <Text style={s.endBtnText}>Akhiri</Text>
+          <LiveViewers count={room.viewers} list={room.viewerList} />
+          <Pressable onPress={confirmEnd} style={s.closeBtn} hitSlop={10}>
+            <Ionicons name="close" size={22} color="#fff" />
           </Pressable>
         </View>
         {!connected && cur.status === 'live' ? (
@@ -492,6 +500,10 @@ const SHADOW = { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 
 const s = StyleSheet.create({
   liveBadge: { paddingHorizontal: 12, height: 26, borderRadius: 13, justifyContent: 'center' },
   liveBadgeText: { color: '#fff', fontWeight: '500', fontSize: 11 },
+  hostPill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 24, paddingRight: 14, padding: 4 },
+  hostName: { color: '#fff', fontWeight: '500', fontSize: 12 },
+  hostSub: { color: 'rgba(255,255,255,0.8)', fontSize: 10, fontWeight: '400' },
+  closeBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
   menuSheet: { backgroundColor: '#1A1230', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18 },
   menuRow: { flexDirection: 'row', gap: 10 },
   menuItem: { width: 86, alignItems: 'center', gap: 8 },
