@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftSheet } from '@/components/GiftSheet';
@@ -15,7 +16,8 @@ import { SafetyMenu } from '@/components/SafetyMenu';
 import { Avatar } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { AgoraRemoteView, hasAgora } from '@/lib/agoraLive';
-import { getServerUrl } from '@/lib/api';
+import { api, getServerUrl } from '@/lib/api';
+import type { LiveItem } from '@/lib/types';
 import { useLiveRoom } from '@/lib/useLiveRoom';
 
 /** Pemutar siaran: video LL-HLS di belakang, obrolan live di depan. */
@@ -28,6 +30,42 @@ export default function LiveRoom() {
   const [kbShown, setKbShown] = useState(false);
   const [agoraVideo, setAgoraVideo] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
+
+  // Geser ke atas/bawah: pindah ke siaran live lain (daftar live yang sedang berlangsung)
+  const [lives, setLives] = useState<LiveItem[]>([]);
+  useEffect(() => {
+    let alive = true;
+    api
+      .get<LiveItem[]>('/api/live')
+      .then((r) => alive && setLives(r))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [liveId, ended]);
+  useEffect(() => {
+    setAgoraVideo(false);
+    setHlsReady(false);
+  }, [liveId]);
+  const others = useMemo(() => lives.filter((l) => l.id !== liveId), [lives, liveId]);
+  const go = (dir: 1 | -1) => {
+    if (!others.length) return;
+    const at = lives.findIndex((l) => l.id === liveId);
+    const target = at >= 0 ? lives[(at + dir + lives.length) % lives.length] : dir === 1 ? others[0] : others[others.length - 1];
+    router.replace({ pathname: '/live/[id]', params: { id: String(target.id), avatar: target.host.avatarUrl ?? '' } });
+  };
+  const goRef = useRef(go);
+  goRef.current = go;
+  const swipe = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 12 && Math.abs(g.dy) > Math.abs(g.dx) * 1.4,
+      onPanResponderRelease: (_e, g) => {
+        if (g.dy < -60 && Math.abs(g.dy) > Math.abs(g.dx)) goRef.current(1);
+        else if (g.dy > 60 && Math.abs(g.dy) > Math.abs(g.dx)) goRef.current(-1);
+      },
+    })
+  ).current;
   const [hlsReady, setHlsReady] = useState(false);
 
   const url = d?.playbackUrl ? `${getServerUrl() ?? ''}${d.playbackUrl}` : null;
@@ -89,19 +127,30 @@ export default function LiveRoom() {
         </Pressable>
       </View>
 
+      {/* Saat tidak ada video: area geser di tengah layar (tidak menutupi obrolan) */}
+      {!ended ? <View {...swipe.panHandlers} style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 120, bottom: insets.bottom + 340 }} /> : null}
+
       {ended ? (
-        <View style={[StyleSheet.absoluteFill, s.center, { backgroundColor: 'rgba(0,0,0,0.78)' }]}>
+        <View {...swipe.panHandlers} style={[StyleSheet.absoluteFill, s.center, { backgroundColor: '#0B0714' }]}>
+          {d?.host.avatarUrl || avatar ? <Image source={{ uri: (d?.host.avatarUrl || avatar) as string }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={45} /> : null}
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)' }]} />
           <Ionicons name="videocam-off" size={44} color="#fff" />
           <Text style={s.endText}>{ended}</Text>
           <Pressable onPress={() => router.back()} style={s.endBtn}>
             <Text style={s.endBtnText}>Kembali</Text>
           </Pressable>
+          {others.length ? (
+            <View style={s.swipeHint} pointerEvents="none">
+              <Ionicons name="chevron-up" size={22} color="rgba(255,255,255,0.85)" />
+              <Text style={s.swipeText}>Geser ke atas untuk live lainnya</Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
 
-      <LiveGiftToasts notes={giftNotes} top={insets.top + 64} />
-      <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} />
-      <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} />
+      {!ended ? <LiveGiftToasts notes={giftNotes} top={insets.top + 64} /> : null}
+      {!ended ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
+      {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} />}
       <GiftSheet visible={giftOpen} onClose={() => setGiftOpen(false)} liveId={liveId} hostName={d?.host.displayName} />
     </KeyboardAvoidingView>
   );
@@ -116,6 +165,8 @@ const s = StyleSheet.create({
   views: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.4)', paddingHorizontal: 10, height: 28, borderRadius: 14 },
   viewsText: { color: '#fff', fontWeight: '400', fontSize: 11 },
   close: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
+  swipeHint: { position: 'absolute', bottom: 70, alignItems: 'center', gap: 2 },
+  swipeText: { color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '400' },
   endText: { color: '#fff', fontSize: 14, fontWeight: '400' },
   endBtn: { backgroundColor: '#8B5CF6', borderRadius: 22, paddingHorizontal: 26, height: 42, alignItems: 'center', justifyContent: 'center' },
   endBtnText: { color: '#fff', fontWeight: '500', fontSize: 13 },
