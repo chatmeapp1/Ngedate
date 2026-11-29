@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { LevelBadge, VipBadge } from '@/components/Badges';
 import { GiftIcon } from '@/components/GiftIcon';
 import { Text, TextInput } from '@/components/I18nText';
 import { api, errorMessage } from '@/lib/api';
@@ -47,36 +48,52 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
             </Text>
           </View>
         }
-        renderItem={({ item }) =>
-          item.join ? (
-            <View style={s.joinMsg}>
-              <Text style={s.joinText} numberOfLines={1}>
-                <Text style={s.joinName}>{item.user.displayName}</Text> bergabung
-              </Text>
-            </View>
-          ) : item.gift ? (
-            // Baris gift: bubble biru setengah transparan, nama gift diikuti gambar kecil dan jumlahnya
-            <View style={s.giftMsg}>
-              <Text style={s.giftName} numberOfLines={1}>
-                {item.user.displayName}:
-              </Text>
-              <Text style={s.giftText}>{item.giftInfo ? `mengirim ${item.giftInfo.name}` : item.body.replace('🎁 ', '')}</Text>
-              {item.giftInfo ? <GiftIcon icon={item.giftInfo.icon} imageUrl={item.giftInfo.imageUrl} size={22} /> : null}
-              {item.giftInfo ? <Text style={s.giftText}>x{item.giftInfo.count}</Text> : null}
-            </View>
-          ) : (
-            <View style={s.msg}>
-              <Text style={s.msgText}>
-                <Text style={[s.msgName, item.user.isHost && { color: '#FDE047' }]}>
-                  {item.user.isHost ? '★ ' : ''}
-                  {item.user.displayName}
-                  {'  '}
+        renderItem={({ item }) => {
+          const u = item.user;
+          // Semua baris obrolan berada dalam bubble biru: lencana level + VIP, nama, lalu isinya
+          const badges = (
+            <>
+              {!u.isHost && u.level != null ? <LevelBadge level={u.level} size={13} /> : null}
+              {u.vip ? <VipBadge vip={u.vip} size={15} /> : null}
+            </>
+          );
+          if (item.join) {
+            return (
+              <View style={[s.bubble, s.bubbleJoin]}>
+                {badges}
+                <Text style={s.bubbleText} numberOfLines={1}>
+                  <Text style={s.bName}>{u.displayName}</Text>
+                  <Text style={s.bJoin}> bergabung</Text>
+                </Text>
+              </View>
+            );
+          }
+          if (item.gift) {
+            return (
+              <View style={s.bubble}>
+                {badges}
+                <Text style={s.bubbleText}>
+                  <Text style={s.bName}>{u.displayName}: </Text>
+                  <Text style={s.bGift}>{item.giftInfo ? `mengirim ${item.giftInfo.name}` : item.body.replace('🎁 ', '')}</Text>
+                </Text>
+                {item.giftInfo ? <GiftIcon icon={item.giftInfo.icon} imageUrl={item.giftInfo.imageUrl} size={22} /> : null}
+                {item.giftInfo ? <Text style={s.bGift}>x{item.giftInfo.count}</Text> : null}
+              </View>
+            );
+          }
+          return (
+            <View style={s.bubble}>
+              {badges}
+              <Text style={s.bubbleText}>
+                <Text style={[s.bName, u.isHost && { color: '#FDE047' }]}>
+                  {u.isHost ? '★ ' : ''}
+                  {u.displayName}:{' '}
                 </Text>
                 {item.body}
               </Text>
             </View>
-          )
-        }
+          );
+        }}
       />
       {canSend ? (
         <View style={s.composer}>
@@ -115,6 +132,12 @@ const s = StyleSheet.create({
   chatList: { maxHeight: 200, marginBottom: 8 },
   notice: { alignSelf: 'flex-start', backgroundColor: 'rgba(16,64,32,0.8)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 4, maxWidth: '88%' },
   noticeTag: { color: '#86EFAC', fontWeight: '500' },
+  bubble: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(29,78,216,0.58)', borderRadius: 18, paddingHorizontal: 10, paddingVertical: 5, marginBottom: 5, maxWidth: '90%' },
+  bubbleJoin: { backgroundColor: 'rgba(29,78,216,0.42)' },
+  bubbleText: { color: '#fff', fontSize: 13, lineHeight: 18, fontWeight: '400', flexShrink: 1 },
+  bName: { color: '#BAE6FD', fontWeight: '500' },
+  bJoin: { color: 'rgba(255,255,255,0.85)' },
+  bGift: { color: '#FDE047', fontWeight: '500' },
   joinMsg: { alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.32)', borderRadius: 16, paddingHorizontal: 10, paddingVertical: 3, marginBottom: 4, maxWidth: '85%' },
   joinText: { color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '400' },
   joinName: { color: '#7DD3FC', fontWeight: '500' },

@@ -401,6 +401,7 @@ async function sendChat(userId, id, bodyRaw) {
       role: u.role,
       isHost: Number(u.id) === Number(s.host_id),
       level: u.role === 'host' ? null : levelOf(Number(u.topup_total || 0), settings.level_thresholds),
+      vip: u.role === 'host' ? 0 : vipOf(Number(u.topup_total || 0), settings.vip_thresholds),
     },
   };
   const buf = chatBuffers.get(Number(s.id)) || [];
@@ -421,7 +422,7 @@ async function announceJoin(id, userId) {
     id: Number(id),
     key: crypto.randomBytes(6).toString('hex'),
     at: new Date().toISOString(),
-    user: { id: Number(rows[0].id), displayName: rows[0].display_name, avatarUrl: rows[0].avatar_url, vip },
+    user: { id: Number(rows[0].id), displayName: rows[0].display_name, avatarUrl: rows[0].avatar_url, vip, level: levelOf(Number(rows[0].topup_total || 0), settings.level_thresholds) },
   };
   const jb = joinBuffers.get(Number(id)) || [];
   jb.push(ev);
@@ -459,7 +460,10 @@ async function sendGift(userId, id, giftIdRaw, countRaw) {
     return { gift, total, hostIncome: host };
   });
 
-  const { rows: ur } = await db.query(`SELECT display_name, avatar_url FROM users WHERE id = $1`, [userId]);
+  const { rows: ur } = await db.query(`SELECT display_name, avatar_url, topup_total FROM users WHERE id = $1`, [userId]);
+  const gs = await getSettings(db);
+  const giftLevel = levelOf(Number(ur[0].topup_total || 0), gs.level_thresholds);
+  const giftVip = vipOf(Number(ur[0].topup_total || 0), gs.vip_thresholds);
   const g = result.gift;
   const payload = {
     id: Number(id),
@@ -488,7 +492,7 @@ async function sendGift(userId, id, giftIdRaw, countRaw) {
     gift: true,
     // Rincian gift supaya layar yang baru tersambung kembali (mis. app host dibuka lagi) bisa menampilkan gift yang terlewat
     giftInfo: { ...payload.gift, count, hostIncome: result.hostIncome },
-    user: { id: userId, displayName: ur[0].display_name, avatarUrl: ur[0].avatar_url, role: 'user', isHost: false, level: null },
+    user: { id: userId, displayName: ur[0].display_name, avatarUrl: ur[0].avatar_url, role: 'user', isHost: false, level: giftLevel, vip: giftVip },
   };
   const buf = chatBuffers.get(Number(id)) || [];
   buf.push(message);

@@ -412,7 +412,7 @@ export interface LiveViewer {
 /** Penonton baru masuk room; vip 0 = bukan VIP (tanpa efek masuk), 1-5 = tingkat VIP */
 export interface LiveJoinEvent {
   key: string;
-  user: { id: number; displayName: string; avatarUrl: string | null; vip: number };
+  user: { id: number; displayName: string; avatarUrl: string | null; vip: number; level?: number };
 }
 
 export interface LiveChatMessage {
@@ -425,7 +425,7 @@ export interface LiveChatMessage {
   join?: boolean;
   /** rincian gift (untuk menampilkan gift yang terlewat) */
   giftInfo?: { id: number; name: string; icon: string | null; imageUrl: string | null; animationUrl: string | null; animationBlend: boolean; soundUrl: string | null; category: string; price: number; count: number; hostIncome?: number };
-  user: { id: number; displayName: string; avatarUrl: string | null; role: string; isHost: boolean; level: number | null };
+  user: { id: number; displayName: string; avatarUrl: string | null; role: string; isHost: boolean; level: number | null; vip?: number };
 }
 export interface AgoraJoinInfo {
   appId: string;
@@ -436,7 +436,7 @@ export interface AgoraJoinInfo {
 
 export interface LiveDetail extends LiveItem {
   /** penonton yang baru bergabung (60 detik terakhir), untuk layar yang tersambung ulang */
-  joins?: { key: string; at: string; user: { id: number; displayName: string; avatarUrl: string | null; vip: number } }[];
+  joins?: { key: string; at: string; user: { id: number; displayName: string; avatarUrl: string | null; vip: number; level?: number } }[];
   provider?: 'mediamtx' | 'agora';
   /** data masuk channel Agora untuk penonton (hanya saat provider agora dan siaran live) */
   agora?: AgoraJoinInfo | null;

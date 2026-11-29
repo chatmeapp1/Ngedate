@@ -91,7 +91,7 @@ export function useLiveRoom(liveId: number | null) {
   // Baris "Nama bergabung" di obrolan; pengguna VIP juga memicu efek masuk
   const announceJoin = (e: { key: string; user: LiveJoinEvent['user'] }) => {
     seenJoins.current.add(e.key);
-    const line: LiveChatMessage = { id: `join-${e.key}`, at: new Date().toISOString(), body: 'bergabung', join: true, user: { id: e.user.id, displayName: e.user.displayName, avatarUrl: e.user.avatarUrl, role: 'user', isHost: false, level: null } };
+    const line: LiveChatMessage = { id: `join-${e.key}`, at: new Date().toISOString(), body: 'bergabung', join: true, user: { id: e.user.id, displayName: e.user.displayName, avatarUrl: e.user.avatarUrl, role: 'user', isHost: false, level: e.user.level ?? 0, vip: e.user.vip } };
     setChat((cur) => [...cur.slice(-79), line]);
     if (e.user.vip > 0) setJoinQueue((q) => [...q.filter((j) => j.key !== e.key).slice(-4), { key: e.key, user: e.user }]);
   };
