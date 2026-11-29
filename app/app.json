@@ -69,6 +69,7 @@
           "recordAudioAndroid": false
         }
       ],
+      "./plugins/withAbiFilters",
       "expo-updates"
     ],
     "experiments": {

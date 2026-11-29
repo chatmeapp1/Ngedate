@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { NativeModules, Platform, UIManager } from 'react-native';
+import { Platform } from 'react-native';
 
 /**
  * Pemancar kamera (RTMP) di dalam app, lewat library expo-live-stream (Android: RootEncoder).
@@ -11,8 +11,10 @@ type NativeLib = typeof import('expo-live-stream');
 function load(): NativeLib | null {
   if (Platform.OS !== 'android') return null;
   try {
-    const present = !!NativeModules.ExpoLiveStream || !!UIManager.getViewManagerConfig?.('ExpoLiveStream');
-    if (!present) return null;
+    // Modul native terdaftar lewat Expo Modules; belum ada di APK lama
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const core = require('expo-modules-core');
+    if (!core.requireOptionalNativeModule?.('ExpoLiveStream')) return null;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     return require('expo-live-stream') as NativeLib;
   } catch {
