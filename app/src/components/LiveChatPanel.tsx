@@ -48,7 +48,13 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
           </View>
         }
         renderItem={({ item }) =>
-          item.gift ? (
+          item.join ? (
+            <View style={s.joinMsg}>
+              <Text style={s.joinText} numberOfLines={1}>
+                <Text style={s.joinName}>{item.user.displayName}</Text> bergabung
+              </Text>
+            </View>
+          ) : item.gift ? (
             // Baris gift: bubble biru setengah transparan, nama gift diikuti gambar kecil dan jumlahnya
             <View style={s.giftMsg}>
               <Text style={s.giftName} numberOfLines={1}>
@@ -109,6 +115,9 @@ const s = StyleSheet.create({
   chatList: { maxHeight: 200, marginBottom: 8 },
   notice: { alignSelf: 'flex-start', backgroundColor: 'rgba(16,64,32,0.8)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 4, maxWidth: '88%' },
   noticeTag: { color: '#86EFAC', fontWeight: '500' },
+  joinMsg: { alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.32)', borderRadius: 16, paddingHorizontal: 10, paddingVertical: 3, marginBottom: 4, maxWidth: '85%' },
+  joinText: { color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '400' },
+  joinName: { color: '#7DD3FC', fontWeight: '500' },
   giftMsg: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(37,99,235,0.5)', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4, marginBottom: 4, maxWidth: '90%' },
   giftName: { color: '#BAE6FD', fontSize: 13, fontWeight: '500', flexShrink: 1 },
   giftText: { color: '#FDE047', fontSize: 13, fontWeight: '500' },

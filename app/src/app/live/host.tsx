@@ -10,6 +10,7 @@ import { Text, TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
 import { GiftSheet } from '@/components/GiftSheet';
+import { LiveJoinBanner } from '@/components/LiveJoinBanner';
 import { LiveGiftToasts } from '@/components/LiveGiftToasts';
 import { LiveHostMenu } from '@/components/LiveHostMenu';
 import { LiveViewers } from '@/components/LiveViewers';
@@ -314,6 +315,7 @@ export default function LiveHost() {
           <Text style={[s.hintCam, { top: insets.top + 100 }]}>Siaran lama masih berjalan di server. Tekan Akhiri lalu mulai lagi, atau tunggu 30 detik.</Text>
         ) : null}
         <LiveGiftToasts notes={room.giftNotes} top={insets.top + 100} />
+        <LiveJoinBanner events={room.joinQueue} onDone={room.doneJoin} bottom={insets.bottom + 300} />
         <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} onMore={() => setMenu(true)} onGift={() => setGiftList(true)} />
         <GiftSheet visible={giftList} onClose={() => setGiftList(false)} asHost viewOnly />
         <LiveHostMenu

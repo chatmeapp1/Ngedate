@@ -6,6 +6,7 @@ import { Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, View } from 'rea
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftSheet } from '@/components/GiftSheet';
+import { LiveJoinBanner } from '@/components/LiveJoinBanner';
 import { LiveGiftToasts } from '@/components/LiveGiftToasts';
 import { LiveLoading } from '@/components/LiveLoading';
 import { LiveViewers } from '@/components/LiveViewers';
@@ -23,7 +24,7 @@ export default function LiveRoom() {
   const liveId = Number(id);
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { detail: d, failed, ended, viewers, viewerList, chat, giftNotes } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
+  const { detail: d, failed, ended, viewers, viewerList, chat, giftNotes, joinQueue, doneJoin } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
   const [kbShown, setKbShown] = useState(false);
   const [agoraVideo, setAgoraVideo] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
@@ -99,6 +100,7 @@ export default function LiveRoom() {
       ) : null}
 
       <LiveGiftToasts notes={giftNotes} top={insets.top + 64} />
+      <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} />
       <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} />
       <GiftSheet visible={giftOpen} onClose={() => setGiftOpen(false)} liveId={liveId} hostName={d?.host.displayName} />
     </KeyboardAvoidingView>

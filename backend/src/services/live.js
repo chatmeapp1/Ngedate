@@ -6,7 +6,7 @@ const config = require('../config');
 const realtime = require('../realtime');
 const safety = require('./safety');
 const { getSettings } = require('./settings');
-const { levelOf } = require('./membership');
+const { levelOf, vipOf } = require('./membership');
 const { containsContact } = require('../lib/contactFilter');
 const wallet = require('./wallet');
 const v = require('../lib/validate');
@@ -407,6 +407,19 @@ async function sendChat(userId, id, bodyRaw) {
   return message;
 }
 
+/** Penonton baru masuk room: umumkan ke seisi room (nama + tingkat VIP 0-5 untuk efek masuk). */
+async function announceJoin(id, userId) {
+  const { rows } = await db.query(`SELECT id, display_name, avatar_url, role, topup_total FROM users WHERE id = $1`, [userId]);
+  if (!rows.length || rows[0].role === 'host') return;
+  const settings = await getSettings(db);
+  const vip = vipOf(Number(rows[0].topup_total || 0), settings.vip_thresholds);
+  realtime.emitLive(Number(id), 'live:joined', {
+    id: Number(id),
+    key: crypto.randomBytes(6).toString('hex'),
+    user: { id: Number(rows[0].id), displayName: rows[0].display_name, avatarUrl: rows[0].avatar_url, vip },
+  });
+}
+
 const MAX_GIFT_COUNT = 999;
 
 /** Penonton mengirim gift di room live: koin penonton dipotong, diamond host bertambah, animasi dikirim ke seisi room. */
@@ -500,6 +513,7 @@ async function adminList() {
 }
 
 module.exports = {
+  announceJoin,
   sendGift,
   enforceLimits,
   setTitle,

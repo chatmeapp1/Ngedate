@@ -409,12 +409,20 @@ export interface LiveViewer {
   avatarUrl: string | null;
 }
 
+/** Penonton baru masuk room; vip 0 = bukan VIP (tanpa efek masuk), 1-5 = tingkat VIP */
+export interface LiveJoinEvent {
+  key: string;
+  user: { id: number; displayName: string; avatarUrl: string | null; vip: number };
+}
+
 export interface LiveChatMessage {
   id: string;
   at: string;
   body: string;
   /** baris gift (kiriman penonton) */
   gift?: boolean;
+  /** baris "bergabung" saat penonton masuk room (hanya di layar, tidak disimpan server) */
+  join?: boolean;
   /** rincian gift (untuk menampilkan gift yang terlewat) */
   giftInfo?: { id: number; name: string; icon: string | null; imageUrl: string | null; animationUrl: string | null; animationBlend: boolean; soundUrl: string | null; category: string; price: number; count: number; hostIncome?: number };
   user: { id: number; displayName: string; avatarUrl: string | null; role: string; isHost: boolean; level: number | null };

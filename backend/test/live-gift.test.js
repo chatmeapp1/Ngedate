@@ -132,3 +132,40 @@ test('gift di live: koin penonton dipotong, diamond host naik, animasi ke seisi 
   sock.close();
   await live.endByHost(host.id, a.body.id);
 });
+
+test('masuk room: seisi room diberi tahu (nama + tingkat VIP), masuk ulang selagi masih dihitung tidak diumumkan lagi', async () => {
+  const { io: ioClient } = require('socket.io-client');
+  const host = await makeHost('hostjoin');
+  const vipUser = await register('vip_join');
+  const plain = await register('plain_join');
+  const th = (await db.query(`SELECT 1`)) && (await require('../src/services/settings').getSettings(db)).vip_thresholds;
+  await db.query(`UPDATE users SET topup_total = $2 WHERE id = $1`, [vipUser.id, th[2]]); // VIP 3
+  const a = await api('POST', '/api/live/start', { token: host.token, body: {} });
+  await db.query(`UPDATE live_streams SET status = 'live', started_at = now() WHERE id = $1`, [a.body.id]);
+  const connect = (token) => new Promise((resolve, reject) => {
+    const s = ioClient(base, { auth: { token }, transports: ['websocket'] });
+    s.on('connect', () => resolve(s));
+    s.on('connect_error', reject);
+  });
+  const join = (s) => new Promise((r) => s.emit('live:join', { id: a.body.id }, r));
+  const sh = await connect(host.token);
+  const seen = [];
+  sh.on('live:joined', (e) => seen.push(e));
+  await join(sh); // host sendiri tidak diumumkan
+  const sv = await connect(vipUser.token);
+  await join(sv);
+  const sp = await connect(plain.token);
+  await join(sp);
+  await new Promise((r) => setTimeout(r, 250));
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0].user.id, vipUser.id);
+  assert.equal(seen[0].user.vip, 3);
+  assert.equal(seen[1].user.vip, 0);
+  // koneksi kedua milik pengguna yang sama (masih dihitung): tidak diumumkan lagi
+  const sv2 = await connect(vipUser.token);
+  await join(sv2);
+  await new Promise((r) => setTimeout(r, 250));
+  assert.equal(seen.length, 2);
+  [sh, sv, sp, sv2].forEach((s) => s.close());
+  await live.endByHost(host.id, a.body.id);
+});

@@ -3,7 +3,7 @@ import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
 import { playGift } from '@/lib/giftFx';
 import { emitRealtime, onRealtime, onRealtimeConnect } from '@/lib/realtime';
-import type { LiveChatMessage, LiveDetail, LiveViewer } from '@/lib/types';
+import type { LiveChatMessage, LiveDetail, LiveJoinEvent, LiveViewer } from '@/lib/types';
 
 /** Pemberitahuan gift singkat di layar live. value: diamond (host) atau koin (penonton). */
 export interface GiftNote {
@@ -54,6 +54,7 @@ export function useLiveRoom(liveId: number | null) {
   const [tick, setTick] = useState(0);
   const [viewerList, setViewerList] = useState<LiveViewer[]>([]);
   const [giftNotes, setGiftNotes] = useState<GiftNote[]>([]);
+  const [joinQueue, setJoinQueue] = useState<LiveJoinEvent[]>([]);
   const myIsHost = useRef(false);
   myIsHost.current = user?.role === 'host';
   const seenGifts = useRef(new Set<string>()); // id gift yang sudah ditampilkan (cegah ulang)
@@ -165,6 +166,13 @@ export function useLiveRoom(liveId: number | null) {
         if (e.id !== liveId) return;
         showGift(e.key, e.from.id, e.from.displayName, { ...e.gift, count: e.count }, e.hostIncome);
       }),
+      // Penonton bergabung: baris "Nama bergabung" di obrolan; pengguna VIP juga memicu efek masuk
+      onRealtime<{ id: number; key: string } & Pick<LiveJoinEvent, 'user'>>('live:joined', (e) => {
+        if (e.id !== liveId) return;
+        const line: LiveChatMessage = { id: `join-${e.key}`, at: new Date().toISOString(), body: 'bergabung', join: true, user: { id: e.user.id, displayName: e.user.displayName, avatarUrl: e.user.avatarUrl, role: 'user', isHost: false, level: null } };
+        setChat((cur) => [...cur.slice(-79), line]);
+        if (e.user.vip > 0) setJoinQueue((q) => [...q.slice(-4), { key: e.key, user: e.user }]);
+      }),
       onRealtime<{ id: number; message: LiveChatMessage }>('live:chat', (e) => {
         if (e.id !== liveId) return;
         setChat((cur) => [...cur.slice(-79), e.message]);
@@ -177,5 +185,6 @@ export function useLiveRoom(liveId: number | null) {
     };
   }, [liveId, load]);
 
-  return { detail, failed, ended, viewers, viewerList, chat, giftNotes, reload: load };
+  const doneJoin = useCallback((key: string) => setJoinQueue((q) => q.filter((j) => j.key !== key)), []);
+  return { detail, failed, ended, viewers, viewerList, chat, giftNotes, joinQueue, doneJoin, reload: load };
 }
