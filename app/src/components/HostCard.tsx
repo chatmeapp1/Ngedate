@@ -47,6 +47,13 @@ function HostCardBase({ host, online, onPress, onMessage }: { host: Host; online
 
       <View style={s.bottom}>
         <View style={{ flex: 1 }}>
+          {host.liveId && host.liveTitle ? (
+            <View style={s.titlePill}>
+              <Text style={s.titleText} numberOfLines={1}>
+                {host.liveTitle}
+              </Text>
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Text style={[s.name, { flexShrink: 1 }]} numberOfLines={1}>
               {host.displayName}
@@ -114,6 +121,8 @@ const s = StyleSheet.create({
   },
   countryText: { color: '#fff', fontSize: 11, fontWeight: '700', flexShrink: 1 },
   bottom: { position: 'absolute', left: 12, right: 10, bottom: 12, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  titlePill: { alignSelf: 'flex-start', maxWidth: '100%', backgroundColor: 'rgba(37,99,235,0.6)', borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3, marginBottom: 5 },
+  titleText: { color: '#fff', fontSize: 11.5, fontWeight: '500' },
   name: { color: '#fff', fontSize: 17, fontWeight: '800' },
   age: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.85)' },
   price: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },

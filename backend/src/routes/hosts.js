@@ -78,8 +78,8 @@ router.get('/', wrap(async (req, res) => {
   const { rows } = await db.query(sql, params);
   const { host_level_thresholds: th } = await getSettings();
   const cards = rows.map((r) => hostCard(r, th));
-  const lives = await require('../services/live').liveIdMap(cards.map((c) => c.id));
-  res.json(cards.map((c) => ({ ...c, liveId: lives.get(c.id) || null })));
+  const lives = await require('../services/live').liveInfoMap(cards.map((c) => c.id));
+  res.json(cards.map((c) => ({ ...c, liveId: lives.get(c.id)?.id || null, liveTitle: lives.get(c.id)?.title || null })));
 }));
 
 // Jumlah host per negara (untuk kartu negara di beranda)
@@ -154,9 +154,11 @@ router.get('/:id', wrap(async (req, res) => {
 
   const s = stats.rows[0];
   const c = conv.rows[0];
+  const liveNow = (await require('../services/live').liveInfoMap([hostId])).get(Number(hostId));
   res.json({
     ...hostCard(rows[0], (await getSettings()).host_level_thresholds),
-    liveId: (await require('../services/live').liveIdMap([hostId])).get(Number(hostId)) || null,
+    liveId: liveNow?.id || null,
+    liveTitle: liveNow?.title || null,
     followers: s.followers,
     following: s.following,
     likes: s.likes,

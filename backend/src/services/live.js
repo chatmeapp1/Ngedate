@@ -255,12 +255,18 @@ const hostBrief = (r) => ({
   countryCode: r.country_code || null,
 });
 
-/** Host mana yang sedang siaran live: Map hostId -> id siaran. Dipakai kartu host untuk lencana LIVE. */
-async function liveIdMap(hostIds) {
+/** Host mana yang sedang siaran live: Map hostId -> { id, title }. Dipakai kartu host untuk lencana LIVE dan judul siaran. */
+async function liveInfoMap(hostIds) {
   const ids = [...new Set((hostIds || []).map(Number).filter(Number.isFinite))];
   if (!ids.length) return new Map();
-  const { rows } = await db.query(`SELECT host_id, id FROM live_streams WHERE status = 'live' AND host_id = ANY($1::bigint[])`, [ids]);
-  return new Map(rows.map((r) => [Number(r.host_id), Number(r.id)]));
+  const { rows } = await db.query(`SELECT host_id, id, title FROM live_streams WHERE status = 'live' AND host_id = ANY($1::bigint[])`, [ids]);
+  return new Map(rows.map((r) => [Number(r.host_id), { id: Number(r.id), title: r.title || null }]));
+}
+
+/** Seperti liveInfoMap, hanya id siaran. */
+async function liveIdMap(hostIds) {
+  const m = await liveInfoMap(hostIds);
+  return new Map([...m].map(([k, v]) => [k, v.id]));
 }
 
 async function listLive(viewerId) {
@@ -506,6 +512,7 @@ module.exports = {
   syncFromPaths,
   listLive,
   liveIdMap,
+  liveInfoMap,
   detail,
   watchable,
   notePeak,

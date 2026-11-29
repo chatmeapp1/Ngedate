@@ -88,6 +88,8 @@ export interface Host extends User {
   level?: number;
   /** id siaran bila host sedang live (kartu menampilkan tanda live dan membuka siaran) */
   liveId?: number | null;
+  /** judul siaran yang sedang berlangsung (kosong bila tanpa judul) */
+  liveTitle?: string | null;
   chatPrice: number;
   waAvailable: boolean;
   waUnlockThreshold: number | null;

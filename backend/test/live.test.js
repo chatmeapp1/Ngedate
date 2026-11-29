@@ -273,6 +273,10 @@ test('kartu host menyertakan liveId hanya saat host sedang live', async () => {
   assert.equal((await find()).liveId, null, 'menunggu belum dihitung live');
   await db.query(`UPDATE live_streams SET status = 'live' WHERE id = $1`, [a.body.id]);
   assert.equal((await find()).liveId, a.body.id);
+  assert.equal((await find()).liveTitle, null, 'siaran tanpa judul');
+  await db.query(`UPDATE live_streams SET title = 'Ngobrol santai' WHERE id = $1`, [a.body.id]);
+  assert.equal((await find()).liveTitle, 'Ngobrol santai');
+  assert.equal((await api('GET', `/api/hosts/${host.id}`, { token: user.token })).body.liveTitle, 'Ngobrol santai');
   assert.equal((await api('GET', `/api/hosts/${host.id}`, { token: user.token })).body.liveId, a.body.id);
   await live.endByHost(host.id, a.body.id);
   assert.equal((await find()).liveId, null);
