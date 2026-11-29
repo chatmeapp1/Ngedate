@@ -447,3 +447,18 @@ export interface LiveCurrent {
   viewers: number;
   disconnected: boolean;
 }
+
+export interface EarningsPeriod {
+  today: number;
+  week: number;
+  month: number;
+  total: number;
+}
+
+export interface Earnings extends EarningsPeriod {
+  balance: number;
+  groups: { chat: EarningsPeriod; gift: EarningsPeriod; media: EarningsPeriod; bonus: EarningsPeriod };
+  daily: { day: string; diamonds: number; liveSeconds: number }[];
+  liveSecondsToday: number;
+  liveSecondsWeek: number;
+}

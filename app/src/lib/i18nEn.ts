@@ -864,5 +864,21 @@ export const EN: Record<string, string> = {
  "refresh gagal": "refresh failed",
  "Lihat profil": "View profile",
  "Dinding": "Wall",
- "bahasa": "language"
+ "bahasa": "language",
+ "Pendapatan": "Earnings",
+ "Minggu ini": "This week",
+ "Bulan ini": "This month",
+ "Total": "Total",
+ "Hadiah (gift)": "Gifts",
+ "Pesan chat": "Chat messages",
+ "Foto & video privat": "Private photos & videos",
+ "Gaji pokok & tugas": "Salary & tasks",
+ "Batang: diamond per hari · angka bawah: durasi live": "Bars: diamonds per day · bottom: live duration",
+ "Live hari ini": "Live today",
+ "Live 7 hari": "Live, 7 days",
+ "Lihat progres gaji pokok": "View salary progress",
+ "Pendapatan hari ini": "Earnings today",
+ "Pendapatan minggu ini": "Earnings this week",
+ "Pendapatan bulan ini": "Earnings this month",
+ "Total pendapatan": "Total earnings"
 };
