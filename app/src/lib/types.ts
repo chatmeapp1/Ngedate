@@ -407,6 +407,12 @@ export interface LiveViewer {
   id: number;
   displayName: string;
   avatarUrl: string | null;
+  level?: number;
+  vip?: number;
+  checkinFrame?: number;
+  frameChoice?: 'vip' | 'checkin' | null;
+  /** kontribusi gift di siaran ini: host = diamond yang diterima (asli, setelah 10%), penonton = koin */
+  contribution?: number;
 }
 
 /** Penonton baru masuk room; vip 0 = bukan VIP (tanpa efek masuk), 1-5 = tingkat VIP */

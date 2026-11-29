@@ -53,6 +53,7 @@ export function useLiveRoom(liveId: number | null) {
   const [chat, setChat] = useState<LiveChatMessage[]>([]);
   const [tick, setTick] = useState(0);
   const [viewerList, setViewerList] = useState<LiveViewer[]>([]);
+  const [viewerUnit, setViewerUnit] = useState<'coin' | 'diamond'>('coin');
   const [giftNotes, setGiftNotes] = useState<GiftNote[]>([]);
   const [joinQueue, setJoinQueue] = useState<LiveJoinEvent[]>([]);
   const myIsHost = useRef(false);
@@ -143,10 +144,11 @@ export function useLiveRoom(liveId: number | null) {
     let alive = true;
     const t = setTimeout(() => {
       api
-        .get<{ count: number; viewers: LiveViewer[] }>(`/api/live/${liveId}/viewers`)
+        .get<{ count: number; unit?: 'coin' | 'diamond'; viewers: LiveViewer[] }>(`/api/live/${liveId}/viewers`)
         .then((r) => {
           if (!alive) return;
           setViewerList(r.viewers);
+          setViewerUnit(r.unit ?? 'coin');
           setViewers(r.count);
         })
         .catch(() => {});
@@ -201,5 +203,5 @@ export function useLiveRoom(liveId: number | null) {
   }, [liveId, load]);
 
   const doneJoin = useCallback((key: string) => setJoinQueue((q) => q.filter((j) => j.key !== key)), []);
-  return { detail, failed, ended, viewers, viewerList, chat, giftNotes, joinQueue, doneJoin, reload: load };
+  return { detail, failed, ended, viewers, viewerList, viewerUnit, chat, giftNotes, joinQueue, doneJoin, reload: load };
 }

@@ -24,7 +24,7 @@ export default function LiveRoom() {
   const liveId = Number(id);
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { detail: d, failed, ended, viewers, viewerList, chat, giftNotes, joinQueue, doneJoin } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
+  const { detail: d, failed, ended, viewers, viewerList, viewerUnit, chat, giftNotes, joinQueue, doneJoin } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
   const [kbShown, setKbShown] = useState(false);
   const [agoraVideo, setAgoraVideo] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
@@ -81,7 +81,7 @@ export default function LiveRoom() {
             </Text>
           </View>
         </View>
-        <LiveViewers count={viewers} list={viewerList} />
+        <LiveViewers count={viewers} list={viewerList} unit={viewerUnit} />
         <View style={{ flex: 1 }} />
         {d && user && d.host.id !== user.id ? <SafetyMenu userId={d.host.id} name={d.host.displayName} light onBlocked={() => router.back()} /> : null}
         <Pressable onPress={() => router.back()} hitSlop={10} style={s.close}>

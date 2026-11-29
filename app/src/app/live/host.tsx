@@ -291,7 +291,7 @@ export default function LiveHost() {
             </View>
           </View>
           <View style={{ flex: 1 }} />
-          <LiveViewers count={room.viewers} list={room.viewerList} />
+          <LiveViewers count={room.viewers} list={room.viewerList} unit={room.viewerUnit} />
           <Pressable onPress={confirmEnd} style={s.closeBtn} hitSlop={10}>
             <Ionicons name="close" size={22} color="#fff" />
           </Pressable>

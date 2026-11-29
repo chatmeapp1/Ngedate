@@ -345,16 +345,50 @@ async function setTitle(hostId, id, titleRaw) {
   return { id, title };
 }
 
-/** Daftar penonton yang sedang masuk (maks 50, yang terbaru di akhir). */
+/**
+ * Daftar penonton yang sedang masuk (maks 50), diurutkan dari kontribusi gift terbesar di siaran ini.
+ * Tiap penonton membawa level, VIP, bingkai avatar, dan kontribusi. Host melihat DIAMOND yang ia terima (nilai asli, setelah bagian 10%),
+ * penonton lain melihat nilai koin yang dikirim.
+ */
 async function viewerList(userId, id) {
   const s = await watchable(userId, id);
   if (!s) throw notFound('Siaran tidak ditemukan');
+  const isHost = Number(s.host_id) === userId;
   const ids = realtime.liveViewerIds(id).slice(-50);
-  if (!ids.length) return { count: 0, viewers: [] };
-  const { rows } = await db.query(`SELECT id, display_name, avatar_url FROM users WHERE id = ANY($1::bigint[])`, [ids]);
+  if (!ids.length) return { count: 0, unit: isHost ? 'diamond' : 'coin', viewers: [] };
+  const settings = await getSettings(db);
+  const [{ rows }, { rows: gl }] = await Promise.all([
+    db.query(
+      `SELECT id, display_name, avatar_url, topup_total, checkin_frame, (checkin_frame_until > now()) AS frame_active, frame_choice
+       FROM users WHERE id = ANY($1::bigint[])`,
+      [ids]
+    ),
+    db.query(`SELECT user_id, SUM(coins)::bigint AS coins, SUM(host_diamonds)::bigint AS diamonds FROM live_gift_log WHERE stream_id = $1 AND user_id = ANY($2::bigint[]) GROUP BY user_id`, [id, ids]),
+  ]);
   const by = new Map(rows.map((r) => [Number(r.id), r]));
-  const viewers = ids.map((i) => by.get(i)).filter(Boolean).map((r) => ({ id: Number(r.id), displayName: r.display_name, avatarUrl: r.avatar_url }));
-  return { count: realtime.liveCount(id), viewers };
+  const gift = new Map(gl.map((r) => [Number(r.user_id), r]));
+  const viewers = ids
+    .map((i, order) => {
+      const r = by.get(i);
+      if (!r) return null;
+      const g = gift.get(i);
+      const total = Number(r.topup_total || 0);
+      return {
+        id: Number(r.id),
+        displayName: r.display_name,
+        avatarUrl: r.avatar_url,
+        level: levelOf(total, settings.level_thresholds),
+        vip: vipOf(total, settings.vip_thresholds),
+        checkinFrame: r.frame_active ? Number(r.checkin_frame) : 0,
+        frameChoice: r.frame_choice || null,
+        contribution: g ? Number(isHost ? g.diamonds : g.coins) : 0,
+        _order: order,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.contribution - a.contribution || b._order - a._order)
+    .map(({ _order, ...v }) => v);
+  return { count: realtime.liveCount(id), unit: isHost ? 'diamond' : 'coin', viewers };
 }
 
 async function hostCurrent(hostId) {
@@ -457,6 +491,7 @@ async function sendGift(userId, id, giftIdRaw, countRaw) {
     await wallet.debitCoins(client, userId, total, 'gift_send', { type: 'live', id: Number(id) });
     const { host } = await wallet.payHost(client, hostId, total, settings, 'gift', { type: 'live', id: Number(id) }, { share: Number(settings.gift_host_share), multiplier: Number(gift.host_multiplier) || 1 });
     await client.query(`UPDATE live_streams SET gift_coins = gift_coins + $2, gift_diamonds = gift_diamonds + $3 WHERE id = $1`, [id, total, host]);
+    await client.query(`INSERT INTO live_gift_log (stream_id, user_id, coins, host_diamonds) VALUES ($1, $2, $3, $4)`, [id, userId, total, host]);
     return { gift, total, hostIncome: host };
   });
 

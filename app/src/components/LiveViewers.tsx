@@ -1,14 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { LevelBadge, VipBadge } from '@/components/Badges';
+import { FramedAvatar } from '@/components/FramedAvatar';
 import { Text } from '@/components/I18nText';
 import { Avatar } from '@/components/ui';
+import { compact } from '@/lib/format';
 import type { LiveViewer } from '@/lib/types';
 
-/** Penonton live: tiga avatar terakhir + jumlah. Ketuk untuk membuka daftar lengkap. */
-export function LiveViewers({ count, list }: { count: number; list: LiveViewer[] }) {
+const RANK_COLORS = ['#FBBF24', '#93C5FD', '#FB923C'];
+
+/**
+ * Penonton live: tiga avatar teratas + jumlah. Ketuk untuk membuka daftar lengkap: peringkat kontribusi gift,
+ * avatar berbingkai, lencana level + VIP, nama, dan kontribusi (host: diamond yang ia terima, penonton: koin).
+ */
+export function LiveViewers({ count, list, unit = 'coin' }: { count: number; list: LiveViewer[]; unit?: 'coin' | 'diamond' }) {
   const [open, setOpen] = useState(false);
-  const top = list.slice(-3).reverse();
+  const top = list.slice(0, 3);
   return (
     <>
       <Pressable onPress={() => setOpen(true)} style={s.pill} hitSlop={6}>
@@ -26,20 +34,32 @@ export function LiveViewers({ count, list }: { count: number; list: LiveViewer[]
           <Text style={s.title}>Penonton ({count})</Text>
           {list.length ? (
             <FlatList
-              data={[...list].reverse()}
+              data={list}
               keyExtractor={(v) => String(v.id)}
-              renderItem={({ item }) => (
+              renderItem={({ item, index }) => (
                 <View style={s.row}>
-                  <Avatar uri={item.avatarUrl} name={item.displayName} size={36} />
-                  <Text style={s.name} numberOfLines={1}>
-                    {item.displayName}
-                  </Text>
+                  <Text style={[s.rank, { color: RANK_COLORS[index] ?? 'rgba(255,255,255,0.6)' }]}>{index + 1}</Text>
+                  <FramedAvatar uri={item.avatarUrl} name={item.displayName} size={38} vip={item.vip ?? 0} checkinFrame={item.checkinFrame ?? 0} worn={item.frameChoice} />
+                  <View style={s.info}>
+                    <View style={s.badges}>
+                      {item.level != null ? <LevelBadge level={item.level} size={13} style={{ alignSelf: 'center' }} /> : null}
+                      {item.vip ? <VipBadge vip={item.vip} size={15.5} /> : null}
+                    </View>
+                    <Text style={s.name} numberOfLines={1}>
+                      {item.displayName}
+                    </Text>
+                  </View>
+                  <View style={s.contrib}>
+                    <Text style={s.contribText}>{compact(item.contribution ?? 0)}</Text>
+                    <Text style={s.contribUnit}>{unit === 'diamond' ? '💎' : 'koin'}</Text>
+                  </View>
                 </View>
               )}
             />
           ) : (
             <Text style={s.empty}>Belum ada penonton</Text>
           )}
+          <Text style={s.foot}>{unit === 'diamond' ? 'Angka 💎 adalah diamond yang kamu terima dari tiap penonton di siaran ini.' : 'Peringkat berdasarkan koin gift di siaran ini.'}</Text>
         </View>
       </Modal>
     </>
@@ -51,9 +71,16 @@ const s = StyleSheet.create({
   av: { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)', borderRadius: 14 },
   count: { color: '#fff', fontSize: 12, fontWeight: '400', marginLeft: 4, marginRight: 4 },
   backdrop: { flex: 1 },
-  sheet: { backgroundColor: '#1A1230', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, maxHeight: '55%', minHeight: 200 },
-  title: { color: '#fff', fontSize: 14, fontWeight: '500', marginBottom: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-  name: { color: '#fff', fontSize: 13, fontWeight: '400', flex: 1 },
+  sheet: { backgroundColor: '#1A1230', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, maxHeight: '65%', minHeight: 220 },
+  title: { color: '#fff', fontSize: 14, fontWeight: '500', marginBottom: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 },
+  rank: { width: 20, textAlign: 'center', fontSize: 15, fontWeight: '600' },
+  info: { flex: 1, gap: 3, marginLeft: 4 },
+  badges: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  name: { color: '#fff', fontSize: 13, fontWeight: '400' },
+  contrib: { alignItems: 'flex-end' },
+  contribText: { color: '#FDE047', fontSize: 15, fontWeight: '600' },
+  contribUnit: { color: 'rgba(255,255,255,0.6)', fontSize: 10, fontWeight: '400' },
   empty: { color: 'rgba(255,255,255,0.6)', fontSize: 12, fontWeight: '400', textAlign: 'center', marginTop: 30 },
+  foot: { color: 'rgba(255,255,255,0.5)', fontSize: 11, fontWeight: '400', textAlign: 'center', marginTop: 8 },
 });

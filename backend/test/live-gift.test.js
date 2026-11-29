@@ -101,6 +101,13 @@ test('gift di live: koin penonton dipotong, diamond host naik, animasi ke seisi 
   const r = await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gift.id, count: 3 } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const total = Number(gift.price) * 3;
+  // fan ikut masuk room agar muncul di daftar penonton
+  const sf = await new Promise((resolve, reject) => {
+    const s = ioClient(base, { auth: { token: fan.token }, transports: ['websocket'] });
+    s.on('connect', () => resolve(s));
+    s.on('connect_error', reject);
+  });
+  await new Promise((r2) => sf.emit('live:join', { id: a.body.id, fresh: true }, r2));
   assert.equal(r.body.coins, 100000 - total);
   const expectHost = Math.min(total, Math.floor(total * share * (Number(gift.host_multiplier) || 1)));
   assert.equal(r.body.hostIncome, expectHost);
@@ -126,6 +133,18 @@ test('gift di live: koin penonton dipotong, diamond host naik, animasi ke seisi 
   const asFan = (await api('GET', `/api/live/${a.body.id}`, { token: fan.token })).body.chat.find((m) => m.gift);
   assert.equal(asFan.giftInfo.hostIncome, undefined);
   assert.equal(asFan.giftInfo.name, 'Mawar');
+
+  // daftar penonton: level, VIP, kontribusi (host: diamond asli 10%, penonton: koin penuh), urut terbesar
+  const vlHost = (await api('GET', `/api/live/${a.body.id}/viewers`, { token: host.token })).body;
+  assert.equal(vlHost.unit, 'diamond');
+  assert.equal(vlHost.viewers[0].id, fan.id);
+  assert.equal(vlHost.viewers[0].contribution, expectHost);
+  assert.equal(typeof vlHost.viewers[0].level, 'number');
+  assert.equal(typeof vlHost.viewers[0].vip, 'number');
+  const vlFan = (await api('GET', `/api/live/${a.body.id}/viewers`, { token: fan.token })).body;
+  assert.equal(vlFan.unit, 'coin');
+  assert.equal(vlFan.viewers[0].contribution, total);
+  sf.close();
 
   // jumlah tidak sah
   assert.equal((await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gift.id, count: 0 } })).status, 400);
