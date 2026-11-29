@@ -46,8 +46,8 @@ jobs:
         working-directory: app/android
       - name: Ukuran APK dan 25 isi terbesar
         run: |
-          ls -l app/android/app/build/outputs/apk/release/*.apk
-          unzip -l app/android/app/build/outputs/apk/release/*.apk | sort -k1 -n -r | head -26
+          ls -l android/app/build/outputs/apk/release/*.apk
+          unzip -l android/app/build/outputs/apk/release/*.apk | sort -k1 -n -r | head -26
       - uses: actions/upload-artifact@v4
         with:
           name: amora-apk
