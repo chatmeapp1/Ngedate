@@ -48,7 +48,8 @@
             "usesCleartextTraffic": true,
             "enableProguardInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
-            "extraProguardRules": "-keep class io.agora.**{*;}\n-dontwarn io.agora.**"
+            "extraProguardRules": "-keep class io.agora.**{*;}\n-dontwarn io.agora.**",
+            "useLegacyPackaging": true
           }
         }
       ],
