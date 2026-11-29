@@ -262,3 +262,17 @@ test('media server (tiruan): syncOnce membaca daftar path, proxy HLS meneruskan 
     await new Promise((r) => fake.close(r));
   }
 });
+
+test('kartu host menyertakan liveId hanya saat host sedang live', async () => {
+  const user = await register('penonton_badge');
+  const host = await makeHost('hostbadge');
+  const find = async () => (await api('GET', '/api/hosts', { token: user.token })).body.find((h) => h.id === host.id);
+  assert.equal((await find()).liveId, null);
+  const a = await api('POST', '/api/live/start', { token: host.token, body: {} });
+  assert.equal((await find()).liveId, null, 'menunggu belum dihitung live');
+  await db.query(`UPDATE live_streams SET status = 'live' WHERE id = $1`, [a.body.id]);
+  assert.equal((await find()).liveId, a.body.id);
+  assert.equal((await api('GET', `/api/hosts/${host.id}`, { token: user.token })).body.liveId, a.body.id);
+  await live.endByHost(host.id, a.body.id);
+  assert.equal((await find()).liveId, null);
+});

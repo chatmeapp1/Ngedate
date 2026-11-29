@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
+import { LiveBars } from '@/components/LiveBars';
 import { Avatar, Coin } from '@/components/ui';
 import { Verified } from '@/components/Verified';
 import { countryName, flag } from '@/lib/countries';
@@ -13,7 +15,7 @@ import type { Host } from '@/lib/types';
 
 function HostCardBase({ host, online, onPress, onMessage }: { host: Host; online?: boolean; onPress: () => void; onMessage: () => void }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.card, pressed && { transform: [{ scale: 0.98 }] }]}>
+    <Pressable onPress={host.liveId ? () => router.push({ pathname: '/live/[id]', params: { id: String(host.liveId) } }) : onPress} style={({ pressed }) => [s.card, pressed && { transform: [{ scale: 0.98 }] }]}>
       {host.avatarUrl ? (
         <Image source={{ uri: host.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
       ) : (
@@ -24,8 +26,15 @@ function HostCardBase({ host, online, onPress, onMessage }: { host: Host; online
       <LinearGradient colors={gradients.photoFade} style={s.fade} />
 
       <View style={s.top}>
-        {/* Status: bulat hijau = online, abu-abu = offline */}
-        <View style={[s.statusDot, { backgroundColor: (online ?? host.online) ? colors.online : '#9CA3AF' }]} />
+        {/* Sedang live: tanda sinyal hijau bergerak (ketuk kartu langsung masuk ke siaran). Selain itu bulat hijau = online, abu-abu = offline */}
+        {host.liveId ? (
+          <View style={s.liveTag}>
+            <LiveBars size={13} />
+            <Text style={s.liveTagText}>LIVE</Text>
+          </View>
+        ) : (
+          <View style={[s.statusDot, { backgroundColor: (online ?? host.online) ? colors.online : '#9CA3AF' }]} />
+        )}
         {host.countryCode ? (
           <View style={s.country}>
             <Text style={{ fontSize: 13 }}>{flag(host.countryCode)}</Text>
@@ -79,6 +88,8 @@ const s = StyleSheet.create({
   placeholder: { alignItems: 'center', justifyContent: 'center' },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%' },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 10, gap: 6 },
+  liveTag: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, height: 24, borderRadius: radius.pill },
+  liveTagText: { color: '#fff', fontSize: 11, fontWeight: '600' },
   statusDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: '#fff' },
   online: {
     flexDirection: 'row',

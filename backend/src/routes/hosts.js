@@ -77,7 +77,9 @@ router.get('/', wrap(async (req, res) => {
     LIMIT ${PAGE_SIZE} OFFSET $${params.length}`;
   const { rows } = await db.query(sql, params);
   const { host_level_thresholds: th } = await getSettings();
-  res.json(rows.map((r) => hostCard(r, th)));
+  const cards = rows.map((r) => hostCard(r, th));
+  const lives = await require('../services/live').liveIdMap(cards.map((c) => c.id));
+  res.json(cards.map((c) => ({ ...c, liveId: lives.get(c.id) || null })));
 }));
 
 // Jumlah host per negara (untuk kartu negara di beranda)
@@ -154,6 +156,7 @@ router.get('/:id', wrap(async (req, res) => {
   const c = conv.rows[0];
   res.json({
     ...hostCard(rows[0], (await getSettings()).host_level_thresholds),
+    liveId: (await require('../services/live').liveIdMap([hostId])).get(Number(hostId)) || null,
     followers: s.followers,
     following: s.following,
     likes: s.likes,

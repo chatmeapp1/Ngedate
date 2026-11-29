@@ -33,7 +33,9 @@ router.get('/deck', wrap(async (req, res) => {
     [me, online]
   );
   const { host_level_thresholds: th } = await getSettings();
-  res.json(rows.map((r) => ({ ...hostCard(r, th), photos: r.photo_urls })));
+  const cards = rows.map((r) => ({ ...hostCard(r, th), photos: r.photo_urls }));
+  const lives = await require('../services/live').liveIdMap(cards.map((c) => c.id));
+  res.json(cards.map((c) => ({ ...c, liveId: lives.get(c.id) || null })));
 }));
 
 router.post('/:id/skip', wrap(async (req, res) => {

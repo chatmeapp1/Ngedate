@@ -86,6 +86,8 @@ export interface Member extends User {
 export interface Host extends User {
   /** level host (0-10) dari total pendapatan */
   level?: number;
+  /** id siaran bila host sedang live (kartu menampilkan tanda live dan membuka siaran) */
+  liveId?: number | null;
   chatPrice: number;
   waAvailable: boolean;
   waUnlockThreshold: number | null;

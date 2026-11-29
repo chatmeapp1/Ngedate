@@ -233,6 +233,14 @@ const hostBrief = (r) => ({
   countryCode: r.country_code || null,
 });
 
+/** Host mana yang sedang siaran live: Map hostId -> id siaran. Dipakai kartu host untuk lencana LIVE. */
+async function liveIdMap(hostIds) {
+  const ids = [...new Set((hostIds || []).map(Number).filter(Number.isFinite))];
+  if (!ids.length) return new Map();
+  const { rows } = await db.query(`SELECT host_id, id FROM live_streams WHERE status = 'live' AND host_id = ANY($1::bigint[])`, [ids]);
+  return new Map(rows.map((r) => [Number(r.host_id), Number(r.id)]));
+}
+
 async function listLive(viewerId) {
   const { rows } = await db.query(
     `SELECT s.id, s.title, s.started_at, s.host_id, u.display_name, u.avatar_url, u.verified, u.country_code
@@ -360,6 +368,7 @@ module.exports = {
   syncOnce,
   syncFromPaths,
   listLive,
+  liveIdMap,
   detail,
   watchable,
   notePeak,
