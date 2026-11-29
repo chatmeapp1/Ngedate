@@ -1,17 +1,47 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/I18nText';
 import { NO_BEAUTY, RESOLUTIONS, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
 
 type View_ = 'main' | 'beauty' | 'res' | 'edit';
-const LEVELS = [0, 0.25, 0.5, 0.75, 1];
-const BEAUTY_ROWS: { key: keyof Beauty; label: string }[] = [
-  { key: 'smooth', label: 'Mulus' },
-  { key: 'bright', label: 'Cerah' },
-  { key: 'red', label: 'Merona' },
-  { key: 'sharp', label: 'Tajam' },
+const BEAUTY_ROWS: { key: keyof Beauty; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: 'smooth', label: 'Mulus', icon: 'water-outline' },
+  { key: 'bright', label: 'Cerah', icon: 'sunny-outline' },
+  { key: 'red', label: 'Merona', icon: 'heart-outline' },
+  { key: 'sharp', label: 'Tajam', icon: 'triangle-outline' },
 ];
+
+/** Slider 0..1: ketuk atau geser. */
+function Slider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [w, setW] = useState(1);
+  const wRef = useRef(1);
+  const cb = useRef(onChange);
+  cb.current = onChange;
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: (e) => cb.current(Math.round(Math.max(0, Math.min(1, e.nativeEvent.locationX / wRef.current)) * 20) / 20),
+      onPanResponderMove: (e) => cb.current(Math.round(Math.max(0, Math.min(1, e.nativeEvent.locationX / wRef.current)) * 20) / 20),
+    })
+  ).current;
+  return (
+    <View
+      style={s.sliderWrap}
+      onLayout={(e) => {
+        wRef.current = e.nativeEvent.layout.width || 1;
+        setW(wRef.current);
+      }}
+      {...pan.panHandlers}
+    >
+      <View style={s.sliderTrack} pointerEvents="none">
+        <View style={[s.sliderFill, { width: value * w }]} />
+      </View>
+      <View style={[s.sliderThumb, { left: Math.max(0, Math.min(w - 22, value * w - 11)) }]} pointerEvents="none" />
+    </View>
+  );
+}
 
 interface Props {
   visible: boolean;
@@ -36,6 +66,7 @@ export function LiveHostMenu(p: Props) {
   const [view, setView] = useState<View_>('main');
   const [draft, setDraft] = useState(p.title);
   const [saving, setSaving] = useState(false);
+  const [sel, setSel] = useState<keyof Beauty>('smooth');
 
   useEffect(() => {
     if (p.visible) {
@@ -104,21 +135,27 @@ export function LiveHostMenu(p: Props) {
             {view === 'beauty' ? (
               <>
                 {!p.beautyOk ? <Text style={s.warn}>Efek kecantikan belum didukung di HP atau versi app ini.</Text> : null}
-                {BEAUTY_ROWS.map((r) => (
-                  <View key={r.key} style={s.row}>
-                    <Text style={s.rowLabel}>{r.label}</Text>
-                    <View style={s.dots}>
-                      {LEVELS.map((lv) => (
-                        <Pressable key={lv} onPress={() => p.onBeauty({ ...p.beauty, [r.key]: lv })} style={[s.dot, p.beauty[r.key] === lv && s.dotOn]} hitSlop={4}>
-                          <Text style={[s.dotText, p.beauty[r.key] === lv && { color: '#fff' }]}>{lv * 100}</Text>
-                        </Pressable>
-                      ))}
+                <View style={s.sliderRow}>
+                  <Slider value={p.beauty[sel]} onChange={(v) => p.onBeauty({ ...p.beauty, [sel]: v })} />
+                  <Text style={s.sliderVal}>{Math.round(p.beauty[sel] * 100)}</Text>
+                </View>
+                <View style={s.tools}>
+                  <Pressable onPress={() => p.onBeauty(NO_BEAUTY)} style={s.toolItem}>
+                    <View style={s.toolIcon}>
+                      <Ionicons name="refresh" size={22} color="#fff" />
                     </View>
-                  </View>
-                ))}
-                <Pressable onPress={() => p.onBeauty(NO_BEAUTY)} style={s.reset}>
-                  <Text style={s.resetText}>Matikan semua efek</Text>
-                </Pressable>
+                    <Text style={s.toolLabel}>Reset</Text>
+                  </Pressable>
+                  {BEAUTY_ROWS.map((r) => (
+                    <Pressable key={r.key} onPress={() => setSel(r.key)} style={s.toolItem}>
+                      <View style={[s.toolIcon, sel === r.key && { backgroundColor: 'rgba(139,92,246,0.45)' }]}>
+                        <Ionicons name={r.icon} size={22} color={sel === r.key ? '#C4B5FD' : '#fff'} />
+                        {p.beauty[r.key] > 0 ? <View style={s.toolDot} /> : null}
+                      </View>
+                      <Text style={[s.toolLabel, sel === r.key && { color: '#C4B5FD' }]}>{r.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
               </>
             ) : null}
 
@@ -160,6 +197,17 @@ const s = StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   title: { color: '#fff', fontSize: 14, fontWeight: '500' },
   warn: { color: '#FCD34D', fontSize: 12, fontWeight: '400' },
+  sliderRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  sliderWrap: { flex: 1, height: 36, justifyContent: 'center' },
+  sliderTrack: { height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },
+  sliderFill: { height: 5, backgroundColor: '#60A5FA' },
+  sliderThumb: { position: 'absolute', top: 7, width: 22, height: 22, borderRadius: 11, backgroundColor: '#60A5FA' },
+  sliderVal: { color: '#fff', width: 30, textAlign: 'right', fontSize: 12, fontWeight: '400' },
+  tools: { flexDirection: 'row', gap: 6, marginTop: 4 },
+  toolItem: { flex: 1, alignItems: 'center', gap: 6 },
+  toolIcon: { width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  toolDot: { position: 'absolute', top: 4, right: 4, width: 7, height: 7, borderRadius: 4, backgroundColor: '#60A5FA' },
+  toolLabel: { color: '#fff', fontSize: 11, fontWeight: '400' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   rowLabel: { color: '#fff', width: 56, fontSize: 13, fontWeight: '400' },
   dots: { flex: 1, flexDirection: 'row', justifyContent: 'space-between' },
