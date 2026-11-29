@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { GiftIcon } from '@/components/GiftIcon';
 import { Text, TextInput } from '@/components/I18nText';
 import { api, errorMessage } from '@/lib/api';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
@@ -46,18 +47,30 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
             </Text>
           </View>
         }
-        renderItem={({ item }) => (
-          <View style={s.msg}>
-            <Text style={s.msgText}>
-              <Text style={[s.msgName, item.user.isHost && { color: '#FDE047' }]}>
-                {item.user.isHost ? '★ ' : ''}
-                {item.user.displayName}
-                {'  '}
+        renderItem={({ item }) =>
+          item.gift ? (
+            // Baris gift: bubble biru setengah transparan, nama gift diikuti gambar kecil dan jumlahnya
+            <View style={s.giftMsg}>
+              <Text style={s.giftName} numberOfLines={1}>
+                {item.user.displayName}:
               </Text>
-              <Text style={item.gift ? { color: '#FDBA74' } : undefined}>{item.body}</Text>
-            </Text>
-          </View>
-        )}
+              <Text style={s.giftText}>{item.giftInfo ? `mengirim ${item.giftInfo.name}` : item.body.replace('🎁 ', '')}</Text>
+              {item.giftInfo ? <GiftIcon icon={item.giftInfo.icon} imageUrl={item.giftInfo.imageUrl} size={22} /> : null}
+              {item.giftInfo ? <Text style={s.giftText}>x{item.giftInfo.count}</Text> : null}
+            </View>
+          ) : (
+            <View style={s.msg}>
+              <Text style={s.msgText}>
+                <Text style={[s.msgName, item.user.isHost && { color: '#FDE047' }]}>
+                  {item.user.isHost ? '★ ' : ''}
+                  {item.user.displayName}
+                  {'  '}
+                </Text>
+                {item.body}
+              </Text>
+            </View>
+          )
+        }
       />
       {canSend ? (
         <View style={s.composer}>
@@ -96,6 +109,9 @@ const s = StyleSheet.create({
   chatList: { maxHeight: 200, marginBottom: 8 },
   notice: { alignSelf: 'flex-start', backgroundColor: 'rgba(16,64,32,0.8)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 4, maxWidth: '88%' },
   noticeTag: { color: '#86EFAC', fontWeight: '500' },
+  giftMsg: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(37,99,235,0.5)', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 4, marginBottom: 4, maxWidth: '90%' },
+  giftName: { color: '#BAE6FD', fontSize: 13, fontWeight: '500', flexShrink: 1 },
+  giftText: { color: '#FDE047', fontSize: 13, fontWeight: '500' },
   msg: { alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.38)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, marginBottom: 4, maxWidth: '85%' },
   msgText: { color: '#fff', fontSize: 12, lineHeight: 17, fontWeight: '400' },
   msgName: { color: '#C4B5FD', fontWeight: '500' },
