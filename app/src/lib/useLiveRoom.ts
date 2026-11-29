@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
 import { playGift } from '@/lib/giftFx';
-import { emitRealtime, onRealtime, onRealtimeConnect } from '@/lib/realtime';
+import { emitRealtime, isRealtimeConnected, onRealtime, onRealtimeConnect } from '@/lib/realtime';
 import type { LiveChatMessage, LiveDetail, LiveJoinEvent, LiveViewer } from '@/lib/types';
 
 /** Pemberitahuan gift singkat di layar live. value: diamond (host) atau koin (penonton). */
@@ -166,9 +166,14 @@ export function useLiveRoom(liveId: number | null) {
 
   useEffect(() => {
     if (liveId == null || !Number.isFinite(liveId)) return;
-    const join = () => emitRealtime('live:join', { id: liveId });
-    // Membuka layar siaran = bergabung (diumumkan ke room); sambung ulang otomatis tidak diumumkan lagi
-    emitRealtime('live:join', { id: liveId, fresh: true });
+    // Membuka layar siaran = bergabung (diumumkan ke room, fresh); sambung ulang otomatis sesudahnya tidak diumumkan lagi.
+    // Bila koneksi belum tersambung saat layar dibuka, pengumuman dikirim begitu tersambung.
+    let announced = false;
+    const join = () => {
+      emitRealtime('live:join', { id: liveId, fresh: !announced });
+      announced = true;
+    };
+    if (isRealtimeConnected()) join();
     const off = [
       onRealtimeConnect(() => {
         join();

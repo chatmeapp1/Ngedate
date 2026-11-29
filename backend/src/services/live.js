@@ -458,11 +458,42 @@ async function announceJoin(id, userId) {
     at: new Date().toISOString(),
     user: { id: Number(rows[0].id), displayName: rows[0].display_name, avatarUrl: rows[0].avatar_url, vip, level: levelOf(Number(rows[0].topup_total || 0), settings.level_thresholds) },
   };
+  await db.query(`INSERT INTO live_viewers (stream_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [id, userId]).catch(() => {});
   const jb = joinBuffers.get(Number(id)) || [];
   jb.push(ev);
   if (jb.length > 12) jb.shift();
   joinBuffers.set(Number(id), jb);
   realtime.emitLive(Number(id), 'live:joined', ev);
+}
+
+/** Ringkasan siaran yang sudah berakhir untuk host pemiliknya: durasi, pendapatan gift, penonton, pengirim gift, pengikut baru. */
+async function summary(hostId, id) {
+  const { rows } = await db.query(
+    `SELECT s.*, u.display_name, u.avatar_url FROM live_streams s JOIN users u ON u.id = s.host_id WHERE s.id = $1 AND s.host_id = $2`,
+    [id, hostId]
+  );
+  if (!rows.length) throw notFound('Siaran tidak ditemukan');
+  const s = rows[0];
+  if (s.status !== 'ended') throw conflict('Siaran masih berlangsung', 'LIVE_ACTIVE');
+  const end = s.ended_at || new Date();
+  const start = s.started_at || s.created_at;
+  const [{ rows: vw }, { rows: gf }, { rows: fo }] = await Promise.all([
+    db.query(`SELECT COUNT(*)::int AS n FROM live_viewers WHERE stream_id = $1`, [id]),
+    db.query(`SELECT COUNT(DISTINCT user_id)::int AS n FROM live_gift_log WHERE stream_id = $1`, [id]),
+    db.query(`SELECT COUNT(*)::int AS n FROM follows WHERE followee_id = $1 AND created_at >= $2 AND created_at <= $3`, [hostId, start, end]),
+  ]);
+  return {
+    id: Number(s.id),
+    title: s.title,
+    host: { id: hostId, displayName: s.display_name, avatarUrl: s.avatar_url },
+    endedReason: s.ended_reason,
+    durationSeconds: s.started_at ? Math.max(0, Math.round((new Date(end).getTime() - new Date(s.started_at).getTime()) / 1000)) : 0,
+    giftDiamonds: Number(s.gift_diamonds),
+    viewers: vw[0].n,
+    peakViewers: Number(s.peak_viewers),
+    gifters: gf[0].n,
+    newFollowers: fo[0].n,
+  };
 }
 
 const MAX_GIFT_COUNT = 999;
@@ -562,6 +593,7 @@ async function adminList() {
 }
 
 module.exports = {
+  summary,
   announceJoin,
   sendGift,
   enforceLimits,

@@ -10,6 +10,7 @@ import { Text, TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
 import { GiftSheet } from '@/components/GiftSheet';
+import { LiveSummary } from '@/components/LiveSummary';
 import { LiveJoinBanner } from '@/components/LiveJoinBanner';
 import { LiveGiftToasts } from '@/components/LiveGiftToasts';
 import { LiveHostMenu } from '@/components/LiveHostMenu';
@@ -90,6 +91,9 @@ export default function LiveHost() {
   const [muted, setMuted] = useState(false);
   const [menu, setMenu] = useState(false);
   const [giftList, setGiftList] = useState(false);
+  // Ringkasan "Live berakhir": tampil setelah siaran yang tadinya berjalan selesai (host, batas durasi, putus, atau admin)
+  const [summaryId, setSummaryId] = useState<number | null>(null);
+  const lastLiveId = useRef<number | null>(null);
   // Timer siaran: dasar dari server, dihitung maju di HP tiap detik
   const timerBase = useRef({ at: Date.now(), elapsed: 0, remaining: null as number | null });
   const [, setTick] = useState(0);
@@ -266,6 +270,17 @@ export default function LiveHost() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cur === null]);
+
+  const liveKey = cur ? cur.id : cur === null ? 0 : -1;
+  useEffect(() => {
+    if (liveKey > 0) lastLiveId.current = liveKey;
+    else if (liveKey === 0 && lastLiveId.current) {
+      setSummaryId(lastLiveId.current);
+      lastLiveId.current = null;
+    }
+  }, [liveKey]);
+
+  if (summaryId) return <LiveSummary liveId={summaryId} onClose={() => setSummaryId(null)} />;
 
   // Siaran sedang berjalan dengan pemancar di dalam app: layar penuh dengan kendali dan obrolan
   if (nativeAvail && cur) {

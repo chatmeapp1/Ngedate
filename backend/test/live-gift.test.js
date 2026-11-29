@@ -198,3 +198,42 @@ test('masuk room: seisi room diberi tahu (nama + tingkat VIP), keluar lalu masuk
   [sh, sv, sp].forEach((s) => s.close());
   await live.endByHost(host.id, a.body.id);
 });
+
+test('ringkasan siaran berakhir: hanya host pemilik, durasi, pendapatan gift, penonton unik, pengirim gift, pengikut baru', async () => {
+  const { io: ioClient } = require('socket.io-client');
+  const host = await makeHost('hostsum');
+  const fan = await register('fan_sum');
+  const other = await register('other_sum');
+  const gift = (await db.query(`INSERT INTO gifts (name, price, icon) VALUES ('Kopi', 2000, '☕') RETURNING id, price`)).rows[0];
+  await db.query(`UPDATE users SET coins = 50000 WHERE id = $1`, [fan.id]);
+  const a = await api('POST', '/api/live/start', { token: host.token, body: { title: 'Ringkasan' } });
+  await db.query(`UPDATE live_streams SET status = 'live', started_at = now() - interval '20 minutes' WHERE id = $1`, [a.body.id]);
+  // belum berakhir: ditolak
+  assert.equal((await api('GET', `/api/live/${a.body.id}/summary`, { token: host.token })).status, 409);
+  const connect = (token) => new Promise((resolve, reject) => {
+    const s = ioClient(base, { auth: { token }, transports: ['websocket'] });
+    s.on('connect', () => resolve(s));
+    s.on('connect_error', reject);
+  });
+  const join = (s) => new Promise((r) => s.emit('live:join', { id: a.body.id, fresh: true }, r));
+  const sf = await connect(fan.token);
+  const so = await connect(other.token);
+  await join(sf);
+  await join(so);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal((await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gift.id, count: 2 } })).status, 201);
+  await db.query(`INSERT INTO follows (follower_id, followee_id) VALUES ($1, $2)`, [fan.id, host.id]);
+  sf.close();
+  so.close();
+  await live.endByHost(host.id, a.body.id);
+  const r = await api('GET', `/api/live/${a.body.id}/summary`, { token: host.token });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.ok(r.body.durationSeconds >= 1190 && r.body.durationSeconds <= 1230, String(r.body.durationSeconds));
+  assert.equal(r.body.viewers, 2);
+  assert.equal(r.body.gifters, 1);
+  assert.equal(r.body.newFollowers, 1);
+  assert.ok(r.body.giftDiamonds > 0);
+  assert.equal(r.body.host.id, host.id);
+  // bukan host pemilik / bukan host
+  assert.equal((await api('GET', `/api/live/${a.body.id}/summary`, { token: fan.token })).status, 403);
+});

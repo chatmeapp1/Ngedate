@@ -36,6 +36,11 @@ router.patch('/:id', wrap(async (req, res) => {
   res.json(await live.setTitle(req.user.id, v.id(req.params.id), req.body && req.body.title));
 }));
 
+router.get('/:id/summary', wrap(async (req, res) => {
+  if (req.user.role !== 'host') throw forbidden('Hanya host');
+  res.json(await live.summary(req.user.id, v.id(req.params.id)));
+}));
+
 router.get('/:id/viewers', wrap(async (req, res) => {
   res.json(await live.viewerList(req.user.id, v.id(req.params.id)));
 }));

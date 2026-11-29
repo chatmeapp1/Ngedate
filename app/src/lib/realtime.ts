@@ -63,6 +63,10 @@ export function onRealtimeConnect(fn: () => void) {
   return onRealtime(CONNECT_EVENT, fn);
 }
 
+export function isRealtimeConnected() {
+  return !!socket?.connected;
+}
+
 export function emitRealtime(event: string, payload: unknown) {
   socket?.emit(event, payload);
 }
