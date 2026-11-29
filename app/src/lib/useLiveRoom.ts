@@ -5,6 +5,17 @@ import { playGift } from '@/lib/giftFx';
 import { emitRealtime, onRealtime, onRealtimeConnect } from '@/lib/realtime';
 import type { LiveChatMessage, LiveDetail, LiveViewer } from '@/lib/types';
 
+/** Pemberitahuan gift singkat di layar live. value: diamond (host) atau koin (penonton). */
+export interface GiftNote {
+  key: string;
+  from: string;
+  name: string;
+  icon: string | null;
+  imageUrl: string | null;
+  count: number;
+  value: { diamonds: number } | { coins: number };
+}
+
 export const ENDED_TEXT: Record<string, string> = {
   host: 'Live telah berakhir',
   admin: 'Live dihentikan oleh admin',
@@ -27,6 +38,7 @@ export function useLiveRoom(liveId: number | null) {
   const [chat, setChat] = useState<LiveChatMessage[]>([]);
   const [tick, setTick] = useState(0);
   const [viewerList, setViewerList] = useState<LiveViewer[]>([]);
+  const [giftNotes, setGiftNotes] = useState<GiftNote[]>([]);
   const myIsHost = useRef(false);
   myIsHost.current = user?.role === 'host';
   const gotCount = useRef(false); // hitungan dari event socket lebih baru daripada hasil load()
@@ -95,7 +107,12 @@ export function useLiveRoom(liveId: number | null) {
       onRealtime<{ id: number; title: string }>('live:title', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, title: e.title } : d))),
       // Gift dari penonton lain: animasi ikut diputar di layar semua orang di room (pengirim sudah memutarnya sendiri)
       onRealtime<{ id: number; key: string; from: { id: number; displayName: string }; count: number; hostIncome: number; gift: { id: number; name: string; icon: string | null; imageUrl: string | null; animationUrl: string | null; animationBlend: boolean; soundUrl: string | null; category: string; price: number } }>('live:gift', (e) => {
-        if (e.id !== liveId || e.from.id === myId) return;
+        if (e.id !== liveId) return;
+        // Pemberitahuan gift di dalam layar live sendiri (tidak bergantung pada lapisan animasi global)
+        const note: GiftNote = { key: e.key, from: e.from.displayName, name: e.gift.name, icon: e.gift.icon, imageUrl: e.gift.imageUrl, count: e.count, value: myIsHost.current ? { diamonds: e.hostIncome } : { coins: e.gift.price * e.count } };
+        setGiftNotes((cur) => [...cur.filter((n) => n.key !== note.key), note].slice(-3));
+        setTimeout(() => setGiftNotes((cur) => cur.filter((n) => n.key !== note.key)), 5000);
+        if (e.from.id === myId) return;
         playGift({
           messageId: `live${e.key}`,
           giftId: e.gift.id,
@@ -124,5 +141,5 @@ export function useLiveRoom(liveId: number | null) {
     };
   }, [liveId, load]);
 
-  return { detail, failed, ended, viewers, viewerList, chat, reload: load };
+  return { detail, failed, ended, viewers, viewerList, chat, giftNotes, reload: load };
 }

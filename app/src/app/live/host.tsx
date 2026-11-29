@@ -9,6 +9,7 @@ import { ActivityIndicator, Alert, BackHandler, Keyboard, KeyboardAvoidingView, 
 import { Text, TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
+import { LiveGiftToasts } from '@/components/LiveGiftToasts';
 import { LiveHostMenu } from '@/components/LiveHostMenu';
 import { LiveViewers } from '@/components/LiveViewers';
 import { Avatar, GradientButton, ScreenHeader } from '@/components/ui';
@@ -310,6 +311,7 @@ export default function LiveHost() {
         {!connected && cur.status === 'live' ? (
           <Text style={[s.hintCam, { top: insets.top + 100 }]}>Siaran lama masih berjalan di server. Tekan Akhiri lalu mulai lagi, atau tunggu 30 detik.</Text>
         ) : null}
+        <LiveGiftToasts notes={room.giftNotes} top={insets.top + 100} />
         <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} onMore={() => setMenu(true)} />
         <LiveHostMenu
           visible={menu}
