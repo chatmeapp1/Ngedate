@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LiveViewers } from '@/components/LiveViewers';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
 import { SafetyMenu } from '@/components/SafetyMenu';
 import { Avatar } from '@/components/ui';
@@ -19,7 +20,7 @@ export default function LiveRoom() {
   const liveId = Number(id);
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { detail: d, failed, ended, viewers, chat } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
+  const { detail: d, failed, ended, viewers, viewerList, chat } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
   const [kbShown, setKbShown] = useState(false);
 
   const url = d?.playbackUrl ? `${getServerUrl() ?? ''}${d.playbackUrl}` : null;
@@ -67,10 +68,7 @@ export default function LiveRoom() {
             </Text>
           </View>
         </View>
-        <View style={s.views}>
-          <Ionicons name="eye" size={13} color="#fff" />
-          <Text style={s.viewsText}>{viewers}</Text>
-        </View>
+        <LiveViewers count={viewers} list={viewerList} />
         <View style={{ flex: 1 }} />
         {d && user && d.host.id !== user.id ? <SafetyMenu userId={d.host.id} name={d.host.displayName} light onBlocked={() => router.back()} /> : null}
         <Pressable onPress={() => router.back()} hitSlop={10} style={s.close}>

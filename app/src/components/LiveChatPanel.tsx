@@ -7,7 +7,7 @@ import { LIVE_WELCOME } from '@/lib/liveNotice';
 import type { LiveChatMessage } from '@/lib/types';
 
 /** Obrolan live: pemberitahuan pembuka, daftar komentar, dan kolom ketik. Dipakai penonton dan host. */
-export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number }) {
+export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void }) {
   const listRef = useRef<FlatList<LiveChatMessage>>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -75,6 +75,11 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset }: { l
           <Pressable onPress={send} disabled={!text.trim() || sending} style={[s.sendBtn, !text.trim() && { opacity: 0.45 }]}>
             <Ionicons name="send" size={18} color="#fff" />
           </Pressable>
+          {onMore ? (
+            <Pressable onPress={onMore} style={s.moreBtn} hitSlop={6}>
+              <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -91,5 +96,6 @@ const s = StyleSheet.create({
   msgName: { color: '#C4B5FD', fontWeight: '500' },
   composer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: { flex: 1, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.45)', color: '#fff', paddingHorizontal: 16, fontSize: 13, fontWeight: '400' },
+  moreBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   sendBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#8B5CF6', alignItems: 'center', justifyContent: 'center' },
 });

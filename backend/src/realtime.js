@@ -14,6 +14,12 @@ function liveCount(id) {
   return m ? m.size : 0;
 }
 
+/** Id pengguna yang sedang menonton siaran. */
+function liveViewerIds(id) {
+  const m = liveViewers.get(Number(id));
+  return m ? [...m.keys()] : [];
+}
+
 function liveLeave(socket, id) {
   // Host yang memantau room siarannya sendiri: tidak dihitung sebagai penonton
   if (socket.data.hostLive && socket.data.hostLive.has(id)) {
@@ -181,4 +187,4 @@ function presentUserIds() {
   return [...ids];
 }
 
-module.exports = { liveCount, emitLive, closeLiveRoom, presentUserIds, attach, emitTo, isOnline, isPresent, onlineUserIds, disconnectUser };
+module.exports = { liveCount, liveViewerIds, emitLive, closeLiveRoom, presentUserIds, attach, emitTo, isOnline, isPresent, onlineUserIds, disconnectUser };

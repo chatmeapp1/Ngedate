@@ -9,6 +9,7 @@ import { ActivityIndicator, Alert, BackHandler, Keyboard, KeyboardAvoidingView, 
 import { Text, TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
+import { LiveViewers } from '@/components/LiveViewers';
 import { GradientButton, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
@@ -74,6 +75,7 @@ export default function LiveHost() {
   const nativeAvail = agoraWanted || (provider !== 'agora' && hasNativePublisher);
   const [micOk, setMicOk] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [kbShown, setKbShown] = useState(false);
   const camOk = !!perm?.granted && (!nativeAvail || micOk);
   const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null);
@@ -231,33 +233,8 @@ export default function LiveHost() {
           <View style={[s.liveBadge, { backgroundColor: badge[1] }]}>
             <Text style={s.liveBadgeText}>{badge[0]}</Text>
           </View>
-          <View style={s.pvViews}>
-            <Ionicons name="eye" size={13} color="#fff" />
-            <Text style={s.pvViewsText}>{room.viewers}</Text>
-          </View>
+          <LiveViewers count={room.viewers} list={room.viewerList} />
           <View style={{ flex: 1 }} />
-          <Pressable
-            onPress={() => {
-              if (useAgora) agora.mute(!muted);
-              else pub.toggleMute();
-              setMuted((m) => !m);
-            }}
-            style={s.ctl}
-            hitSlop={8}
-          >
-            <Ionicons name={muted ? 'mic-off' : 'mic'} size={18} color="#fff" />
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              if (useAgora) agora.switchCamera();
-              else pub.switchCamera();
-              setFront((f) => !f);
-            }}
-            style={s.ctl}
-            hitSlop={8}
-          >
-            <Ionicons name="camera-reverse-outline" size={18} color="#fff" />
-          </Pressable>
           <Pressable onPress={confirmEnd} style={s.endBtn}>
             <Text style={s.endBtnText}>Akhiri</Text>
           </Pressable>
@@ -265,7 +242,42 @@ export default function LiveHost() {
         {!connected && cur.status === 'live' ? (
           <Text style={[s.hintCam, { top: insets.top + 64 }]}>Siaran lama masih berjalan di server. Tekan Akhiri lalu mulai lagi, atau tunggu 30 detik.</Text>
         ) : null}
-        <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} />
+        <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} onMore={() => setMenu(true)} />
+        <Modal visible={menu} transparent animationType="slide" onRequestClose={() => setMenu(false)}>
+          <Pressable style={{ flex: 1 }} onPress={() => setMenu(false)} />
+          <View style={[s.menuSheet, { paddingBottom: insets.bottom + 18 }]}>
+            <View style={s.menuRow}>
+              <Pressable
+                style={s.menuItem}
+                onPress={() => {
+                  if (useAgora) agora.switchCamera();
+                  else pub.switchCamera();
+                  setFront((f) => !f);
+                  setMenu(false);
+                }}
+              >
+                <View style={s.menuIcon}>
+                  <Ionicons name="camera-reverse-outline" size={26} color="#fff" />
+                </View>
+                <Text style={s.menuLabel}>Balik kamera</Text>
+              </Pressable>
+              <Pressable
+                style={s.menuItem}
+                onPress={() => {
+                  if (useAgora) agora.mute(!muted);
+                  else pub.toggleMute();
+                  setMuted((m) => !m);
+                  setMenu(false);
+                }}
+              >
+                <View style={s.menuIcon}>
+                  <Ionicons name={muted ? 'mic-off' : 'mic'} size={26} color="#fff" />
+                </View>
+                <Text style={s.menuLabel}>{muted ? 'Nyalakan mikropon' : 'Mikropon'}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </Modal>
       </KeyboardAvoidingView>
     );
   }
@@ -464,6 +476,11 @@ const SHADOW = { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 
 const s = StyleSheet.create({
   liveBadge: { paddingHorizontal: 12, height: 26, borderRadius: 13, justifyContent: 'center' },
   liveBadgeText: { color: '#fff', fontWeight: '500', fontSize: 11 },
+  menuSheet: { backgroundColor: '#1A1230', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18 },
+  menuRow: { flexDirection: 'row', gap: 10 },
+  menuItem: { width: 86, alignItems: 'center', gap: 8 },
+  menuIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  menuLabel: { color: '#fff', fontSize: 11, fontWeight: '400', textAlign: 'center' },
   ctl: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   endBtn: { backgroundColor: '#EF4444', borderRadius: 17, paddingHorizontal: 16, height: 34, alignItems: 'center', justifyContent: 'center' },
   endBtnText: { color: '#fff', fontWeight: '500', fontSize: 12 },

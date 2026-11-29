@@ -276,3 +276,36 @@ test('kartu host menyertakan liveId hanya saat host sedang live', async () => {
   await live.endByHost(host.id, a.body.id);
   assert.equal((await find()).liveId, null);
 });
+
+test('jumlah penonton: host menerima hitungan saat penonton masuk dan keluar', async () => {
+  const { io: ioClient } = require('socket.io-client');
+  const host = await makeHost('hostcount');
+  const v1 = await register('viewer_c1');
+  const v2 = await register('viewer_c2');
+  const a = await api('POST', '/api/live/start', { token: host.token, body: {} });
+  await db.query(`UPDATE live_streams SET status = 'live' WHERE id = $1`, [a.body.id]);
+  const connect = (token) => new Promise((resolve, reject) => {
+    const s = ioClient(base, { auth: { token }, transports: ['websocket'] });
+    s.on('connect', () => resolve(s));
+    s.on('connect_error', reject);
+  });
+  const sh = await connect(host.token);
+  const counts = [];
+  sh.on('live:viewers', (e) => counts.push(e.count));
+  const join = (s) => new Promise((r) => s.emit('live:join', { id: a.body.id }, r));
+  assert.equal((await join(sh)).host, true);
+  const s1 = await connect(v1.token);
+  const s2 = await connect(v2.token);
+  assert.equal((await join(s1)).count, 1);
+  assert.equal((await join(s2)).count, 2);
+  await new Promise((r) => setTimeout(r, 150));
+  assert.deepEqual(counts, [1, 2]);
+  const vl = await api('GET', `/api/live/${a.body.id}/viewers`, { token: host.token });
+  assert.equal(vl.body.count, 2);
+  assert.deepEqual(vl.body.viewers.map((x) => x.id).sort(), [v1.id, v2.id].sort());
+  s2.emit('live:leave', { id: a.body.id });
+  await new Promise((r) => setTimeout(r, 150));
+  assert.deepEqual(counts, [1, 2, 1]);
+  [sh, s1, s2].forEach((s) => s.close());
+  await live.endByHost(host.id, a.body.id);
+});

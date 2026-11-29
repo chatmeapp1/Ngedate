@@ -401,6 +401,12 @@ export interface LiveItem {
   viewers: number;
   host: LiveHost;
 }
+export interface LiveViewer {
+  id: number;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
 export interface LiveChatMessage {
   id: string;
   at: string;

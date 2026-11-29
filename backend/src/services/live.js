@@ -297,6 +297,18 @@ function notePeak(id, count) {
   if (count > (peaks.get(id) || 0)) peaks.set(id, count);
 }
 
+/** Daftar penonton yang sedang masuk (maks 50, yang terbaru di akhir). */
+async function viewerList(userId, id) {
+  const s = await watchable(userId, id);
+  if (!s) throw notFound('Siaran tidak ditemukan');
+  const ids = realtime.liveViewerIds(id).slice(-50);
+  if (!ids.length) return { count: 0, viewers: [] };
+  const { rows } = await db.query(`SELECT id, display_name, avatar_url FROM users WHERE id = ANY($1::bigint[])`, [ids]);
+  const by = new Map(rows.map((r) => [Number(r.id), r]));
+  const viewers = ids.map((i) => by.get(i)).filter(Boolean).map((r) => ({ id: Number(r.id), displayName: r.display_name, avatarUrl: r.avatar_url }));
+  return { count: realtime.liveCount(id), viewers };
+}
+
 async function hostCurrent(hostId) {
   const { rows } = await db.query(`SELECT * FROM live_streams WHERE host_id = $1 AND status <> 'ended'`, [hostId]);
   if (!rows.length) return null;
@@ -361,6 +373,7 @@ async function adminList() {
 }
 
 module.exports = {
+  viewerList,
   start,
   authorize,
   end,

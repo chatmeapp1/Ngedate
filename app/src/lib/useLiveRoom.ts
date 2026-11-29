@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { emitRealtime, onRealtime, onRealtimeConnect } from '@/lib/realtime';
-import type { LiveChatMessage, LiveDetail } from '@/lib/types';
+import type { LiveChatMessage, LiveDetail, LiveViewer } from '@/lib/types';
 
 export const ENDED_TEXT: Record<string, string> = {
   host: 'Live telah berakhir',
@@ -20,6 +20,8 @@ export function useLiveRoom(liveId: number | null) {
   const [ended, setEnded] = useState<string | null>(null);
   const [viewers, setViewers] = useState(0);
   const [chat, setChat] = useState<LiveChatMessage[]>([]);
+  const [tick, setTick] = useState(0);
+  const [viewerList, setViewerList] = useState<LiveViewer[]>([]);
   const gotCount = useRef(false); // hitungan dari event socket lebih baru daripada hasil load()
 
   const load = useCallback(async () => {
@@ -43,6 +45,31 @@ export function useLiveRoom(liveId: number | null) {
     setFailed(false);
     load();
   }, [load]);
+
+  // Daftar penonton: diambil ulang saat jumlah berubah dan tiap 10 detik (jumlah ikut dikoreksi dari server)
+  useEffect(() => {
+    if (liveId == null || !Number.isFinite(liveId) || ended) return;
+    let alive = true;
+    const t = setTimeout(() => {
+      api
+        .get<{ count: number; viewers: LiveViewer[] }>(`/api/live/${liveId}/viewers`)
+        .then((r) => {
+          if (!alive) return;
+          setViewerList(r.viewers);
+          setViewers(r.count);
+        })
+        .catch(() => {});
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [liveId, viewers, ended, tick]);
+  useEffect(() => {
+    if (liveId == null) return;
+    const i = setInterval(() => setTick((n) => n + 1), 10000);
+    return () => clearInterval(i);
+  }, [liveId]);
 
   useEffect(() => {
     if (liveId == null || !Number.isFinite(liveId)) return;
@@ -70,5 +97,5 @@ export function useLiveRoom(liveId: number | null) {
     };
   }, [liveId, load]);
 
-  return { detail, failed, ended, viewers, chat, reload: load };
+  return { detail, failed, ended, viewers, viewerList, chat, reload: load };
 }
