@@ -170,9 +170,14 @@ export function useAgoraHost(appId: string | null) {
 }
 
 /** Penonton: masuk channel sebagai audience dan menampilkan video host. */
-export function AgoraRemoteView({ join, hostUid }: { join: AgoraJoin; hostUid: number }) {
+export function AgoraRemoteView({ join, hostUid, onVideo }: { join: AgoraJoin; hostUid: number; onVideo?: (on: boolean) => void }) {
   const [remote, setRemote] = useState<number | null>(null);
   const a = agoraLib();
+
+  useEffect(() => {
+    onVideo?.(remote != null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remote]);
 
   useEffect(() => {
     if (!a) return;

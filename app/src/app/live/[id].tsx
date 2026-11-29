@@ -2,9 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LiveLoading } from '@/components/LiveLoading';
 import { LiveViewers } from '@/components/LiveViewers';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
 import { SafetyMenu } from '@/components/SafetyMenu';
@@ -16,18 +17,26 @@ import { useLiveRoom } from '@/lib/useLiveRoom';
 
 /** Pemutar siaran: video LL-HLS di belakang, obrolan live di depan. */
 export default function LiveRoom() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, avatar } = useLocalSearchParams<{ id: string; avatar?: string }>();
   const liveId = Number(id);
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { detail: d, failed, ended, viewers, viewerList, chat } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
   const [kbShown, setKbShown] = useState(false);
+  const [agoraVideo, setAgoraVideo] = useState(false);
+  const [hlsReady, setHlsReady] = useState(false);
 
   const url = d?.playbackUrl ? `${getServerUrl() ?? ''}${d.playbackUrl}` : null;
   const player = useVideoPlayer(url ? { uri: url } : null, (p) => {
     p.loop = false;
     p.play();
   });
+
+  useEffect(() => {
+    if (!url) return;
+    const sub = player.addListener('statusChange', (e: { status: string }) => setHlsReady(e.status === 'readyToPlay'));
+    return () => sub.remove();
+  }, [player, url]);
 
   useEffect(() => {
     const a = Keyboard.addListener('keyboardDidShow', () => setKbShown(true));
@@ -51,9 +60,9 @@ export default function LiveRoom() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#000' }} behavior="padding" enabled={kbShown}>
-      {d?.agora && hasAgora() && !ended ? <AgoraRemoteView join={d.agora} hostUid={d.host.id} /> : null}
+      {d?.agora && hasAgora() && !ended ? <AgoraRemoteView join={d.agora} hostUid={d.host.id} onVideo={setAgoraVideo} /> : null}
       {url && !ended ? <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} /> : null}
-      {!d ? <ActivityIndicator color="#fff" style={StyleSheet.absoluteFill} /> : null}
+      {!ended && !(d?.agora && hasAgora() ? agoraVideo : url ? hlsReady : false) ? <LiveLoading avatar={d?.host.avatarUrl || avatar} /> : null}
 
       {/* Atas: host, jumlah penonton, tutup */}
       <View style={[s.top, { paddingTop: insets.top + 8 }]}>

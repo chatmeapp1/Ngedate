@@ -20,7 +20,20 @@ function liveViewerIds(id) {
   return m ? [...m.keys()] : [];
 }
 
-function liveLeave(socket, id) {
+// Penonton yang koneksinya putus (app diminimalkan, sinyal goyang) tetap dihitung sebentar sebelum dikeluarkan
+const VIEWER_GRACE_MS = Number(process.env.LIVE_VIEWER_GRACE_MS ?? 45_000);
+
+function dropViewer(id, userId) {
+  const m = liveViewers.get(id);
+  if (!m) return;
+  const n = (m.get(userId) || 1) - 1;
+  if (n <= 0) m.delete(userId);
+  else m.set(userId, n);
+  if (!m.size) liveViewers.delete(id);
+  if (io) io.to(`live:${id}`).emit('live:viewers', { id, count: liveCount(id) });
+}
+
+function liveLeave(socket, id, { graceful = false } = {}) {
   // Host yang memantau room siarannya sendiri: tidak dihitung sebagai penonton
   if (socket.data.hostLive && socket.data.hostLive.has(id)) {
     socket.data.hostLive.delete(id);
@@ -31,13 +44,12 @@ function liveLeave(socket, id) {
   if (!joined || !joined.has(id)) return;
   joined.delete(id);
   socket.leave(`live:${id}`);
-  const m = liveViewers.get(id);
-  if (!m) return;
-  const n = (m.get(socket.data.userId) || 1) - 1;
-  if (n <= 0) m.delete(socket.data.userId);
-  else m.set(socket.data.userId, n);
-  if (!m.size) liveViewers.delete(id);
-  if (io) io.to(`live:${id}`).emit('live:viewers', { id, count: liveCount(id) });
+  if (graceful && VIEWER_GRACE_MS > 0) {
+    const userId = socket.data.userId;
+    setTimeout(() => dropViewer(id, userId), VIEWER_GRACE_MS).unref();
+    return;
+  }
+  dropViewer(id, socket.data.userId);
 }
 
 function emitLive(id, event, payload) {
@@ -134,7 +146,7 @@ function attach(httpServer) {
     });
 
     socket.on('disconnect', () => {
-      for (const id of [...(socket.data.live || [])]) liveLeave(socket, id);
+      for (const id of [...(socket.data.live || [])]) liveLeave(socket, id, { graceful: true });
       if (!isOnline(userId)) lastGone.set(userId, Date.now());
       db.query(`UPDATE users SET last_seen_at = now() WHERE id = $1`, [userId]).catch(() => {});
     });

@@ -8,6 +8,7 @@ const http = require('http');
 const bcrypt = require('bcryptjs');
 
 process.env.NODE_ENV = 'test';
+process.env.LIVE_VIEWER_GRACE_MS = '400'; // masa tenggang penonton putus (uji)
 process.env.LIVE_MEDIA_API = ''; // jangan sinkron ke media server sungguhan
 if (!process.env.DATABASE_URL || !/test/.test(process.env.DATABASE_URL)) {
   throw new Error('Set DATABASE_URL ke database khusus test (nama mengandung "test")');
@@ -307,5 +308,35 @@ test('jumlah penonton: host menerima hitungan saat penonton masuk dan keluar', a
   await new Promise((r) => setTimeout(r, 150));
   assert.deepEqual(counts, [1, 2, 1]);
   [sh, s1, s2].forEach((s) => s.close());
+  await live.endByHost(host.id, a.body.id);
+});
+
+test('penonton putus koneksi (app diminimalkan) tetap di daftar selama masa tenggang, lalu keluar', async () => {
+  const { io: ioClient } = require('socket.io-client');
+  const host = await makeHost('hostgrace');
+  const v = await register('viewer_grace');
+  const a = await api('POST', '/api/live/start', { token: host.token, body: {} });
+  await db.query(`UPDATE live_streams SET status = 'live' WHERE id = $1`, [a.body.id]);
+  const connect = () => new Promise((resolve, reject) => {
+    const s = ioClient(base, { auth: { token: v.token }, transports: ['websocket'] });
+    s.on('connect', () => resolve(s));
+    s.on('connect_error', reject);
+  });
+  const join = (s) => new Promise((r) => s.emit('live:join', { id: a.body.id }, r));
+  const count = async () => (await api('GET', `/api/live/${a.body.id}/viewers`, { token: host.token })).body.count;
+  const s1 = await connect();
+  await join(s1);
+  assert.equal(await count(), 1);
+  s1.close(); // putus mendadak
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(await count(), 1, 'masih dihitung saat masa tenggang');
+  const s2 = await connect(); // buka app lagi, masuk ulang
+  await join(s2);
+  await new Promise((r) => setTimeout(r, 600));
+  assert.equal(await count(), 1, 'sambungan lama habis, sambungan baru tetap dihitung (tidak dobel)');
+  s2.emit('live:leave', { id: a.body.id }); // keluar sengaja = langsung hilang
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(await count(), 0);
+  s2.close();
   await live.endByHost(host.id, a.body.id);
 });
