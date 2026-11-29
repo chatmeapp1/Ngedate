@@ -3,6 +3,7 @@ const wallet = require('./wallet');
 const realtime = require('../realtime');
 const { notify } = require('./notifications');
 const { currentMargin } = require('./economy');
+const { getSettings } = require('./settings');
 const { notFound, badRequest } = require('../lib/errors');
 
 /**
@@ -22,8 +23,22 @@ const INCOME_REASONS = `('chat_income', 'gift_income')`;
 // Awal hitungan: Senin 00:00 WIB minggu ini, atau saat host didaftarkan bila lebih baru
 const START_SQL = `GREATEST((date_trunc('week', now() AT TIME ZONE 'Asia/Jakarta')) AT TIME ZONE 'Asia/Jakarta', s.enrolled_at)`;
 
-/** Tambah detik online untuk host program yang sedang tersambung. Dipanggil tiap beberapa detik oleh job. */
-async function tick(seconds, onlineIds = realtime.onlineUserIds()) {
+/**
+ * Host yang waktunya dihitung sekarang. Pengaturan salary_require_live = 1 (bawaan): hanya host yang sedang SIARAN LIVE
+ * (status live dan tidak terputus). 0: host yang online di app (jalur lama).
+ */
+async function countedHostIds() {
+  const s = await getSettings(db);
+  if (Number(s.salary_require_live) === 1) {
+    const { rows } = await db.query(`SELECT host_id FROM live_streams WHERE status = 'live' AND disconnected_at IS NULL`);
+    return rows.map((r) => Number(r.host_id));
+  }
+  return realtime.onlineUserIds();
+}
+
+/** Tambah detik untuk host program yang sedang dihitung (live atau online). Dipanggil tiap beberapa detik oleh job. */
+async function tick(seconds, onlineIds) {
+  if (onlineIds === undefined) onlineIds = await countedHostIds();
   if (!onlineIds.length) return 0;
   const { rowCount } = await db.query(
     `INSERT INTO host_online_daily (host_id, day, seconds)
@@ -73,7 +88,8 @@ const mapProgress = (r) => ({
 async function status(client, hostId) {
   const r = await progress(client, hostId);
   if (!r || !r.active) return { enrolled: false };
-  return mapProgress(r);
+  const s = await getSettings(client);
+  return { ...mapProgress(r), basis: Number(s.salary_require_live) === 1 ? 'live' : 'online' };
 }
 
 /** Bayar otomatis bila syarat minggu ini terpenuhi dan belum dibayar. Mengembalikan jumlah yang dibayar (0 jika tidak). */
@@ -193,4 +209,4 @@ async function adminRemove(hostIdRaw) {
   if (!rowCount) throw notFound('Host tidak ikut program');
 }
 
-module.exports = { tick, status, evaluate, sweep, risk, adminList, adminSave, adminRemove };
+module.exports = { countedHostIds, tick, status, evaluate, sweep, risk, adminList, adminSave, adminRemove };

@@ -96,15 +96,15 @@ export default function Salary() {
         >
           <View style={s.card}>
             <Text style={s.title}>
-              Gaji pokok: online di app selama {number(st.minutesPerDay ?? 0)} menit setiap hari selama {st.daysRequired} hari dalam seminggu, dan capai target
+              Gaji pokok: {st.basis === 'live' ? 'siaran live' : 'online di app'} selama {number(st.minutesPerDay ?? 0)} menit setiap hari selama {st.daysRequired} hari dalam seminggu, dan capai target
               pendapatan dari pesan maupun gift untuk mendapatkan {number(st.reward ?? 0)} diamond.
             </Text>
             <Text style={s.note}>
-              📌 Hari dihitung valid jika online di app minimal {number(st.minutesPerDay ?? 0)} menit. Gaji dibayar otomatis begitu semua syarat terpenuhi.
+              📌 Hari dihitung valid jika {st.basis === 'live' ? 'siaran live' : 'online di app'} minimal {number(st.minutesPerDay ?? 0)} menit. Gaji dibayar otomatis begitu semua syarat terpenuhi.
             </Text>
 
             <View style={s.bars}>
-              <Bar label="Online hari ini" value={Math.min(st.todayMinutes ?? 0, st.minutesPerDay ?? 0)} max={st.minutesPerDay ?? 0} done={(st.todayMinutes ?? 0) >= (st.minutesPerDay ?? 1)} suffix=" menit" />
+              <Bar label={st.basis === 'live' ? 'Live hari ini' : 'Online hari ini'} value={Math.min(st.todayMinutes ?? 0, st.minutesPerDay ?? 0)} max={st.minutesPerDay ?? 0} done={(st.todayMinutes ?? 0) >= (st.minutesPerDay ?? 1)} suffix=" menit" />
               <Bar label="Hari valid minggu ini" value={st.validDays ?? 0} max={st.daysRequired ?? 0} done={(st.validDays ?? 0) >= (st.daysRequired ?? 1)} suffix=" hari" />
               <Bar label="Target pendapatan (chat + gift)" value={Math.min(st.income ?? 0, st.incomeTarget ?? 0)} max={st.incomeTarget ?? 0} done={(st.income ?? 0) >= (st.incomeTarget ?? 1)} />
             </View>
@@ -124,7 +124,7 @@ export default function Salary() {
             <Text style={s.timerText}>Reset harian pukul 00:00 WIB · sisa {remain(leftDay)}</Text>
           </View>
           <Text style={s.weekNote}>Periode mingguan berakhir Senin 00:00 WIB (sisa {remain(left)}).</Text>
-          <Text style={s.hint}>Waktu online dihitung saat app terbuka di layar. Pesan gratis dan hadiah tugas tidak dihitung sebagai pendapatan.</Text>
+          <Text style={s.hint}>{st.basis === 'live' ? 'Waktu dihitung saat kamu sedang siaran live (siaran terputus tidak dihitung).' : 'Waktu online dihitung saat app terbuka di layar.'} Pesan gratis dan hadiah tugas tidak dihitung sebagai pendapatan.</Text>
         </ScrollView>
       )}
     </View>

@@ -619,10 +619,10 @@ async function pageMedia() {
 // ----- Gaji pokok host -----
 async function pageSalary() {
   const list = await get('/api/admin/salary');
-  const root = h('div', {}, ...pageHead('Gaji pokok host', 'Host yang ditambahkan di sini mendapat gaji pokok mingguan (Senin-Minggu, WIB) secara otomatis setelah online cukup lama di app dan target pendapatan chat + gift tercapai. Gaji dibayar dalam diamond.'));
+  const root = h('div', {}, ...pageHead('Gaji pokok host', 'Host yang ditambahkan di sini mendapat gaji pokok mingguan (Senin-Minggu, WIB) secara otomatis setelah cukup lama siaran live (atau online di app, sesuai pengaturan) dan target pendapatan chat + gift tercapai. Gaji dibayar dalam diamond.'));
 
   const fields = (v) => [
-    { name: 'minutesPerDay', label: 'Online di app per hari (menit)', type: 'number', value: v.minutesPerDay ?? 120 },
+    { name: 'minutesPerDay', label: 'Durasi live (atau online) per hari (menit)', type: 'number', value: v.minutesPerDay ?? 120 },
     { name: 'daysRequired', label: 'Jumlah hari yang harus terpenuhi per minggu (1-7)', type: 'number', value: v.daysRequired ?? 5 },
     { name: 'incomeTarget', label: 'Target pendapatan chat + gift per minggu (diamond)', type: 'number', value: v.incomeTarget ?? 70000, hint: 'Pesan gratis dan penghasilan lain tidak dihitung.' },
     { name: 'reward', label: 'Gaji pokok (diamond)', type: 'number', value: v.reward ?? 70000, hint: 'Diamond host bisa ditarik jadi uang. 1 diamond ≈ Rp 2,55.' },
@@ -1335,6 +1335,7 @@ async function pageSettings() {
     { k: 'utask_reward_gift', label: 'Imbalan tugas pengguna: berikan 1 hadiah per hari (koin)', min: 0, max: 100000 },
     { k: 'utask_reward_momlike', label: 'Imbalan tugas pengguna: sukai 3 momen per hari (koin)', min: 0, max: 100000 },
     { k: 'utask_reward_daily_all', label: 'Imbalan tugas pengguna: semua tugas harian (koin)', min: 0, max: 100000 },
+    { k: 'salary_require_live', label: 'Gaji pokok: waktu dihitung dari siaran live (1) atau online di app (0)', hint: '1 = menit harian hanya bertambah saat host sedang siaran live. 0 = cukup membuka app. Berlaku untuk semua host program gaji pokok.', min: 0, max: 1 },
     { k: 'task_like_target', label: 'Tugas host: target pengguna yang disukai per hari', min: 1, max: 500 },
     { k: 'withdraw_min_diamonds', label: 'Penarikan: minimal diamond per pengajuan', min: 1 },
     { k: 'withdraw_fee_percent', label: 'Penarikan: biaya (%)', hint: 'Dipotong dari jumlah penarikan. 0 = tanpa biaya.', min: 0, max: 50 },
