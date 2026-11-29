@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Keyboard, KeyboardAvoidingView, Modal, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Keyboard, KeyboardAvoidingView, Linking, Modal, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text, TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
@@ -79,12 +79,17 @@ export default function LiveHost() {
       .catch(() => {});
   }, []);
 
-  const askPerms = async () => {
-    if (!perm?.granted) await requestPerm();
-    if (hasNativePublisher && Platform.OS === 'android') {
-      const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
-      setMicOk(r === PermissionsAndroid.RESULTS.GRANTED);
-    }
+  // Saklar izin: menyalakan meminta izin; bila sudah ditolak permanen, buka pengaturan app (izin hanya bisa dicabut dari sana)
+  const toggleCamera = async () => {
+    if (perm?.granted) return Linking.openSettings();
+    const r = await requestPerm();
+    if (!r.granted && !r.canAskAgain) Linking.openSettings();
+  };
+  const toggleMic = async () => {
+    if (micOk) return Linking.openSettings();
+    const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+    setMicOk(r === PermissionsAndroid.RESULTS.GRANTED);
+    if (r === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) Linking.openSettings();
   };
 
   useEffect(() => {
@@ -254,9 +259,19 @@ export default function LiveHost() {
 
         {perm && !camOk ? (
           <View style={s.permBox}>
-            <Ionicons name="videocam-outline" size={44} color="#fff" />
-            <Text style={s.permText}>{hasNativePublisher ? 'Izinkan akses kamera dan mikrofon untuk mulai live' : 'Izinkan akses kamera untuk mulai live'}</Text>
-            <GradientButton title={hasNativePublisher ? 'Izinkan kamera & mikrofon' : 'Izinkan kamera'} onPress={askPerms} />
+            <Text style={s.permText}>Izinkan akses untuk mulai live</Text>
+            <View style={s.permRow}>
+              <Ionicons name="videocam-outline" size={18} color="#fff" />
+              <Text style={s.permLabel}>Kamera</Text>
+              <Switch value={!!perm.granted} onValueChange={toggleCamera} trackColor={{ true: '#8B5CF6', false: '#555' }} thumbColor="#fff" />
+            </View>
+            {hasNativePublisher ? (
+              <View style={s.permRow}>
+                <Ionicons name="mic-outline" size={18} color="#fff" />
+                <Text style={s.permLabel}>Mikrofon</Text>
+                <Switch value={micOk} onValueChange={toggleMic} trackColor={{ true: '#8B5CF6', false: '#555' }} thumbColor="#fff" />
+              </View>
+            ) : null}
           </View>
         ) : null}
 
@@ -275,7 +290,7 @@ export default function LiveHost() {
           />
         </View>
 
-        <Pressable onPress={() => setPreview(true)} style={[s.previewLink, preview && { display: 'none' }]} hitSlop={10}>
+        <Pressable onPress={() => setPreview(true)} style={[s.previewLink, (preview || !camOk) && { display: 'none' }]} hitSlop={10}>
           <Text style={s.previewText}>Pratinjau Live</Text>
           <Ionicons name="arrow-forward" size={16} color="#fff" />
         </Pressable>
@@ -448,8 +463,10 @@ const s = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, marginTop: 22 },
   cover: { width: 64, height: 64, borderRadius: 14, overflow: 'hidden', backgroundColor: '#222' },
   titleInput: { flex: 1, color: '#fff', fontSize: 13, fontWeight: '400', minHeight: 44, textAlignVertical: 'center', ...SHADOW },
-  permBox: { position: 'absolute', left: 30, right: 30, top: '36%', alignItems: 'center', gap: 14 },
-  permText: { color: '#fff', fontSize: 13, fontWeight: '400', textAlign: 'center' },
+  permBox: { position: 'absolute', alignSelf: 'center', top: '30%', width: 250, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, gap: 6 },
+  permText: { color: '#fff', fontSize: 12, fontWeight: '400', marginBottom: 2 },
+  permRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  permLabel: { flex: 1, color: '#fff', fontSize: 13, fontWeight: '400' },
   setupBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 22, gap: 26 },
   tools: { flexDirection: 'row', justifyContent: 'center', gap: 40 },
   tool: { alignItems: 'center', gap: 6 },

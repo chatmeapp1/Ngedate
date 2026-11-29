@@ -37,7 +37,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Amora butuh akses galeri untuk memilih foto profil dan album.",
-          "microphonePermission": false,
+          "microphonePermission": "Amora butuh mikrofon untuk siaran live.",
           "cameraPermission": "Amora butuh kamera untuk foto profil dan verifikasi wajah."
         }
       ],
@@ -65,8 +65,8 @@
         "expo-camera",
         {
           "cameraPermission": "Amora butuh kamera untuk verifikasi wajah host.",
-          "microphonePermission": false,
-          "recordAudioAndroid": false
+          "microphonePermission": "Amora butuh mikrofon untuk siaran live.",
+          "recordAudioAndroid": true
         }
       ],
       "./plugins/withAbiFilters",
