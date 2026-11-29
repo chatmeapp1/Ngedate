@@ -413,6 +413,8 @@ export interface LiveChatMessage {
   body: string;
   /** baris gift (kiriman penonton) */
   gift?: boolean;
+  /** rincian gift (untuk menampilkan gift yang terlewat) */
+  giftInfo?: { id: number; name: string; icon: string | null; imageUrl: string | null; animationUrl: string | null; animationBlend: boolean; soundUrl: string | null; category: string; price: number; count: number; hostIncome?: number };
   user: { id: number; displayName: string; avatarUrl: string | null; role: string; isHost: boolean; level: number | null };
 }
 export interface AgoraJoinInfo {

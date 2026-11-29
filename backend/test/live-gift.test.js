@@ -118,6 +118,14 @@ test('gift di live: koin penonton dipotong, diamond host naik, animasi ke seisi 
   assert.equal(events[0].gift.id, Number(gift.id));
   assert.equal(events[0].from.id, fan.id);
   assert.ok(chats.some((m) => m.gift && /mengirim/.test(m.body)));
+  // siaran langsung ke room tidak membocorkan diamond host; riwayat: host melihat nilainya, penonton tidak
+  assert.equal(chats.find((m) => m.gift).giftInfo.hostIncome, undefined);
+  assert.equal(chats.find((m) => m.gift).giftInfo.count, 3);
+  const asHost = (await api('GET', `/api/live/${a.body.id}`, { token: host.token })).body.chat.find((m) => m.gift);
+  assert.equal(asHost.giftInfo.hostIncome, expectHost);
+  const asFan = (await api('GET', `/api/live/${a.body.id}`, { token: fan.token })).body.chat.find((m) => m.gift);
+  assert.equal(asFan.giftInfo.hostIncome, undefined);
+  assert.equal(asFan.giftInfo.name, 'Mawar');
 
   // jumlah tidak sah
   assert.equal((await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gift.id, count: 0 } })).status, 400);

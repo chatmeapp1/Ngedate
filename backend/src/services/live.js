@@ -301,7 +301,8 @@ async function detail(id, viewerId) {
     viewers: realtime.liveCount(Number(s.id)),
     playbackUrl: live && config.liveProvider !== 'agora' ? `/live-hls/live/${s.public_id}/index.m3u8` : null,
     host: hostBrief(s),
-    chat: chatBuffers.get(Number(s.id)) || [],
+    // Penonton tidak perlu tahu berapa diamond yang diterima host dari tiap gift
+    chat: (chatBuffers.get(Number(s.id)) || []).map((m) => (m.giftInfo && Number(s.host_id) !== viewerId ? { ...m, giftInfo: { ...m.giftInfo, hostIncome: undefined } } : m)),
   };
 }
 
@@ -456,13 +457,15 @@ async function sendGift(userId, id, giftIdRaw, countRaw) {
     at: new Date().toISOString(),
     body: `🎁 mengirim ${g.name} x${count}`,
     gift: true,
+    // Rincian gift supaya layar yang baru tersambung kembali (mis. app host dibuka lagi) bisa menampilkan gift yang terlewat
+    giftInfo: { ...payload.gift, count, hostIncome: result.hostIncome },
     user: { id: userId, displayName: ur[0].display_name, avatarUrl: ur[0].avatar_url, role: 'user', isHost: false, level: null },
   };
   const buf = chatBuffers.get(Number(id)) || [];
   buf.push(message);
   if (buf.length > CHAT_KEEP) buf.shift();
   chatBuffers.set(Number(id), buf);
-  realtime.emitLive(Number(id), 'live:chat', { id: Number(id), message });
+  realtime.emitLive(Number(id), 'live:chat', { id: Number(id), message: { ...message, giftInfo: { ...message.giftInfo, hostIncome: undefined } } });
   realtime.emitTo(hostId, 'wallet:update', await wallet.balances(db, hostId));
   const b = await wallet.balances(db, userId);
   realtime.emitTo(userId, 'wallet:update', b);

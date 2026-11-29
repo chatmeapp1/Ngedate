@@ -16,6 +16,21 @@ export interface GiftNote {
   value: { diamonds: number } | { coins: number };
 }
 
+/** Rincian gift yang dikirim server */
+export interface GiftInfo {
+  id: number;
+  name: string;
+  icon: string | null;
+  imageUrl: string | null;
+  animationUrl: string | null;
+  animationBlend: boolean;
+  soundUrl: string | null;
+  category: string;
+  price: number;
+  count?: number;
+  hostIncome?: number;
+}
+
 export const ENDED_TEXT: Record<string, string> = {
   host: 'Live telah berakhir',
   admin: 'Live dihentikan oleh admin',
@@ -41,7 +56,35 @@ export function useLiveRoom(liveId: number | null) {
   const [giftNotes, setGiftNotes] = useState<GiftNote[]>([]);
   const myIsHost = useRef(false);
   myIsHost.current = user?.role === 'host';
+  const seenGifts = useRef(new Set<string>()); // id gift yang sudah ditampilkan (cegah ulang)
+  const firstLoad = useRef(true);
   const gotCount = useRef(false); // hitungan dari event socket lebih baru daripada hasil load()
+
+  // Tampilkan sebuah gift: pil pemberitahuan di layar live + animasi global (kecuali gift milik sendiri; pengirim sudah memutarnya)
+  const showGift = (key: string, fromId: number, fromName: string, g: GiftInfo & { count: number }, hostIncome: number) => {
+    if (seenGifts.current.has(`shown:${key}`)) return;
+    seenGifts.current.add(`shown:${key}`);
+    seenGifts.current.add(key);
+    const note: GiftNote = { key, from: fromName, name: g.name, icon: g.icon, imageUrl: g.imageUrl, count: g.count, value: myIsHost.current ? { diamonds: hostIncome } : { coins: g.price * g.count } };
+    setGiftNotes((cur) => [...cur.filter((n) => n.key !== key), note].slice(-3));
+    setTimeout(() => setGiftNotes((cur) => cur.filter((n) => n.key !== key)), 5000);
+    if (fromId === myId) return;
+    playGift({
+      messageId: `live${key}`,
+      giftId: g.id,
+      name: g.name,
+      icon: g.icon,
+      imageUrl: g.imageUrl,
+      videoUrl: g.animationUrl,
+      soundUrl: g.soundUrl,
+      blend: g.animationBlend,
+      count: g.count,
+      price: g.price,
+      category: g.category,
+      hostIncome: myIsHost.current ? hostIncome : null,
+      from: fromName,
+    });
+  };
 
   const load = useCallback(async () => {
     if (liveId == null) return;
@@ -50,6 +93,16 @@ export function useLiveRoom(liveId: number | null) {
       setDetail(r);
       setViewers((v) => (gotCount.current ? v : r.viewers));
       setChat(r.chat);
+      // Gift yang terlewat saat koneksi terputus (app dikecilkan lalu dibuka lagi): tampilkan sekarang
+      const missed = r.chat.filter((m) => m.giftInfo && !seenGifts.current.has(m.id));
+      for (const m of r.chat) seenGifts.current.add(m.id);
+      if (!firstLoad.current) {
+        for (const m of missed.filter((x) => Date.now() - new Date(x.at).getTime() < 10 * 60_000).slice(-5)) {
+          const gi = m.giftInfo!;
+          showGift(m.id, m.user.id, m.user.displayName, gi, gi.hostIncome ?? 0);
+        }
+      }
+      firstLoad.current = false;
       if (r.status === 'ended') setEnded(ENDED_TEXT[r.endedReason ?? 'host'] ?? ENDED_TEXT.host);
     } catch {
       setFailed(true);
@@ -58,6 +111,8 @@ export function useLiveRoom(liveId: number | null) {
 
   useEffect(() => {
     gotCount.current = false;
+    firstLoad.current = true;
+    seenGifts.current = new Set();
     setDetail(null);
     setChat([]);
     setEnded(null);
@@ -106,28 +161,9 @@ export function useLiveRoom(liveId: number | null) {
       }),
       onRealtime<{ id: number; title: string }>('live:title', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, title: e.title } : d))),
       // Gift dari penonton lain: animasi ikut diputar di layar semua orang di room (pengirim sudah memutarnya sendiri)
-      onRealtime<{ id: number; key: string; from: { id: number; displayName: string }; count: number; hostIncome: number; gift: { id: number; name: string; icon: string | null; imageUrl: string | null; animationUrl: string | null; animationBlend: boolean; soundUrl: string | null; category: string; price: number } }>('live:gift', (e) => {
+      onRealtime<{ id: number; key: string; from: { id: number; displayName: string }; count: number; hostIncome: number; gift: GiftInfo }>('live:gift', (e) => {
         if (e.id !== liveId) return;
-        // Pemberitahuan gift di dalam layar live sendiri (tidak bergantung pada lapisan animasi global)
-        const note: GiftNote = { key: e.key, from: e.from.displayName, name: e.gift.name, icon: e.gift.icon, imageUrl: e.gift.imageUrl, count: e.count, value: myIsHost.current ? { diamonds: e.hostIncome } : { coins: e.gift.price * e.count } };
-        setGiftNotes((cur) => [...cur.filter((n) => n.key !== note.key), note].slice(-3));
-        setTimeout(() => setGiftNotes((cur) => cur.filter((n) => n.key !== note.key)), 5000);
-        if (e.from.id === myId) return;
-        playGift({
-          messageId: `live${e.key}`,
-          giftId: e.gift.id,
-          name: e.gift.name,
-          icon: e.gift.icon,
-          imageUrl: e.gift.imageUrl,
-          videoUrl: e.gift.animationUrl,
-          soundUrl: e.gift.soundUrl,
-          blend: e.gift.animationBlend,
-          count: e.count,
-          price: e.gift.price,
-          category: e.gift.category,
-          hostIncome: myIsHost.current ? e.hostIncome : null,
-          from: e.from.displayName,
-        });
+        showGift(e.key, e.from.id, e.from.displayName, { ...e.gift, count: e.count }, e.hostIncome);
       }),
       onRealtime<{ id: number; message: LiveChatMessage }>('live:chat', (e) => {
         if (e.id !== liveId) return;
