@@ -3,7 +3,7 @@ const config = require('../config');
 
 /** Menyelaraskan status siaran dengan media server tiap beberapa detik. */
 function startLiveJob(intervalMs = 3000) {
-  if (!config.liveMediaApi) return null;
+  if (config.liveProvider !== 'agora' && !config.liveMediaApi) return null;
   let running = false;
   const timer = setInterval(async () => {
     if (running) return;

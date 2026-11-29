@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const querystring = require('querystring');
+const { RtcTokenBuilder, RtcRole } = require('agora-token');
 const db = require('../db');
 const config = require('../config');
 const realtime = require('../realtime');
@@ -35,8 +36,32 @@ const safeEq = (a, b) => {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 };
 
-function ingestInfo(row, secret) {
+const AGORA_TOKEN_TTL = 12 * 3600;
+
+/** Data masuk channel Agora. Token dibuat di server (kunci App Certificate tidak pernah ke app). */
+function agoraInfo(row, userId, publisher) {
+  const uid = Number(userId);
+  let token = null;
+  if (config.agoraAppCertificate) {
+    token = RtcTokenBuilder.buildTokenWithUid(
+      config.agoraAppId,
+      config.agoraAppCertificate,
+      row.public_id,
+      uid,
+      publisher ? RtcRole.PUBLISHER : RtcRole.SUBSCRIBER,
+      AGORA_TOKEN_TTL,
+      AGORA_TOKEN_TTL
+    );
+  }
+  return { appId: config.agoraAppId, channel: row.public_id, uid, token };
+}
+
+function ingestInfo(row, secret, hostId) {
+  if (config.liveProvider === 'agora') {
+    return { id: Number(row.id), status: row.status, title: row.title, publicId: row.public_id, provider: 'agora', rtmpUrl: null, streamKey: null, agora: agoraInfo(row, hostId, true) };
+  }
   return {
+    provider: 'mediamtx',
     id: Number(row.id),
     status: row.status,
     title: row.title,
@@ -66,14 +91,14 @@ async function start(hostId, titleRaw) {
         `UPDATE live_streams SET title = $2, secret_hash = $3, created_at = now() WHERE id = $1 RETURNING *`,
         [cur[0].id, title, sha(secret)]
       );
-      return ingestInfo(rows[0], secret);
+      return ingestInfo(rows[0], secret, hostId);
     }
     const publicId = crypto.randomBytes(8).toString('hex');
     const { rows } = await client.query(
       `INSERT INTO live_streams (host_id, title, public_id, secret_hash) VALUES ($1, $2, $3, $4) RETURNING *`,
       [hostId, title, publicId, sha(secret)]
     );
-    return ingestInfo(rows[0], secret);
+    return ingestInfo(rows[0], secret, hostId);
   });
 }
 
@@ -96,7 +121,7 @@ async function authorize({ action, path, query, password }) {
 }
 
 async function kickPublisher(publicId) {
-  if (!config.liveMediaApi) return;
+  if (!config.liveMediaApi || config.liveProvider === 'agora') return;
   try {
     const r = await fetch(`${config.liveMediaApi}/v3/paths/get/live/${publicId}`, { signal: AbortSignal.timeout(2000) });
     if (!r.ok) return;
@@ -164,8 +189,27 @@ async function syncFromPaths(items) {
   }
 }
 
+/** Agora: siaran dianggap tersambung bila app host mengirim detak dalam 15 detik terakhir. */
+async function syncAgora() {
+  const { rows } = await db.query(
+    `SELECT public_id FROM live_streams WHERE status <> 'ended' AND last_beat_at > now() - interval '15 seconds'`
+  );
+  await syncFromPaths(rows.map((r) => ({ name: `live/${r.public_id}`, ready: true })));
+}
+
+/** Detak dari app host yang sedang siaran (tiap beberapa detik). */
+async function heartbeat(hostId, id) {
+  const { rows } = await db.query(
+    `UPDATE live_streams SET last_beat_at = now() WHERE id = $1 AND host_id = $2 AND status <> 'ended' RETURNING status`,
+    [id, hostId]
+  );
+  if (!rows.length) throw notFound('Siaran tidak ditemukan atau sudah berakhir');
+  return { ok: true, status: rows[0].status };
+}
+
 let warned = false;
 async function syncOnce() {
+  if (config.liveProvider === 'agora') return syncAgora();
   if (!config.liveMediaApi) return;
   let items;
   try {
@@ -215,14 +259,17 @@ async function load(id, viewerId) {
 async function detail(id, viewerId) {
   const s = await load(id, viewerId);
   const live = s.status !== 'ended';
+  const agora = config.liveProvider === 'agora' && s.status === 'live' && Number(s.host_id) !== viewerId ? agoraInfo(s, viewerId, false) : null;
   return {
+    provider: config.liveProvider,
+    agora,
     id: Number(s.id),
     title: s.title,
     status: s.status,
     startedAt: s.started_at,
     endedReason: s.ended_reason,
     viewers: realtime.liveCount(Number(s.id)),
-    playbackUrl: live ? `/live-hls/live/${s.public_id}/index.m3u8` : null,
+    playbackUrl: live && config.liveProvider !== 'agora' ? `/live-hls/live/${s.public_id}/index.m3u8` : null,
     host: hostBrief(s),
     chat: chatBuffers.get(Number(s.id)) || [],
   };
@@ -317,6 +364,8 @@ module.exports = {
   watchable,
   notePeak,
   hostCurrent,
+  heartbeat,
+  syncAgora,
   sendChat,
   adminList,
   DROP_GRACE_MS,

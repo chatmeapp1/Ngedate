@@ -9,6 +9,7 @@ import { LiveChatPanel } from '@/components/LiveChatPanel';
 import { SafetyMenu } from '@/components/SafetyMenu';
 import { Avatar } from '@/components/ui';
 import { useAuth } from '@/context/auth';
+import { AgoraRemoteView, hasAgora } from '@/lib/agoraLive';
 import { getServerUrl } from '@/lib/api';
 import { useLiveRoom } from '@/lib/useLiveRoom';
 
@@ -49,6 +50,7 @@ export default function LiveRoom() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#000' }} behavior="padding" enabled={kbShown}>
+      {d?.agora && hasAgora() && !ended ? <AgoraRemoteView join={d.agora} hostUid={d.host.id} /> : null}
       {url && !ended ? <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} /> : null}
       {!d ? <ActivityIndicator color="#fff" style={StyleSheet.absoluteFill} /> : null}
 

@@ -405,7 +405,17 @@ export interface LiveChatMessage {
   body: string;
   user: { id: number; displayName: string; avatarUrl: string | null; role: string; isHost: boolean; level: number | null };
 }
+export interface AgoraJoinInfo {
+  appId: string;
+  channel: string;
+  uid: number;
+  token: string | null;
+}
+
 export interface LiveDetail extends LiveItem {
+  provider?: 'mediamtx' | 'agora';
+  /** data masuk channel Agora untuk penonton (hanya saat provider agora dan siaran live) */
+  agora?: AgoraJoinInfo | null;
   status: 'waiting' | 'live' | 'ended';
   endedReason: string | null;
   playbackUrl: string | null;
@@ -416,8 +426,10 @@ export interface LiveIngest {
   status: 'waiting' | 'live';
   title: string;
   publicId: string;
-  rtmpUrl: string;
-  streamKey: string;
+  provider?: 'mediamtx' | 'agora';
+  rtmpUrl: string | null;
+  streamKey: string | null;
+  agora?: AgoraJoinInfo | null;
 }
 export interface LiveCurrent {
   id: number;

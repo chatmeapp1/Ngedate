@@ -18,6 +18,11 @@ module.exports = {
   accessTokenTtl: '15m',
   refreshTokenDays: 30,
   // Interval pengecekan pesan yang belum dibalas (refund otomatis)
+  // Penyedia live: 'mediamtx' (RTMP + LL-HLS, server sendiri) atau 'agora' (RTC, layanan Agora)
+  liveProvider: process.env.LIVE_PROVIDER === 'agora' ? 'agora' : 'mediamtx',
+  agoraAppId: process.env.AGORA_APP_ID || '',
+  // Kosong = proyek Agora mode 'App ID only' (tanpa token, hanya untuk uji coba)
+  agoraAppCertificate: process.env.AGORA_APP_CERTIFICATE || '',
   // Live stream: media server (MediaMTX). Kosongkan LIVE_MEDIA_API untuk mematikan sinkronisasi.
   liveMediaApi: process.env.LIVE_MEDIA_API === undefined ? 'http://127.0.0.1:9997' : process.env.LIVE_MEDIA_API,
   liveHlsUpstream: process.env.LIVE_HLS_UPSTREAM || 'http://127.0.0.1:8888',

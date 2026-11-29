@@ -13,6 +13,7 @@ import { GradientButton, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
+import { hasAgora, useAgoraHost } from '@/lib/agoraLive';
 import { hasNativePublisher, NativeLive, useLivePublisher } from '@/lib/livePublisher';
 import { onRealtime } from '@/lib/realtime';
 import { colors, radius } from '@/lib/theme';
@@ -66,18 +67,25 @@ export default function LiveHost() {
 
   // Pemancar kamera di dalam app (hanya bila APK memuat modul native); selain itu jalur lama dengan aplikasi RTMP
   const pub = useLivePublisher();
-  const [micOk, setMicOk] = useState(!hasNativePublisher);
+  // Penyedia live dari server: 'agora' (SDK Agora) atau 'mediamtx' (RTMP). Diketahui dari /api/live/mine.
+  const [provider, setProvider] = useState<'mediamtx' | 'agora' | null>(null);
+  const [agoraAppId, setAgoraAppId] = useState<string | null>(null);
+  const agoraWanted = provider === 'agora' && hasAgora();
+  const nativeAvail = agoraWanted || (provider !== 'agora' && hasNativePublisher);
+  const [micOk, setMicOk] = useState(false);
   const [muted, setMuted] = useState(false);
   const [kbShown, setKbShown] = useState(false);
-  const camOk = !!perm?.granted && micOk;
-  const room = useLiveRoom(hasNativePublisher ? cur?.id ?? null : null);
+  const camOk = !!perm?.granted && (!nativeAvail || micOk);
+  const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null);
+  const useAgora = agoraWanted && agora.available;
+  const room = useLiveRoom(nativeAvail ? cur?.id ?? null : null);
 
   useEffect(() => {
-    if (!hasNativePublisher || Platform.OS !== 'android') return;
+    if (!nativeAvail || Platform.OS !== 'android') return;
     PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO)
       .then(setMicOk)
       .catch(() => {});
-  }, []);
+  }, [nativeAvail]);
 
   // Saklar izin: menyalakan meminta izin; bila sudah ditolak permanen, buka pengaturan app (izin hanya bisa dicabut dari sana)
   const toggleCamera = async () => {
@@ -103,7 +111,9 @@ export default function LiveHost() {
 
   const load = useCallback(async () => {
     try {
-      const r = await api.get<{ current: LiveCurrent | null }>('/api/live/mine');
+      const r = await api.get<{ current: LiveCurrent | null; provider?: 'mediamtx' | 'agora'; agoraAppId?: string | null }>('/api/live/mine');
+      setProvider(r.provider ?? 'mediamtx');
+      setAgoraAppId(r.agoraAppId ?? null);
       setCur(r.current);
       if (!r.current) setIngest(null);
     } catch {
@@ -126,7 +136,8 @@ export default function LiveHost() {
     try {
       const r = await api.post<LiveIngest>('/api/live/start', { title: title.trim() });
       setIngest(r);
-      if (hasNativePublisher) pub.start(`${r.rtmpUrl}/${r.streamKey}`);
+      if (r.provider === 'agora' && r.agora) agora.start(r.agora);
+      else if (hasNativePublisher && r.rtmpUrl) pub.start(`${r.rtmpUrl}/${r.streamKey}`);
       await load();
     } catch (e) {
       Alert.alert('Tidak bisa memulai live', errorMessage(e));
@@ -144,6 +155,7 @@ export default function LiveHost() {
         onPress: async () => {
           if (!cur) return;
           pub.stop();
+          agora.stop();
           try {
             await api.post(`/api/live/${cur.id}/end`);
           } catch (e) {
@@ -155,10 +167,12 @@ export default function LiveHost() {
       },
     ]);
 
-  const localOnly = ingest ? /127\.0\.0\.1|localhost/.test(ingest.rtmpUrl) : false;
+  const localOnly = ingest?.rtmpUrl ? /127\.0\.0\.1|localhost/.test(ingest.rtmpUrl) : false;
 
   // Latar kamera: pemancar native (bisa mulai siaran) atau pratinjau kamera biasa
-  const cameraBg = NativeLive ? (
+  const cameraBg = useAgora ? (
+    <agora.Preview />
+  ) : NativeLive ? (
     <NativeLive.ExpoLiveStreamPublisherView
       ref={pub.ref}
       style={StyleSheet.absoluteFill}
@@ -178,7 +192,7 @@ export default function LiveHost() {
 
   // Android: tombol kembali saat sedang live menanyakan dulu
   useEffect(() => {
-    if (!hasNativePublisher || !cur) return;
+    if (!nativeAvail || !cur) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       confirmEnd();
       return true;
@@ -187,16 +201,29 @@ export default function LiveHost() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cur]);
 
+  // Agora: host mengirim detak ke server selama tersambung, supaya status live/terputus akurat
+  useEffect(() => {
+    if (!useAgora || !cur || !agora.streaming) return;
+    const beat = () => api.post(`/api/live/${cur.id}/heartbeat`).catch(() => {});
+    beat();
+    const t = setInterval(beat, 8000);
+    return () => clearInterval(t);
+  }, [useAgora, cur?.id, agora.streaming]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Siaran berakhir (host, admin, atau terputus lama): hentikan pemancar
   useEffect(() => {
-    if (hasNativePublisher && cur === null) pub.stop();
+    if (nativeAvail && cur === null) {
+      pub.stop();
+      agora.stop();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cur === null]);
 
   // Siaran sedang berjalan dengan pemancar di dalam app: layar penuh dengan kendali dan obrolan
-  if (hasNativePublisher && cur) {
-    const connected = pub.isStreaming;
-    const badge = cur.status === 'live' && connected ? ['LIVE', '#EF4444'] : pub.isReconnecting || pub.isConnecting ? ['MENYAMBUNG…', '#F59E0B'] : connected ? ['MENUNGGU SERVER', '#8B5CF6'] : ['TERPUTUS', '#F59E0B'];
+  if (nativeAvail && cur) {
+    const connected = useAgora ? agora.streaming : pub.isStreaming;
+    const reconnecting = useAgora ? agora.reconnecting || agora.connecting : pub.isReconnecting || pub.isConnecting;
+    const badge = cur.status === 'live' && connected ? ['LIVE', '#EF4444'] : reconnecting ? ['MENYAMBUNG…', '#F59E0B'] : connected ? ['MENUNGGU SERVER', '#8B5CF6'] : ['TERPUTUS', '#F59E0B'];
     return (
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={kbShown}>
         {camOk ? cameraBg : null}
@@ -211,7 +238,8 @@ export default function LiveHost() {
           <View style={{ flex: 1 }} />
           <Pressable
             onPress={() => {
-              pub.toggleMute();
+              if (useAgora) agora.mute(!muted);
+              else pub.toggleMute();
               setMuted((m) => !m);
             }}
             style={s.ctl}
@@ -221,7 +249,8 @@ export default function LiveHost() {
           </Pressable>
           <Pressable
             onPress={() => {
-              pub.switchCamera();
+              if (useAgora) agora.switchCamera();
+              else pub.switchCamera();
               setFront((f) => !f);
             }}
             style={s.ctl}
@@ -265,7 +294,7 @@ export default function LiveHost() {
               <Text style={s.permLabel}>Kamera</Text>
               <Switch value={!!perm.granted} onValueChange={toggleCamera} trackColor={{ true: '#8B5CF6', false: '#555' }} thumbColor="#fff" />
             </View>
-            {hasNativePublisher ? (
+            {nativeAvail ? (
               <View style={s.permRow}>
                 <Ionicons name="mic-outline" size={18} color="#fff" />
                 <Text style={s.permLabel}>Mikrofon</Text>
@@ -403,7 +432,7 @@ export default function LiveHost() {
               <Text style={s.step}>1. Buka aplikasi siaran RTMP, mis. Larix Broadcaster, Streamlabs, atau OBS.</Text>
               <Text style={s.step}>2. Isi alamat server dan kunci siaran di bawah.</Text>
               <Text style={s.step}>3. Tekan mulai siaran. Live akan tampil di Amora dalam beberapa detik.</Text>
-              {ingest ? (
+              {ingest?.rtmpUrl && ingest.streamKey ? (
                 <>
                   <CopyRow label="Alamat server (URL)" value={ingest.rtmpUrl} />
                   <CopyRow label="Kunci siaran (rahasia)" value={ingest.streamKey} secret />

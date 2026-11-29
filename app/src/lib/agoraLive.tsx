@@ -1,0 +1,209 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform, StyleSheet } from 'react-native';
+
+/**
+ * Live lewat Agora (react-native-agora). Modul native baru ada di APK terbaru, jadi semuanya dimuat malas
+ * dan aman: pada APK lama / web agoraLib() = null dan layar memakai jalur lain tanpa error.
+ */
+type AgoraLib = typeof import('react-native-agora');
+type Engine = ReturnType<AgoraLib['createAgoraRtcEngine']>;
+
+let lib: AgoraLib | null | undefined;
+export function agoraLib(): AgoraLib | null {
+  if (lib !== undefined) return lib;
+  lib = null;
+  if (Platform.OS === 'android') {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      lib = require('react-native-agora') as AgoraLib;
+    } catch {
+      lib = null;
+    }
+  }
+  return lib;
+}
+export const hasAgora = () => !!agoraLib();
+
+export interface AgoraJoin {
+  appId: string;
+  channel: string;
+  uid: number;
+  token: string | null;
+}
+
+// Satu mesin untuk seluruh app; diinisialisasi ulang bila App ID berganti
+let engine: Engine | null = null;
+let engineAppId: string | null = null;
+
+function getEngine(appId: string): Engine | null {
+  const a = agoraLib();
+  if (!a) return null;
+  if (engine && engineAppId === appId) return engine;
+  try {
+    if (engine) engine.release();
+  } catch {
+    /* abaikan */
+  }
+  engine = a.createAgoraRtcEngine();
+  engine.initialize({ appId, channelProfile: a.ChannelProfileType.ChannelProfileLiveBroadcasting });
+  engine.enableAudio();
+  engine.enableVideo();
+  engineAppId = appId;
+  return engine;
+}
+
+/**
+ * Pemancar host. Resolusi 480x848 (<= 409.600 piksel) supaya masuk kelas SD yang lebih murah.
+ * appId null = belum dipakai (provider lain / belum diketahui).
+ */
+export function useAgoraHost(appId: string | null) {
+  const [ready, setReady] = useState(false);
+  const [streaming, setStreaming] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
+  const handler = useRef<any>(null);
+  const available = !!appId && hasAgora();
+
+  // Siapkan mesin dan pratinjau kamera
+  useEffect(() => {
+    const a = agoraLib();
+    if (!available || !a || !appId) return;
+    const e = getEngine(appId);
+    if (!e) return;
+    try {
+      e.setClientRole(a.ClientRoleType.ClientRoleBroadcaster);
+      e.setVideoEncoderConfiguration({
+        dimensions: { width: 480, height: 848 },
+        frameRate: 24,
+        orientationMode: a.OrientationMode.OrientationModeFixedPortrait,
+      });
+      e.startPreview();
+      setReady(true);
+    } catch {
+      setReady(false);
+    }
+    return () => {
+      try {
+        e.leaveChannel();
+        e.stopPreview();
+        if (handler.current) e.unregisterEventHandler(handler.current);
+      } catch {
+        /* abaikan */
+      }
+      setReady(false);
+      setStreaming(false);
+    };
+  }, [available, appId]);
+
+  const start = useCallback(
+    (j: AgoraJoin) => {
+      const a = agoraLib();
+      const e = a && getEngine(j.appId);
+      if (!a || !e) return;
+      if (handler.current) e.unregisterEventHandler(handler.current);
+      handler.current = {
+        onJoinChannelSuccess: () => {
+          setConnecting(false);
+          setReconnecting(false);
+          setStreaming(true);
+        },
+        onConnectionStateChanged: (_c: unknown, state: number) => {
+          if (state === a.ConnectionStateType.ConnectionStateConnected) {
+            setStreaming(true);
+            setReconnecting(false);
+          } else if (state === a.ConnectionStateType.ConnectionStateReconnecting) {
+            setReconnecting(true);
+          } else if (state === a.ConnectionStateType.ConnectionStateFailed || state === a.ConnectionStateType.ConnectionStateDisconnected) {
+            setStreaming(false);
+          }
+        },
+      };
+      e.registerEventHandler(handler.current);
+      setConnecting(true);
+      e.joinChannel(j.token ?? '', j.channel, j.uid, {
+        channelProfile: a.ChannelProfileType.ChannelProfileLiveBroadcasting,
+        clientRoleType: a.ClientRoleType.ClientRoleBroadcaster,
+        publishCameraTrack: true,
+        publishMicrophoneTrack: true,
+        autoSubscribeAudio: false,
+        autoSubscribeVideo: false,
+      });
+    },
+    []
+  );
+
+  const stop = useCallback(() => {
+    try {
+      engine?.leaveChannel();
+    } catch {
+      /* abaikan */
+    }
+    setStreaming(false);
+    setConnecting(false);
+    setReconnecting(false);
+  }, []);
+
+  const switchCamera = useCallback(() => {
+    try {
+      engine?.switchCamera();
+    } catch {
+      /* abaikan */
+    }
+  }, []);
+
+  const mute = useCallback((muted: boolean) => {
+    try {
+      engine?.muteLocalAudioStream(muted);
+    } catch {
+      /* abaikan */
+    }
+  }, []);
+
+  /** Pratinjau kamera sendiri (layar penuh) */
+  const Preview = useCallback(() => {
+    const a = agoraLib();
+    if (!a || !ready) return null;
+    return <a.RtcSurfaceView style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
+  }, [ready]);
+
+  return { available, ready, streaming, connecting, reconnecting, start, stop, switchCamera, mute, Preview };
+}
+
+/** Penonton: masuk channel sebagai audience dan menampilkan video host. */
+export function AgoraRemoteView({ join, hostUid }: { join: AgoraJoin; hostUid: number }) {
+  const [remote, setRemote] = useState<number | null>(null);
+  const a = agoraLib();
+
+  useEffect(() => {
+    if (!a) return;
+    const e = getEngine(join.appId);
+    if (!e) return;
+    const h = {
+      onUserJoined: (_c: unknown, uid: number) => uid === hostUid && setRemote(uid),
+      onUserOffline: (_c: unknown, uid: number) => uid === hostUid && setRemote(null),
+    };
+    e.registerEventHandler(h);
+    e.setClientRole(a.ClientRoleType.ClientRoleAudience, { audienceLatencyLevel: a.AudienceLatencyLevelType.AudienceLatencyLevelLowLatency });
+    e.joinChannel(join.token ?? '', join.channel, join.uid, {
+      channelProfile: a.ChannelProfileType.ChannelProfileLiveBroadcasting,
+      clientRoleType: a.ClientRoleType.ClientRoleAudience,
+      audienceLatencyLevel: a.AudienceLatencyLevelType.AudienceLatencyLevelLowLatency,
+      autoSubscribeAudio: true,
+      autoSubscribeVideo: true,
+      publishCameraTrack: false,
+      publishMicrophoneTrack: false,
+    });
+    return () => {
+      try {
+        e.unregisterEventHandler(h);
+        e.leaveChannel();
+      } catch {
+        /* abaikan */
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [join.appId, join.channel, join.uid, join.token, hostUid]);
+
+  if (!a || remote == null) return null;
+  return <a.RtcSurfaceView style={StyleSheet.absoluteFill} canvas={{ uid: remote, renderMode: a.RenderModeType.RenderModeHidden }} />;
+}

@@ -15,12 +15,17 @@ router.get('/', wrap(async (req, res) => {
 // Host: siaran saya yang masih aktif (menunggu / live)
 router.get('/mine', wrap(async (req, res) => {
   if (req.user.role !== 'host') throw forbidden('Hanya host');
-  res.json({ current: await live.hostCurrent(req.user.id) });
+  res.json({ current: await live.hostCurrent(req.user.id), provider: config.liveProvider, agoraAppId: config.liveProvider === 'agora' ? config.agoraAppId : null });
 }));
 
 router.post('/start', wrap(async (req, res) => {
   if (req.user.role !== 'host') throw forbidden('Hanya host yang bisa live');
   res.status(201).json(await live.start(req.user.id, req.body && req.body.title));
+}));
+
+// Host mengirim detak tiap beberapa detik selama siaran berjalan (Agora)
+router.post('/:id/heartbeat', wrap(async (req, res) => {
+  res.json(await live.heartbeat(req.user.id, v.id(req.params.id)));
 }));
 
 router.post('/:id/end', wrap(async (req, res) => {
