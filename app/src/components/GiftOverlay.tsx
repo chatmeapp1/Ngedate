@@ -16,7 +16,7 @@ import {
   type GiftItem,
 } from '@/components/GiftEffects';
 import { GiftIcon } from '@/components/GiftIcon';
-import { number } from '@/lib/format';
+import { compact, number } from '@/lib/format';
 import { setGiftFxListener, type GiftFx } from '@/lib/giftFx';
 import { colors } from '@/lib/theme';
 
@@ -222,7 +222,7 @@ function LuxuryGift({ fx, onDone }: { fx: GiftItem; onDone: (key: string) => voi
             </Text>
             <Text style={s.luxSub}>
               {fx.from ? `dari ${fx.from} · ` : ''}
-              {fx.hostIncome != null ? `+${number(fx.hostIncome)} 💎` : `${number(fx.price * fx.count)} koin`}
+              {fx.hostIncome != null ? `+${compact(fx.hostIncome)} 💎` : `${compact(fx.price * fx.count)} koin`}
             </Text>
           </LinearGradient>
         </Animated.View>
