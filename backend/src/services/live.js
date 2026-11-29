@@ -28,6 +28,7 @@ const CHAT_KEEP = 80;
 const PATH_RE = /^live\/([a-f0-9]{16})$/;
 
 const chatBuffers = new Map(); // streamId -> pesan terbaru
+const joinBuffers = new Map(); // streamId -> penonton yang baru bergabung (untuk layar yang tersambung ulang)
 const lastChatAt = new Map(); // userId -> waktu pesan terakhir
 const peaks = new Map(); // streamId -> penonton tertinggi (disimpan saat siaran berakhir)
 
@@ -170,6 +171,7 @@ async function end(id, reason) {
   realtime.emitTo(Number(s.host_id), 'live:ended', { id: Number(s.id), reason });
   realtime.closeLiveRoom(Number(s.id));
   chatBuffers.delete(Number(s.id));
+  joinBuffers.delete(Number(s.id));
   peaks.delete(Number(s.id));
   kickPublisher(s.public_id);
   return s;
@@ -308,6 +310,8 @@ async function detail(id, viewerId) {
     playbackUrl: live && config.liveProvider !== 'agora' ? `/live-hls/live/${s.public_id}/index.m3u8` : null,
     host: hostBrief(s),
     // Penonton tidak perlu tahu berapa diamond yang diterima host dari tiap gift
+    // penonton yang baru bergabung (60 detik terakhir): layar yang baru tersambung ulang menampilkannya
+    joins: (joinBuffers.get(Number(s.id)) || []).filter((j) => Date.now() - new Date(j.at).getTime() < 60_000),
     chat: (chatBuffers.get(Number(s.id)) || []).map((m) => (m.giftInfo && Number(s.host_id) !== viewerId ? { ...m, giftInfo: { ...m.giftInfo, hostIncome: undefined } } : m)),
   };
 }
@@ -413,11 +417,17 @@ async function announceJoin(id, userId) {
   if (!rows.length || rows[0].role === 'host') return;
   const settings = await getSettings(db);
   const vip = vipOf(Number(rows[0].topup_total || 0), settings.vip_thresholds);
-  realtime.emitLive(Number(id), 'live:joined', {
+  const ev = {
     id: Number(id),
     key: crypto.randomBytes(6).toString('hex'),
+    at: new Date().toISOString(),
     user: { id: Number(rows[0].id), displayName: rows[0].display_name, avatarUrl: rows[0].avatar_url, vip },
-  });
+  };
+  const jb = joinBuffers.get(Number(id)) || [];
+  jb.push(ev);
+  if (jb.length > 12) jb.shift();
+  joinBuffers.set(Number(id), jb);
+  realtime.emitLive(Number(id), 'live:joined', ev);
 }
 
 const MAX_GIFT_COUNT = 999;

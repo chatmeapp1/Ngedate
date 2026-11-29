@@ -57,6 +57,7 @@ export function useLiveRoom(liveId: number | null) {
   const [joinQueue, setJoinQueue] = useState<LiveJoinEvent[]>([]);
   const myIsHost = useRef(false);
   myIsHost.current = user?.role === 'host';
+  const seenJoins = useRef(new Set<string>());
   const seenGifts = useRef(new Set<string>()); // id gift yang sudah ditampilkan (cegah ulang)
   const firstLoad = useRef(true);
   const gotCount = useRef(false); // hitungan dari event socket lebih baru daripada hasil load()
@@ -87,6 +88,14 @@ export function useLiveRoom(liveId: number | null) {
     });
   };
 
+  // Baris "Nama bergabung" di obrolan; pengguna VIP juga memicu efek masuk
+  const announceJoin = (e: { key: string; user: LiveJoinEvent['user'] }) => {
+    seenJoins.current.add(e.key);
+    const line: LiveChatMessage = { id: `join-${e.key}`, at: new Date().toISOString(), body: 'bergabung', join: true, user: { id: e.user.id, displayName: e.user.displayName, avatarUrl: e.user.avatarUrl, role: 'user', isHost: false, level: null } };
+    setChat((cur) => [...cur.slice(-79), line]);
+    if (e.user.vip > 0) setJoinQueue((q) => [...q.filter((j) => j.key !== e.key).slice(-4), { key: e.key, user: e.user }]);
+  };
+
   const load = useCallback(async () => {
     if (liveId == null) return;
     try {
@@ -103,6 +112,12 @@ export function useLiveRoom(liveId: number | null) {
           showGift(m.id, m.user.id, m.user.displayName, gi, gi.hostIncome ?? 0);
         }
       }
+      // Yang bergabung saat koneksi terputus (mis. app host dikecilkan): tampilkan sekarang bila masih baru
+      for (const j of r.joins ?? []) {
+        if (seenJoins.current.has(j.key)) continue;
+        seenJoins.current.add(j.key);
+        if (!firstLoad.current && Date.now() - new Date(j.at).getTime() < 30_000) announceJoin(j);
+      }
       firstLoad.current = false;
       if (r.status === 'ended') setEnded(ENDED_TEXT[r.endedReason ?? 'host'] ?? ENDED_TEXT.host);
     } catch {
@@ -114,6 +129,7 @@ export function useLiveRoom(liveId: number | null) {
     gotCount.current = false;
     firstLoad.current = true;
     seenGifts.current = new Set();
+    seenJoins.current = new Set();
     setDetail(null);
     setChat([]);
     setEnded(null);
@@ -149,7 +165,8 @@ export function useLiveRoom(liveId: number | null) {
   useEffect(() => {
     if (liveId == null || !Number.isFinite(liveId)) return;
     const join = () => emitRealtime('live:join', { id: liveId });
-    join();
+    // Membuka layar siaran = bergabung (diumumkan ke room); sambung ulang otomatis tidak diumumkan lagi
+    emitRealtime('live:join', { id: liveId, fresh: true });
     const off = [
       onRealtimeConnect(() => {
         join();
@@ -168,10 +185,8 @@ export function useLiveRoom(liveId: number | null) {
       }),
       // Penonton bergabung: baris "Nama bergabung" di obrolan; pengguna VIP juga memicu efek masuk
       onRealtime<{ id: number; key: string } & Pick<LiveJoinEvent, 'user'>>('live:joined', (e) => {
-        if (e.id !== liveId) return;
-        const line: LiveChatMessage = { id: `join-${e.key}`, at: new Date().toISOString(), body: 'bergabung', join: true, user: { id: e.user.id, displayName: e.user.displayName, avatarUrl: e.user.avatarUrl, role: 'user', isHost: false, level: null } };
-        setChat((cur) => [...cur.slice(-79), line]);
-        if (e.user.vip > 0) setJoinQueue((q) => [...q.slice(-4), { key: e.key, user: e.user }]);
+        if (e.id !== liveId || seenJoins.current.has(e.key)) return;
+        announceJoin(e);
       }),
       onRealtime<{ id: number; message: LiveChatMessage }>('live:chat', (e) => {
         if (e.id !== liveId) return;

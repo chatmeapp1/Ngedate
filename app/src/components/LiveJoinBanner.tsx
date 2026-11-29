@@ -31,8 +31,8 @@ export function LiveJoinBanner({ events, onDone, bottom }: { events: LiveJoinEve
 function Plaque({ ev, onDone, bottom }: { ev: LiveJoinEvent; onDone: (key: string) => void; bottom: number }) {
   const { width } = useWindowDimensions();
   const vip = Math.max(1, Math.min(5, ev.user.vip));
-  const w = Math.min(width - 24, 300 + vip * 8);
-  const h = (w * 0.31) | 0;
+  const w = Math.min(width - 24, 205 + vip * 5);
+  const h = (w * 0.3) | 0;
   const slide = useRef(new Animated.Value(0)).current; // 0 di kanan luar layar -> 1 di tempat
   const out = useRef(new Animated.Value(0)).current; // 0 -> 1 keluar ke kiri
   const shine = useRef(new Animated.Value(0)).current;
@@ -77,8 +77,8 @@ function Plaque({ ev, onDone, bottom }: { ev: LiveJoinEvent; onDone: (key: strin
           <Animated.View style={[s.shine, { height: h * 1.6, transform: [{ translateX: shine.interpolate({ inputRange: [0, 1], outputRange: [-60, w + 20] }) }, { rotate: '18deg' }] }]} />
         </View>
         <View style={s.content}>
-          <Avatar uri={ev.user.avatarUrl} name={ev.user.displayName} size={h * 0.5} />
-          <Text style={[s.text, { fontSize: h * 0.22 }]} numberOfLines={1}>
+          <Avatar uri={ev.user.avatarUrl} name={ev.user.displayName} size={h * 0.46} />
+          <Text style={[s.text, { fontSize: h * 0.2 }]} numberOfLines={1}>
             {ev.user.displayName} bergabung
           </Text>
         </View>

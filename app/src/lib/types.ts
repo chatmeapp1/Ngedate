@@ -435,6 +435,8 @@ export interface AgoraJoinInfo {
 }
 
 export interface LiveDetail extends LiveItem {
+  /** penonton yang baru bergabung (60 detik terakhir), untuk layar yang tersambung ulang */
+  joins?: { key: string; at: string; user: { id: number; displayName: string; avatarUrl: string | null; vip: number } }[];
   provider?: 'mediamtx' | 'agora';
   /** data masuk channel Agora untuk penonton (hanya saat provider agora dan siaran live) */
   agora?: AgoraJoinInfo | null;

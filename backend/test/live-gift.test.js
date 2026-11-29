@@ -133,7 +133,7 @@ test('gift di live: koin penonton dipotong, diamond host naik, animasi ke seisi 
   await live.endByHost(host.id, a.body.id);
 });
 
-test('masuk room: seisi room diberi tahu (nama + tingkat VIP), masuk ulang selagi masih dihitung tidak diumumkan lagi', async () => {
+test('masuk room: seisi room diberi tahu (nama + tingkat VIP), keluar lalu masuk lagi selalu diumumkan, sambung ulang otomatis tidak', async () => {
   const { io: ioClient } = require('socket.io-client');
   const host = await makeHost('hostjoin');
   const vipUser = await register('vip_join');
@@ -147,7 +147,7 @@ test('masuk room: seisi room diberi tahu (nama + tingkat VIP), masuk ulang selag
     s.on('connect', () => resolve(s));
     s.on('connect_error', reject);
   });
-  const join = (s) => new Promise((r) => s.emit('live:join', { id: a.body.id }, r));
+  const join = (s, fresh = true) => new Promise((r) => s.emit('live:join', { id: a.body.id, fresh }, r));
   const sh = await connect(host.token);
   const seen = [];
   sh.on('live:joined', (e) => seen.push(e));
@@ -161,11 +161,21 @@ test('masuk room: seisi room diberi tahu (nama + tingkat VIP), masuk ulang selag
   assert.equal(seen[0].user.id, vipUser.id);
   assert.equal(seen[0].user.vip, 3);
   assert.equal(seen[1].user.vip, 0);
-  // koneksi kedua milik pengguna yang sama (masih dihitung): tidak diumumkan lagi
-  const sv2 = await connect(vipUser.token);
-  await join(sv2);
+  // sambung ulang otomatis (tanpa fresh) tidak diumumkan; join yang sama dua kali pada koneksi yang sama juga tidak
+  await join(sv, false);
+  await join(sv, true);
   await new Promise((r) => setTimeout(r, 250));
   assert.equal(seen.length, 2);
-  [sh, sv, sp, sv2].forEach((s) => s.close());
+  // keluar lalu masuk lagi ke room yang sama: selalu diumumkan lagi
+  sv.emit('live:leave', { id: a.body.id });
+  await new Promise((r) => setTimeout(r, 100));
+  await join(sv, true);
+  await new Promise((r) => setTimeout(r, 250));
+  assert.equal(seen.length, 3);
+  assert.equal(seen[2].user.vip, 3);
+  // layar yang tersambung ulang bisa mengambil yang baru bergabung dari detail siaran
+  const d = (await api('GET', `/api/live/${a.body.id}`, { token: host.token })).body;
+  assert.equal(d.joins.length, 3);
+  [sh, sv, sp].forEach((s) => s.close());
   await live.endByHost(host.id, a.body.id);
 });

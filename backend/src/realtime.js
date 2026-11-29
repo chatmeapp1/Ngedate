@@ -40,6 +40,7 @@ function liveLeave(socket, id, { graceful = false } = {}) {
     socket.leave(`live:${id}`);
     return;
   }
+  if (socket.data.announced) socket.data.announced.delete(id);
   const joined = socket.data.live;
   if (!joined || !joined.has(id)) return;
   joined.delete(id);
@@ -133,12 +134,19 @@ function attach(httpServer) {
         socket.data.live.add(id);
         socket.join(`live:${id}`);
         const m = liveViewers.get(id) || new Map();
-        const wasThere = m.has(userId); // masuk ulang selagi masih dihitung (masa tenggang): bukan bergabung baru
         m.set(userId, (m.get(userId) || 0) + 1);
         liveViewers.set(id, m);
         require('./services/live').notePeak(id, m.size);
         io.to(`live:${id}`).emit('live:viewers', { id, count: m.size });
-        if (!wasThere) require('./services/live').announceJoin(id, userId).catch(() => {});
+      }
+      // Diumumkan setiap kali pengguna MEMBUKA layar siaran (fresh), termasuk masuk ulang ke room yang sama.
+      // Sambung ulang otomatis karena sinyal (tanpa fresh) tidak diumumkan lagi.
+      if (data && data.fresh) {
+        socket.data.announced = socket.data.announced || new Set();
+        if (!socket.data.announced.has(id)) {
+          socket.data.announced.add(id);
+          require('./services/live').announceJoin(id, userId).catch(() => {});
+        }
       }
       if (typeof ack === 'function') ack({ ok: true, count: liveCount(id) });
     });
