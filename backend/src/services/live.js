@@ -297,6 +297,21 @@ function notePeak(id, count) {
   if (count > (peaks.get(id) || 0)) peaks.set(id, count);
 }
 
+/** Host mengganti judul saat siaran berjalan; penonton langsung melihat judul baru. */
+async function setTitle(hostId, id, titleRaw) {
+  const title = String(titleRaw || '').trim().slice(0, 60);
+  if (title && containsContact(title)) {
+    throw new ApiError(422, 'CONTACT_BLOCKED', 'Judul tidak boleh berisi nomor HP, link, atau akun sosial media');
+  }
+  const { rows } = await db.query(
+    `UPDATE live_streams SET title = $3 WHERE id = $1 AND host_id = $2 AND status <> 'ended' RETURNING id`,
+    [id, hostId, title]
+  );
+  if (!rows.length) throw notFound('Siaran tidak ditemukan');
+  realtime.emitLive(id, 'live:title', { id, title });
+  return { id, title };
+}
+
 /** Daftar penonton yang sedang masuk (maks 50, yang terbaru di akhir). */
 async function viewerList(userId, id) {
   const s = await watchable(userId, id);
@@ -373,6 +388,7 @@ async function adminList() {
 }
 
 module.exports = {
+  setTitle,
   viewerList,
   start,
   authorize,

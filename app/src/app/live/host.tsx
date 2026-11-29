@@ -9,12 +9,14 @@ import { ActivityIndicator, Alert, BackHandler, Keyboard, KeyboardAvoidingView, 
 import { Text, TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
+import { LiveHostMenu } from '@/components/LiveHostMenu';
 import { LiveViewers } from '@/components/LiveViewers';
 import { GradientButton, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
-import { hasAgora, useAgoraHost } from '@/lib/agoraLive';
+import { hasAgora, NO_BEAUTY, useAgoraHost, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
+import { storage } from '@/lib/storage';
 import { hasNativePublisher, NativeLive, useLivePublisher } from '@/lib/livePublisher';
 import { onRealtime } from '@/lib/realtime';
 import { colors, radius } from '@/lib/theme';
@@ -81,6 +83,22 @@ export default function LiveHost() {
   const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null);
   const useAgora = agoraWanted && agora.available;
   const room = useLiveRoom(nativeAvail ? cur?.id ?? null : null);
+
+  // Pilihan kecantikan & resolusi diingat untuk siaran berikutnya
+  const savePrefs = (p: { beauty: Beauty; res: ResolutionKey }) => storage.set('amora.live.prefs', JSON.stringify(p)).catch(() => {});
+  useEffect(() => {
+    if (!useAgora || !agora.ready) return;
+    storage
+      .get('amora.live.prefs')
+      .then((raw) => {
+        if (!raw) return;
+        const p = JSON.parse(raw) as { beauty?: Beauty; res?: ResolutionKey };
+        if (p.res === 'hemat' || p.res === 'standar') agora.setResolution(p.res);
+        if (p.beauty) agora.setBeauty({ ...NO_BEAUTY, ...p.beauty });
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [useAgora, agora.ready]);
 
   useEffect(() => {
     if (!nativeAvail || Platform.OS !== 'android') return;
@@ -243,41 +261,39 @@ export default function LiveHost() {
           <Text style={[s.hintCam, { top: insets.top + 64 }]}>Siaran lama masih berjalan di server. Tekan Akhiri lalu mulai lagi, atau tunggu 30 detik.</Text>
         ) : null}
         <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} onMore={() => setMenu(true)} />
-        <Modal visible={menu} transparent animationType="slide" onRequestClose={() => setMenu(false)}>
-          <Pressable style={{ flex: 1 }} onPress={() => setMenu(false)} />
-          <View style={[s.menuSheet, { paddingBottom: insets.bottom + 18 }]}>
-            <View style={s.menuRow}>
-              <Pressable
-                style={s.menuItem}
-                onPress={() => {
-                  if (useAgora) agora.switchCamera();
-                  else pub.switchCamera();
-                  setFront((f) => !f);
-                  setMenu(false);
-                }}
-              >
-                <View style={s.menuIcon}>
-                  <Ionicons name="camera-reverse-outline" size={26} color="#fff" />
-                </View>
-                <Text style={s.menuLabel}>Balik kamera</Text>
-              </Pressable>
-              <Pressable
-                style={s.menuItem}
-                onPress={() => {
-                  if (useAgora) agora.mute(!muted);
-                  else pub.toggleMute();
-                  setMuted((m) => !m);
-                  setMenu(false);
-                }}
-              >
-                <View style={s.menuIcon}>
-                  <Ionicons name={muted ? 'mic-off' : 'mic'} size={26} color="#fff" />
-                </View>
-                <Text style={s.menuLabel}>{muted ? 'Nyalakan mikropon' : 'Mikropon'}</Text>
-              </Pressable>
-            </View>
-          </View>
-        </Modal>
+        <LiveHostMenu
+          visible={menu}
+          onClose={() => setMenu(false)}
+          bottomInset={insets.bottom}
+          muted={muted}
+          onToggleMute={() => {
+            if (useAgora) agora.mute(!muted);
+            else pub.toggleMute();
+            setMuted((m) => !m);
+          }}
+          onFlip={() => {
+            if (useAgora) agora.switchCamera();
+            else pub.switchCamera();
+            setFront((f) => !f);
+          }}
+          agoraTools={useAgora}
+          beauty={agora.beauty}
+          beautyOk={agora.beautyOk}
+          onBeauty={(b) => {
+            agora.setBeauty(b);
+            savePrefs({ beauty: b, res: agora.res });
+          }}
+          res={agora.res}
+          onRes={(r) => {
+            agora.setResolution(r);
+            savePrefs({ beauty: agora.beauty, res: r });
+          }}
+          title={cur.title}
+          onSaveTitle={async (t) => {
+            await api.patch(`/api/live/${cur.id}`, { title: t });
+            load();
+          }}
+        />
       </KeyboardAvoidingView>
     );
   }

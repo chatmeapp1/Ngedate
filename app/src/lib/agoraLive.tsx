@@ -24,6 +24,22 @@ export function agoraLib(): AgoraLib | null {
 }
 export const hasAgora = () => !!agoraLib();
 
+/** Pilihan resolusi siaran. Semuanya <= 409.600 piksel (kelas SD Agora, lebih murah daripada HD). */
+export const RESOLUTIONS = {
+  hemat: { label: 'Hemat (360p)', note: 'Paling hemat kuota, gambar lebih lembut', width: 360, height: 640 },
+  standar: { label: 'Standar (480p)', note: 'Seimbang, disarankan', width: 480, height: 848 },
+} as const;
+export type ResolutionKey = keyof typeof RESOLUTIONS;
+
+/** Efek kecantikan 0..1 per bagian. */
+export interface Beauty {
+  smooth: number; // mulus
+  bright: number; // cerah
+  red: number; // merona
+  sharp: number; // tajam
+}
+export const NO_BEAUTY: Beauty = { smooth: 0, bright: 0, red: 0, sharp: 0 };
+
 export interface AgoraJoin {
   appId: string;
   channel: string;
@@ -62,6 +78,9 @@ export function useAgoraHost(appId: string | null) {
   const [connecting, setConnecting] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const handler = useRef<any>(null);
+  const [res, setResState] = useState<ResolutionKey>('standar');
+  const [beauty, setBeautyState] = useState<Beauty>(NO_BEAUTY);
+  const [beautyOk, setBeautyOk] = useState(true); // false = HP / APK tidak mendukung efek kecantikan
   const available = !!appId && hasAgora();
 
   // Siapkan mesin dan pratinjau kamera
@@ -73,7 +92,7 @@ export function useAgoraHost(appId: string | null) {
     try {
       e.setClientRole(a.ClientRoleType.ClientRoleBroadcaster);
       e.setVideoEncoderConfiguration({
-        dimensions: { width: 480, height: 848 },
+        dimensions: { width: RESOLUTIONS[res].width, height: RESOLUTIONS[res].height },
         frameRate: 24,
         orientationMode: a.OrientationMode.OrientationModeFixedPortrait,
       });
@@ -94,6 +113,41 @@ export function useAgoraHost(appId: string | null) {
       setStreaming(false);
     };
   }, [available, appId]);
+
+  // Ganti resolusi (berlaku langsung, juga saat siaran berjalan)
+  const setResolution = useCallback((k: ResolutionKey) => {
+    const a = agoraLib();
+    setResState(k);
+    try {
+      engine?.setVideoEncoderConfiguration({
+        dimensions: { width: RESOLUTIONS[k].width, height: RESOLUTIONS[k].height },
+        frameRate: 24,
+        orientationMode: a!.OrientationMode.OrientationModeFixedPortrait,
+      });
+    } catch {
+      /* abaikan */
+    }
+  }, []);
+
+  // Efek kecantikan: semua 0 = dimatikan. Hasil < 0 = tidak didukung (APK lama / HP kurang kuat).
+  const setBeauty = useCallback((b: Beauty) => {
+    const a = agoraLib();
+    setBeautyState(b);
+    if (!a || !engine) return;
+    try {
+      const on = b.smooth + b.bright + b.red + b.sharp > 0;
+      const r = engine.setBeautyEffectOptions(on, {
+        lighteningContrastLevel: a.LighteningContrastLevel.LighteningContrastNormal,
+        lighteningLevel: b.bright,
+        smoothnessLevel: b.smooth,
+        rednessLevel: b.red,
+        sharpnessLevel: b.sharp,
+      });
+      setBeautyOk(!on || r >= 0);
+    } catch {
+      setBeautyOk(false);
+    }
+  }, []);
 
   const start = useCallback(
     (j: AgoraJoin) => {
@@ -166,7 +220,7 @@ export function useAgoraHost(appId: string | null) {
     return <a.RtcSurfaceView style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
   }, [ready]);
 
-  return { available, ready, streaming, connecting, reconnecting, start, stop, switchCamera, mute, Preview };
+  return { available, ready, streaming, connecting, reconnecting, start, stop, switchCamera, mute, Preview, res, setResolution, beauty, setBeauty, beautyOk };
 }
 
 /** Penonton: masuk channel sebagai audience dan menampilkan video host. */

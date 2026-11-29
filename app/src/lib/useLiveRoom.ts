@@ -85,6 +85,7 @@ export function useLiveRoom(liveId: number | null) {
         gotCount.current = true;
         setViewers(e.count);
       }),
+      onRealtime<{ id: number; title: string }>('live:title', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, title: e.title } : d))),
       onRealtime<{ id: number; message: LiveChatMessage }>('live:chat', (e) => {
         if (e.id !== liveId) return;
         setChat((cur) => [...cur.slice(-79), e.message]);

@@ -340,3 +340,27 @@ test('penonton putus koneksi (app diminimalkan) tetap di daftar selama masa teng
   s2.close();
   await live.endByHost(host.id, a.body.id);
 });
+
+test('host mengganti judul saat live: tersimpan, disiarkan ke penonton, filter kontak, hanya host pemilik', async () => {
+  const { io: ioClient } = require('socket.io-client');
+  const host = await makeHost('hostjudul');
+  const viewer = await register('viewer_judul');
+  const a = await api('POST', '/api/live/start', { token: host.token, body: { title: 'Awal' } });
+  await db.query(`UPDATE live_streams SET status = 'live' WHERE id = $1`, [a.body.id]);
+  const sv = await new Promise((resolve, reject) => {
+    const s = ioClient(base, { auth: { token: viewer.token }, transports: ['websocket'] });
+    s.on('connect', () => resolve(s));
+    s.on('connect_error', reject);
+  });
+  await new Promise((r) => sv.emit('live:join', { id: a.body.id }, r));
+  const got = new Promise((r) => sv.on('live:title', r));
+  const ok = await api('PATCH', `/api/live/${a.body.id}`, { token: host.token, body: { title: 'Judul baru' } });
+  assert.equal(ok.status, 200);
+  assert.equal((await got).title, 'Judul baru');
+  assert.equal((await api('GET', `/api/live/${a.body.id}`, { token: viewer.token })).body.title, 'Judul baru');
+  assert.equal((await api('PATCH', `/api/live/${a.body.id}`, { token: host.token, body: { title: 'wa 081234567890' } })).status, 422);
+  assert.equal((await api('PATCH', `/api/live/${a.body.id}`, { token: viewer.token, body: { title: 'x' } })).status, 404);
+  sv.close();
+  await live.endByHost(host.id, a.body.id);
+  assert.equal((await api('PATCH', `/api/live/${a.body.id}`, { token: host.token, body: { title: 'x' } })).status, 404);
+});

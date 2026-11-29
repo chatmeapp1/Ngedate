@@ -2,7 +2,7 @@ const { withAppBuildGradle } = require('@expo/config-plugins');
 
 /**
  * Perkecil APK: hanya arsitektur arm64-v8a (hampir semua HP Android sekarang) dan buang modul tambahan
- * Agora yang tidak dipakai (efek wajah, segmentasi, peredam bising AI, dll). Siaran live hanya butuh inti SDK.
+ * Agora yang tidak dipakai (segmentasi, peredam bising AI, dll; efek kecantikan libagora_clear_vision_extension tetap dipakai). Siaran live hanya butuh inti SDK.
  */
 const AGORA_EXTENSIONS = [
   'libagora_ai_echo_cancellation_extension.so',
@@ -10,7 +10,6 @@ const AGORA_EXTENSIONS = [
   'libagora_ai_noise_suppression_extension.so',
   'libagora_ai_noise_suppression_ll_extension.so',
   'libagora_audio_beauty_extension.so',
-  'libagora_clear_vision_extension.so',
   'libagora_content_inspect_extension.so',
   'libagora_face_capture_extension.so',
   'libagora_face_detection_extension.so',
