@@ -42,7 +42,7 @@ jobs:
             echo "::notice::GOOGLE_SERVICES_JSON tidak diisi / file sudah ada: lanjut tanpa mengganti"
           fi
       - run: npx expo prebuild -p android --clean --no-install
-      - run: ./gradlew assembleRelease --no-daemon
+      - run: ./gradlew assembleRelease --no-daemon --stacktrace
         working-directory: app/android
       - uses: actions/upload-artifact@v4
         with:

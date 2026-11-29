@@ -70,6 +70,7 @@
         }
       ],
       "./plugins/withAbiFilters",
+      "./plugins/withGradleMemory",
       "expo-updates"
     ],
     "experiments": {
