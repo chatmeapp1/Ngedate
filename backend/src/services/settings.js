@@ -43,8 +43,8 @@ const DEFAULTS = {
   task_like_target: 50,
   // Gaji pokok host: 1 = waktu dihitung saat host SIARAN LIVE, 0 = saat host online di app
   salary_require_live: 1,
-  // Batas waktu siaran live per host per hari (menit, hari WIB). 0 = tanpa batas. Siaran diputus otomatis saat batas tercapai.
-  live_daily_limit_minutes: 120,
+  // Batas durasi SEKALI siaran live (menit). 0 = tanpa batas. Siaran diputus otomatis saat batas tercapai; host boleh langsung mulai lagi.
+  live_max_minutes: 120,
   utask_reward_avatar: 30,
   utask_reward_match: 20,
   utask_reward_follow: 20,

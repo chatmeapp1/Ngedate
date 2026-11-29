@@ -160,7 +160,7 @@ export default function LiveHost() {
       onRealtime('live:started', load),
       onRealtime<{ reason?: string }>('live:ended', (e) => {
         load();
-        if (e?.reason === 'limit') Alert.alert('Batas siaran tercapai', 'Total waktu siaranmu hari ini sudah mencapai batas, jadi siaran dihentikan otomatis. Kamu bisa live lagi besok.');
+        if (e?.reason === 'limit') Alert.alert('Batas durasi siaran tercapai', 'Siaranmu dihentikan otomatis karena sudah mencapai batas durasi. Kamu bisa langsung mulai live lagi.');
       }),
     ];
     return () => {

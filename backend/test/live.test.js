@@ -365,9 +365,9 @@ test('host mengganti judul saat live: tersimpan, disiarkan ke penonton, filter k
   assert.equal((await api('PATCH', `/api/live/${a.body.id}`, { token: host.token, body: { title: 'x' } })).status, 404);
 });
 
-test('batas siaran harian: tidak bisa mulai bila batas tercapai, siaran diputus otomatis (limit), 0 = tanpa batas', async () => {
+test('batas durasi sekali siaran: diputus otomatis (limit), host boleh langsung mulai lagi, 0 = tanpa batas', async () => {
   const host = await makeHost('hostbatas');
-  const setLimit = (m) => api('PATCH', '/api/admin/settings', { token: admin, body: { live_daily_limit_minutes: m } });
+  const setLimit = (m) => api('PATCH', '/api/admin/settings', { token: admin, body: { live_max_minutes: m } });
   assert.equal((await setLimit(-1)).status, 400);
   assert.equal((await setLimit(2000)).status, 400);
   assert.equal((await setLimit(120)).status, 200);
@@ -389,13 +389,18 @@ test('batas siaran harian: tidak bisa mulai bila batas tercapai, siaran diputus 
   assert.equal(ended.status, 'ended');
   assert.equal(ended.endedReason, 'limit');
 
-  // hari ini sudah 120 menit: tidak bisa mulai lagi
+  // host boleh langsung mulai lagi, dan siaran baru punya jatah 120 menit sendiri
   const again = await api('POST', '/api/live/start', { token: host.token, body: {} });
-  assert.equal(again.status, 403);
-  assert.equal(again.body.error.code, 'LIVE_LIMIT');
+  assert.equal(again.status, 201);
+  await db.query(`UPDATE live_streams SET status = 'live', started_at = now() - interval '5 minutes' WHERE id = $1`, [again.body.id]);
+  assert.equal(await live.enforceLimits(), 0);
+  const cur2 = (await api('GET', '/api/live/mine', { token: host.token })).body.current;
+  assert.ok(cur2.remainingSeconds > 6600 && cur2.remainingSeconds <= 6900, String(cur2.remainingSeconds));
 
   // tanpa batas
   assert.equal((await setLimit(0)).status, 200);
-  assert.equal((await api('POST', '/api/live/start', { token: host.token, body: {} })).status, 201);
+  await db.query(`UPDATE live_streams SET started_at = now() - interval '600 minutes' WHERE id = $1`, [again.body.id]);
+  assert.equal(await live.enforceLimits(), 0);
+  assert.equal((await api('GET', '/api/live/mine', { token: host.token })).body.current.remainingSeconds, null);
   await setLimit(120);
 });

@@ -8,7 +8,7 @@ export const ENDED_TEXT: Record<string, string> = {
   admin: 'Live dihentikan oleh admin',
   dropped: 'Siaran terputus',
   timeout: 'Live telah berakhir',
-  limit: 'Batas waktu siaran hari ini sudah tercapai',
+  limit: 'Siaran dihentikan karena mencapai batas durasi',
 };
 
 /**

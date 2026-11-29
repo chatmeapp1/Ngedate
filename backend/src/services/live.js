@@ -72,39 +72,22 @@ function ingestInfo(row, secret, hostId) {
 }
 
 /** Host membuat siaran baru (atau memutar ulang kunci siaran yang masih menunggu). */
-const TODAY_START = `date_trunc('day', now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta'`;
-
-/** Total detik siaran host hari ini (WIB), termasuk siaran yang masih berjalan. */
-async function usedSecondsToday(hostId) {
-  const { rows } = await db.query(
-    `SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM (
-        LEAST(COALESCE(ended_at, now()), ${TODAY_START} + interval '1 day') - GREATEST(started_at, ${TODAY_START})
-     )))), 0)::int AS used
-     FROM live_streams WHERE host_id = $1 AND started_at IS NOT NULL`,
-    [hostId]
-  );
-  return rows[0].used;
+/** Batas durasi sekali siaran, dalam detik (0 = tanpa batas). Host tetap bisa langsung mulai siaran baru setelah terputus. */
+async function maxSeconds() {
+  const st = await getSettings(db);
+  return Math.max(0, Math.round(Number(st.live_max_minutes) || 0)) * 60;
 }
 
-/** Batas siaran harian: { limitSeconds (0 = tanpa batas), usedSeconds, remainingSeconds (null = tanpa batas) }. */
-async function limitInfo(hostId) {
-  const s = await getSettings(db);
-  const limitSeconds = Math.max(0, Math.round(Number(s.live_daily_limit_minutes) || 0)) * 60;
-  const usedSeconds = await usedSecondsToday(hostId);
-  return { limitSeconds, usedSeconds, remainingSeconds: limitSeconds ? Math.max(0, limitSeconds - usedSeconds) : null };
-}
+const elapsedOf = (s) => (s.started_at ? Math.max(0, Math.round((Date.now() - new Date(s.started_at).getTime()) / 1000)) : 0);
 
-/** Putuskan siaran yang total waktunya hari ini sudah mencapai batas. Dipanggil berkala oleh job. */
+/** Putuskan siaran yang durasinya sudah mencapai batas. Dipanggil berkala oleh job. */
 async function enforceLimits() {
-  const s = await getSettings(db);
-  if (!Number(s.live_daily_limit_minutes)) return 0;
-  const { rows } = await db.query(`SELECT id, host_id FROM live_streams WHERE status = 'live'`);
+  const limit = await maxSeconds();
+  if (!limit) return 0;
+  const { rows } = await db.query(`SELECT id, started_at FROM live_streams WHERE status = 'live' AND started_at IS NOT NULL`);
   let ended = 0;
   for (const r of rows) {
-    const info = await limitInfo(Number(r.host_id));
-    if (info.limitSeconds && info.usedSeconds >= info.limitSeconds) {
-      if (await end(Number(r.id), 'limit')) ended++;
-    }
+    if (elapsedOf(r) >= limit && (await end(Number(r.id), 'limit'))) ended++;
   }
   return ended;
 }
@@ -119,10 +102,6 @@ async function start(hostId, titleRaw) {
     if (!u.length || u[0].role !== 'host') throw forbidden('Hanya host yang bisa live');
     if (u[0].status !== 'active' || u[0].host_status !== 'approved') throw forbidden('Akun host belum aktif');
     if (!u[0].verified) throw new ApiError(403, 'NOT_VERIFIED', 'Selesaikan verifikasi wajah dulu sebelum live');
-    const lim = await limitInfo(hostId);
-    if (lim.limitSeconds && lim.usedSeconds >= lim.limitSeconds) {
-      throw new ApiError(403, 'LIVE_LIMIT', `Batas siaran hari ini (${Math.round(lim.limitSeconds / 60)} menit) sudah tercapai. Coba lagi besok.`);
-    }
 
     const { rows: cur } = await client.query(`SELECT * FROM live_streams WHERE host_id = $1 AND status <> 'ended' FOR UPDATE`, [hostId]);
     const secret = crypto.randomBytes(12).toString('hex');
@@ -369,7 +348,8 @@ async function hostCurrent(hostId) {
   const { rows } = await db.query(`SELECT * FROM live_streams WHERE host_id = $1 AND status <> 'ended'`, [hostId]);
   if (!rows.length) return null;
   const s = rows[0];
-  const lim = await limitInfo(hostId);
+  const limit = await maxSeconds();
+  const elapsed = elapsedOf(s);
   return {
     id: Number(s.id),
     status: s.status,
@@ -377,9 +357,9 @@ async function hostCurrent(hostId) {
     startedAt: s.started_at,
     viewers: realtime.liveCount(Number(s.id)),
     disconnected: !!s.disconnected_at,
-    elapsedSeconds: s.started_at ? Math.max(0, Math.round((Date.now() - new Date(s.started_at).getTime()) / 1000)) : 0,
-    limitSeconds: lim.limitSeconds,
-    remainingSeconds: lim.remainingSeconds,
+    elapsedSeconds: elapsed,
+    limitSeconds: limit,
+    remainingSeconds: limit && s.started_at ? Math.max(0, limit - elapsed) : null,
   };
 }
 
@@ -440,7 +420,6 @@ async function adminList() {
 }
 
 module.exports = {
-  limitInfo,
   enforceLimits,
   setTitle,
   viewerList,
