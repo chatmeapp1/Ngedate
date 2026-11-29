@@ -5,16 +5,19 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Keyboard, KeyboardAvoidingView, Modal, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LiveChatPanel } from '@/components/LiveChatPanel';
 import { GradientButton, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
+import { hasNativePublisher, NativeLive, useLivePublisher } from '@/lib/livePublisher';
 import { onRealtime } from '@/lib/realtime';
 import { colors, radius } from '@/lib/theme';
 import type { LiveCurrent, LiveIngest } from '@/lib/types';
+import { useLiveRoom } from '@/lib/useLiveRoom';
 
 function CopyRow({ label, value, secret }: { label: string; value: string; secret?: boolean }) {
   const [copied, setCopied] = useState(false);
@@ -61,6 +64,38 @@ export default function LiveHost() {
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Pemancar kamera di dalam app (hanya bila APK memuat modul native); selain itu jalur lama dengan aplikasi RTMP
+  const pub = useLivePublisher();
+  const [micOk, setMicOk] = useState(!hasNativePublisher);
+  const [muted, setMuted] = useState(false);
+  const [kbShown, setKbShown] = useState(false);
+  const camOk = !!perm?.granted && micOk;
+  const room = useLiveRoom(hasNativePublisher ? cur?.id ?? null : null);
+
+  useEffect(() => {
+    if (!hasNativePublisher || Platform.OS !== 'android') return;
+    PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO)
+      .then(setMicOk)
+      .catch(() => {});
+  }, []);
+
+  const askPerms = async () => {
+    if (!perm?.granted) await requestPerm();
+    if (hasNativePublisher && Platform.OS === 'android') {
+      const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+      setMicOk(r === PermissionsAndroid.RESULTS.GRANTED);
+    }
+  };
+
+  useEffect(() => {
+    const a = Keyboard.addListener('keyboardDidShow', () => setKbShown(true));
+    const b = Keyboard.addListener('keyboardDidHide', () => setKbShown(false));
+    return () => {
+      a.remove();
+      b.remove();
+    };
+  }, []);
+
   const load = useCallback(async () => {
     try {
       const r = await api.get<{ current: LiveCurrent | null }>('/api/live/mine');
@@ -86,6 +121,7 @@ export default function LiveHost() {
     try {
       const r = await api.post<LiveIngest>('/api/live/start', { title: title.trim() });
       setIngest(r);
+      if (hasNativePublisher) pub.start(`${r.rtmpUrl}/${r.streamKey}`);
       await load();
     } catch (e) {
       Alert.alert('Tidak bisa memulai live', errorMessage(e));
@@ -102,6 +138,7 @@ export default function LiveHost() {
         style: 'destructive',
         onPress: async () => {
           if (!cur) return;
+          pub.stop();
           try {
             await api.post(`/api/live/${cur.id}/end`);
           } catch (e) {
@@ -115,11 +152,95 @@ export default function LiveHost() {
 
   const localOnly = ingest ? /127\.0\.0\.1|localhost/.test(ingest.rtmpUrl) : false;
 
+  // Latar kamera: pemancar native (bisa mulai siaran) atau pratinjau kamera biasa
+  const cameraBg = NativeLive ? (
+    <NativeLive.ExpoLiveStreamPublisherView
+      ref={pub.ref}
+      style={StyleSheet.absoluteFill}
+      quality={NativeLive.VideoQuality.SD_480P}
+      frontCamera={front}
+      onStreamStateChanged={pub.handleStreamStateChanged}
+      onConnectionFailed={pub.handleConnectionFailed}
+      onConnectionSuccess={pub.handleConnectionSuccess}
+      onDisconnect={pub.handleDisconnect}
+      onBitrateUpdate={pub.handleBitrateUpdate}
+    />
+  ) : (
+    <CameraView style={StyleSheet.absoluteFill} facing={front ? 'front' : 'back'} mirror={front} />
+  );
+
+  const confirmEnd = () => stop();
+
+  // Android: tombol kembali saat sedang live menanyakan dulu
+  useEffect(() => {
+    if (!hasNativePublisher || !cur) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      confirmEnd();
+      return true;
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cur]);
+
+  // Siaran berakhir (host, admin, atau terputus lama): hentikan pemancar
+  useEffect(() => {
+    if (hasNativePublisher && cur === null) pub.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cur === null]);
+
+  // Siaran sedang berjalan dengan pemancar di dalam app: layar penuh dengan kendali dan obrolan
+  if (hasNativePublisher && cur) {
+    const connected = pub.isStreaming;
+    const badge = cur.status === 'live' && connected ? ['LIVE', '#EF4444'] : pub.isReconnecting || pub.isConnecting ? ['MENYAMBUNG…', '#F59E0B'] : connected ? ['MENUNGGU SERVER', '#8B5CF6'] : ['TERPUTUS', '#F59E0B'];
+    return (
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={kbShown}>
+        {camOk ? cameraBg : null}
+        <View style={[s.setupTop, { paddingTop: insets.top + 8, gap: 8 }]}>
+          <View style={[s.liveBadge, { backgroundColor: badge[1] }]}>
+            <Text style={s.liveBadgeText}>{badge[0]}</Text>
+          </View>
+          <View style={s.pvViews}>
+            <Ionicons name="eye" size={13} color="#fff" />
+            <Text style={s.pvViewsText}>{room.viewers}</Text>
+          </View>
+          <View style={{ flex: 1 }} />
+          <Pressable
+            onPress={() => {
+              pub.toggleMute();
+              setMuted((m) => !m);
+            }}
+            style={s.ctl}
+            hitSlop={8}
+          >
+            <Ionicons name={muted ? 'mic-off' : 'mic'} size={18} color="#fff" />
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              pub.switchCamera();
+              setFront((f) => !f);
+            }}
+            style={s.ctl}
+            hitSlop={8}
+          >
+            <Ionicons name="camera-reverse-outline" size={18} color="#fff" />
+          </Pressable>
+          <Pressable onPress={confirmEnd} style={s.endBtn}>
+            <Text style={s.endBtnText}>Akhiri</Text>
+          </Pressable>
+        </View>
+        {!connected && cur.status === 'live' ? (
+          <Text style={[s.hintCam, { top: insets.top + 64 }]}>Siaran lama masih berjalan di server. Tekan Akhiri lalu mulai lagi, atau tunggu 30 detik.</Text>
+        ) : null}
+        <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} />
+      </KeyboardAvoidingView>
+    );
+  }
+
   // Belum ada siaran: halaman persiapan dengan kamera langsung menyala
   if (cur === null) {
     return (
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#000' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {perm?.granted ? <CameraView style={StyleSheet.absoluteFill} facing={front ? 'front' : 'back'} mirror={front} /> : null}
+        {camOk ? cameraBg : null}
 
         <View style={[s.setupTop, { paddingTop: insets.top + 8 }, preview && { display: 'none' }]}>
           <Pressable onPress={() => router.back()} hitSlop={12} style={s.setupBtn}>
@@ -131,11 +252,11 @@ export default function LiveHost() {
           <View style={s.setupBtn} />
         </View>
 
-        {perm && !perm.granted ? (
+        {perm && !camOk ? (
           <View style={s.permBox}>
             <Ionicons name="videocam-outline" size={44} color="#fff" />
-            <Text style={s.permText}>Izinkan akses kamera untuk mulai live</Text>
-            <GradientButton title="Izinkan kamera" onPress={() => requestPerm()} />
+            <Text style={s.permText}>{hasNativePublisher ? 'Izinkan akses kamera dan mikrofon untuk mulai live' : 'Izinkan akses kamera untuk mulai live'}</Text>
+            <GradientButton title={hasNativePublisher ? 'Izinkan kamera & mikrofon' : 'Izinkan kamera'} onPress={askPerms} />
           </View>
         ) : null}
 
@@ -166,7 +287,7 @@ export default function LiveHost() {
               <Text style={s.toolText}>Putar</Text>
             </Pressable>
           </View>
-          <Pressable onPress={start} disabled={busy || !perm?.granted} style={[s.go, (!perm?.granted || busy) && { opacity: 0.6 }]}>
+          <Pressable onPress={start} disabled={busy || !camOk} style={[s.go, (!camOk || busy) && { opacity: 0.6 }]}>
             <LinearGradient colors={['#FF5FC4', '#FF2D7E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.goBg}>
               {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.goText}>Mulai Live</Text>}
             </LinearGradient>
@@ -188,7 +309,7 @@ export default function LiveHost() {
                 </View>
               </View>
               <View style={{ flex: 1 }} />
-              <Pressable onPress={start} disabled={busy || !perm?.granted} style={[s.pvGo, (!perm?.granted || busy) && { opacity: 0.6 }]}>
+              <Pressable onPress={start} disabled={busy || !camOk} style={[s.pvGo, (!camOk || busy) && { opacity: 0.6 }]}>
                 {busy ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.pvGoText}>Mulai Live</Text>}
               </Pressable>
               <View style={s.pvViews}>
@@ -297,6 +418,12 @@ export default function LiveHost() {
 const SHADOW = { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 } as const;
 
 const s = StyleSheet.create({
+  liveBadge: { paddingHorizontal: 12, height: 26, borderRadius: 13, justifyContent: 'center' },
+  liveBadgeText: { color: '#fff', fontWeight: '500', fontSize: 11 },
+  ctl: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
+  endBtn: { backgroundColor: '#EF4444', borderRadius: 17, paddingHorizontal: 16, height: 34, alignItems: 'center', justifyContent: 'center' },
+  endBtnText: { color: '#fff', fontWeight: '500', fontSize: 12 },
+  hintCam: { position: 'absolute', left: 16, right: 16, color: '#fff', fontSize: 12, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 12, padding: 10 },
   previewLink: { position: 'absolute', right: 22, top: '46%', flexDirection: 'row', alignItems: 'center', gap: 8 },
   previewText: { color: '#fff', fontSize: 13, fontWeight: '400', ...SHADOW },
   pvTop: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 },

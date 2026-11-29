@@ -15,6 +15,12 @@ function liveCount(id) {
 }
 
 function liveLeave(socket, id) {
+  // Host yang memantau room siarannya sendiri: tidak dihitung sebagai penonton
+  if (socket.data.hostLive && socket.data.hostLive.has(id)) {
+    socket.data.hostLive.delete(id);
+    socket.leave(`live:${id}`);
+    return;
+  }
   const joined = socket.data.live;
   if (!joined || !joined.has(id)) return;
   joined.delete(id);
@@ -97,6 +103,13 @@ function attach(httpServer) {
       if (!Number.isSafeInteger(id)) return typeof ack === 'function' && ack({ ok: false });
       const s = await require('./services/live').watchable(userId, id);
       if (!s) return typeof ack === 'function' && ack({ ok: false });
+      if (Number(s.host_id) === userId) {
+        // Host: ikut room untuk menerima obrolan & jumlah penonton, tanpa menambah hitungan penonton
+        socket.data.hostLive = socket.data.hostLive || new Set();
+        socket.data.hostLive.add(id);
+        socket.join(`live:${id}`);
+        return typeof ack === 'function' && ack({ ok: true, count: liveCount(id), host: true });
+      }
       socket.data.live = socket.data.live || new Set();
       if (!socket.data.live.has(id)) {
         socket.data.live.add(id);
