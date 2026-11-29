@@ -6,6 +6,7 @@ import { FramedAvatar } from '@/components/FramedAvatar';
 import { Text } from '@/components/I18nText';
 import { Avatar } from '@/components/ui';
 import { compact } from '@/lib/format';
+import { LiveMiniProfile } from '@/components/LiveMiniProfile';
 import type { LiveViewer } from '@/lib/types';
 
 const RANK_COLORS = ['#FBBF24', '#93C5FD', '#FB923C'];
@@ -14,8 +15,9 @@ const RANK_COLORS = ['#FBBF24', '#93C5FD', '#FB923C'];
  * Penonton live: tiga avatar teratas + jumlah. Ketuk untuk membuka daftar lengkap: peringkat kontribusi gift,
  * avatar berbingkai, lencana level + VIP, nama, dan kontribusi (host: diamond yang ia terima, penonton: koin).
  */
-export function LiveViewers({ count, list, unit = 'coin' }: { count: number; list: LiveViewer[]; unit?: 'coin' | 'diamond' }) {
+export function LiveViewers({ liveId, count, list, unit = 'coin' }: { liveId: number; count: number; list: LiveViewer[]; unit?: 'coin' | 'diamond' }) {
   const [open, setOpen] = useState(false);
+  const [sel, setSel] = useState<number | null>(null); // penonton yang profil mininya dibuka
   const top = list.slice(0, 3);
   return (
     <>
@@ -37,7 +39,7 @@ export function LiveViewers({ count, list, unit = 'coin' }: { count: number; lis
               data={list}
               keyExtractor={(v) => String(v.id)}
               renderItem={({ item, index }) => (
-                <View style={s.row}>
+                <Pressable style={s.row} onPress={() => setSel(item.id)}>
                   <Text style={[s.rank, { color: RANK_COLORS[index] ?? 'rgba(255,255,255,0.6)' }]}>{index + 1}</Text>
                   <FramedAvatar uri={item.avatarUrl} name={item.displayName} size={38} vip={item.vip ?? 0} checkinFrame={item.checkinFrame ?? 0} worn={item.frameChoice} />
                   <View style={s.info}>
@@ -53,12 +55,13 @@ export function LiveViewers({ count, list, unit = 'coin' }: { count: number; lis
                     <Text style={s.contribText}>{compact(item.contribution ?? 0)}</Text>
                     <Text style={s.contribUnit}>{unit === 'diamond' ? '💎' : 'koin'}</Text>
                   </View>
-                </View>
+                </Pressable>
               )}
             />
           ) : (
             <Text style={s.empty}>Belum ada penonton</Text>
           )}
+          <LiveMiniProfile liveId={liveId} userId={sel} onClose={() => setSel(null)} canOpenFull={unit === 'diamond'} />
           <Text style={s.foot}>{unit === 'diamond' ? 'Angka 💎 adalah diamond yang kamu terima dari tiap penonton di siaran ini.' : 'Peringkat berdasarkan koin gift di siaran ini.'}</Text>
         </View>
       </Modal>

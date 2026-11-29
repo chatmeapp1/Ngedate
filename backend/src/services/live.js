@@ -466,6 +466,49 @@ async function announceJoin(id, userId) {
   realtime.emitLive(Number(id), 'live:joined', ev);
 }
 
+/**
+ * Profil mini seorang penonton yang sedang berada di room (untuk daftar penonton). Hanya penonton di room ini yang bisa dilihat,
+ * data terbatas: nama, ID, avatar + bingkai, level, VIP, negara, umur, bio, jumlah pengikut, dan kontribusi gift di siaran ini
+ * (host: diamond yang ia terima, penonton: koin).
+ */
+async function viewerProfile(requesterId, id, targetId) {
+  const s = await watchable(requesterId, id);
+  if (!s) throw notFound('Siaran tidak ditemukan');
+  if (!realtime.liveViewerIds(id).includes(Number(targetId))) throw notFound('Penonton tidak ada di room ini');
+  const isHost = Number(s.host_id) === requesterId;
+  const settings = await getSettings(db);
+  const { rows } = await db.query(
+    `SELECT u.*, (SELECT COUNT(*) FROM follows WHERE followee_id = u.id)::int AS followers,
+            (SELECT COUNT(*) FROM follows WHERE follower_id = u.id)::int AS following,
+            (SELECT COALESCE(SUM(coins), 0) FROM live_gift_log WHERE stream_id = $2 AND user_id = u.id)::bigint AS coins,
+            (SELECT COALESCE(SUM(host_diamonds), 0) FROM live_gift_log WHERE stream_id = $2 AND user_id = u.id)::bigint AS diamonds
+     FROM users u WHERE u.id = $1 AND u.status = 'active'`,
+    [targetId, id]
+  );
+  if (!rows.length) throw notFound('Penonton tidak ditemukan');
+  const u = rows[0];
+  const total = Number(u.topup_total || 0);
+  const birth = u.birth_date ? new Date(u.birth_date) : null;
+  const age = birth ? Math.floor((Date.now() - birth.getTime()) / (365.25 * 86400000)) : null;
+  return {
+    id: Number(u.id),
+    displayName: u.display_name,
+    avatarUrl: u.avatar_url,
+    verified: !!u.verified,
+    level: levelOf(total, settings.level_thresholds),
+    vip: vipOf(total, settings.vip_thresholds),
+    checkinFrame: u.checkin_frame_until && new Date(u.checkin_frame_until) > new Date() ? Number(u.checkin_frame) : 0,
+    frameChoice: u.frame_choice || null,
+    countryCode: u.country_code ? u.country_code.trim() : null,
+    age,
+    bio: u.bio || null,
+    followers: u.followers,
+    following: u.following,
+    contribution: Number(isHost ? u.diamonds : u.coins),
+    unit: isHost ? 'diamond' : 'coin',
+  };
+}
+
 /** Ringkasan siaran yang sudah berakhir untuk host pemiliknya: durasi, pendapatan gift, penonton, pengirim gift, pengikut baru. */
 async function summary(hostId, id) {
   const { rows } = await db.query(
@@ -593,6 +636,7 @@ async function adminList() {
 }
 
 module.exports = {
+  viewerProfile,
   summary,
   announceJoin,
   sendGift,

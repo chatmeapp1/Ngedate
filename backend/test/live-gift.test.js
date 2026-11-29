@@ -237,3 +237,37 @@ test('ringkasan siaran berakhir: hanya host pemilik, durasi, pendapatan gift, pe
   // bukan host pemilik / bukan host
   assert.equal((await api('GET', `/api/live/${a.body.id}/summary`, { token: fan.token })).status, 403);
 });
+
+test('profil mini penonton: hanya yang ada di room, data terbatas, kontribusi sesuai peminta', async () => {
+  const { io: ioClient } = require('socket.io-client');
+  const host = await makeHost('hostmini');
+  const fan = await register('fan_mini');
+  const outsider = await register('outsider_mini');
+  const gift = (await db.query(`INSERT INTO gifts (name, price, icon) VALUES ('Teh', 1000, '🍵') RETURNING id`)).rows[0];
+  await db.query(`UPDATE users SET coins = 9000, bio = 'Halo semua', country_code = 'ID' WHERE id = $1`, [fan.id]);
+  const a = await api('POST', '/api/live/start', { token: host.token, body: {} });
+  await db.query(`UPDATE live_streams SET status = 'live', started_at = now() WHERE id = $1`, [a.body.id]);
+  const sock = await new Promise((resolve, reject) => {
+    const s = ioClient(base, { auth: { token: fan.token }, transports: ['websocket'] });
+    s.on('connect', () => resolve(s));
+    s.on('connect_error', reject);
+  });
+  await new Promise((r) => sock.emit('live:join', { id: a.body.id, fresh: true }, r));
+  await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gift.id, count: 3 } });
+  const asHost = await api('GET', `/api/live/${a.body.id}/viewers/${fan.id}`, { token: host.token });
+  assert.equal(asHost.status, 200, JSON.stringify(asHost.body));
+  assert.equal(asHost.body.displayName, 'fan_mini');
+  assert.equal(asHost.body.bio, 'Halo semua');
+  assert.equal(asHost.body.countryCode, 'ID');
+  assert.equal(asHost.body.unit, 'diamond');
+  assert.ok(asHost.body.contribution > 0 && asHost.body.contribution <= 300);
+  assert.equal(typeof asHost.body.level, 'number');
+  assert.equal(asHost.body.email, undefined, 'tidak membocorkan data pribadi');
+  const asFan = await api('GET', `/api/live/${a.body.id}/viewers/${fan.id}`, { token: fan.token });
+  assert.equal(asFan.body.unit, 'coin');
+  assert.equal(asFan.body.contribution, 3000);
+  // yang tidak berada di room tidak bisa dilihat
+  assert.equal((await api('GET', `/api/live/${a.body.id}/viewers/${outsider.id}`, { token: host.token })).status, 404);
+  sock.close();
+  await live.endByHost(host.id, a.body.id);
+});

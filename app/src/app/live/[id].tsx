@@ -119,7 +119,7 @@ export default function LiveRoom() {
             </Text>
           </View>
         </View>
-        <LiveViewers count={viewers} list={viewerList} unit={viewerUnit} />
+        <LiveViewers liveId={liveId} count={viewers} list={viewerList} unit={viewerUnit} />
         <View style={{ flex: 1 }} />
         {d && user && d.host.id !== user.id ? <SafetyMenu userId={d.host.id} name={d.host.displayName} light onBlocked={() => router.back()} /> : null}
         <Pressable onPress={() => router.back()} hitSlop={10} style={s.close}>
