@@ -12,6 +12,9 @@ module.exports = function withGradleMemory(config) {
       else c.modResults.push({ type: 'property', key, value });
     };
     set('org.gradle.jvmargs', '-Xmx4096m -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8');
+    // Hanya arsitektur arm64-v8a (HP Android modern). Tanpa ini React Native tetap menyertakan x86, x86_64, armeabi-v7a
+    // dan APK membengkak (4 salinan library native, termasuk SDK Agora ~30 MB per arsitektur).
+    set('reactNativeArchitectures', 'arm64-v8a');
     return c;
   });
 };
