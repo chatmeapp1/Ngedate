@@ -4,6 +4,7 @@ import { Alert, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-na
 import { LevelBadge, VipBadge } from '@/components/Badges';
 import { GiftIcon } from '@/components/GiftIcon';
 import { Text, TextInput } from '@/components/I18nText';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, errorMessage } from '@/lib/api';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
 import type { LiveChatMessage } from '@/lib/types';
@@ -15,6 +16,7 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
   const [sending, setSending] = useState(false);
   // Android edge-to-edge: layar tidak mengecil saat keyboard muncul, jadi kolom komentar dinaikkan setinggi keyboard
   const [kbH, setKbH] = useState(0);
+  const insets = useSafeAreaInsets(); // tinggi keyboard yang dilaporkan Android tidak termasuk bilah navigasi, padahal keyboard menutupinya
   useEffect(() => {
     const a = Keyboard.addListener('keyboardDidShow', (e) => setKbH(e.endCoordinates?.height ?? 0));
     const b = Keyboard.addListener('keyboardDidHide', () => setKbH(0));
@@ -43,7 +45,7 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
   };
 
   return (
-    <View style={[s.bottom, { paddingBottom: bottomInset + kbH }]} pointerEvents="box-none">
+    <View style={[s.bottom, { paddingBottom: kbH > 0 ? kbH + insets.bottom + 8 : bottomInset }]} pointerEvents="box-none">
       <FlatList
         ref={listRef}
         data={chat}
