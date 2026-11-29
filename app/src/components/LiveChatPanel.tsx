@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { LevelBadge, VipBadge } from '@/components/Badges';
 import { GiftIcon } from '@/components/GiftIcon';
 import { Text, TextInput } from '@/components/I18nText';
@@ -13,6 +13,16 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
   const listRef = useRef<FlatList<LiveChatMessage>>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  // Android edge-to-edge: layar tidak mengecil saat keyboard muncul, jadi kolom komentar dinaikkan setinggi keyboard
+  const [kbH, setKbH] = useState(0);
+  useEffect(() => {
+    const a = Keyboard.addListener('keyboardDidShow', (e) => setKbH(e.endCoordinates?.height ?? 0));
+    const b = Keyboard.addListener('keyboardDidHide', () => setKbH(0));
+    return () => {
+      a.remove();
+      b.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (chat.length) setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
@@ -33,7 +43,7 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
   };
 
   return (
-    <View style={[s.bottom, { paddingBottom: bottomInset }]} pointerEvents="box-none">
+    <View style={[s.bottom, { paddingBottom: bottomInset + kbH }]} pointerEvents="box-none">
       <FlatList
         ref={listRef}
         data={chat}
@@ -53,8 +63,9 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
           // Semua baris obrolan berada dalam bubble biru: lencana level + VIP, nama, lalu isinya
           const badges = (
             <>
-              {!u.isHost && u.level != null ? <LevelBadge level={u.level} size={13} /> : null}
-              {u.vip ? <VipBadge vip={u.vip} size={15} /> : null}
+              {/* tinggi sama: lencana level (lambang 1,18x ukuran) = tinggi lencana VIP */}
+              {!u.isHost && u.level != null ? <LevelBadge level={u.level} size={14} style={{ alignSelf: 'center' }} /> : null}
+              {u.vip ? <VipBadge vip={u.vip} size={16.5} /> : null}
             </>
           );
           if (item.join) {

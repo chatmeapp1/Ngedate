@@ -63,7 +63,7 @@ export default function LiveRoom() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#000' }} behavior="padding" enabled={kbShown}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#000' }} behavior="padding" enabled={false}>
       {d?.agora && hasAgora() && !ended ? <AgoraRemoteView join={d.agora} hostUid={d.host.id} onVideo={setAgoraVideo} /> : null}
       {url && !ended ? <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} /> : null}
       {!ended && !(d?.agora && hasAgora() ? agoraVideo : url ? hlsReady : false) ? <LiveLoading avatar={d?.host.avatarUrl || avatar} /> : null}

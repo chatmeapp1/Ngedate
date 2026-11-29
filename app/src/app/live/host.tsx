@@ -276,7 +276,7 @@ export default function LiveHost() {
     const elapsed = Math.floor(timerBase.current.elapsed + passed);
     const remaining = timerBase.current.remaining === null ? null : Math.max(0, Math.floor(timerBase.current.remaining - passed));
     return (
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={kbShown}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={false}>
         {camOk ? cameraBg : null}
         <View style={[s.setupTop, { paddingTop: insets.top + 8, gap: 8 }]}>
           <View style={s.hostPill}>
