@@ -1336,6 +1336,7 @@ async function pageSettings() {
     { k: 'utask_reward_momlike', label: 'Imbalan tugas pengguna: sukai 3 momen per hari (koin)', min: 0, max: 100000 },
     { k: 'utask_reward_daily_all', label: 'Imbalan tugas pengguna: semua tugas harian (koin)', min: 0, max: 100000 },
     { k: 'salary_require_live', label: 'Gaji pokok: waktu dihitung dari siaran live (1) atau online di app (0)', hint: '1 = menit harian hanya bertambah saat host sedang siaran live. 0 = cukup membuka app. Berlaku untuk semua host program gaji pokok.', min: 0, max: 1 },
+    { k: 'live_daily_limit_minutes', label: 'Live: batas waktu siaran per host per hari (menit)', hint: 'Siaran diputus otomatis saat total waktu live host hari ini (WIB) mencapai batas ini. 0 = tanpa batas. Bawaan 120 menit, sama dengan syarat gaji pokok, supaya biaya Agora terkendali.', min: 0, max: 1440 },
     { k: 'task_like_target', label: 'Tugas host: target pengguna yang disukai per hari', min: 1, max: 500 },
     { k: 'withdraw_min_diamonds', label: 'Penarikan: minimal diamond per pengajuan', min: 1 },
     { k: 'withdraw_fee_percent', label: 'Penarikan: biaya (%)', hint: 'Dipotong dari jumlah penarikan. 0 = tanpa biaya.', min: 0, max: 50 },

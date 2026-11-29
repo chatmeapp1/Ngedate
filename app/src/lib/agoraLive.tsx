@@ -78,6 +78,7 @@ export function useAgoraHost(appId: string | null) {
   const [connecting, setConnecting] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const handler = useRef<any>(null);
+  const [netQuality, setNetQuality] = useState(0); // kualitas kirim: 0 belum tahu, 1-2 bagus, 3 kurang, 4+ buruk
   const [res, setResState] = useState<ResolutionKey>('standar');
   const [beauty, setBeautyState] = useState<Beauty>(NO_BEAUTY);
   const [beautyOk, setBeautyOk] = useState(true); // false = HP / APK tidak mendukung efek kecantikan
@@ -161,6 +162,10 @@ export function useAgoraHost(appId: string | null) {
           setReconnecting(false);
           setStreaming(true);
         },
+        // uid 0 = kualitas sambungan host sendiri (kirim)
+        onNetworkQuality: (_c: unknown, uid: number, tx: number) => {
+          if (uid === 0) setNetQuality(tx);
+        },
         onConnectionStateChanged: (_c: unknown, state: number) => {
           if (state === a.ConnectionStateType.ConnectionStateConnected) {
             setStreaming(true);
@@ -195,6 +200,7 @@ export function useAgoraHost(appId: string | null) {
     setStreaming(false);
     setConnecting(false);
     setReconnecting(false);
+    setNetQuality(0);
   }, []);
 
   const switchCamera = useCallback(() => {
@@ -220,7 +226,7 @@ export function useAgoraHost(appId: string | null) {
     return <a.RtcSurfaceView style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
   }, [ready]);
 
-  return { available, ready, streaming, connecting, reconnecting, start, stop, switchCamera, mute, Preview, res, setResolution, beauty, setBeauty, beautyOk };
+  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, Preview, res, setResolution, beauty, setBeauty, beautyOk };
 }
 
 /** Penonton: masuk channel sebagai audience dan menampilkan video host. */

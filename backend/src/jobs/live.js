@@ -10,6 +10,7 @@ function startLiveJob(intervalMs = 3000) {
     running = true;
     try {
       await live.syncOnce();
+      await live.enforceLimits();
     } catch (e) {
       console.error('[live]', e.message);
     } finally {

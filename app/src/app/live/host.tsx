@@ -4,7 +4,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, BackHandler, Keyboard, KeyboardAvoidingView, Linking, Modal, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text, TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -56,6 +56,14 @@ function CopyRow({ label, value, secret }: { label: string; value: string; secre
 }
 
 /** Host: mulai/akhiri live. Siaran dikirim dari aplikasi RTMP (OBS, Larix, Streamlabs) memakai alamat dan kunci di sini. */
+/** detik -> HH:MM:SS (atau MM:SS bila kurang dari sejam) */
+function clock(sec: number) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? `${p(h)}:${p(m)}:${p(sec % 60)}` : `${p(m)}:${p(sec % 60)}`;
+}
+
 export default function LiveHost() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -78,6 +86,9 @@ export default function LiveHost() {
   const [micOk, setMicOk] = useState(false);
   const [muted, setMuted] = useState(false);
   const [menu, setMenu] = useState(false);
+  // Timer siaran: dasar dari server, dihitung maju di HP tiap detik
+  const timerBase = useRef({ at: Date.now(), elapsed: 0, remaining: null as number | null });
+  const [, setTick] = useState(0);
   const [kbShown, setKbShown] = useState(false);
   const camOk = !!perm?.granted && (!nativeAvail || micOk);
   const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null);
@@ -135,6 +146,7 @@ export default function LiveHost() {
       setProvider(r.provider ?? 'mediamtx');
       setAgoraAppId(r.agoraAppId ?? null);
       setCur(r.current);
+      if (r.current) timerBase.current = { at: Date.now(), elapsed: r.current.elapsedSeconds ?? 0, remaining: r.current.remainingSeconds ?? null };
       if (!r.current) setIngest(null);
     } catch {
       setCur((c) => (c === undefined ? null : c));
@@ -144,7 +156,13 @@ export default function LiveHost() {
   useEffect(() => {
     load();
     const t = setInterval(load, 3000);
-    const off = [onRealtime('live:started', load), onRealtime('live:ended', load)];
+    const off = [
+      onRealtime('live:started', load),
+      onRealtime<{ reason?: string }>('live:ended', (e) => {
+        load();
+        if (e?.reason === 'limit') Alert.alert('Batas siaran tercapai', 'Total waktu siaranmu hari ini sudah mencapai batas, jadi siaran dihentikan otomatis. Kamu bisa live lagi besok.');
+      }),
+    ];
     return () => {
       clearInterval(t);
       off.forEach((f) => f());
@@ -230,6 +248,12 @@ export default function LiveHost() {
     return () => clearInterval(t);
   }, [useAgora, cur?.id, agora.streaming]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (cur?.status !== 'live') return;
+    const t = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [cur?.status]);
+
   // Siaran berakhir (host, admin, atau terputus lama): hentikan pemancar
   useEffect(() => {
     if (nativeAvail && cur === null) {
@@ -244,6 +268,9 @@ export default function LiveHost() {
     const connected = useAgora ? agora.streaming : pub.isStreaming;
     const reconnecting = useAgora ? agora.reconnecting || agora.connecting : pub.isReconnecting || pub.isConnecting;
     const badge = cur.status === 'live' && connected ? ['LIVE', '#EF4444'] : reconnecting ? ['MENYAMBUNG…', '#F59E0B'] : connected ? ['MENUNGGU SERVER', '#8B5CF6'] : ['TERPUTUS', '#F59E0B'];
+    const passed = (Date.now() - timerBase.current.at) / 1000;
+    const elapsed = Math.floor(timerBase.current.elapsed + passed);
+    const remaining = timerBase.current.remaining === null ? null : Math.max(0, Math.floor(timerBase.current.remaining - passed));
     return (
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={kbShown}>
         {camOk ? cameraBg : null}
@@ -265,8 +292,23 @@ export default function LiveHost() {
             <Ionicons name="close" size={22} color="#fff" />
           </Pressable>
         </View>
+        {cur.status === 'live' ? (
+          <View style={[s.timerRow, { top: insets.top + 60 }]} pointerEvents="none">
+            <View style={s.timerPill}>
+              <Ionicons name="time-outline" size={13} color="#fff" />
+              <Text style={s.timerText}>{clock(elapsed)}</Text>
+              {remaining !== null ? <Text style={[s.timerText, remaining <= 600 && { color: remaining <= 60 ? '#FCA5A5' : '#FCD34D' }]}>· sisa {clock(remaining)}</Text> : null}
+            </View>
+            {useAgora && connected && agora.netQuality >= 3 ? (
+              <View style={[s.netPill, { backgroundColor: agora.netQuality >= 4 ? 'rgba(239,68,68,0.85)' : 'rgba(245,158,11,0.9)' }]}>
+                <Ionicons name="cellular" size={13} color="#fff" />
+                <Text style={s.timerText}>{agora.netQuality >= 4 ? 'Sinyal buruk, siaran bisa patah-patah' : 'Sinyal kurang bagus'}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
         {!connected && cur.status === 'live' ? (
-          <Text style={[s.hintCam, { top: insets.top + 64 }]}>Siaran lama masih berjalan di server. Tekan Akhiri lalu mulai lagi, atau tunggu 30 detik.</Text>
+          <Text style={[s.hintCam, { top: insets.top + 100 }]}>Siaran lama masih berjalan di server. Tekan Akhiri lalu mulai lagi, atau tunggu 30 detik.</Text>
         ) : null}
         <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} onMore={() => setMenu(true)} />
         <LiveHostMenu
@@ -500,6 +542,10 @@ const SHADOW = { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 
 const s = StyleSheet.create({
   liveBadge: { paddingHorizontal: 12, height: 26, borderRadius: 13, justifyContent: 'center' },
   liveBadgeText: { color: '#fff', fontWeight: '500', fontSize: 11 },
+  timerRow: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  timerPill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(0,0,0,0.4)', paddingHorizontal: 10, height: 26, borderRadius: 13 },
+  timerText: { color: '#fff', fontSize: 11, fontWeight: '400' },
+  netPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, height: 26, borderRadius: 13 },
   hostPill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 24, paddingRight: 14, padding: 4 },
   hostName: { color: '#fff', fontWeight: '500', fontSize: 12 },
   hostSub: { color: 'rgba(255,255,255,0.8)', fontSize: 10, fontWeight: '400' },

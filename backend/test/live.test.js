@@ -364,3 +364,38 @@ test('host mengganti judul saat live: tersimpan, disiarkan ke penonton, filter k
   await live.endByHost(host.id, a.body.id);
   assert.equal((await api('PATCH', `/api/live/${a.body.id}`, { token: host.token, body: { title: 'x' } })).status, 404);
 });
+
+test('batas siaran harian: tidak bisa mulai bila batas tercapai, siaran diputus otomatis (limit), 0 = tanpa batas', async () => {
+  const host = await makeHost('hostbatas');
+  const setLimit = (m) => api('PATCH', '/api/admin/settings', { token: admin, body: { live_daily_limit_minutes: m } });
+  assert.equal((await setLimit(-1)).status, 400);
+  assert.equal((await setLimit(2000)).status, 400);
+  assert.equal((await setLimit(120)).status, 200);
+
+  // siaran berjalan 119 menit: belum diputus, sisa ~60 detik
+  const a = await api('POST', '/api/live/start', { token: host.token, body: {} });
+  assert.equal(a.status, 201);
+  await db.query(`UPDATE live_streams SET status = 'live', started_at = now() - interval '119 minutes' WHERE id = $1`, [a.body.id]);
+  assert.equal(await live.enforceLimits(), 0);
+  const cur = (await api('GET', '/api/live/mine', { token: host.token })).body.current;
+  assert.equal(cur.limitSeconds, 7200);
+  assert.ok(cur.remainingSeconds > 0 && cur.remainingSeconds <= 65, String(cur.remainingSeconds));
+  assert.ok(cur.elapsedSeconds >= 7140 && cur.elapsedSeconds <= 7160);
+
+  // lewat 120 menit: diputus dengan alasan limit
+  await db.query(`UPDATE live_streams SET started_at = now() - interval '121 minutes' WHERE id = $1`, [a.body.id]);
+  assert.equal(await live.enforceLimits(), 1);
+  const ended = (await api('GET', `/api/live/${a.body.id}`, { token: host.token })).body;
+  assert.equal(ended.status, 'ended');
+  assert.equal(ended.endedReason, 'limit');
+
+  // hari ini sudah 120 menit: tidak bisa mulai lagi
+  const again = await api('POST', '/api/live/start', { token: host.token, body: {} });
+  assert.equal(again.status, 403);
+  assert.equal(again.body.error.code, 'LIVE_LIMIT');
+
+  // tanpa batas
+  assert.equal((await setLimit(0)).status, 200);
+  assert.equal((await api('POST', '/api/live/start', { token: host.token, body: {} })).status, 201);
+  await setLimit(120);
+});

@@ -446,6 +446,11 @@ export interface LiveCurrent {
   startedAt: string | null;
   viewers: number;
   disconnected: boolean;
+  /** detik sejak siaran mulai live */
+  elapsedSeconds?: number;
+  /** batas siaran per hari (detik, 0 = tanpa batas) dan sisanya */
+  limitSeconds?: number;
+  remainingSeconds?: number | null;
 }
 
 export interface EarningsPeriod {
