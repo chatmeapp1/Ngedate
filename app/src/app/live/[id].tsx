@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GiftSheet } from '@/components/GiftSheet';
 import { LiveLoading } from '@/components/LiveLoading';
 import { LiveViewers } from '@/components/LiveViewers';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
@@ -24,6 +25,7 @@ export default function LiveRoom() {
   const { detail: d, failed, ended, viewers, viewerList, chat } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
   const [kbShown, setKbShown] = useState(false);
   const [agoraVideo, setAgoraVideo] = useState(false);
+  const [giftOpen, setGiftOpen] = useState(false);
   const [hlsReady, setHlsReady] = useState(false);
 
   const url = d?.playbackUrl ? `${getServerUrl() ?? ''}${d.playbackUrl}` : null;
@@ -95,7 +97,8 @@ export default function LiveRoom() {
         </View>
       ) : null}
 
-      <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} />
+      <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} />
+      <GiftSheet visible={giftOpen} onClose={() => setGiftOpen(false)} liveId={liveId} hostName={d?.host.displayName} />
     </KeyboardAvoidingView>
   );
 }

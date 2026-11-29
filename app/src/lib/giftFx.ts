@@ -50,7 +50,7 @@ function push(fx: GiftFx) {
 }
 
 export function playGift(args: {
-  messageId: number;
+  messageId: number | string;
   giftId: number;
   name: string;
   icon?: string | null;

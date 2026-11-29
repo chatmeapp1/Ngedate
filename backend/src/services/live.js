@@ -8,6 +8,8 @@ const safety = require('./safety');
 const { getSettings } = require('./settings');
 const { levelOf } = require('./membership');
 const { containsContact } = require('../lib/contactFilter');
+const wallet = require('./wallet');
+const v = require('../lib/validate');
 const { ApiError, badRequest, forbidden, notFound, conflict } = require('../lib/errors');
 
 /**
@@ -398,6 +400,75 @@ async function sendChat(userId, id, bodyRaw) {
   return message;
 }
 
+const MAX_GIFT_COUNT = 999;
+
+/** Penonton mengirim gift di room live: koin penonton dipotong, diamond host bertambah, animasi dikirim ke seisi room. */
+async function sendGift(userId, id, giftIdRaw, countRaw) {
+  const giftId = v.id(giftIdRaw, 'giftId');
+  const count = v.int(countRaw ?? 1, 'Jumlah', { min: 1, max: MAX_GIFT_COUNT });
+  const s = await load(id, userId);
+  if (s.status !== 'live') throw conflict('Siaran tidak sedang berlangsung', 'NOT_LIVE');
+  const hostId = Number(s.host_id);
+  if (hostId === userId) throw forbidden('Host tidak bisa mengirim gift ke siarannya sendiri');
+
+  const result = await db.tx(async (client) => {
+    await safety.assertNotBlocked(client, userId, hostId);
+    const { rows: gr } = await client.query(`SELECT * FROM gifts WHERE id = $1 AND active`, [giftId]);
+    if (!gr.length) throw notFound('Gift tidak ditemukan');
+    const gift = gr[0];
+    const total = Number(gift.price) * count;
+    if (!Number.isSafeInteger(total)) throw badRequest('Jumlah terlalu besar');
+    const settings = await getSettings(client);
+    await wallet.lockUsers(client, [userId, hostId]);
+    // siaran bisa berakhir selagi menunggu giliran kunci: pastikan masih live
+    const { rows: still } = await client.query(`SELECT 1 FROM live_streams WHERE id = $1 AND status = 'live' FOR UPDATE`, [id]);
+    if (!still.length) throw conflict('Siaran tidak sedang berlangsung', 'NOT_LIVE');
+    await wallet.debitCoins(client, userId, total, 'gift_send', { type: 'live', id: Number(id) });
+    const { host } = await wallet.payHost(client, hostId, total, settings, 'gift', { type: 'live', id: Number(id) }, { share: Number(settings.gift_host_share), multiplier: Number(gift.host_multiplier) || 1 });
+    await client.query(`UPDATE live_streams SET gift_coins = gift_coins + $2, gift_diamonds = gift_diamonds + $3 WHERE id = $1`, [id, total, host]);
+    return { gift, total, hostIncome: host };
+  });
+
+  const { rows: ur } = await db.query(`SELECT display_name, avatar_url FROM users WHERE id = $1`, [userId]);
+  const g = result.gift;
+  const payload = {
+    id: Number(id),
+    from: { id: userId, displayName: ur[0].display_name, avatarUrl: ur[0].avatar_url },
+    count,
+    hostIncome: result.hostIncome,
+    gift: {
+      id: Number(g.id),
+      name: g.name,
+      icon: g.icon,
+      imageUrl: g.image_url,
+      animationUrl: g.animation_url,
+      animationBlend: !!g.animation_blend,
+      soundUrl: g.sound_url,
+      category: g.category,
+      price: Number(g.price),
+    },
+    key: crypto.randomBytes(6).toString('hex'),
+  };
+  realtime.emitLive(Number(id), 'live:gift', payload);
+  // Baris di obrolan live supaya semua orang tahu siapa mengirim apa
+  const message = {
+    id: payload.key,
+    at: new Date().toISOString(),
+    body: `🎁 mengirim ${g.name} x${count}`,
+    gift: true,
+    user: { id: userId, displayName: ur[0].display_name, avatarUrl: ur[0].avatar_url, role: 'user', isHost: false, level: null },
+  };
+  const buf = chatBuffers.get(Number(id)) || [];
+  buf.push(message);
+  if (buf.length > CHAT_KEEP) buf.shift();
+  chatBuffers.set(Number(id), buf);
+  realtime.emitLive(Number(id), 'live:chat', { id: Number(id), message });
+  realtime.emitTo(hostId, 'wallet:update', await wallet.balances(db, hostId));
+  const b = await wallet.balances(db, userId);
+  realtime.emitTo(userId, 'wallet:update', b);
+  return { ok: true, key: payload.key, coins: b.coins, hostIncome: result.hostIncome };
+}
+
 // ---- Admin ----
 async function adminList() {
   const { rows } = await db.query(
@@ -420,6 +491,7 @@ async function adminList() {
 }
 
 module.exports = {
+  sendGift,
   enforceLimits,
   setTitle,
   viewerList,

@@ -7,7 +7,7 @@ import { LIVE_WELCOME } from '@/lib/liveNotice';
 import type { LiveChatMessage } from '@/lib/types';
 
 /** Obrolan live: pemberitahuan pembuka, daftar komentar, dan kolom ketik. Dipakai penonton dan host. */
-export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void }) {
+export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore, onGift }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void; onGift?: () => void }) {
   const listRef = useRef<FlatList<LiveChatMessage>>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -54,7 +54,7 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
                 {item.user.displayName}
                 {'  '}
               </Text>
-              {item.body}
+              <Text style={item.gift ? { color: '#FDBA74' } : undefined}>{item.body}</Text>
             </Text>
           </View>
         )}
@@ -75,6 +75,11 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
           <Pressable onPress={send} disabled={!text.trim() || sending} style={[s.sendBtn, !text.trim() && { opacity: 0.45 }]}>
             <Ionicons name="send" size={18} color="#fff" />
           </Pressable>
+          {onGift ? (
+            <Pressable onPress={onGift} style={s.giftBtn} hitSlop={6}>
+              <Ionicons name="gift" size={22} color="#FB923C" />
+            </Pressable>
+          ) : null}
           {onMore ? (
             <Pressable onPress={onMore} style={s.moreBtn} hitSlop={6}>
               <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
@@ -96,6 +101,7 @@ const s = StyleSheet.create({
   msgName: { color: '#C4B5FD', fontWeight: '500' },
   composer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: { flex: 1, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.45)', color: '#fff', paddingHorizontal: 16, fontSize: 13, fontWeight: '400' },
+  giftBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   moreBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   sendBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#8B5CF6', alignItems: 'center', justifyContent: 'center' },
 });

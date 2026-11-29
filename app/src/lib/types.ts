@@ -411,6 +411,8 @@ export interface LiveChatMessage {
   id: string;
   at: string;
   body: string;
+  /** baris gift (kiriman penonton) */
+  gift?: boolean;
   user: { id: number; displayName: string; avatarUrl: string | null; role: string; isHost: boolean; level: number | null };
 }
 export interface AgoraJoinInfo {

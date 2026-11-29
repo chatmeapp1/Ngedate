@@ -27,6 +27,7 @@ export function GiftSheet({
   visible,
   onClose,
   getConversationId,
+  liveId,
   hostName,
   onSent,
   asHost,
@@ -34,7 +35,9 @@ export function GiftSheet({
 }: {
   visible: boolean;
   onClose: () => void;
-  getConversationId: () => Promise<number>;
+  getConversationId?: () => Promise<number>;
+  /** gift untuk siaran live (bukan percakapan) */
+  liveId?: number;
   hostName?: string;
   onSent?: (r: SendGiftResult, conversationId: number) => void;
   /** host: memilih gift untuk DIMINTA dari pengguna (gratis, tanpa potongan saldo) */
@@ -80,7 +83,7 @@ export function GiftSheet({
     if (!selected || sending) return;
     setSending(true);
     try {
-      const convId = await getConversationId();
+      const convId = await getConversationId!();
       const r = await api.post<{ message: Message }>(`/api/conversations/${convId}/gift-requests`, { giftId: selected.id });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       onClose();
@@ -104,7 +107,26 @@ export function GiftSheet({
     }
     setSending(true);
     try {
-      const convId = await getConversationId();
+      if (liveId != null) {
+        const lr = await api.post<{ key: string; hostIncome: number }>(`/api/live/${liveId}/gift`, { giftId: selected.id, count });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        onClose();
+        playGift({
+          messageId: `live${lr.key}`,
+          giftId: selected.id,
+          name: selected.name,
+          icon: selected.icon,
+          imageUrl: selected.imageUrl,
+          videoUrl: selected.animationUrl,
+          soundUrl: selected.soundUrl,
+          blend: selected.animationBlend,
+          count,
+          price: selected.price,
+          category: selected.category,
+        });
+        return;
+      }
+      const convId = await getConversationId!();
       const r = await api.post<SendGiftResult>(`/api/conversations/${convId}/gifts`, { giftId: selected.id, count, ...(preselect && preselect.giftId === selected.id ? { requestId: preselect.requestId } : {}) });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       onClose();

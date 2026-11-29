@@ -1,0 +1,126 @@
+/**
+ * Gift di live.
+ * PERINGATAN: database di DATABASE_URL akan DIKOSONGKAN.
+ */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('http');
+const bcrypt = require('bcryptjs');
+
+process.env.NODE_ENV = 'test';
+process.env.LIVE_MEDIA_API = ''; // jangan sinkron ke media server sungguhan
+if (!process.env.DATABASE_URL || !/test/.test(process.env.DATABASE_URL)) {
+  throw new Error('Set DATABASE_URL ke database khusus test (nama mengandung "test")');
+}
+
+const db = require('../src/db');
+const { migrate } = require('../src/migrate');
+const { createApp } = require('../src/app');
+const realtime = require('../src/realtime');
+const live = require('../src/services/live');
+
+let server;
+let base;
+let admin;
+
+async function api(method, p, { token, body, headers } = {}) {
+  const res = await fetch(base + p, {
+    method,
+    headers: { 'content-type': 'application/json', ...(headers || {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+const register = async (name) => {
+  const r = await api('POST', '/api/auth/register', { body: { username: name, password: 'rahasia123', displayName: name } });
+  return { id: r.body.user.id, token: r.body.accessToken };
+};
+
+before(async () => {
+  await db.query(`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`);
+  await migrate();
+  const hash = await bcrypt.hash('admin123', 4);
+  await db.query(`INSERT INTO users (username, password_hash, display_name, role) VALUES ('admin', $1, 'Admin', 'admin')`, [hash]);
+  server = http.createServer(createApp());
+  realtime.attach(server);
+  await new Promise((r) => server.listen(0, r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  admin = (await api('POST', '/api/auth/login', { body: { login: 'admin', password: 'admin123' } })).body.accessToken;
+});
+
+after(async () => {
+  server.closeAllConnections();
+  await new Promise((r) => server.close(r));
+  await db.pool.end();
+});
+
+async function makeHost(name) {
+  const h = await register(name);
+  await api('PATCH', `/api/admin/users/${h.id}/role`, { token: admin, body: { role: 'host' } });
+  await db.query(`UPDATE users SET host_status = 'approved', profile_completed = true, gender = 'female', verified = true WHERE id = $1`, [h.id]);
+  return h;
+}
+const add = (uid, reason, amount, daysAgo = 0) =>
+  db.query(
+    `INSERT INTO ledger (user_id, currency, amount, balance_after, reason, created_at)
+     VALUES ($1, 'diamond', $2, 0, $3, now() - ($4 || ' days')::interval)`,
+    [uid, amount, reason, String(daysAgo)]
+  );
+
+test('gift di live: koin penonton dipotong, diamond host naik, animasi ke seisi room, saldo kurang ditolak', async () => {
+  const { io: ioClient } = require('socket.io-client');
+  const host = await makeHost('hostgift');
+  const fan = await register('fan_gift');
+  const { rows: gs } = await db.query(`INSERT INTO gifts (name, price, icon) VALUES ('Mawar', 1000, '🌹') RETURNING id, price, host_multiplier`);
+  const gift = gs[0];
+  const share = Number((await api('GET', '/api/admin/settings', { token: admin })).body.gift_host_share ?? 0.1);
+  const a = await api('POST', '/api/live/start', { token: host.token, body: {} });
+
+  // belum live
+  assert.equal((await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gift.id } })).status, 409);
+  await db.query(`UPDATE live_streams SET status = 'live', started_at = now() WHERE id = $1`, [a.body.id]);
+
+  // saldo kurang
+  const poor = await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gift.id } });
+  assert.equal(poor.status, 402);
+  // host tidak bisa mengirim ke siarannya sendiri
+  assert.equal((await api('POST', `/api/live/${a.body.id}/gift`, { token: host.token, body: { giftId: gift.id } })).status, 403);
+
+  await db.query(`UPDATE users SET coins = 100000 WHERE id = $1`, [fan.id]);
+  const sock = await new Promise((resolve, reject) => {
+    const s = ioClient(base, { auth: { token: host.token }, transports: ['websocket'] });
+    s.on('connect', () => resolve(s));
+    s.on('connect_error', reject);
+  });
+  await new Promise((r) => sock.emit('live:join', { id: a.body.id }, r));
+  const events = [];
+  sock.on('live:gift', (e) => events.push(e));
+  const chats = [];
+  sock.on('live:chat', (e) => chats.push(e.message));
+
+  const r = await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gift.id, count: 3 } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const total = Number(gift.price) * 3;
+  assert.equal(r.body.coins, 100000 - total);
+  const expectHost = Math.min(total, Math.floor(total * share * (Number(gift.host_multiplier) || 1)));
+  assert.equal(r.body.hostIncome, expectHost);
+  const { rows: hu } = await db.query(`SELECT diamonds FROM users WHERE id = $1`, [host.id]);
+  assert.equal(Number(hu[0].diamonds), expectHost);
+  const { rows: led } = await db.query(`SELECT reason, ref_type FROM ledger WHERE ref_type = 'live' AND ref_id = $1 ORDER BY id`, [a.body.id]);
+  assert.ok(led.some((x) => x.reason === 'gift_send') && led.some((x) => x.reason === 'gift_income'));
+  const { rows: ls } = await db.query(`SELECT gift_coins, gift_diamonds FROM live_streams WHERE id = $1`, [a.body.id]);
+  assert.equal(Number(ls[0].gift_coins), total);
+  assert.equal(Number(ls[0].gift_diamonds), expectHost);
+
+  await new Promise((r2) => setTimeout(r2, 150));
+  assert.equal(events.length, 1);
+  assert.equal(events[0].count, 3);
+  assert.equal(events[0].gift.id, Number(gift.id));
+  assert.equal(events[0].from.id, fan.id);
+  assert.ok(chats.some((m) => m.gift && /mengirim/.test(m.body)));
+
+  // jumlah tidak sah
+  assert.equal((await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gift.id, count: 0 } })).status, 400);
+  sock.close();
+  await live.endByHost(host.id, a.body.id);
+});

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
+import { playGift } from '@/lib/giftFx';
 import { emitRealtime, onRealtime, onRealtimeConnect } from '@/lib/realtime';
 import type { LiveChatMessage, LiveDetail, LiveViewer } from '@/lib/types';
 
@@ -16,6 +18,8 @@ export const ENDED_TEXT: Record<string, string> = {
  * Masuk room socket selama dipakai (juga saat menyambung ulang) dan keluar saat dilepas. liveId null = belum aktif.
  */
 export function useLiveRoom(liveId: number | null) {
+  const { user } = useAuth();
+  const myId = user?.id;
   const [detail, setDetail] = useState<LiveDetail | null>(null);
   const [failed, setFailed] = useState(false);
   const [ended, setEnded] = useState<string | null>(null);
@@ -23,6 +27,8 @@ export function useLiveRoom(liveId: number | null) {
   const [chat, setChat] = useState<LiveChatMessage[]>([]);
   const [tick, setTick] = useState(0);
   const [viewerList, setViewerList] = useState<LiveViewer[]>([]);
+  const myIsHost = useRef(false);
+  myIsHost.current = user?.role === 'host';
   const gotCount = useRef(false); // hitungan dari event socket lebih baru daripada hasil load()
 
   const load = useCallback(async () => {
@@ -87,6 +93,25 @@ export function useLiveRoom(liveId: number | null) {
         setViewers(e.count);
       }),
       onRealtime<{ id: number; title: string }>('live:title', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, title: e.title } : d))),
+      // Gift dari penonton lain: animasi ikut diputar di layar semua orang di room (pengirim sudah memutarnya sendiri)
+      onRealtime<{ id: number; key: string; from: { id: number; displayName: string }; count: number; hostIncome: number; gift: { id: number; name: string; icon: string | null; imageUrl: string | null; animationUrl: string | null; animationBlend: boolean; soundUrl: string | null; category: string; price: number } }>('live:gift', (e) => {
+        if (e.id !== liveId || e.from.id === myId) return;
+        playGift({
+          messageId: `live${e.key}`,
+          giftId: e.gift.id,
+          name: e.gift.name,
+          icon: e.gift.icon,
+          imageUrl: e.gift.imageUrl,
+          videoUrl: e.gift.animationUrl,
+          soundUrl: e.gift.soundUrl,
+          blend: e.gift.animationBlend,
+          count: e.count,
+          price: e.gift.price,
+          category: e.gift.category,
+          hostIncome: myIsHost.current ? e.hostIncome : null,
+          from: e.from.displayName,
+        });
+      }),
       onRealtime<{ id: number; message: LiveChatMessage }>('live:chat', (e) => {
         if (e.id !== liveId) return;
         setChat((cur) => [...cur.slice(-79), e.message]);

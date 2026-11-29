@@ -44,6 +44,10 @@ router.get('/:id', wrap(async (req, res) => {
   res.json(await live.detail(v.id(req.params.id), req.user.id));
 }));
 
+router.post('/:id/gift', wrap(async (req, res) => {
+  res.status(201).json(await live.sendGift(req.user.id, v.id(req.params.id), req.body && req.body.giftId, req.body && req.body.count));
+}));
+
 router.post('/:id/chat', wrap(async (req, res) => {
   const message = await live.sendChat(req.user.id, v.id(req.params.id), req.body && req.body.body);
   res.status(201).json({ message });
