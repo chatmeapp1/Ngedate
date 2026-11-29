@@ -31,6 +31,7 @@ export function GiftSheet({
   hostName,
   onSent,
   asHost,
+  viewOnly,
   preselect,
 }: {
   visible: boolean;
@@ -40,6 +41,8 @@ export function GiftSheet({
   liveId?: number;
   hostName?: string;
   onSent?: (r: SendGiftResult, conversationId: number) => void;
+  /** hanya melihat daftar gift dan diamond yang diterima host (tanpa kirim/minta), dipakai di layar live host */
+  viewOnly?: boolean;
   /** host: memilih gift untuk DIMINTA dari pengguna (gratis, tanpa potongan saldo) */
   asHost?: boolean;
   /** pengguna menanggapi permintaan host: gift ini langsung terpilih & tercatat sebagai pemenuhan permintaan */
@@ -168,7 +171,7 @@ export function GiftSheet({
       <View style={[s.sheet, { paddingBottom: insets.bottom + 12 }]}>
         <View style={s.handle} />
         <View style={s.header}>
-          <Text style={s.title}>{asHost ? 'Minta Gift' : 'Kirim Gift'}{hostName ? `${asHost ? ' dari' : ' ke'} ${hostName}` : ''}</Text>
+          <Text style={s.title}>{viewOnly ? 'Daftar Gift' : asHost ? 'Minta Gift' : 'Kirim Gift'}{hostName && !viewOnly ? `${asHost ? ' dari' : ' ke'} ${hostName}` : ''}</Text>
           <Pressable onPress={onClose} hitSlop={10}>
             <Ionicons name="close" size={24} color={colors.textSub} />
           </Pressable>
@@ -203,6 +206,7 @@ export function GiftSheet({
                   key={g.id}
                   testID={`gift-${g.id}`}
                   onPress={() => {
+                    if (viewOnly) return;
                     setSelected(g);
                     Haptics.selectionAsync().catch(() => {});
                   }}
@@ -224,7 +228,7 @@ export function GiftSheet({
           </ScrollView>
         )}
 
-        {!asHost ? (
+        {!asHost && !viewOnly ? (
         <View style={s.counts}>
           {COUNTS.map((c) => (
             <Pressable key={c} onPress={() => setCount(c)} style={[s.count, count === c && s.countOn]}>
@@ -234,6 +238,9 @@ export function GiftSheet({
         </View>
         ) : null}
 
+        {viewOnly ? (
+          <Text style={[s.hint, { textAlign: 'center', marginTop: 8 }]}>Angka 💎 adalah diamond yang kamu terima dari tiap gift. Gift dikirim oleh penonton.</Text>
+        ) : (
         <View style={s.footer}>
           {asHost ? (
             <Text style={s.hint}>Pengguna yang memutuskan mengirim atau tidak</Text>
@@ -248,6 +255,7 @@ export function GiftSheet({
             <Text style={s.sendText}>{asHost ? (selected ? 'Permintaan' : 'Pilih gift') : selected ? `Kirim · ${compact(total)}` : 'Pilih gift'}</Text>
           </GradientButton>
         </View>
+        )}
         {!asHost && selected && !enough ? <Text style={s.warn}>Saldo tidak cukup — top up dulu</Text> : null}
       </View>
     </Modal>

@@ -9,6 +9,7 @@ import { ActivityIndicator, Alert, BackHandler, Keyboard, KeyboardAvoidingView, 
 import { Text, TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
+import { GiftSheet } from '@/components/GiftSheet';
 import { LiveGiftToasts } from '@/components/LiveGiftToasts';
 import { LiveHostMenu } from '@/components/LiveHostMenu';
 import { LiveViewers } from '@/components/LiveViewers';
@@ -87,6 +88,7 @@ export default function LiveHost() {
   const [micOk, setMicOk] = useState(false);
   const [muted, setMuted] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [giftList, setGiftList] = useState(false);
   // Timer siaran: dasar dari server, dihitung maju di HP tiap detik
   const timerBase = useRef({ at: Date.now(), elapsed: 0, remaining: null as number | null });
   const [, setTick] = useState(0);
@@ -312,7 +314,8 @@ export default function LiveHost() {
           <Text style={[s.hintCam, { top: insets.top + 100 }]}>Siaran lama masih berjalan di server. Tekan Akhiri lalu mulai lagi, atau tunggu 30 detik.</Text>
         ) : null}
         <LiveGiftToasts notes={room.giftNotes} top={insets.top + 100} />
-        <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} onMore={() => setMenu(true)} />
+        <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} onMore={() => setMenu(true)} onGift={() => setGiftList(true)} />
+        <GiftSheet visible={giftList} onClose={() => setGiftList(false)} asHost viewOnly />
         <LiveHostMenu
           visible={menu}
           onClose={() => setMenu(false)}
