@@ -44,7 +44,13 @@ jobs:
       - run: npx expo prebuild -p android --clean --no-install
       - run: ./gradlew assembleRelease --no-daemon --stacktrace
         working-directory: app/android
+      - name: Ukuran APK dan 25 isi terbesar
+        run: |
+          ls -l app/android/app/build/outputs/apk/release/*.apk
+          unzip -l app/android/app/build/outputs/apk/release/*.apk | sort -k1 -n -r | head -26
       - uses: actions/upload-artifact@v4
         with:
           name: amora-apk
           path: app/android/app/build/outputs/apk/release/*.apk
+          # APK sudah terkompresi: jangan dikompres lagi supaya ukuran artifact = ukuran APK sebenarnya
+          compression-level: 0
