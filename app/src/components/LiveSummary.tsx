@@ -75,12 +75,12 @@ export function LiveSummary({ liveId, onClose }: { liveId: number; onClose: () =
       ) : (
         <ScrollView contentContainerStyle={{ alignItems: 'center', paddingHorizontal: 20, paddingBottom: 130 }}>
           <View style={s.ring}>
-            <Avatar uri={d.host.avatarUrl} name={d.host.displayName} size={78} />
+            <Avatar uri={d.host.avatarUrl} name={d.host.displayName} size={62} />
           </View>
           <Text style={s.id}>ID:{d.host.id}</Text>
           {d.endedReason && REASON[d.endedReason] ? <Text style={s.reason}>{REASON[d.endedReason]}</Text> : null}
 
-          <View style={[s.card, { alignItems: 'center', paddingVertical: 22 }]}>
+          <View style={[s.card, { alignItems: 'center', paddingVertical: 16 }]}>
             <Text style={s.big}>{clock(d.durationSeconds)}</Text>
             <Text style={s.label}>Durasi live</Text>
           </View>
@@ -129,22 +129,22 @@ function Stat({ value, label, icon }: { value: string; label: string; icon?: str
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0B0714' },
   head: { alignItems: 'center', justifyContent: 'center', paddingBottom: 14 },
-  title: { color: '#fff', fontSize: 18, fontWeight: '600' },
-  x: { position: 'absolute', right: 18, bottom: 12 },
+  title: { color: '#fff', fontSize: 15, fontWeight: '500' },
+  x: { position: 'absolute', right: 18, bottom: 10 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   muted: { color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '400' },
-  ring: { marginTop: 10, borderRadius: 50, borderWidth: 2, borderColor: '#fff', padding: 2 },
-  id: { color: '#fff', fontSize: 18, fontWeight: '500', marginTop: 12, marginBottom: 6 },
-  reason: { color: '#FCD34D', fontSize: 12, fontWeight: '400', marginBottom: 6, textAlign: 'center' },
-  card: { width: '100%', backgroundColor: 'rgba(255,255,255,0.09)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', borderRadius: 20, marginTop: 16 },
-  row3: { flexDirection: 'row', paddingVertical: 20, paddingHorizontal: 8 },
-  big: { color: '#fff', fontSize: 30, fontWeight: '600' },
-  num: { color: '#fff', fontSize: 24, fontWeight: '600' },
-  label: { color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '400' },
-  row2: { width: '100%', flexDirection: 'row', alignItems: 'center', marginTop: 26 },
-  half: { flex: 1, alignItems: 'center', gap: 6 },
-  divider: { width: 1, height: 46, backgroundColor: 'rgba(255,255,255,0.2)' },
+  ring: { marginTop: 6, borderRadius: 40, borderWidth: 2, borderColor: '#fff', padding: 2 },
+  id: { color: '#fff', fontSize: 13, fontWeight: '400', marginTop: 10, marginBottom: 4 },
+  reason: { color: '#FCD34D', fontSize: 11, fontWeight: '400', marginBottom: 6, textAlign: 'center' },
+  card: { width: '100%', backgroundColor: 'rgba(255,255,255,0.09)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', borderRadius: 16, marginTop: 12 },
+  row3: { flexDirection: 'row', paddingVertical: 14, paddingHorizontal: 8 },
+  big: { color: '#fff', fontSize: 22, fontWeight: '400' },
+  num: { color: '#fff', fontSize: 17, fontWeight: '400' },
+  label: { color: 'rgba(255,255,255,0.6)', fontSize: 11, fontWeight: '400' },
+  row2: { width: '100%', flexDirection: 'row', alignItems: 'center', marginTop: 20 },
+  half: { flex: 1, alignItems: 'center', gap: 4 },
+  divider: { width: 1, height: 34, backgroundColor: 'rgba(255,255,255,0.2)' },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 28 },
-  btn: { height: 54, borderRadius: 27, backgroundColor: '#8B5CF6', alignItems: 'center', justifyContent: 'center' },
-  btnText: { color: '#fff', fontSize: 17, fontWeight: '600' },
+  btn: { height: 46, borderRadius: 23, backgroundColor: '#8B5CF6', alignItems: 'center', justifyContent: 'center' },
+  btnText: { color: '#fff', fontSize: 14, fontWeight: '500' },
 });
