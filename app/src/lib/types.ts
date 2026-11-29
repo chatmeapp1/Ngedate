@@ -368,6 +368,8 @@ export interface HostTask {
 
 export interface SalaryStatus {
   enrolled: boolean;
+  /** dasar hitung waktu harian: siaran live atau online di app */
+  basis?: 'live' | 'online';
   minutesPerDay?: number;
   daysRequired?: number;
   incomeTarget?: number;

@@ -218,3 +218,32 @@ test('target tercapai lalu langsung ditarik: gaji tetap dibayar setelah hari val
   assert.equal(await salary.evaluate(host.id), 20000, 'target yang sudah tercapai tidak hilang karena ditarik');
   assert.equal(await diamonds(host), 20000);
 });
+
+test('gaji pokok wajib live: waktu hanya dihitung saat siaran live (tidak terputus); pengaturan 0 kembali ke online di app', async () => {
+  const live = await makeHost('hostlivegaji');
+  const idle = await makeHost('hostidlegaji');
+  await A('POST', '/api/admin/salary', { hostId: live.id, reward: 20000, incomeTarget: 70000 });
+  await A('POST', '/api/admin/salary', { hostId: idle.id, reward: 20000, incomeTarget: 70000 });
+  assert.equal((await mySalary(live)).basis, 'live', 'bawaan: hitung dari live');
+
+  // belum siaran: tidak dihitung
+  assert.deepEqual(await salary.countedHostIds(), []);
+  assert.equal(await salary.tick(30), 0);
+
+  // siaran live aktif: dihitung; terputus: tidak dihitung
+  await db.query(`INSERT INTO live_streams (host_id, public_id, secret_hash, status, started_at) VALUES ($1, 'aaaaaaaaaaaaaaaa', 'x', 'live', now())`, [live.id]);
+  assert.deepEqual(await salary.countedHostIds(), [live.id]);
+  assert.equal(await salary.tick(30), 1);
+  assert.equal(Number((await db.query(`SELECT seconds FROM host_online_daily WHERE host_id = $1 ORDER BY day DESC LIMIT 1`, [live.id])).rows[0].seconds) >= 30, true);
+  await db.query(`UPDATE live_streams SET disconnected_at = now() WHERE host_id = $1`, [live.id]);
+  assert.deepEqual(await salary.countedHostIds(), [], 'terputus tidak dihitung');
+  await db.query(`UPDATE live_streams SET status = 'ended', ended_at = now() WHERE host_id = $1`, [live.id]);
+  assert.deepEqual(await salary.countedHostIds(), []);
+
+  // pengaturan 0: jalur lama (online di app) dipakai
+  assert.equal((await A('PATCH', '/api/admin/settings', { salary_require_live: 0 })).status, 200);
+  assert.equal((await mySalary(live)).basis, 'online');
+  assert.deepEqual((await salary.countedHostIds()).filter((id) => id === live.id), [], 'tidak online di app');
+  assert.equal((await A('PATCH', '/api/admin/settings', { salary_require_live: 5 })).status, 400);
+  await A('PATCH', '/api/admin/settings', { salary_require_live: 1 });
+});

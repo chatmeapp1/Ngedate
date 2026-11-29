@@ -41,6 +41,8 @@ const DEFAULTS = {
   task_reward_checkin: 10,
   task_reward_like: 20,
   task_like_target: 50,
+  // Gaji pokok host: 1 = waktu dihitung saat host SIARAN LIVE, 0 = saat host online di app
+  salary_require_live: 1,
   utask_reward_avatar: 30,
   utask_reward_match: 20,
   utask_reward_follow: 20,
