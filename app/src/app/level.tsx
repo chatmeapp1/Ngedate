@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
@@ -27,21 +28,28 @@ export default function LevelScreen() {
   const next = m.nextLevelAt;
   const isHost = m.kind === 'host';
   const unit = isHost ? '💎' : 'koin';
+  const t = isHost ? hs : s; // host: huruf kecil dan latar gambar
 
   return (
     <View style={{ flex: 1, backgroundColor: '#17121F' }}>
+      {isHost ? (
+        <>
+          <Image source={require('../../assets/level-bg.jpg')} style={StyleSheet.absoluteFill} contentFit="cover" />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(24,12,44,0.28)' }]} />
+        </>
+      ) : null}
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <Pressable onPress={() => router.back()} hitSlop={12} style={s.back}>
           <Ionicons name="chevron-back" size={26} color="#fff" />
         </Pressable>
-        <Text style={s.title}>{isHost ? 'Level host' : 'Tingkat saya'}</Text>
+        <Text style={t.title}>{isHost ? 'Level host' : 'Tingkat saya'}</Text>
         <View style={s.back} />
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 130, gap: 10 }}>
-        <LinearGradient colors={['#4B3575', '#2B2040']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
-          {isHost ? <HostLevelBadge level={m.level} size={26} /> : <LevelBadge level={m.level} size={34} />}
-          <Text style={s.heroText}>
+        <LinearGradient colors={isHost ? ['rgba(75,53,117,0.78)', 'rgba(43,32,64,0.78)'] : ['#4B3575', '#2B2040']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={t.hero}>
+          {isHost ? <HostLevelBadge level={m.level} size={20} /> : <LevelBadge level={m.level} size={34} />}
+          <Text style={t.heroText}>
             {next === null
               ? 'Kamu sudah di tingkat tertinggi 👑'
               : isHost
@@ -51,35 +59,35 @@ export default function LevelScreen() {
           <View style={s.track}>
             <View style={[s.fill, { width: `${Math.round(m.levelProgress * 100)}%` }]} />
           </View>
-          <Text style={s.heroSub}>{isHost ? `Penghasilan 7 hari terakhir: ${number(m.topupTotal)} 💎` : `Total top up: ${number(m.topupTotal)} koin`}</Text>
+          <Text style={t.heroSub}>{isHost ? `Penghasilan 7 hari terakhir: ${number(m.topupTotal)} 💎` : `Total top up: ${number(m.topupTotal)} koin`}</Text>
         </LinearGradient>
 
-        <Text style={s.hint}>{isHost ? 'Level host dibagi berdasarkan total penghasilan diamond dalam 7 hari terakhir (bergulir). Menarik diamond tidak menurunkan level.' : 'Level naik otomatis dari total koin yang kamu top up dan tidak turun.'}</Text>
+        <Text style={t.hint}>{isHost ? 'Level host dibagi berdasarkan total penghasilan diamond dalam 7 hari terakhir (bergulir). Menarik diamond tidak menurunkan level.' : 'Level naik otomatis dari total koin yang kamu top up dan tidak turun.'}</Text>
 
         {m.levelThresholds.map((need, level) => {
           const reached = m.level >= level;
           const current = m.level === level;
           const st = levelStyle(level);
           return (
-            <View key={level} style={[s.row, current && { borderColor: st.ring, borderWidth: 1.5 }, !reached && { opacity: 0.55 }]}>
+            <View key={level} style={[t.row, current && { borderColor: st.ring, borderWidth: 1.5 }, !reached && { opacity: 0.55 }]}>
               <View style={{ width: 96 }}>
-                {isHost ? <HostLevelBadge level={level} size={22} /> : <LevelBadge level={level} size={28} />}
+                {isHost ? <HostLevelBadge level={level} size={17} /> : <LevelBadge level={level} size={28} />}
               </View>
-              <Text style={s.need}>
-                {number(need)} <Text style={{ fontSize: 13, color: GOLD }}>{unit}</Text>
+              <Text style={t.need}>
+                {number(need)} <Text style={{ fontSize: isHost ? 11 : 13, color: GOLD }}>{unit}</Text>
               </Text>
-              {current ? <Text style={[s.now, { color: st.ring }]}>Sekarang</Text> : reached ? <Ionicons name="checkmark-circle" size={20} color="#4ADE9F" /> : <Ionicons name="lock-closed" size={16} color="#8E86A0" />}
+              {current ? <Text style={[t.now, { color: st.ring }]}>Sekarang</Text> : reached ? <Ionicons name="checkmark-circle" size={20} color="#4ADE9F" /> : <Ionicons name="lock-closed" size={16} color="#8E86A0" />}
             </View>
           );
         })}
       </ScrollView>
 
-      <View style={[s.bottom, { paddingBottom: insets.bottom + 12 }]}>
+      <View style={[t.bottom, { paddingBottom: insets.bottom + 12 }]}>
         <View style={{ flex: 1 }}>
-          <Text style={s.who} numberOfLines={1}>
+          <Text style={t.who} numberOfLines={1}>
             {user.displayName}
           </Text>
-          <Text style={s.id}>ID {user.id}</Text>
+          <Text style={t.id}>ID {user.id}</Text>
         </View>
         {isHost ? null : (
           <Pressable onPress={() => router.push('/topup')} style={({ pressed }) => [s.cta, pressed && { opacity: 0.85 }]}>
@@ -109,4 +117,20 @@ const s = StyleSheet.create({
   id: { color: '#A79DB5', fontSize: 13, marginTop: 2 },
   cta: { backgroundColor: GOLD, borderRadius: radius.pill, paddingHorizontal: 34, height: 46, alignItems: 'center', justifyContent: 'center' },
   ctaText: { color: '#5B3A00', fontSize: 16, fontWeight: '900' },
+});
+
+// Tampilan host: huruf kecil, tidak bold, latar gambar, kartu setengah transparan
+const hs = StyleSheet.create({
+  ...s,
+  title: { flex: 1, textAlign: 'center', color: '#fff', fontSize: 15, fontWeight: '500' },
+  hero: { borderRadius: radius.lg, padding: 14, gap: 9 },
+  heroText: { color: '#fff', fontSize: 12.5, fontWeight: '400' },
+  heroSub: { color: 'rgba(255,255,255,0.75)', fontSize: 10.5, fontWeight: '400' },
+  hint: { color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: '400', textAlign: 'center', marginVertical: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: 'rgba(30,16,52,0.55)', borderRadius: radius.md, paddingHorizontal: 14, height: 52, borderWidth: 1.5, borderColor: 'transparent' },
+  need: { flex: 1, color: '#fff', fontSize: 15, fontWeight: '400', textAlign: 'center' },
+  now: { fontSize: 11, fontWeight: '500', width: 62, textAlign: 'right' },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 12, backgroundColor: 'rgba(30,16,52,0.8)' },
+  who: { color: GOLD, fontSize: 14, fontWeight: '500' },
+  id: { color: 'rgba(255,255,255,0.65)', fontSize: 11, fontWeight: '400', marginTop: 2 },
 });
