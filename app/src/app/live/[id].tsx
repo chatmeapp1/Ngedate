@@ -10,7 +10,6 @@ import { GiftSheet } from '@/components/GiftSheet';
 import { LiveAnnounce } from '@/components/LiveAnnounce';
 import { LiveQuickGift } from '@/components/LiveQuickGift';
 import { LiveJoinBanner } from '@/components/LiveJoinBanner';
-import { LiveGiftToasts } from '@/components/LiveGiftToasts';
 import { LiveLoading } from '@/components/LiveLoading';
 import { LiveViewers } from '@/components/LiveViewers';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
@@ -141,7 +140,6 @@ export default function LiveRoom() {
       ) : null}
 
       {!ended ? <LiveAnnounce top={insets.top + 62} /> : null}
-      {!ended ? <LiveGiftToasts notes={giftNotes} top={Math.round(winH * 0.26)} /> : null}
       {!ended ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
       {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} />}
       {!ended && quick && !giftOpen ? <LiveQuickGift liveId={liveId} gift={quick} bottom={insets.bottom + 290} onGone={() => setQuick(null)} /> : null}

@@ -43,7 +43,7 @@ export function GiftOverlay() {
         setBanners((cur) => {
           const found = cur.find((b) => b.id === id && b.until > now);
           if (found) {
-            return cur.map((b) => (b === found ? { ...b, count: b.count + fx.count, bump: b.bump + 1, until: now + COMBO_WINDOW_MS } : b));
+            return cur.map((b) => (b === found ? { ...b, count: b.count + fx.count, income: (b.income ?? 0) + (fx.hostIncome ?? 0), bump: b.bump + 1, until: now + COMBO_WINDOW_MS } : b));
           }
           const next: BannerData = {
             id,
@@ -52,6 +52,7 @@ export function GiftOverlay() {
             icon: fx.icon,
             imageUrl: fx.imageUrl,
             count: fx.count,
+            income: fx.hostIncome ?? 0,
             bump: 0,
             until: now + COMBO_WINDOW_MS,
           };

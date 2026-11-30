@@ -13,7 +13,6 @@ import { GiftSheet } from '@/components/GiftSheet';
 import { LiveSummary } from '@/components/LiveSummary';
 import { LiveJoinBanner } from '@/components/LiveJoinBanner';
 import { LiveAnnounce } from '@/components/LiveAnnounce';
-import { LiveGiftToasts } from '@/components/LiveGiftToasts';
 import { LiveHostMenu } from '@/components/LiveHostMenu';
 import { LiveViewers } from '@/components/LiveViewers';
 import { Avatar, GradientButton, ScreenHeader } from '@/components/ui';
@@ -332,7 +331,6 @@ export default function LiveHost() {
           <Text style={[s.hintCam, { top: insets.top + 100 }]}>Siaran lama masih berjalan di server. Tekan Akhiri lalu mulai lagi, atau tunggu 30 detik.</Text>
         ) : null}
         <LiveAnnounce top={insets.top + 62} />
-        <LiveGiftToasts notes={room.giftNotes} top={Math.round(winH * 0.26)} />
         <LiveJoinBanner events={room.joinQueue} onDone={room.doneJoin} bottom={insets.bottom + 300} />
         <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} onMore={() => setMenu(true)} onGift={() => setGiftList(true)} />
         <GiftSheet visible={giftList} onClose={() => setGiftList(false)} asHost viewOnly />

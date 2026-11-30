@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { GiftIcon } from '@/components/GiftIcon';
-import { number } from '@/lib/format';
+import { compact, number } from '@/lib/format';
 import type { GiftFx } from '@/lib/giftFx';
 
 const ND = true; // useNativeDriver: semua animasi di sini hanya transform & opacity
@@ -349,6 +349,7 @@ export interface BannerData {
   icon: string | null;
   imageUrl: string | null;
   count: number; // total gift beruntun dari pengirim yang sama
+  income?: number; // host: total diamond yang diterima dari gift beruntun ini
   bump: number; // bertambah tiap combo, memicu animasi angka
   until: number; // kapan banner hilang (ms epoch)
 }
@@ -394,6 +395,11 @@ export function GiftBanner({ b, onGone }: { b: BannerData; onGone: (id: string, 
           <Text style={s.sub} numberOfLines={1}>
             mengirim {b.name}
           </Text>
+          {b.income ? (
+            <Text style={s.income} numberOfLines={1}>
+              +{compact(b.income)} 💎
+            </Text>
+          ) : null}
         </View>
         <GiftIcon icon={b.icon} imageUrl={b.imageUrl} size={40} />
         <Animated.Text style={[s.count, { transform: [{ scale: pop }] }]}>x{number(b.count)}</Animated.Text>
@@ -408,5 +414,6 @@ const s = StyleSheet.create({
   avatarText: { fontWeight: '900', color: '#6D3FE0', fontSize: 16 },
   from: { color: '#fff', fontWeight: '800', fontSize: 13 },
   sub: { color: 'rgba(255,255,255,0.92)', fontSize: 11, fontWeight: '600' },
+  income: { color: '#FDE68A', fontSize: 11, fontWeight: '800' },
   count: { color: '#FDE68A', fontWeight: '900', fontSize: 26, fontStyle: 'italic', textShadowColor: 'rgba(0,0,0,0.3)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
 });
