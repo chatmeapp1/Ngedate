@@ -70,7 +70,7 @@ export default function LevelScreen() {
                 {isHost ? <HostLevelBadge level={level} size={17} /> : <LevelBadge level={level} size={20} />}
               </View>
               <Text style={t.need}>
-                {isHost ? number(need) : level < m.levelThresholds.length - 1 ? `< ${number(m.levelThresholds[level + 1])}` : `≥ ${number(need)}`} <Text style={{ fontSize: 11, color: GOLD }}>{unit}</Text>
+                {isHost ? number(need) : level < m.levelThresholds.length - 1 ? `< ${number(m.levelThresholds[level + 1])}` : `< ${number(need * 2)}`} <Text style={{ fontSize: 11, color: GOLD }}>{unit}</Text>
               </Text>
               {current ? <Text style={[t.now, { color: st.ring }]}>Sekarang</Text> : reached ? <Ionicons name="checkmark-circle" size={20} color="#4ADE9F" /> : <Ionicons name="lock-closed" size={16} color="#8E86A0" />}
             </View>
