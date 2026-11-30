@@ -74,7 +74,7 @@ export default function WalletScreen() {
             <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.card}>
               <Text style={s.cardLabel}>Saldo koin</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Coin size={28} />
+                <Coin size={20} />
                 <Text style={s.cardValue}>{number(wallet?.coins ?? user?.coins ?? 0)}</Text>
               </View>
               {wallet?.heldCoins ? (
@@ -88,16 +88,21 @@ export default function WalletScreen() {
             ) : null}
 
             {isHost ? (
-              <View style={s.diamond}>
-                <Text style={{ fontSize: 26 }}>💎</Text>
+              <LinearGradient colors={['#4C1D95', '#7C3AED', '#C084FC']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.diamond}>
+                <View style={s.glowA} />
+                <View style={s.glowB} />
+                <View style={s.diamondIcon}>
+                  <Text style={{ fontSize: 22 }}>💎</Text>
+                </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.diamondLabel}>Penghasilan (diamond)</Text>
                   <Text style={s.diamondValue}>{number(wallet?.diamonds ?? 0)}</Text>
                 </View>
-                <Pressable onPress={() => router.push('/withdraw')} style={s.withdrawBtn}>
+                <Pressable onPress={() => router.push('/withdraw')} style={({ pressed }) => [s.withdrawBtn, pressed && { opacity: 0.85 }]}>
                   <Text style={s.withdrawText}>Tarik</Text>
+                  <Ionicons name="chevron-forward" size={14} color="#6D28D9" />
                 </Pressable>
-              </View>
+              </LinearGradient>
             ) : null}
             <Text style={s.section}>Riwayat</Text>
           </View>
@@ -121,13 +126,13 @@ export default function WalletScreen() {
 }
 
 const s = StyleSheet.create({
-  withdrawBtn: { paddingHorizontal: 16, height: 36, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  withdrawText: { color: '#fff', fontWeight: '800' },
-  title: { fontSize: 28, fontWeight: '900', color: colors.text },
-  card: { borderRadius: radius.lg, padding: 20, gap: 8 },
-  cardLabel: { color: 'rgba(255,255,255,0.85)', fontWeight: '700' },
-  cardValue: { color: '#fff', fontSize: 34, fontWeight: '900' },
-  cardSub: { color: 'rgba(255,255,255,0.85)', fontSize: 12 },
+  withdrawBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 16, paddingRight: 10, height: 34, borderRadius: radius.pill, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  withdrawText: { color: '#6D28D9', fontWeight: '500', fontSize: 13 },
+  title: { fontSize: 18, fontWeight: '500', color: colors.text },
+  card: { borderRadius: radius.lg, paddingHorizontal: 16, paddingVertical: 14, gap: 4 },
+  cardLabel: { color: 'rgba(255,255,255,0.85)', fontWeight: '400', fontSize: 12 },
+  cardValue: { color: '#fff', fontSize: 24, fontWeight: '500' },
+  cardSub: { color: 'rgba(255,255,255,0.85)', fontSize: 11 },
   topup: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -135,17 +140,20 @@ const s = StyleSheet.create({
     gap: 6,
     backgroundColor: '#fff',
     paddingHorizontal: 16,
-    height: 38,
+    height: 32,
     borderRadius: radius.pill,
-    marginTop: 6,
+    marginTop: 4,
   },
-  topupText: { color: colors.primary, fontWeight: '800' },
-  diamond: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, padding: 16, borderRadius: radius.md },
-  diamondLabel: { color: colors.textSub, fontWeight: '700' },
-  diamondValue: { color: colors.text, fontSize: 22, fontWeight: '900' },
-  section: { fontSize: 16, fontWeight: '800', color: colors.text, marginTop: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.border },
-  reason: { color: colors.text, fontWeight: '700' },
-  date: { color: colors.textDim, fontSize: 12, marginTop: 2 },
-  amount: { fontWeight: '800' },
+  topupText: { color: colors.primary, fontWeight: '500', fontSize: 13 },
+  diamond: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 16, borderRadius: 20, overflow: 'hidden', shadowColor: '#7C3AED', shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 5 },
+  glowA: { position: 'absolute', width: 130, height: 130, borderRadius: 65, backgroundColor: 'rgba(255,255,255,0.12)', right: -30, top: -50 },
+  glowB: { position: 'absolute', width: 90, height: 90, borderRadius: 45, backgroundColor: 'rgba(255,255,255,0.08)', left: 60, bottom: -50 },
+  diamondIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
+  diamondLabel: { color: 'rgba(255,255,255,0.85)', fontWeight: '400', fontSize: 12 },
+  diamondValue: { color: '#fff', fontSize: 24, fontWeight: '500', marginTop: 1 },
+  section: { fontSize: 13, fontWeight: '500', color: colors.textSub, marginTop: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderColor: colors.border },
+  reason: { color: colors.text, fontWeight: '400', fontSize: 13 },
+  date: { color: colors.textDim, fontSize: 11, marginTop: 1 },
+  amount: { fontWeight: '500', fontSize: 13 },
 });
