@@ -9,6 +9,7 @@ import { GiftIcon } from '@/components/GiftIcon';
 import { Text, TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, errorMessage } from '@/lib/api';
+import { number } from '@/lib/format';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
 import type { LiveChatMessage } from '@/lib/types';
 
@@ -84,6 +85,16 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
                 <Text style={s.bubbleText} numberOfLines={1}>
                   <Text style={s.bName}>{u.displayName}</Text>
                   <Text style={s.bJoin}> bergabung</Text>
+                </Text>
+              </View>
+            );
+          }
+          if (item.boxInfo) {
+            return (
+              <View style={[s.bubble, s.bubbleBox]}>
+                <Text style={s.boxText}>
+                  Selamat! <Text style={s.boxName}>{u.displayName}</Text> mendapatkan <Text style={s.boxGift}>{item.boxInfo.gift.name} x1</Text> senilai{' '}
+                  <Text style={s.boxGift}>{number(item.boxInfo.value)}</Text> dari <Text style={s.boxGift}>Lucky Box</Text> untuk host!
                 </Text>
               </View>
             );
@@ -172,6 +183,10 @@ const s = StyleSheet.create({
   notice: { alignSelf: 'flex-start', backgroundColor: 'rgba(16,64,32,0.8)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 4, maxWidth: '88%' },
   noticeTag: { color: '#86EFAC', fontWeight: '500' },
   bubble: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(29,78,216,0.58)', borderRadius: 18, paddingHorizontal: 10, paddingVertical: 5, marginBottom: 5, maxWidth: '90%' },
+  bubbleBox: { backgroundColor: 'rgba(40,30,25,0.6)', borderRadius: 16, alignItems: 'flex-start' },
+  boxText: { color: '#fff', fontSize: 14, fontWeight: '400', lineHeight: 20 },
+  boxName: { color: '#7DD3FC', fontWeight: '500' },
+  boxGift: { color: '#FDE047', fontWeight: '500' },
   bubbleWin: { backgroundColor: 'rgba(22,163,74,0.9)' },
   winText: { color: '#fff', fontWeight: '600', fontSize: 13, flexShrink: 1 },
   bubbleJoin: { backgroundColor: 'rgba(29,78,216,0.42)' },

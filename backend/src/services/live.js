@@ -635,7 +635,7 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
     body: `🎁 mengirim ${g.name} x${count}`,
     gift: true,
     // Lucky Gift: baris "mengirim" tidak ditampilkan di obrolan (hanya ucapan kemenangan); tetap disimpan agar gift yang terlewat bisa diputar ulang
-    quiet: !!result.jackpot,
+    quiet: !!result.jackpot || !!lucky,
     // Rincian gift supaya layar yang baru tersambung kembali (mis. app host dibuka lagi) bisa menampilkan gift yang terlewat
     giftInfo: { ...payload.gift, count, hostIncome: result.hostIncome },
     user: { id: userId, displayName: ur[0].display_name, avatarUrl: ur[0].avatar_url, role: 'user', isHost: false, level: giftLevel, vip: giftVip },
@@ -655,6 +655,21 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
     if (Number(gs.announce_lucky_min) > 0 && result.jackpot && result.jackpot.winCoins >= Number(gs.announce_lucky_min)) {
       realtime.emitAllLive('live:announce', { key: payload.key + 'w', kind: 'lucky', liveId: Number(id), from: who, coins: result.jackpot.winCoins, gift: gi });
     }
+  }
+  // Lucky Box: ucapan selamat untuk semua orang di room (gift yang keluar beserta nilainya)
+  if (lucky) {
+    const boxMsg = {
+      id: payload.key + 'b',
+      at: new Date().toISOString(),
+      body: `Selamat! ${ur[0].display_name} mendapatkan ${g.name} x1 senilai ${Number(g.price)} dari Lucky Box untuk host!`,
+      boxInfo: { gift: { name: g.name, icon: g.icon, imageUrl: g.image_url }, value: Number(g.price) },
+      user: message.user,
+    };
+    const bbuf = chatBuffers.get(Number(id)) || [];
+    bbuf.push(boxMsg);
+    if (bbuf.length > CHAT_KEEP) bbuf.shift();
+    chatBuffers.set(Number(id), bbuf);
+    realtime.emitLive(Number(id), 'live:chat', { id: Number(id), message: boxMsg });
   }
   // Lucky Gift menang: satu baris teks hijau di obrolan live untuk semua orang
   if (result.jackpot && result.jackpot.winCoins > 0) {
