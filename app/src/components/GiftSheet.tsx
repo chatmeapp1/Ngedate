@@ -12,7 +12,7 @@ import { ApiError, api, errorMessage } from '@/lib/api';
 import { compact, number } from '@/lib/format';
 import { LUXURY_PRICE, playGift, playWaUnlocked } from '@/lib/giftFx';
 import { colors, radius } from '@/lib/theme';
-import type { Gift, Message, SendGiftResult, WhatsappStatus } from '@/lib/types';
+import type { Gift, LuckyConfig, Message, SendGiftResult, WhatsappStatus } from '@/lib/types';
 
 const COUNTS = [1, 10, 99, 520];
 let cache: Gift[] | null = null;
@@ -51,7 +51,9 @@ export function GiftSheet({
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [gifts, setGifts] = useState<Gift[] | null>(cache);
-  const [tab, setTab] = useState<'normal' | 'luxury'>('normal');
+  const [tab, setTab] = useState<'normal' | 'luxury' | 'lucky'>('normal');
+  const [lucky, setLucky] = useState<LuckyConfig | null>(null);
+  const [prize, setPrize] = useState<Gift | null>(null);
   const [selected, setSelected] = useState<Gift | null>(null);
   const [count, setCount] = useState(1);
   const [sending, setSending] = useState(false);
@@ -67,6 +69,12 @@ export function GiftSheet({
       .catch(() => {});
   }, [visible]);
 
+  const loadLucky = () => api.get<LuckyConfig>('/api/lucky').then(setLucky).catch(() => {});
+  useEffect(() => {
+    if (visible && !asHost && !viewOnly) loadLucky();
+    if (!visible) setPrize(null);
+  }, [visible, asHost, viewOnly]);
+
   useEffect(() => {
     if (!visible || !preselect || !gifts) return;
     const g = gifts.find((x) => x.id === preselect.giftId);
@@ -77,7 +85,7 @@ export function GiftSheet({
     }
   }, [visible, preselect, gifts]);
 
-  const list = (gifts ?? []).filter((g) => (tab === 'luxury') === isLuxury(g));
+  const list = (gifts ?? []).filter((g) => tab !== 'lucky' && (tab === 'luxury') === isLuxury(g));
   const coins = user?.coins ?? 0;
   const total = selected ? selected.price * count : 0;
   const enough = coins >= total;
@@ -94,6 +102,69 @@ export function GiftSheet({
       onSent?.({ message: r.message, systemMessage: null, giftTotal: 0, waUnlocked: false }, convId);
     } catch (e) {
       Alert.alert('Permintaan gagal dikirim', errorMessage(e));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const openBox = async () => {
+    if (!lucky || sending) return;
+    if (coins < lucky.price) {
+      Alert.alert('Koin tidak cukup', `Butuh ${number(lucky.price)} koin, saldo kamu ${number(coins)}.`, [
+        { text: 'Nanti', style: 'cancel' },
+        { text: 'Top up', onPress: () => (onClose(), router.push('/topup')) },
+      ]);
+      return;
+    }
+    setSending(true);
+    try {
+      let convId = 0;
+      let key: string | number;
+      let prizeId: number;
+      if (liveId != null) {
+        const lr = await api.post<{ key: string; prizeGiftId: number }>(`/api/live/${liveId}/lucky`, {});
+        key = `live${lr.key}`;
+        prizeId = lr.prizeGiftId;
+      } else {
+        convId = await getConversationId!();
+        const r = await api.post<SendGiftResult & { prizeGiftId: number }>(`/api/conversations/${convId}/lucky`, {});
+        key = r.message.id;
+        prizeId = r.prizeGiftId;
+        if (r.waUnlocked) {
+          const wa = await api.get<WhatsappStatus>(`/api/conversations/${convId}/whatsapp`).catch(() => null);
+          playWaUnlocked(convId, hostName, wa?.link);
+        }
+        onSent?.(r, convId);
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      const g = (gifts ?? []).find((x) => x.id === prizeId) ?? lucky.gifts.find((x) => x.id === prizeId);
+      if (g) {
+        setPrize(g as Gift);
+        playGift({
+          messageId: key,
+          giftId: g.id,
+          name: g.name,
+          icon: g.icon,
+          imageUrl: g.imageUrl,
+          videoUrl: (g as Gift).animationUrl,
+          soundUrl: (g as Gift).soundUrl,
+          blend: (g as Gift).animationBlend,
+          count: 1,
+          price: g.price,
+          category: (g as Gift).category ?? 'normal',
+        });
+      }
+      loadLucky();
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'INSUFFICIENT_COINS') {
+        Alert.alert('Koin tidak cukup', 'Top up koin untuk membuka Lucky Box.', [
+          { text: 'Nanti', style: 'cancel' },
+          { text: 'Top up', onPress: () => (onClose(), router.push('/topup')) },
+        ]);
+      } else {
+        Alert.alert('Lucky Box', errorMessage(e));
+        loadLucky();
+      }
     } finally {
       setSending(false);
     }
@@ -182,6 +253,7 @@ export function GiftSheet({
             [
               ['normal', 'Populer'],
               ['luxury', '✨ Mewah'],
+              ...(!asHost && !viewOnly && lucky?.enabled ? ([['lucky', '🎁 Lucky']] as const) : []),
             ] as const
           ).map(([k, label]) => (
             <Pressable
@@ -195,7 +267,29 @@ export function GiftSheet({
           ))}
         </View>
 
-        {!gifts ? (
+        {tab === 'lucky' && lucky ? (
+          <View>
+            <View style={s.luckyHead}>
+              <Text style={s.luckyEmoji}>{prize ? '🎉' : '🎁'}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={s.luckyTitle}>{prize ? `Dapat ${prize.name}!` : 'Lucky Box'}</Text>
+                <Text style={s.hint}>Satu gift acak terkirim ke host. Sisa hari ini: {number(lucky.remainingToday)}x</Text>
+              </View>
+            </View>
+            <ScrollView style={{ maxHeight: 190 }} contentContainerStyle={{ gap: 6 }}>
+              {lucky.gifts.map((g) => (
+                <View key={g.id} style={s.oddsRow}>
+                  <GiftIcon icon={g.icon} imageUrl={g.imageUrl} size={26} />
+                  <Text style={s.name} numberOfLines={1}>{g.name}</Text>
+                  <Coin size={11} />
+                  <Text style={s.price}>{compact(g.price)}</Text>
+                  <Text style={s.chance}>{g.chancePercent < 0.01 ? '<0.01' : String(g.chancePercent)}%</Text>
+                </View>
+              ))}
+            </ScrollView>
+            <Text style={[s.hint, { marginTop: 6 }]}>Hasil diundi acak oleh server. Peluang tiap gift ditampilkan di atas.</Text>
+          </View>
+        ) : !gifts ? (
           <ActivityIndicator color={colors.primary} style={{ marginVertical: 60 }} />
         ) : (
           <ScrollView style={{ maxHeight: 300 }} contentContainerStyle={s.grid}>
@@ -228,7 +322,7 @@ export function GiftSheet({
           </ScrollView>
         )}
 
-        {!asHost && !viewOnly ? (
+        {!asHost && !viewOnly && tab !== 'lucky' ? (
         <View style={s.counts}>
           {COUNTS.map((c) => (
             <Pressable key={c} onPress={() => setCount(c)} style={[s.count, count === c && s.countOn]}>
@@ -251,12 +345,12 @@ export function GiftSheet({
               <Text style={s.topup}>Top up ›</Text>
             </Pressable>
           )}
-          <GradientButton onPress={asHost ? request : send} loading={sending} disabled={!selected} style={{ minWidth: 150 }}>
-            <Text style={s.sendText}>{asHost ? (selected ? 'Permintaan' : 'Pilih gift') : selected ? `Kirim · ${compact(total)}` : 'Pilih gift'}</Text>
+          <GradientButton onPress={tab === 'lucky' ? openBox : asHost ? request : send} loading={sending} disabled={tab === 'lucky' ? !lucky || lucky.remainingToday <= 0 : !selected} style={{ minWidth: 150 }}>
+            <Text style={s.sendText}>{tab === 'lucky' ? (lucky && lucky.remainingToday <= 0 ? 'Batas harian habis' : `Buka · ${compact(lucky?.price ?? 0)}`) : asHost ? (selected ? 'Permintaan' : 'Pilih gift') : selected ? `Kirim · ${compact(total)}` : 'Pilih gift'}</Text>
           </GradientButton>
         </View>
         )}
-        {!asHost && selected && !enough ? <Text style={s.warn}>Saldo tidak cukup — top up dulu</Text> : null}
+        {!asHost && tab !== 'lucky' && selected && !enough ? <Text style={s.warn}>Saldo tidak cukup — top up dulu</Text> : null}
       </View>
     </Modal>
   );
@@ -300,6 +394,11 @@ const s = StyleSheet.create({
   balanceText: { fontWeight: '800', fontSize: 16, color: colors.text },
   topup: { color: colors.primary, fontWeight: '700', marginLeft: 4 },
   sendText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  luckyHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
+  luckyEmoji: { fontSize: 38 },
+  luckyTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
+  oddsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.surfaceAlt, borderRadius: radius.md, paddingVertical: 6, paddingHorizontal: 10 },
+  chance: { marginLeft: 'auto', fontSize: 12, fontWeight: '800', color: colors.primaryDark },
   hint: { flex: 1, color: colors.textDim, fontSize: 12 },
   warn: { color: colors.danger, fontSize: 12, marginTop: 6, textAlign: 'right' },
 });

@@ -1194,8 +1194,9 @@ function giftIcon(g) {
 }
 
 async function pageGifts() {
-  const list = await get('/api/admin/gifts');
+  const [list, lk] = await Promise.all([get('/api/admin/gifts'), get('/api/admin/lucky')]);
   const root = h('div', {}, pageHead('Gift', 'Kelola gift yang bisa dikirim pengguna. Gift kategori "mewah" tampil dengan animasi layar penuh.'));
+  root.append(luckyCard(lk));
 
   const fields = (g) => [
     { name: 'name', label: 'Nama', value: g && g.name },
@@ -1204,6 +1205,7 @@ async function pageGifts() {
     { name: 'category', label: 'Kategori', type: 'select', value: g ? g.category : 'normal', options: [{ value: 'normal', label: 'Populer' }, { value: 'luxury', label: 'Mewah (animasi layar penuh)' }] },
     { name: 'hostMultiplier', label: 'Pengali bagian host', type: 'select', value: g ? String(g.hostMultiplier) : '1', options: [{ value: '1', label: 'x1 (normal, host 10%)' }, { value: '2', label: 'x2 (host 20%)' }, { value: '3', label: 'x3 (host 30%)' }], hint: 'Gift bertanda x2: host menerima dua kali bagian normal. Server menolak jika membuat app rugi.' },
     { name: 'sortOrder', label: 'Urutan', type: 'number', value: g ? g.sortOrder : 0, hint: 'Angka kecil tampil lebih dulu' },
+    { name: 'luckyWeight', label: 'Bobot Lucky Box', type: 'number', value: g ? g.luckyWeight : 0, hint: '0 = tidak ikut Lucky Box. Peluang gift = bobot ÷ total bobot semua gift yang ikut. Gift mahal beri bobot sangat kecil (mis. 0.01). Server menolak bobot yang membuat rata-rata host melebihi batas.' },
     { name: 'image', label: 'Gambar gift (opsional)', type: 'file', maxMB: 5, preview: 'image', current: g && g.imageUrl, hint: 'PNG/WEBP transparan, maks 5 MB. Menggantikan emoji.' },
     ...(g && g.imageUrl ? [{ name: 'removeImage', label: 'Hapus gambar yang ada', type: 'checkbox', value: false }] : []),
     { name: 'video', label: 'Efek MP4 layar penuh (opsional)', type: 'file', accept: 'video/mp4', maxMB: 15, preview: 'video', current: g && g.animationUrl, hint: 'MP4 maks 15 MB, disarankan portrait (mis. 720x1280) dan H.264. Diputar maksimal 6 detik lalu memudar halus. Suara tidak diputar.' },
@@ -1240,7 +1242,7 @@ async function pageGifts() {
       imageUrl = (await xhrUpload('/api/admin/upload', thumb, (p) => ui.progress('Mengunggah gambar… ' + Math.round(p * 100) + '%', p))).url;
     }
     ui.progress('Menyimpan…', 1);
-    const body = { name: r.name, price: r.price, icon: r.icon || undefined, hostMultiplier: Number(r.hostMultiplier) || 1, category: r.category, sortOrder: r.sortOrder ?? 0, active: r.active, animationBlend: r.blend };
+    const body = { name: r.name, price: r.price, icon: r.icon || undefined, hostMultiplier: Number(r.hostMultiplier) || 1, category: r.category, sortOrder: r.sortOrder ?? 0, luckyWeight: Number(r.luckyWeight) || 0, active: r.active, animationBlend: r.blend };
     if (imageUrl !== undefined) body.imageUrl = imageUrl;
     if (animationUrl !== undefined) body.animationUrl = animationUrl;
     if (soundUrl !== undefined) body.soundUrl = soundUrl;
@@ -1361,6 +1363,17 @@ async function pageBanners() {
   return root;
 }
 
+// Ringkasan Lucky Box: peluang tiap gift dan rata-rata bagian host terhadap harga kotak
+function luckyCard(lk) {
+  const color = { ok: 'green', warn: 'amber', blocked: 'red', empty: '' }[lk.status];
+  const label = { ok: 'Aman', warn: 'Hati-hati', blocked: 'Ditutup (terlalu besar)', empty: 'Belum ada gift ikut' }[lk.status];
+  const rows = lk.gifts.map((g) => h('div', { class: 'row', style: 'gap:8px;font-size:13px' }, giftIcon(g), h('span', { class: 'sp' }, g.name + ' · ' + fmt(g.price) + ' koin'), h('b', {}, (g.chance * 100).toFixed(2) + '%'), h('span', { class: 'dim' }, 'host ' + fmt(g.hostDiamonds) + '💎')));
+  return h('div', { class: 'card', style: 'margin-bottom:14px' },
+    h('div', { class: 'row' }, h('b', { class: 'sp' }, '🎁 Lucky Box'), h('span', { class: 'pill ' + color }, label)),
+    h('div', { class: 'dim', style: 'margin:6px 0' }, 'Harga kotak ' + fmt(lk.price) + ' koin · batas ' + fmt(lk.dailyLimit) + ' bukaan/hari/pengguna · rata-rata nilai gift ' + fmt(lk.expectedValue) + ' koin · rata-rata host ' + lk.expectedHost + '💎 = ' + lk.hostPercent + '% dari harga kotak (peringatan > ' + lk.warnPercent + '%, ditutup > ' + lk.maxPercent + '%). Atur bobot di tombol Ubah tiap gift; harga & batas di Pengaturan.'),
+    h('div', { style: 'display:grid;gap:6px' }, ...(rows.length ? rows : [h('div', { class: 'dim' }, 'Isi bobot lebih dari 0 pada minimal satu gift.')])));
+}
+
 // ----- Pengaturan -----
 async function pageSettings() {
   const [s, margin] = await Promise.all([get('/api/admin/settings'), get('/api/admin/margin')]);
@@ -1406,6 +1419,10 @@ async function pageSettings() {
     { k: 'salary_require_live', label: 'Gaji pokok: waktu dihitung dari siaran live (1) atau online di app (0)', hint: '1 = menit harian hanya bertambah saat host sedang siaran live. 0 = cukup membuka app. Berlaku untuk semua host program gaji pokok.', min: 0, max: 1 },
     { k: 'top_host_count', label: 'Beranda: jumlah host teratas (kartu berkilau di urutan atas)', hint: 'Host dengan penghasilan diamond 7 hari terbesar tampil paling atas dengan label TOP HOST dan bingkai berkilau. 0 = dimatikan.', min: 0, max: 10 },
     { k: 'live_max_minutes', label: 'Live: batas durasi sekali siaran (menit)', hint: 'Siaran diputus otomatis saat durasinya mencapai batas ini. Host boleh langsung mulai siaran baru. 0 = tanpa batas. Bawaan 120 menit.', min: 0, max: 1440 },
+    { k: 'lucky_box_price', label: 'Lucky Box: harga satu kotak (koin)', min: 1, max: 1000000 },
+    { k: 'lucky_daily_limit', label: 'Lucky Box: batas bukaan per pengguna per hari', hint: 'Reset 00:00 WIB.', min: 1, max: 100000 },
+    { k: 'lucky_warn_percent', label: 'Lucky Box: peringatan jika rata-rata host melebihi (% harga kotak)', min: 1, max: 100 },
+    { k: 'lucky_max_percent', label: 'Lucky Box: tolak jika rata-rata host melebihi (% harga kotak)', min: 1, max: 100 },
     { k: 'task_like_target', label: 'Tugas host: target pengguna yang disukai per hari', min: 1, max: 500 },
     { k: 'withdraw_min_diamonds', label: 'Penarikan: minimal diamond per pengajuan', min: 1 },
     { k: 'withdraw_fee_percent', label: 'Penarikan: biaya (%)', hint: 'Dipotong dari jumlah penarikan. 0 = tanpa biaya.', min: 0, max: 50 },

@@ -518,15 +518,17 @@ async function unlockMedia(userId, convIdRaw, messageIdRaw) {
   });
 }
 
-async function sendGift(senderId, convIdRaw, giftIdRaw, countRaw, requestIdRaw) {
+async function sendGift(senderId, convIdRaw, giftIdRaw, countRaw, requestIdRaw, lucky = null) {
   const convId = v.id(convIdRaw, 'conversationId');
-  const giftId = v.id(giftIdRaw, 'giftId');
-  const count = v.int(countRaw ?? 1, 'Jumlah', { min: 1, max: MAX_GIFT_COUNT });
+  // Lucky Box: gift sudah diundi di luar (lucky = { gift, price, hostDiamonds, dailyLimit }), pengguna membayar harga kotak
+  const giftId = lucky ? Number(lucky.gift.id) : v.id(giftIdRaw, 'giftId');
+  const count = lucky ? 1 : v.int(countRaw ?? 1, 'Jumlah', { min: 1, max: MAX_GIFT_COUNT });
 
   return db.tx(async (client) => {
     const conv = await lockConversation(client, convId, senderId);
     if (Number(conv.user_id) !== senderId) throw forbidden('Hanya user yang bisa mengirim gift ke host');
     await safety.assertNotBlocked(client, senderId, Number(conv.host_id));
+    if (lucky) await require('./lucky').consume(client, senderId, Number(conv.host_id), 'chat', lucky);
 
     const { rows: giftRows } = await client.query(`SELECT * FROM gifts WHERE id = $1 AND active`, [giftId]);
     if (!giftRows.length) throw notFound('Gift tidak ditemukan');
@@ -545,21 +547,24 @@ async function sendGift(senderId, convIdRaw, giftIdRaw, countRaw, requestIdRaw) 
       price: total,
       paymentStatus: 'paid',
     });
-    await wallet.debitCoins(client, senderId, total, 'gift_send', { type: 'message', id: messageId });
-    const { host } = await wallet.payHost(
-      client,
-      Number(conv.host_id),
-      total,
-      settings,
-      'gift',
-      { type: 'message', id: messageId },
-      { share: Number(settings.gift_host_share), multiplier: Number(gift.host_multiplier) || 1 }
-    );
+    const paid = lucky ? lucky.price : total; // Lucky Box: yang dibayar = harga kotak, bukan harga gift yang keluar
+    await wallet.debitCoins(client, senderId, paid, lucky ? 'lucky_box' : 'gift_send', { type: 'message', id: messageId });
+    const { host } = lucky
+      ? await wallet.payHostValue(client, Number(conv.host_id), paid, lucky.hostDiamonds, 'gift', { type: 'message', id: messageId })
+      : await wallet.payHost(
+          client,
+          Number(conv.host_id),
+          total,
+          settings,
+          'gift',
+          { type: 'message', id: messageId },
+          { share: Number(settings.gift_host_share), multiplier: Number(gift.host_multiplier) || 1 }
+        );
     await client.query(`UPDATE messages SET host_income = $2 WHERE id = $1`, [messageId, host]);
 
     const { rows: upd } = await client.query(
       `UPDATE conversations SET gift_total = gift_total + $2 WHERE id = $1 RETURNING gift_total`,
-      [conv.id, total]
+      [conv.id, lucky ? lucky.price : total]
     );
     const giftTotal = Number(upd[0].gift_total);
     await touchConversation(client, conv, true, `🎁 ${gift.name} x${count}`);

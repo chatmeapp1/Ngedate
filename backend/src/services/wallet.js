@@ -90,9 +90,29 @@ async function payHost(client, hostId, total, settings, source, ref, opts = {}) 
   return { host, agency: agencyCut, platform };
 }
 
+/**
+ * Lucky Box: host menerima `hostDiamonds` (bagian dari harga gift yang keluar), padahal pengguna hanya membayar `paid` koin.
+ * Komisi agency dari penghasilan host; bagian platform = sisa dari yang dibayar pengguna (tidak dicatat bila negatif).
+ */
+async function payHostValue(client, hostId, paid, hostDiamonds, source, ref) {
+  const { rows } = await client.query(
+    `SELECT a.id, a.commission_rate FROM users u JOIN agencies a ON a.id = u.agency_id WHERE u.id = $1 AND a.active`,
+    [hostId]
+  );
+  const agency = rows[0];
+  const agencyCut = agency ? Math.floor(hostDiamonds * Number(agency.commission_rate)) : 0;
+  await creditDiamonds(client, hostId, hostDiamonds, `${source}_income`, ref);
+  if (agencyCut > 0) {
+    await client.query(`INSERT INTO agency_earnings (agency_id, host_id, amount, source, ref_type, ref_id) VALUES ($1, $2, $3, $4, $5, $6)`, [agency.id, hostId, agencyCut, source, ref.type || null, ref.id || null]);
+    await client.query(`UPDATE agencies SET earnings_total = earnings_total + $2, balance = balance + $2 WHERE id = $1`, [agency.id, agencyCut]);
+  }
+  await recordPlatform(client, Math.max(0, paid - hostDiamonds - agencyCut), source, ref);
+  return { host: hostDiamonds, agency: agencyCut };
+}
+
 async function balances(client, userId) {
   const { rows } = await client.query(`SELECT coins, diamonds FROM users WHERE id = $1`, [userId]);
   return rows.length ? { coins: Number(rows[0].coins), diamonds: Number(rows[0].diamonds) } : null;
 }
 
-module.exports = { lockUsers, debitCoins, creditCoins, creditDiamonds, debitDiamonds, recordPlatform, split, payHost, balances };
+module.exports = { lockUsers, debitCoins, creditCoins, creditDiamonds, debitDiamonds, recordPlatform, split, payHost, payHostValue, balances };

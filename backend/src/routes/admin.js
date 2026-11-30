@@ -213,9 +213,16 @@ router.get('/coin-log', wrap(async (req, res) => {
   })));
 }));
 
+const adminGift = (g) => ({ ...mapGift(g), luckyWeight: Number(g.lucky_weight) });
+
 router.get('/gifts', wrap(async (req, res) => {
   const { rows } = await db.query(`SELECT * FROM gifts ORDER BY sort_order, price`);
-  res.json(rows.map(mapGift));
+  res.json(rows.map(adminGift));
+}));
+
+// Lucky Box: ringkasan peluang dan persen diamond host (untuk halaman Gift)
+router.get('/lucky', wrap(async (req, res) => {
+  res.json(await require('../services/lucky').stats());
 }));
 
 function giftFields(b, optional) {
@@ -232,6 +239,7 @@ function giftFields(b, optional) {
     active: v.bool(b.active, 'Aktif', { optional: true }),
     animation_blend: v.bool(b.animationBlend, 'Mode transparan', { optional: true }),
     host_multiplier: v.int(b.hostMultiplier, 'Pengali host', { min: 1, max: 5, optional: true }),
+    lucky_weight: v.num(b.luckyWeight, 'Peluang Lucky Box', { min: 0, max: 1e9, optional: true }),
   };
 }
 
@@ -248,7 +256,7 @@ router.post('/gifts', wrap(async (req, res) => {
     });
     return out;
   });
-  res.status(201).json(mapGift(rows[0]));
+  res.status(201).json(adminGift(rows[0]));
 }));
 
 router.patch('/gifts/:id', wrap(async (req, res) => {
@@ -265,11 +273,16 @@ router.patch('/gifts/:id', wrap(async (req, res) => {
     let out;
     await economy.guard(client, {}, async () => {
       out = (await client.query(`UPDATE gifts SET ${sets.join(', ')} WHERE id = $1 RETURNING *`, params)).rows;
+      // Pengaman Lucky Box: tolak perubahan yang membuat persen diamond host melebihi batas
+      if (out.length && (f.lucky_weight !== undefined || f.active !== undefined || f.price !== undefined || f.host_multiplier !== undefined)) {
+        const st = await require('../services/lucky').stats(client);
+        if (st.status === 'blocked') throw badRequest(`Pengaturan ditolak: rata-rata diamond host ${st.hostPercent}% dari harga kotak, melebihi batas ${st.maxPercent}%`);
+      }
     });
     return out;
   });
   if (!rows.length) throw notFound('Gift tidak ditemukan');
-  res.json(mapGift(rows[0]));
+  res.json(adminGift(rows[0]));
 }));
 
 router.get('/settings', wrap(async (req, res) => {
@@ -317,6 +330,11 @@ router.patch('/settings', wrap(async (req, res) => {
   for (const [k, label] of [['task_reward_moment', 'Hadiah tugas momen'], ['task_reward_photos', 'Hadiah tugas foto'], ['task_reward_checkin', 'Hadiah tugas check-in host'], ['task_reward_like', 'Hadiah tugas sukai']]) whole(k, label, 0, 10000);
   whole('task_like_target', 'Target sukai per hari', 1, 500);
   whole('salary_require_live', 'Gaji pokok wajib live', 0, 1);
+  whole('lucky_box_price', 'Harga Lucky Box (koin)', 1, 1e7);
+  whole('lucky_daily_limit', 'Batas bukaan Lucky Box per hari', 1, 100000);
+  whole('lucky_warn_percent', 'Batas peringatan persen host Lucky Box', 1, 100);
+  whole('lucky_max_percent', 'Batas maksimum persen host Lucky Box', 1, 100);
+  for (const k of ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('top_host_count', 'Jumlah host teratas berkilau', 0, 10);
   if (b.top_host_count !== undefined) b.top_host_count = Math.round(Number(b.top_host_count));
   whole('live_max_minutes', 'Batas durasi sekali siaran (menit)', 0, 1440);

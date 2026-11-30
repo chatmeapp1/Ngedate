@@ -57,6 +57,12 @@ router.post('/:id/gift', wrap(async (req, res) => {
   res.status(201).json(await live.sendGift(req.user.id, v.id(req.params.id), req.body && req.body.giftId, req.body && req.body.count));
 }));
 
+router.post('/:id/lucky', wrap(async (req, res) => {
+  const lucky = await require('../services/lucky').pick();
+  const r = await live.sendGift(req.user.id, v.id(req.params.id), null, 1, lucky);
+  res.status(201).json({ ...r, prizeGiftId: Number(lucky.gift.id) });
+}));
+
 router.post('/:id/chat', wrap(async (req, res) => {
   const message = await live.sendChat(req.user.id, v.id(req.params.id), req.body && req.body.body);
   res.status(201).json({ message });

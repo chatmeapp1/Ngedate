@@ -25,6 +25,18 @@ function int(value, name, { min = -Infinity, max = Infinity, optional = false } 
   return n;
 }
 
+function num(value, name, { min = -Infinity, max = Infinity, optional = false } = {}) {
+  if (value === undefined || value === null || value === '') {
+    if (optional) return undefined;
+    throw badRequest(`${name} wajib diisi`);
+  }
+  const n = Number(value);
+  if (!Number.isFinite(n)) throw badRequest(`${name} harus berupa angka`);
+  if (n < min) throw badRequest(`${name} minimal ${min}`);
+  if (n > max) throw badRequest(`${name} maksimal ${max}`);
+  return n;
+}
+
 function bool(value, name, { optional = false } = {}) {
   if (value === undefined || value === null) {
     if (optional) return undefined;
@@ -38,4 +50,4 @@ function id(value, name = 'id') {
   return int(value, name, { min: 1 });
 }
 
-module.exports = { str, int, bool, id };
+module.exports = { str, int, num, bool, id };

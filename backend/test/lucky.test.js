@@ -1,0 +1,183 @@
+/**
+ * Lucky Box: undian gift acak, host menerima bagian dari harga gift yang keluar, batas harian, pengaman persen host.
+ * PERINGATAN: database di DATABASE_URL akan DIKOSONGKAN.
+ */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('http');
+const bcrypt = require('bcryptjs');
+
+process.env.NODE_ENV = 'test';
+if (!process.env.DATABASE_URL || !/test/.test(process.env.DATABASE_URL)) {
+  throw new Error('Set DATABASE_URL ke database khusus test (nama mengandung "test")');
+}
+
+const db = require('../src/db');
+const { migrate } = require('../src/migrate');
+const { createApp } = require('../src/app');
+const realtime = require('../src/realtime');
+const lucky = require('../src/services/lucky');
+
+let server;
+let base;
+let admin;
+
+async function api(method, p, { token, body } = {}) {
+  const res = await fetch(base + p, {
+    method,
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+const register = async (name) => {
+  const r = await api('POST', '/api/auth/register', { body: { username: name, password: 'rahasia123', displayName: name } });
+  return { id: r.body.user.id, token: r.body.accessToken };
+};
+
+before(async () => {
+  await db.query(`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`);
+  await migrate();
+  const hash = await bcrypt.hash('admin123', 4);
+  await db.query(`INSERT INTO users (username, password_hash, display_name, role) VALUES ('admin', $1, 'Admin', 'admin')`, [hash]);
+  server = http.createServer(createApp());
+  realtime.attach(server);
+  await new Promise((r) => server.listen(0, r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  admin = (await api('POST', '/api/auth/login', { body: { login: 'admin', password: 'admin123' } })).body.accessToken;
+});
+
+after(async () => {
+  server.closeAllConnections();
+  await new Promise((r) => server.close(r));
+  await db.pool.end();
+});
+
+const setSetting = (body) => api('PATCH', '/api/admin/settings', { token: admin, body });
+
+test('peluang dihitung dari bobot; admin menolak pengaturan yang membuat persen host melebihi batas', async () => {
+  const g1 = (await db.query(`INSERT INTO gifts (name, price, icon) VALUES ('Mawar', 1000, '🌹') RETURNING id`)).rows[0].id;
+  const g2 = (await db.query(`INSERT INTO gifts (name, price, icon) VALUES ('Teh', 2000, '🍵') RETURNING id`)).rows[0].id;
+  const g3 = (await db.query(`INSERT INTO gifts (name, price, icon) VALUES ('Istana', 1000000, '🏰') RETURNING id`)).rows[0].id;
+  // gift baru bobot 0: tidak ikut
+  assert.equal((await lucky.stats()).status, 'empty');
+
+  assert.equal((await api('PATCH', `/api/admin/gifts/${g1}`, { token: admin, body: { luckyWeight: 70 } })).status, 200);
+  assert.equal((await api('PATCH', `/api/admin/gifts/${g2}`, { token: admin, body: { luckyWeight: 30 } })).status, 200);
+  const st = await lucky.stats();
+  assert.equal(st.gifts.length, 2);
+  assert.equal(Math.round(st.gifts[0].chance * 100), 70);
+  // rata-rata nilai = 0.7*1000 + 0.3*2000 = 1300; host 10% = 130 diamond = 13% dari harga kotak 1000
+  assert.equal(st.expectedValue, 1300);
+  assert.equal(st.hostPercent, 13);
+  assert.equal(st.status, 'ok');
+
+  // gift mahal dengan bobot besar membuat persen host melonjak: ditolak, dan bobotnya tidak berubah
+  const bad = await api('PATCH', `/api/admin/gifts/${g3}`, { token: admin, body: { luckyWeight: 50 } });
+  assert.equal(bad.status, 400);
+  assert.match(bad.body.error.message, /melebihi batas/);
+  assert.equal(Number((await db.query(`SELECT lucky_weight FROM gifts WHERE id = $1`, [g3])).rows[0].lucky_weight), 0);
+  // bobot sangat kecil masih diterima
+  assert.equal((await api('PATCH', `/api/admin/gifts/${g3}`, { token: admin, body: { luckyWeight: 0.001 } })).status, 200);
+  assert.ok((await lucky.stats()).hostPercent < 35);
+  // ambang pengaturan divalidasi
+  assert.equal((await setSetting({ lucky_daily_limit: 0 })).status, 400);
+});
+
+test('undian mengikuti bobot (pengacak aman)', async () => {
+  const counts = new Map();
+  for (let i = 0; i < 3000; i++) {
+    const p = await lucky.pick();
+    counts.set(p.gift.name, (counts.get(p.gift.name) || 0) + 1);
+  }
+  const mawar = counts.get('Mawar') / 3000;
+  assert.ok(mawar > 0.64 && mawar < 0.76, `Mawar ${mawar}`);
+  assert.ok((counts.get('Istana') || 0) < 5, 'gift super mahal sangat jarang');
+});
+
+test('buka kotak di chat: koin dipotong sebesar harga kotak, host menerima bagian harga gift yang keluar, pesan gift terkirim', async () => {
+  const host = await register('hostluck');
+  await api('PATCH', `/api/admin/users/${host.id}/role`, { token: admin, body: { role: 'host' } });
+  await db.query(`UPDATE users SET host_status = 'approved', profile_completed = true, gender = 'female', verified = true WHERE id = $1`, [host.id]);
+  const user = await register('userluck');
+  await db.query(`UPDATE users SET coins = 10000 WHERE id = $1`, [user.id]);
+  const conv = await api('POST', '/api/conversations', { token: user.token, body: { hostId: host.id } });
+  assert.equal(conv.status, 200, JSON.stringify(conv.body));
+  const cid = conv.body.id;
+
+  const cfg = (await api('GET', '/api/lucky', { token: user.token })).body;
+  assert.equal(cfg.enabled, true);
+  assert.equal(cfg.price, 1000);
+  assert.equal(cfg.remainingToday, 200);
+  assert.ok(cfg.gifts.length >= 2);
+  assert.ok(Math.abs(cfg.gifts.reduce((a, g) => a + g.chancePercent, 0) - 100) < 0.01, 'peluang berjumlah 100%');
+
+  const r = await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal(r.body.message.type, 'gift');
+  const prize = (await db.query(`SELECT price, host_multiplier FROM gifts WHERE id = $1`, [r.body.prizeGiftId])).rows[0];
+  const expectHost = Math.min(Number(prize.price), Math.floor(Number(prize.price) * 0.1 * Number(prize.host_multiplier)));
+  const u = (await db.query(`SELECT coins FROM users WHERE id = $1`, [user.id])).rows[0];
+  assert.equal(Number(u.coins), 9000, 'hanya harga kotak yang dipotong');
+  const h = (await db.query(`SELECT diamonds FROM users WHERE id = $1`, [host.id])).rows[0];
+  assert.equal(Number(h.diamonds), expectHost);
+  const spin = (await db.query(`SELECT paid_coins, prize_value, host_diamonds, context FROM lucky_spins WHERE user_id = $1`, [user.id])).rows[0];
+  assert.equal(Number(spin.paid_coins), 1000);
+  assert.equal(Number(spin.prize_value), Number(prize.price));
+  assert.equal(Number(spin.host_diamonds), expectHost);
+  assert.equal(spin.context, 'chat');
+  const led = (await db.query(`SELECT reason FROM ledger WHERE user_id = $1 AND reason = 'lucky_box'`, [user.id])).rows;
+  assert.equal(led.length, 1);
+
+  // batas harian: setel 2, bukaan ke-3 ditolak
+  assert.equal((await setSetting({ lucky_daily_limit: 2 })).status, 200);
+  assert.equal((await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token })).status, 201);
+  const third = await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token });
+  assert.equal(third.status, 429);
+  assert.equal(third.body.error.code, 'LUCKY_LIMIT');
+  assert.equal(Number((await db.query(`SELECT coins FROM users WHERE id = $1`, [user.id])).rows[0].coins), 8000, 'tidak dipotong saat ditolak');
+  assert.equal((await api('GET', '/api/lucky', { token: user.token })).body.remainingToday, 0);
+
+  // saldo kurang
+  await setSetting({ lucky_daily_limit: 200 });
+  await db.query(`UPDATE users SET coins = 500 WHERE id = $1`, [user.id]);
+  assert.equal((await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token })).status, 402);
+
+  // host tidak bisa membuka kotak untuk dirinya sendiri / pengguna lain tidak bisa memakai percakapan orang
+  const other = await register('otherluck');
+  assert.equal((await api('POST', `/api/conversations/${cid}/lucky`, { token: other.token })).status, 404);
+});
+
+test('buka kotak di live: gift acak terkirim ke host, tercatat di siaran', async () => {
+  const host = (await db.query(`SELECT id FROM users WHERE username = 'hostluck'`)).rows[0];
+  const hostTok = (await api('POST', '/api/auth/login', { body: { login: 'hostluck', password: 'rahasia123' } })).body.accessToken;
+  const fan = await register('fanluck');
+  await db.query(`UPDATE users SET coins = 5000 WHERE id = $1`, [fan.id]);
+  const a = await api('POST', '/api/live/start', { token: hostTok, body: {} });
+  assert.equal(a.status, 201, JSON.stringify(a.body));
+  await db.query(`UPDATE live_streams SET status = 'live', started_at = now() WHERE id = $1`, [a.body.id]);
+  const before = Number((await db.query(`SELECT diamonds FROM users WHERE id = $1`, [host.id])).rows[0].diamonds);
+  const r = await api('POST', `/api/live/${a.body.id}/lucky`, { token: fan.token });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal(r.body.coins, 4000);
+  const after = Number((await db.query(`SELECT diamonds FROM users WHERE id = $1`, [host.id])).rows[0].diamonds);
+  assert.equal(after - before, r.body.hostIncome);
+  const ls = (await db.query(`SELECT gift_coins, gift_diamonds FROM live_streams WHERE id = $1`, [a.body.id])).rows[0];
+  assert.equal(Number(ls.gift_coins), 1000);
+  assert.equal(Number(ls.gift_diamonds), r.body.hostIncome);
+  const sp = (await db.query(`SELECT context FROM lucky_spins WHERE user_id = $1`, [fan.id])).rows[0];
+  assert.equal(sp.context, 'live');
+});
+
+test('kotak mati saat pengaturan tidak aman atau tidak ada gift yang ikut', async () => {
+  const user = (await api('POST', '/api/auth/login', { body: { login: 'userluck', password: 'rahasia123' } })).body.accessToken;
+  // harga kotak diturunkan sehingga persen host melebihi batas: kotak tidak tersedia
+  assert.equal((await setSetting({ lucky_box_price: 100 })).status, 200);
+  const cfg = (await api('GET', '/api/lucky', { token: user })).body;
+  assert.equal(cfg.enabled, false);
+  const conv = (await api('POST', '/api/conversations', { token: user, body: { hostId: (await db.query(`SELECT id FROM users WHERE username = 'hostluck'`)).rows[0].id } })).body;
+  const r = await api('POST', `/api/conversations/${conv.id}/lucky`, { token: user });
+  assert.equal(r.status, 503);
+  assert.equal(r.body.error.code, 'LUCKY_UNAVAILABLE');
+  await setSetting({ lucky_box_price: 1000 });
+});

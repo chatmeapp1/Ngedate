@@ -543,9 +543,10 @@ async function summary(hostId, id) {
 const MAX_GIFT_COUNT = 999;
 
 /** Penonton mengirim gift di room live: koin penonton dipotong, diamond host bertambah, animasi dikirim ke seisi room. */
-async function sendGift(userId, id, giftIdRaw, countRaw) {
-  const giftId = v.id(giftIdRaw, 'giftId');
-  const count = v.int(countRaw ?? 1, 'Jumlah', { min: 1, max: MAX_GIFT_COUNT });
+async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
+  // Lucky Box: gift sudah diundi di luar (lucky = { gift, price, hostDiamonds, dailyLimit }), pengguna membayar harga kotak
+  const giftId = lucky ? Number(lucky.gift.id) : v.id(giftIdRaw, 'giftId');
+  const count = lucky ? 1 : v.int(countRaw ?? 1, 'Jumlah', { min: 1, max: MAX_GIFT_COUNT });
   const s = await load(id, userId);
   if (s.status !== 'live') throw conflict('Siaran tidak sedang berlangsung', 'NOT_LIVE');
   const hostId = Number(s.host_id);
@@ -553,6 +554,7 @@ async function sendGift(userId, id, giftIdRaw, countRaw) {
 
   const result = await db.tx(async (client) => {
     await safety.assertNotBlocked(client, userId, hostId);
+    if (lucky) await require('./lucky').consume(client, userId, hostId, 'live', lucky);
     const { rows: gr } = await client.query(`SELECT * FROM gifts WHERE id = $1 AND active`, [giftId]);
     if (!gr.length) throw notFound('Gift tidak ditemukan');
     const gift = gr[0];
@@ -563,10 +565,13 @@ async function sendGift(userId, id, giftIdRaw, countRaw) {
     // siaran bisa berakhir selagi menunggu giliran kunci: pastikan masih live
     const { rows: still } = await client.query(`SELECT 1 FROM live_streams WHERE id = $1 AND status = 'live' FOR UPDATE`, [id]);
     if (!still.length) throw conflict('Siaran tidak sedang berlangsung', 'NOT_LIVE');
-    await wallet.debitCoins(client, userId, total, 'gift_send', { type: 'live', id: Number(id) });
-    const { host } = await wallet.payHost(client, hostId, total, settings, 'gift', { type: 'live', id: Number(id) }, { share: Number(settings.gift_host_share), multiplier: Number(gift.host_multiplier) || 1 });
-    await client.query(`UPDATE live_streams SET gift_coins = gift_coins + $2, gift_diamonds = gift_diamonds + $3 WHERE id = $1`, [id, total, host]);
-    await client.query(`INSERT INTO live_gift_log (stream_id, user_id, coins, host_diamonds) VALUES ($1, $2, $3, $4)`, [id, userId, total, host]);
+    const paid = lucky ? lucky.price : total; // Lucky Box: yang dibayar = harga kotak
+    await wallet.debitCoins(client, userId, paid, lucky ? 'lucky_box' : 'gift_send', { type: 'live', id: Number(id) });
+    const { host } = lucky
+      ? await wallet.payHostValue(client, hostId, paid, lucky.hostDiamonds, 'gift', { type: 'live', id: Number(id) })
+      : await wallet.payHost(client, hostId, total, settings, 'gift', { type: 'live', id: Number(id) }, { share: Number(settings.gift_host_share), multiplier: Number(gift.host_multiplier) || 1 });
+    await client.query(`UPDATE live_streams SET gift_coins = gift_coins + $2, gift_diamonds = gift_diamonds + $3 WHERE id = $1`, [id, paid, host]);
+    await client.query(`INSERT INTO live_gift_log (stream_id, user_id, coins, host_diamonds) VALUES ($1, $2, $3, $4)`, [id, userId, paid, host]);
     return { gift, total, hostIncome: host };
   });
 

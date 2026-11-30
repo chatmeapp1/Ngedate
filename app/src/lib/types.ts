@@ -500,3 +500,12 @@ export interface Earnings extends EarningsPeriod {
   liveSecondsToday: number;
   liveSecondsWeek: number;
 }
+
+export type LuckyConfig = {
+  enabled: boolean;
+  price: number;
+  dailyLimit: number;
+  openedToday: number;
+  remainingToday: number;
+  gifts: { id: number; name: string; icon: string; imageUrl: string | null; price: number; chancePercent: number }[];
+};

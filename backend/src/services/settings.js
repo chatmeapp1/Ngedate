@@ -43,6 +43,11 @@ const DEFAULTS = {
   task_like_target: 50,
   // Host dengan penghasilan 7 hari terbesar: tampil di urutan atas dengan kartu berkilau (0 = nonaktif)
   top_host_count: 3,
+  // Lucky Box: harga kotak (koin), batas bukaan per pengguna per hari, dan batas persen diamond host terhadap harga kotak
+  lucky_box_price: 1000,
+  lucky_daily_limit: 200,
+  lucky_warn_percent: 25,
+  lucky_max_percent: 35,
   // Gaji pokok host: 1 = waktu dihitung saat host SIARAN LIVE, 0 = saat host online di app
   salary_require_live: 1,
   // Batas durasi SEKALI siaran live (menit). 0 = tanpa batas. Siaran diputus otomatis saat batas tercapai; host boleh langsung mulai lagi.
