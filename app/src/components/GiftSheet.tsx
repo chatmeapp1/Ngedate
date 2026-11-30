@@ -1,23 +1,59 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Animated, Easing, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftIcon } from '@/components/GiftIcon';
-import { Coin, GradientButton } from '@/components/ui';
+import { Coin } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { compact, number } from '@/lib/format';
 import { emitLuckyResult, playBoxReveal } from '@/lib/luckyFx';
 import { LUXURY_PRICE, playGift, playWaUnlocked } from '@/lib/giftFx';
-import { colors, radius } from '@/lib/theme';
+import { gradients, radius } from '@/lib/theme';
 import type { Gift, JackpotConfig, JackpotResult, LuckyConfig, Message, SendGiftResult, WhatsappStatus } from '@/lib/types';
 
 const COUNTS = [1, 10, 99, 520];
 const COMBOS = [1, 10, 20, 50, 100]; // Lucky Gift: combo tap
 let cache: Gift[] | null = null;
+
+/** Ikon gift yang melayang pelan (animasi hidup); gift terpilih sedikit membesar. */
+function FloatIcon({ seed, active, children }: { seed: number; active: boolean; children: React.ReactNode }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(v, { toValue: 1, duration: 1000 + (seed % 5) * 170, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(v, { toValue: 0, duration: 1000 + (seed % 5) * 170, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ])
+    );
+    const t = setTimeout(() => loop.start(), (seed % 7) * 130);
+    return () => {
+      clearTimeout(t);
+      loop.stop();
+    };
+  }, [v, seed]);
+  return (
+    <Animated.View style={{ transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [1.5, -2.5] }) }, { scale: Animated.multiply(v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }), active ? 1.14 : 1) }] }}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Tombol kirim kecil bergradien. */
+function SendBtn({ label, onPress, loading, disabled }: { label: string; onPress: () => void; loading?: boolean; disabled?: boolean }) {
+  const off = disabled || loading;
+  return (
+    <Pressable onPress={onPress} disabled={off} style={({ pressed }) => ({ opacity: off ? 0.45 : pressed ? 0.85 : 1 })}>
+      <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.sendBtn}>
+        {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.sendText}>{label}</Text>}
+      </LinearGradient>
+    </Pressable>
+  );
+}
 
 const isLuxury = (g: Gift) => g.category === 'luxury' || g.price >= LUXURY_PRICE;
 
@@ -285,12 +321,12 @@ export function GiftSheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={s.backdrop} onPress={onClose} />
-      <View style={[s.sheet, { paddingBottom: insets.bottom + 12 }]}>
+      <LinearGradient colors={['#2B1654', '#170D2E', '#10091F']} style={[s.sheet, { paddingBottom: insets.bottom + 10 }]}>
         <View style={s.handle} />
         <View style={s.header}>
           <Text style={s.title}>{viewOnly ? 'Daftar Gift' : asHost ? 'Minta Gift' : 'Kirim Gift'}{hostName && !viewOnly ? `${asHost ? ' dari' : ' ke'} ${hostName}` : ''}</Text>
           <Pressable onPress={onClose} hitSlop={10}>
-            <Ionicons name="close" size={24} color={colors.textSub} />
+            <Ionicons name="close" size={20} color="rgba(255,255,255,0.6)" />
           </Pressable>
         </View>
 
@@ -341,7 +377,7 @@ export function GiftSheet({
             <Text style={[s.hint, { marginTop: 6 }]}>Hasil diundi acak oleh server. Peluang tiap gift ditampilkan di atas.</Text>
           </View>
         ) : !gifts ? (
-          <ActivityIndicator color={colors.primary} style={{ marginVertical: 60 }} />
+          <ActivityIndicator color="#C4B5FD" style={{ marginVertical: 60 }} />
         ) : (
           <ScrollView style={{ height: 196 }} contentContainerStyle={s.grid}>
             {showBox && lucky ? (
@@ -355,7 +391,9 @@ export function GiftSheet({
                 }}
                 style={[s.cell, box && s.cellOn]}
               >
-                <Image source={require('../../assets/lucky-box.png')} style={s.luckyCellImg} resizeMode="contain" />
+                <FloatIcon seed={3} active={box}>
+                  <Image source={require('../../assets/lucky-box.png')} style={s.luckyCellImg} resizeMode="contain" />
+                </FloatIcon>
                 <Text style={s.name} numberOfLines={1}>Lucky Box</Text>
                 <View style={s.priceRow}>
                   <Coin size={11} />
@@ -381,7 +419,9 @@ export function GiftSheet({
                 >
                   {g.hostMultiplier === 2 ? <Image source={require('../../assets/gift-x2.png')} style={s.tagX2} resizeMode="contain" /> : null}
                   {g.vipMin ? <Image source={require('../../assets/gift-vip.png')} style={s.tagVip} resizeMode="contain" /> : g.jackpot ? <Text style={s.luckyTag}>LUCKY</Text> : isLuxury(g) ? <Text style={s.lux}>MEWAH</Text> : null}
-                  <GiftIcon icon={g.icon} imageUrl={g.imageUrl} size={34} />
+                  <FloatIcon seed={Number(g.id)} active={on}>
+                    <GiftIcon icon={g.icon} imageUrl={g.imageUrl} size={34} />
+                  </FloatIcon>
                   <Text style={s.name} numberOfLines={1}>
                     {g.name}
                   </Text>
@@ -433,66 +473,65 @@ export function GiftSheet({
               <Text style={s.topup}>Top up ›</Text>
             </Pressable>
           )}
-          <GradientButton onPress={box ? openBox : asHost ? request : send} loading={sending} disabled={box ? !lucky || (lucky.remainingToday != null && lucky.remainingToday <= 0) : !selected} style={{ minWidth: 150 }}>
-            <Text style={s.sendText}>{box ? (lucky && lucky.remainingToday != null && lucky.remainingToday <= 0 ? 'Batas harian habis' : `Buka · ${compact(lucky?.price ?? 0)}`) : asHost ? (selected ? 'Permintaan' : 'Pilih gift') : selected ? `Kirim · ${compact(total)}` : 'Pilih gift'}</Text>
-          </GradientButton>
+          <SendBtn onPress={box ? openBox : asHost ? request : send} loading={sending} disabled={box ? !lucky || (lucky.remainingToday != null && lucky.remainingToday <= 0) : !selected} label={box ? (lucky && lucky.remainingToday != null && lucky.remainingToday <= 0 ? 'Batas harian habis' : `Buka · ${compact(lucky?.price ?? 0)}`) : asHost ? (selected ? 'Permintaan' : 'Pilih gift') : selected ? `Kirim · ${compact(total)}` : 'Pilih gift'} />
         </View>
         )}
         {!asHost && !box && selected && !enough ? <Text style={s.warn}>Saldo tidak cukup — top up dulu</Text> : null}
-      </View>
+      </LinearGradient>
     </Modal>
   );
 }
 
 const s = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: colors.overlay },
-  sheet: { backgroundColor: colors.surface, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 16, paddingTop: 8 },
-  handle: { alignSelf: 'center', width: 42, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: 8 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-  title: { fontSize: 18, fontWeight: '800', color: colors.text, flexShrink: 1 },
-  tabs: { flexDirection: 'row', gap: 8, marginBottom: 8 },
-  tab: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt },
-  tabOn: { backgroundColor: colors.primary },
-  tabText: { fontWeight: '700', color: colors.textSub },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  sheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 14, paddingTop: 8, borderTopWidth: 1, borderColor: 'rgba(196,181,253,0.28)' },
+  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', marginBottom: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  title: { fontSize: 14, fontWeight: '500', color: '#fff', flexShrink: 1 },
+  tabs: { flexDirection: 'row', gap: 6, marginBottom: 8 },
+  tab: { paddingHorizontal: 14, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'transparent' },
+  tabOn: { backgroundColor: 'rgba(139,92,246,0.9)', borderColor: 'rgba(253,230,138,0.7)' },
+  tabText: { fontWeight: '500', fontSize: 12, color: 'rgba(255,255,255,0.7)' },
   tabTextOn: { color: '#fff' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 6 },
   cell: {
     width: '23%',
     alignItems: 'center',
     paddingVertical: 6,
-    borderRadius: radius.md,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    backgroundColor: colors.surfaceAlt,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     gap: 2,
   },
-  cellOn: { borderColor: colors.pink, backgroundColor: '#FFF0F7' },
+  cellOn: { borderColor: '#F5C451', backgroundColor: 'rgba(245,196,81,0.14)' },
   tagX2: { position: 'absolute', top: 2, left: 2, width: 34, height: 17, zIndex: 2 },
   tagVip: { position: 'absolute', top: 2, right: 2, width: 36, height: 14.4, zIndex: 2 },
   luckyTag: { position: 'absolute', top: 4, right: 4, fontSize: 7, fontWeight: '900', color: '#fff', backgroundColor: '#10B981', paddingHorizontal: 3, borderRadius: 4, overflow: 'hidden' },
   lux: { position: 'absolute', top: 4, right: 4, fontSize: 7, fontWeight: '900', color: '#B45309', backgroundColor: '#FDE68A', paddingHorizontal: 3, borderRadius: 4, overflow: 'hidden' },
-  name: { fontSize: 11, fontWeight: '600', color: colors.text, maxWidth: '90%' },
+  name: { fontSize: 11, fontWeight: '500', color: '#fff', maxWidth: '90%' },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  price: { fontSize: 10, fontWeight: '600', color: colors.textSub },
-  empty: { color: colors.textDim, paddingVertical: 30, textAlign: 'center', width: '100%' },
+  price: { fontSize: 10, fontWeight: '500', color: '#FDE68A' },
+  empty: { color: 'rgba(255,255,255,0.5)', paddingVertical: 30, textAlign: 'center', width: '100%' },
   counts: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  count: { flex: 1, alignItems: 'center', paddingVertical: 5, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.border },
-  countOn: { borderColor: colors.primary, backgroundColor: '#F3E8FF' },
-  countText: { fontWeight: '800', color: colors.textSub },
-  countTextOn: { color: colors.primaryDark },
+  count: { flex: 1, alignItems: 'center', paddingVertical: 4, borderRadius: radius.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  countOn: { borderColor: '#F5C451', backgroundColor: 'rgba(245,196,81,0.16)' },
+  countText: { fontWeight: '500', fontSize: 12, color: 'rgba(255,255,255,0.7)' },
+  countTextOn: { color: '#FDE68A' },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 12 },
   balance: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  balanceText: { fontWeight: '800', fontSize: 16, color: colors.text },
-  topup: { color: colors.primary, fontWeight: '700', marginLeft: 4 },
-  sendText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  balanceText: { fontWeight: '500', fontSize: 14, color: '#fff' },
+  topup: { color: '#C4B5FD', fontWeight: '500', fontSize: 12, marginLeft: 4 },
+  sendBtn: { height: 36, minWidth: 118, paddingHorizontal: 20, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  sendText: { color: '#fff', fontWeight: '500', fontSize: 13 },
   luckyHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
   luckyCellImg: { width: 44, height: 44 },
   luckyHeadImg: { width: 52, height: 52 },
   boxInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 8 },
   luckyEmoji: { fontSize: 38 },
-  luckyTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
-  oddsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.surfaceAlt, borderRadius: radius.md, paddingVertical: 6, paddingHorizontal: 10 },
-  chance: { marginLeft: 'auto', fontSize: 12, fontWeight: '800', color: colors.primaryDark },
-  hint: { flex: 1, color: colors.textDim, fontSize: 12 },
-  warn: { color: colors.danger, fontSize: 12, marginTop: 6, textAlign: 'right' },
+  luckyTitle: { fontSize: 14, fontWeight: '500', color: '#fff' },
+  oddsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.07)', borderRadius: 12, paddingVertical: 6, paddingHorizontal: 10 },
+  chance: { marginLeft: 'auto', fontSize: 12, fontWeight: '500', color: '#FDE68A' },
+  hint: { flex: 1, color: 'rgba(255,255,255,0.55)', fontSize: 11 },
+  warn: { color: '#FCA5A5', fontSize: 11, marginTop: 6, textAlign: 'right' },
 });
