@@ -43,7 +43,7 @@ export default function VipScreen() {
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 130, gap: 12 }}>
         <LinearGradient colors={m.vip > 0 ? vipColors(m.vip) : ['#4B3575', '#2B2040']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
-          <MaterialCommunityIcons name="crown" size={44} color="#fff" />
+          <MaterialCommunityIcons name="crown" size={28} color="#fff" />
           <Text style={s.heroTitle}>{m.vip > 0 ? `VIP ${m.vip}` : 'Belum VIP'}</Text>
           <Text style={s.heroText}>
             {m.nextVipAt === null
@@ -66,7 +66,7 @@ export default function VipScreen() {
         <View style={s.card}>
           {perks.map((p) => (
             <View key={p.text} style={s.perk}>
-              <MaterialCommunityIcons name={p.icon as any} size={22} color={GOLD} />
+              <MaterialCommunityIcons name={p.icon as any} size={18} color={GOLD} />
               <Text style={s.perkText}>{p.text}</Text>
               {p.soon ? <Text style={s.soon}>Segera</Text> : null}
             </View>
@@ -79,11 +79,11 @@ export default function VipScreen() {
           const reached = m.vip >= vip;
           return (
             <View key={vip} style={[s.row, !reached && { opacity: 0.6 }]}>
-              <VipBadge vip={vip} size={26} />
+              <VipBadge vip={vip} size={20} />
               <Text style={s.need}>
-                {number(need)} <Text style={{ fontSize: 13, color: GOLD }}>koin</Text>
+                {number(need)} <Text style={{ fontSize: 11, color: GOLD }}>koin</Text>
               </Text>
-              {reached ? <Ionicons name="checkmark-circle" size={20} color="#4ADE9F" /> : <Ionicons name="lock-closed" size={16} color="#8E86A0" />}
+              {reached ? <Ionicons name="checkmark-circle" size={18} color="#4ADE9F" /> : <Ionicons name="lock-closed" size={14} color="#8E86A0" />}
             </View>
           );
         })}
@@ -102,22 +102,22 @@ export default function VipScreen() {
 const s = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 10 },
   back: { width: 44, height: 40, alignItems: 'center', justifyContent: 'center' },
-  title: { flex: 1, textAlign: 'center', color: '#fff', fontSize: 18, fontWeight: '800' },
-  hero: { borderRadius: radius.lg, padding: 20, gap: 10, alignItems: 'center' },
-  heroTitle: { color: '#fff', fontSize: 30, fontWeight: '900' },
-  heroText: { color: '#fff', fontSize: 14, fontWeight: '700', textAlign: 'center' },
-  heroSub: { color: 'rgba(255,255,255,0.85)', fontSize: 12 },
-  track: { alignSelf: 'stretch', height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.28)', overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4, backgroundColor: '#fff' },
-  section: { color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 6 },
+  title: { flex: 1, textAlign: 'center', color: '#fff', fontSize: 15, fontWeight: '500' },
+  hero: { borderRadius: radius.lg, padding: 14, gap: 7, alignItems: 'center' },
+  heroTitle: { color: '#fff', fontSize: 20, fontWeight: '500' },
+  heroText: { color: '#fff', fontSize: 12, fontWeight: '400', textAlign: 'center' },
+  heroSub: { color: 'rgba(255,255,255,0.88)', fontSize: 11, fontWeight: '400' },
+  track: { alignSelf: 'stretch', height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.28)', overflow: 'hidden' },
+  fill: { height: 5, borderRadius: 3, backgroundColor: '#fff' },
+  section: { color: '#fff', fontSize: 13, fontWeight: '500', marginTop: 4 },
   card: { backgroundColor: '#241C33', borderRadius: radius.md, padding: 6 },
-  perk: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, height: 50 },
-  perkText: { flex: 1, color: '#fff', fontSize: 14, fontWeight: '600' },
+  perk: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, minHeight: 40, paddingVertical: 4 },
+  perkText: { flex: 1, color: '#fff', fontSize: 12.5, fontWeight: '400' },
   soon: { color: '#17121F', backgroundColor: GOLD, fontSize: 10, fontWeight: '900', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#241C33', borderRadius: radius.md, paddingHorizontal: 16, height: 58 },
-  need: { flex: 1, color: '#fff', fontSize: 18, fontWeight: '800', textAlign: 'right' },
-  hint: { color: '#A79DB5', fontSize: 12, textAlign: 'center', marginTop: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#241C33', borderRadius: radius.md, paddingHorizontal: 14, height: 46 },
+  need: { flex: 1, color: '#fff', fontSize: 14, fontWeight: '400', textAlign: 'right' },
+  hint: { color: '#A79DB5', fontSize: 11, textAlign: 'center', marginTop: 4 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 14, backgroundColor: '#241C33' },
-  cta: { backgroundColor: GOLD, borderRadius: radius.pill, height: 48, alignItems: 'center', justifyContent: 'center' },
-  ctaText: { color: '#5B3A00', fontSize: 16, fontWeight: '900' },
+  cta: { backgroundColor: GOLD, borderRadius: radius.pill, height: 42, alignItems: 'center', justifyContent: 'center' },
+  ctaText: { color: '#5B3A00', fontSize: 14, fontWeight: '500' },
 });

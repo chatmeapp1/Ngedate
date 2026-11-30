@@ -175,7 +175,7 @@ export default function Me() {
         </View>
 
         {m ? (
-          <Pressable onPress={() => router.push('/level')} style={{ marginTop: 18 }}>
+          <Pressable onPress={() => router.push('/level')} style={{ marginTop: 14 }}>
             <LinearGradient colors={['#4B3575', '#2B2040']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.levelCard}>
               <View style={{ flex: 1, gap: 8 }}>
                 <Text style={s.levelTitle}>Lv {m.level}</Text>
@@ -190,45 +190,51 @@ export default function Me() {
                   <View style={[s.fill, { width: `${Math.max(3, Math.round(m.levelProgress * 100))}%` }]} />
                 </View>
               </View>
-              {isHost ? <HostLevelBadge level={m.level} size={26} /> : <LevelBadge level={m.level} size={24} />}
-              <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.7)" />
+              {isHost ? <HostLevelBadge level={m.level} size={20} /> : <LevelBadge level={m.level} size={18} />}
+              <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.7)" />
             </LinearGradient>
           </Pressable>
         ) : null}
 
         <View style={s.balances}>
           {!isHost ? (
-            <Pressable style={[s.balance, { backgroundColor: '#FFE3F3' }]} onPress={() => router.push('/topup')}>
-              <View style={s.balanceHead}>
-                <Text style={[s.balanceTitle, { color: colors.pink }]}>Koin</Text>
-                <Text style={s.balanceAction}>Top up ›</Text>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Coin size={22} />
-                <Text style={s.balanceValue}>{number(user.coins ?? 0)}</Text>
-              </View>
+            <Pressable style={{ flex: 1 }} onPress={() => router.push('/topup')}>
+              <LinearGradient colors={['#FFD6EC', '#FFB3DA']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.balance}>
+                <View style={s.balanceHead}>
+                  <Text style={[s.balanceTitle, { color: '#9D174D' }]}>Koin</Text>
+                  <Text style={[s.balanceAction, { color: '#9D174D' }]}>Top up ›</Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Coin size={16} />
+                  <Text style={s.balanceValue}>{number(user.coins ?? 0)}</Text>
+                </View>
+              </LinearGradient>
             </Pressable>
           ) : null}
           {!isHost ? (
-            <Pressable style={[s.balance, { backgroundColor: '#FFF0D6' }]} onPress={() => router.push('/vip')}>
-              <View style={s.balanceHead}>
-                <Text style={[s.balanceTitle, { color: '#D9801A' }]}>VIP</Text>
-                <Text style={s.balanceAction}>{m && m.vip > 0 ? 'Lihat ›' : 'Beli ›'}</Text>
-              </View>
-              <Text style={[s.vipState, { color: '#B26A00' }]}>
-                {m && m.vip > 0 ? `VIP ${m.vip} · ${m.freeCardsLeft} kartu gratis` : 'Terkunci'}
-              </Text>
+            <Pressable style={{ flex: 1 }} onPress={() => router.push('/vip')}>
+              <LinearGradient colors={['#FFE9A8', '#FFC55C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.balance}>
+                <View style={s.balanceHead}>
+                  <Text style={[s.balanceTitle, { color: '#92400E' }]}>VIP</Text>
+                  <Text style={[s.balanceAction, { color: '#92400E' }]}>{m && m.vip > 0 ? 'Lihat ›' : 'Beli ›'}</Text>
+                </View>
+                <Text style={[s.vipState, { color: '#78350F' }]}>
+                  {m && m.vip > 0 ? `VIP ${m.vip} · ${m.freeCardsLeft} kartu gratis` : 'Terkunci'}
+                </Text>
+              </LinearGradient>
             </Pressable>
           ) : (
-            <Pressable style={[s.balance, { backgroundColor: '#E6F4FF' }]} onPress={() => router.push('/wallet')}>
-              <View style={s.balanceHead}>
-                <Text style={[s.balanceTitle, { color: '#2563EB' }]}>Diamond</Text>
-                <Text style={s.balanceAction}>Dompet ›</Text>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={{ fontSize: 20 }}>💎</Text>
-                <Text style={s.balanceValue}>{number(user.diamonds ?? 0)}</Text>
-              </View>
+            <Pressable style={{ flex: 1 }} onPress={() => router.push('/wallet')}>
+              <LinearGradient colors={['#CFE8FF', '#9CCBFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.balance}>
+                <View style={s.balanceHead}>
+                  <Text style={[s.balanceTitle, { color: '#1E40AF' }]}>Diamond</Text>
+                  <Text style={[s.balanceAction, { color: '#1E40AF' }]}>Dompet ›</Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={{ fontSize: 15 }}>💎</Text>
+                  <Text style={s.balanceValue}>{number(user.diamonds ?? 0)}</Text>
+                </View>
+              </LinearGradient>
             </Pressable>
           )}
         </View>
@@ -298,18 +304,18 @@ const s = StyleSheet.create({
   idChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.8)', paddingHorizontal: 8, height: 24, borderRadius: radius.pill },
   idLabel: { color: '#F59E5B', fontWeight: '900', fontSize: 12 },
   idValue: { color: colors.textSub, fontWeight: '700', fontSize: 13 },
-  levelCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.lg, padding: 16 },
-  levelTitle: { color: '#FFE3A8', fontSize: 19, fontWeight: '700' },
-  levelSub: { color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '600' },
-  track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.2)', overflow: 'hidden' },
-  fill: { height: 6, borderRadius: 3, backgroundColor: '#FFD98A' },
-  balances: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  balance: { flex: 1, borderRadius: radius.lg, padding: 14, gap: 12, minHeight: 92 },
+  levelCard: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md + 2, paddingHorizontal: 14, paddingVertical: 11 },
+  levelTitle: { color: '#FFE3A8', fontSize: 15, fontWeight: '500' },
+  levelSub: { color: 'rgba(255,255,255,0.85)', fontSize: 11, fontWeight: '400' },
+  track: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.2)', overflow: 'hidden' },
+  fill: { height: 4, borderRadius: 2, backgroundColor: '#FFD98A' },
+  balances: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  balance: { borderRadius: radius.md + 2, paddingHorizontal: 12, paddingVertical: 10, gap: 8, minHeight: 66, justifyContent: 'space-between' },
   balanceHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  balanceTitle: { fontSize: 18, fontWeight: '900', fontStyle: 'italic' },
-  balanceAction: { color: colors.textDim, fontSize: 12, fontWeight: '700' },
-  balanceValue: { fontSize: 22, fontWeight: '900', color: colors.text },
-  vipState: { fontSize: 15, fontWeight: '700' },
+  balanceTitle: { fontSize: 13, fontWeight: '600' },
+  balanceAction: { color: colors.textDim, fontSize: 11, fontWeight: '400' },
+  balanceValue: { fontSize: 16, fontWeight: '500', color: '#1F1233' },
+  vipState: { fontSize: 12, fontWeight: '500' },
   group: { backgroundColor: colors.surface, marginHorizontal: 16, marginTop: 16, borderRadius: radius.md, overflow: 'hidden' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, height: 56 },
   itemText: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
