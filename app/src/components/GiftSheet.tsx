@@ -298,8 +298,8 @@ export function GiftSheet({
           {(
             [
               ['normal', 'Populer'],
-              ['luxury', '✨ Mewah'],
               ...(luckyTab ? ([['lucky', '🍀 Lucky']] as const) : []),
+              ['luxury', '✨ Mewah'],
             ] as const
           ).map(([k, label]) => (
             <Pressable
@@ -327,7 +327,7 @@ export function GiftSheet({
                 <Text style={s.topup}>Kembali</Text>
               </Pressable>
             </View>
-            <ScrollView style={{ maxHeight: 190 }} contentContainerStyle={{ gap: 6 }}>
+            <ScrollView style={{ maxHeight: 120 }} contentContainerStyle={{ gap: 6 }}>
               {lucky.gifts.map((g) => (
                 <View key={g.id} style={s.oddsRow}>
                   <GiftIcon icon={g.icon} imageUrl={g.imageUrl} size={26} />
@@ -343,7 +343,7 @@ export function GiftSheet({
         ) : !gifts ? (
           <ActivityIndicator color={colors.primary} style={{ marginVertical: 60 }} />
         ) : (
-          <ScrollView style={{ height: 300 }} contentContainerStyle={s.grid}>
+          <ScrollView style={{ height: 196 }} contentContainerStyle={s.grid}>
             {showBox && lucky ? (
               <Pressable
                 testID="gift-lucky"
@@ -381,7 +381,7 @@ export function GiftSheet({
                 >
                   {g.hostMultiplier === 2 ? <Image source={require('../../assets/gift-x2.png')} style={s.tagX2} resizeMode="contain" /> : null}
                   {g.vipMin ? <Image source={require('../../assets/gift-vip.png')} style={s.tagVip} resizeMode="contain" /> : g.jackpot ? <Text style={s.luckyTag}>LUCKY</Text> : isLuxury(g) ? <Text style={s.lux}>MEWAH</Text> : null}
-                  <GiftIcon icon={g.icon} imageUrl={g.imageUrl} size={44} />
+                  <GiftIcon icon={g.icon} imageUrl={g.imageUrl} size={34} />
                   <Text style={s.name} numberOfLines={1}>
                     {g.name}
                   </Text>
@@ -450,7 +450,7 @@ const s = StyleSheet.create({
   handle: { alignSelf: 'center', width: 42, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: 8 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   title: { fontSize: 18, fontWeight: '800', color: colors.text, flexShrink: 1 },
-  tabs: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  tabs: { flexDirection: 'row', gap: 8, marginBottom: 8 },
   tab: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt },
   tabOn: { backgroundColor: colors.primary },
   tabText: { fontWeight: '700', color: colors.textSub },
@@ -459,7 +459,7 @@ const s = StyleSheet.create({
   cell: {
     width: '23%',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 6,
     borderRadius: radius.md,
     borderWidth: 2,
     borderColor: 'transparent',
@@ -471,16 +471,16 @@ const s = StyleSheet.create({
   tagVip: { position: 'absolute', top: 2, right: 2, width: 36, height: 14.4, zIndex: 2 },
   luckyTag: { position: 'absolute', top: 4, right: 4, fontSize: 7, fontWeight: '900', color: '#fff', backgroundColor: '#10B981', paddingHorizontal: 3, borderRadius: 4, overflow: 'hidden' },
   lux: { position: 'absolute', top: 4, right: 4, fontSize: 7, fontWeight: '900', color: '#B45309', backgroundColor: '#FDE68A', paddingHorizontal: 3, borderRadius: 4, overflow: 'hidden' },
-  name: { fontSize: 12, fontWeight: '700', color: colors.text, maxWidth: '90%' },
+  name: { fontSize: 11, fontWeight: '600', color: colors.text, maxWidth: '90%' },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  price: { fontSize: 11, fontWeight: '700', color: colors.textSub },
+  price: { fontSize: 10, fontWeight: '600', color: colors.textSub },
   empty: { color: colors.textDim, paddingVertical: 30, textAlign: 'center', width: '100%' },
-  counts: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  count: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.border },
+  counts: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  count: { flex: 1, alignItems: 'center', paddingVertical: 5, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.border },
   countOn: { borderColor: colors.primary, backgroundColor: '#F3E8FF' },
   countText: { fontWeight: '800', color: colors.textSub },
   countTextOn: { color: colors.primaryDark },
-  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, gap: 12 },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 12 },
   balance: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   balanceText: { fontWeight: '800', fontSize: 16, color: colors.text },
   topup: { color: colors.primary, fontWeight: '700', marginLeft: 4 },
