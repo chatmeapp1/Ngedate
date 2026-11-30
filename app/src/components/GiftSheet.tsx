@@ -95,8 +95,8 @@ export function GiftSheet({
     }
   }, [visible, preselect, gifts]);
 
-  const list = (gifts ?? []).filter((g) => (tab === 'luxury') === isLuxury(g));
-  const showBox = !asHost && !viewOnly && !!lucky?.enabled && tab === 'normal';
+  const list = (gifts ?? []).filter((g) => (tab === 'luxury') === isLuxury(g) && (liveId != null || !g.jackpot)); // Lucky Gift hanya di live
+  const showBox = liveId != null && !asHost && !viewOnly && !!lucky?.enabled && tab === 'normal'; // Lucky Box hanya di live
   const coins = user?.coins ?? 0;
   const total = selected ? selected.price * count : 0;
   const enough = coins >= total;
