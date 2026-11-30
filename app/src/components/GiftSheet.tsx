@@ -51,7 +51,9 @@ export function GiftSheet({
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [gifts, setGifts] = useState<Gift[] | null>(cache);
-  const [tab, setTab] = useState<'normal' | 'luxury' | 'lucky'>('normal');
+  const [tab, setTab] = useState<'normal' | 'luxury'>('normal');
+  const [box, setBox] = useState(false);
+  const [odds, setOdds] = useState(false);
   const [lucky, setLucky] = useState<LuckyConfig | null>(null);
   const [prize, setPrize] = useState<Gift | null>(null);
   const [selected, setSelected] = useState<Gift | null>(null);
@@ -72,7 +74,11 @@ export function GiftSheet({
   const loadLucky = () => api.get<LuckyConfig>('/api/lucky').then(setLucky).catch(() => {});
   useEffect(() => {
     if (visible && !asHost && !viewOnly) loadLucky();
-    if (!visible) setPrize(null);
+    if (!visible) {
+      setPrize(null);
+      setBox(false);
+      setOdds(false);
+    }
   }, [visible, asHost, viewOnly]);
 
   useEffect(() => {
@@ -85,7 +91,8 @@ export function GiftSheet({
     }
   }, [visible, preselect, gifts]);
 
-  const list = (gifts ?? []).filter((g) => tab !== 'lucky' && (tab === 'luxury') === isLuxury(g));
+  const list = (gifts ?? []).filter((g) => (tab === 'luxury') === isLuxury(g));
+  const showBox = !asHost && !viewOnly && !!lucky?.enabled && tab === 'normal';
   const coins = user?.coins ?? 0;
   const total = selected ? selected.price * count : 0;
   const enough = coins >= total;
@@ -253,7 +260,6 @@ export function GiftSheet({
             [
               ['normal', 'Populer'],
               ['luxury', '✨ Mewah'],
-              ...(!asHost && !viewOnly && lucky?.enabled ? ([['lucky', '🎁 Lucky']] as const) : []),
             ] as const
           ).map(([k, label]) => (
             <Pressable
@@ -261,13 +267,15 @@ export function GiftSheet({
               onPress={() => {
                 setTab(k);
                 setSelected(null);
+                setBox(false);
+                setOdds(false);
               }} style={[s.tab, tab === k && s.tabOn]}>
               <Text style={[s.tabText, tab === k && s.tabTextOn]}>{label}</Text>
             </Pressable>
           ))}
         </View>
 
-        {tab === 'lucky' && lucky ? (
+        {box && odds && lucky ? (
           <View>
             <View style={s.luckyHead}>
               <Text style={s.luckyEmoji}>{prize ? '🎉' : '🎁'}</Text>
@@ -275,6 +283,9 @@ export function GiftSheet({
                 <Text style={s.luckyTitle}>{prize ? `Dapat ${prize.name}!` : 'Lucky Box'}</Text>
                 <Text style={s.hint}>Satu gift acak terkirim ke host.{lucky.remainingToday != null ? ` Sisa hari ini: ${number(lucky.remainingToday)}x` : ''}</Text>
               </View>
+              <Pressable onPress={() => setOdds(false)} hitSlop={8}>
+                <Text style={s.topup}>Kembali</Text>
+              </Pressable>
             </View>
             <ScrollView style={{ maxHeight: 190 }} contentContainerStyle={{ gap: 6 }}>
               {lucky.gifts.map((g) => (
@@ -293,14 +304,34 @@ export function GiftSheet({
           <ActivityIndicator color={colors.primary} style={{ marginVertical: 60 }} />
         ) : (
           <ScrollView style={{ maxHeight: 300 }} contentContainerStyle={s.grid}>
+            {showBox && lucky ? (
+              <Pressable
+                testID="gift-lucky"
+                onPress={() => {
+                  setBox(true);
+                  setSelected(null);
+                  setPrize(null);
+                  Haptics.selectionAsync().catch(() => {});
+                }}
+                style={[s.cell, box && s.cellOn]}
+              >
+                <Text style={s.luckyCellEmoji}>🎁</Text>
+                <Text style={s.name} numberOfLines={1}>Lucky Box</Text>
+                <View style={s.priceRow}>
+                  <Coin size={11} />
+                  <Text style={s.price}>{compact(lucky.price)}</Text>
+                </View>
+              </Pressable>
+            ) : null}
             {list.map((g) => {
-              const on = selected?.id === g.id;
+              const on = !box && selected?.id === g.id;
               return (
                 <Pressable
                   key={g.id}
                   testID={`gift-${g.id}`}
                   onPress={() => {
                     if (viewOnly) return;
+                    setBox(false);
                     setSelected(g);
                     Haptics.selectionAsync().catch(() => {});
                   }}
@@ -322,7 +353,14 @@ export function GiftSheet({
           </ScrollView>
         )}
 
-        {!asHost && !viewOnly && tab !== 'lucky' ? (
+        {box && !odds && lucky ? (
+          <Pressable onPress={() => setOdds(true)} style={s.boxInfo}>
+            <Text style={s.hint}>{prize ? `🎉 Dapat ${prize.name}! Buka lagi?` : 'Satu gift acak dari daftar akan terkirim ke host.'}</Text>
+            <Text style={s.topup}>Lihat peluang ›</Text>
+          </Pressable>
+        ) : null}
+
+        {!asHost && !viewOnly && !box ? (
         <View style={s.counts}>
           {COUNTS.map((c) => (
             <Pressable key={c} onPress={() => setCount(c)} style={[s.count, count === c && s.countOn]}>
@@ -345,12 +383,12 @@ export function GiftSheet({
               <Text style={s.topup}>Top up ›</Text>
             </Pressable>
           )}
-          <GradientButton onPress={tab === 'lucky' ? openBox : asHost ? request : send} loading={sending} disabled={tab === 'lucky' ? !lucky || (lucky.remainingToday != null && lucky.remainingToday <= 0) : !selected} style={{ minWidth: 150 }}>
-            <Text style={s.sendText}>{tab === 'lucky' ? (lucky && lucky.remainingToday != null && lucky.remainingToday <= 0 ? 'Batas harian habis' : `Buka · ${compact(lucky?.price ?? 0)}`) : asHost ? (selected ? 'Permintaan' : 'Pilih gift') : selected ? `Kirim · ${compact(total)}` : 'Pilih gift'}</Text>
+          <GradientButton onPress={box ? openBox : asHost ? request : send} loading={sending} disabled={box ? !lucky || (lucky.remainingToday != null && lucky.remainingToday <= 0) : !selected} style={{ minWidth: 150 }}>
+            <Text style={s.sendText}>{box ? (lucky && lucky.remainingToday != null && lucky.remainingToday <= 0 ? 'Batas harian habis' : `Buka · ${compact(lucky?.price ?? 0)}`) : asHost ? (selected ? 'Permintaan' : 'Pilih gift') : selected ? `Kirim · ${compact(total)}` : 'Pilih gift'}</Text>
           </GradientButton>
         </View>
         )}
-        {!asHost && tab !== 'lucky' && selected && !enough ? <Text style={s.warn}>Saldo tidak cukup — top up dulu</Text> : null}
+        {!asHost && !box && selected && !enough ? <Text style={s.warn}>Saldo tidak cukup — top up dulu</Text> : null}
       </View>
     </Modal>
   );
@@ -395,6 +433,8 @@ const s = StyleSheet.create({
   topup: { color: colors.primary, fontWeight: '700', marginLeft: 4 },
   sendText: { color: '#fff', fontWeight: '800', fontSize: 16 },
   luckyHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
+  luckyCellEmoji: { fontSize: 40, lineHeight: 48 },
+  boxInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 8 },
   luckyEmoji: { fontSize: 38 },
   luckyTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
   oddsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.surfaceAlt, borderRadius: radius.md, paddingVertical: 6, paddingHorizontal: 10 },
