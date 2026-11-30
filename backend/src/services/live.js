@@ -609,6 +609,8 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
     at: new Date().toISOString(),
     body: `🎁 mengirim ${g.name} x${count}`,
     gift: true,
+    // Lucky Gift: baris "mengirim" tidak ditampilkan di obrolan (hanya ucapan kemenangan); tetap disimpan agar gift yang terlewat bisa diputar ulang
+    quiet: !!result.jackpot,
     // Rincian gift supaya layar yang baru tersambung kembali (mis. app host dibuka lagi) bisa menampilkan gift yang terlewat
     giftInfo: { ...payload.gift, count, hostIncome: result.hostIncome },
     user: { id: userId, displayName: ur[0].display_name, avatarUrl: ur[0].avatar_url, role: 'user', isHost: false, level: giftLevel, vip: giftVip },

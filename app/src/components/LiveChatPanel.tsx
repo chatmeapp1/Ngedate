@@ -48,7 +48,7 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
     <View style={[s.bottom, { paddingBottom: kbH > 0 ? kbH + insets.bottom + 8 : bottomInset }]} pointerEvents="box-none">
       <FlatList
         ref={listRef}
-        data={chat}
+        data={chat.filter((m) => !m.quiet)}
         keyExtractor={(m) => m.id}
         style={s.chatList}
         showsVerticalScrollIndicator={false}

@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftSheet } from '@/components/GiftSheet';
@@ -25,6 +25,7 @@ export default function LiveRoom() {
   const { id, avatar } = useLocalSearchParams<{ id: string; avatar?: string }>();
   const liveId = Number(id);
   const insets = useSafeAreaInsets();
+  const { height: winH } = useWindowDimensions();
   const { user } = useAuth();
   const { detail: d, failed, ended, viewers, viewerList, viewerUnit, chat, giftNotes, joinQueue, doneJoin } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
   const [kbShown, setKbShown] = useState(false);
@@ -138,10 +139,10 @@ export default function LiveRoom() {
         </View>
       ) : null}
 
-      {!ended ? <LiveGiftToasts notes={giftNotes} top={insets.top + 64} /> : null}
+      {!ended ? <LiveGiftToasts notes={giftNotes} top={Math.round(winH * 0.26)} /> : null}
       {!ended ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
       {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} />}
-      {!ended && quick && !giftOpen ? <LiveQuickGift liveId={liveId} gift={quick} bottom={insets.bottom + 78} onGone={() => setQuick(null)} /> : null}
+      {!ended && quick && !giftOpen ? <LiveQuickGift liveId={liveId} gift={quick} bottom={insets.bottom + 290} onGone={() => setQuick(null)} /> : null}
       <GiftSheet visible={giftOpen} onClose={() => setGiftOpen(false)} liveId={liveId} hostName={d?.host.displayName} onQuickGift={setQuick} />
     </KeyboardAvoidingView>
   );

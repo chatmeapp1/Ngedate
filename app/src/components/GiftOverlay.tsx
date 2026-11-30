@@ -30,6 +30,7 @@ const COMBO_WINDOW_MS = 4500; // jeda maksimal antar gift agar dihitung combo
  */
 export function GiftOverlay() {
   const insets = useSafeAreaInsets();
+  const { height: winH } = useWindowDimensions();
   const [queue, setQueue] = useState<GiftFx[]>([]);
   const [banners, setBanners] = useState<BannerData[]>([]);
   const [videoFailed, setVideoFailed] = useState<string[]>([]);
@@ -95,7 +96,7 @@ export function GiftOverlay() {
     <>
       {effect}
       {banners.length ? (
-        <View pointerEvents="none" style={{ position: 'absolute', left: 10, top: insets.top + 74, gap: 8 }}>
+        <View pointerEvents="none" style={{ position: 'absolute', left: 10, top: Math.round(winH * 0.4), gap: 8 }}>
           {banners.map((b) => (
             <GiftBanner key={b.id} b={b} onGone={bannerGone} />
           ))}
