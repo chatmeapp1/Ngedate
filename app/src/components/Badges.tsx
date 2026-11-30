@@ -1,4 +1,5 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ComponentProps } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
@@ -50,35 +51,33 @@ export function LevelBadge({ level, size = 26, style }: { level: number; size?: 
   );
 }
 
-/** Warna level host (0-10): lembut dan bertingkat, mengikuti urutan abu, hijau, biru, pink, ungu, oranye, merah, emas. */
-const HOST_LEVEL_COLORS: readonly (readonly [string, string])[] = [
-  ['#B6BAC4', '#979CA8'], // 0
-  ['#3DDC97', '#12B981'], // 1
-  ['#45C4FA', '#2AA5F0'], // 2
-  ['#F77FBA', '#EC4899'], // 3
-  ['#B15CF7', '#9333EA'], // 4
-  ['#7A97FF', '#5B7BF5'], // 5
-  ['#FFAA55', '#F28A2E'], // 6
-  ['#FF8556', '#F4592E'], // 7
-  ['#E057F2', '#C026D3'], // 8
-  ['#FF6A55', '#E5391F'], // 9
-  ['#FFD04A', '#F5A524'], // 10
+/** Lencana level host: gambar dari desain (level 1-10). Level 0 (host baru) belum punya gambar: pil abu-abu polos. */
+const HOST_LEVEL_IMG = [
+  null,
+  require('../../assets/hostlevel/lv1.png'),
+  require('../../assets/hostlevel/lv2.png'),
+  require('../../assets/hostlevel/lv3.png'),
+  require('../../assets/hostlevel/lv4.png'),
+  require('../../assets/hostlevel/lv5.png'),
+  require('../../assets/hostlevel/lv6.png'),
+  require('../../assets/hostlevel/lv7.png'),
+  require('../../assets/hostlevel/lv8.png'),
+  require('../../assets/hostlevel/lv9.png'),
+  require('../../assets/hostlevel/lv10.png'),
 ];
 
-/** Lencana level host: pil kecil dengan bintang dan angka level. */
+/** Lencana level host: `size` = tinggi gambar kira-kira setara pil lama; lebar mengikuti perbandingan gambar (1,6:1). */
 export function HostLevelBadge({ level, size = 18, style }: { level: number; size?: number; style?: ViewStyle }) {
-  const c = HOST_LEVEL_COLORS[Math.max(0, Math.min(HOST_LEVEL_COLORS.length - 1, level))];
-  return (
-    <LinearGradient
-      colors={c}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={{ height: size, borderRadius: size / 2, paddingLeft: size * 0.32, paddingRight: size * 0.42, flexDirection: 'row', alignItems: 'center', gap: size * 0.12, alignSelf: 'flex-start', ...style }}
-    >
-      <Ionicons name="star" size={size * 0.56} color="rgba(255,255,255,0.95)" />
-      <Text style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.54, lineHeight: size * 0.95, minWidth: size * 0.36, textAlign: 'center', includeFontPadding: false, marginTop: size * 0.08 }}>{level}</Text>
-    </LinearGradient>
-  );
+  const img = HOST_LEVEL_IMG[Math.max(0, Math.min(HOST_LEVEL_IMG.length - 1, level))];
+  const h = size * 1.25;
+  if (!img) {
+    return (
+      <View style={[{ height: h * 0.72, width: h * 1.2, borderRadius: h, backgroundColor: 'rgba(160,165,180,0.45)', alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' }, style]}>
+        <Text style={{ color: '#fff', fontSize: h * 0.42, fontWeight: '500' }}>0</Text>
+      </View>
+    );
+  }
+  return <Image source={img} style={[{ height: h, width: h * 1.64, alignSelf: 'flex-start' }, style as object]} contentFit="contain" />;
 }
 
 const VIP_COLORS: readonly (readonly [string, string])[] = [
