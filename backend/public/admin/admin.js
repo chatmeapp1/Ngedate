@@ -1370,7 +1370,7 @@ function luckyCard(lk) {
   const rows = lk.gifts.map((g) => h('div', { class: 'row', style: 'gap:8px;font-size:13px' }, giftIcon(g), h('span', { class: 'sp' }, g.name + ' · ' + fmt(g.price) + ' koin'), h('b', {}, (g.chance * 100).toFixed(2) + '%'), h('span', { class: 'dim' }, 'host ' + fmt(g.hostDiamonds) + '💎')));
   return h('div', { class: 'card', style: 'margin-bottom:14px' },
     h('div', { class: 'row' }, h('b', { class: 'sp' }, '🎁 Lucky Box'), h('span', { class: 'pill ' + color }, label)),
-    h('div', { class: 'dim', style: 'margin:6px 0' }, 'Harga kotak ' + fmt(lk.price) + ' koin · batas ' + fmt(lk.dailyLimit) + ' bukaan/hari/pengguna · rata-rata nilai gift ' + fmt(lk.expectedValue) + ' koin · rata-rata host ' + lk.expectedHost + '💎 = ' + lk.hostPercent + '% dari harga kotak (peringatan > ' + lk.warnPercent + '%, ditutup > ' + lk.maxPercent + '%). Atur bobot di tombol Ubah tiap gift; harga & batas di Pengaturan.'),
+    h('div', { class: 'dim', style: 'margin:6px 0' }, 'Harga kotak ' + fmt(lk.price) + ' koin · ' + (lk.dailyLimit > 0 ? 'batas ' + fmt(lk.dailyLimit) + ' bukaan/hari/pengguna' : 'tanpa batas harian') + ' · rata-rata nilai gift ' + fmt(lk.expectedValue) + ' koin · rata-rata host ' + lk.expectedHost + '💎 = ' + lk.hostPercent + '% dari harga kotak (peringatan > ' + lk.warnPercent + '%, ditutup > ' + lk.maxPercent + '%). Atur bobot di tombol Ubah tiap gift; harga & batas di Pengaturan.'),
     h('div', { style: 'display:grid;gap:6px' }, ...(rows.length ? rows : [h('div', { class: 'dim' }, 'Isi bobot lebih dari 0 pada minimal satu gift.')])));
 }
 
@@ -1420,7 +1420,7 @@ async function pageSettings() {
     { k: 'top_host_count', label: 'Beranda: jumlah host teratas (kartu berkilau di urutan atas)', hint: 'Host dengan penghasilan diamond 7 hari terbesar tampil paling atas dengan label TOP HOST dan bingkai berkilau. 0 = dimatikan.', min: 0, max: 10 },
     { k: 'live_max_minutes', label: 'Live: batas durasi sekali siaran (menit)', hint: 'Siaran diputus otomatis saat durasinya mencapai batas ini. Host boleh langsung mulai siaran baru. 0 = tanpa batas. Bawaan 120 menit.', min: 0, max: 1440 },
     { k: 'lucky_box_price', label: 'Lucky Box: harga satu kotak (koin)', min: 1, max: 1000000 },
-    { k: 'lucky_daily_limit', label: 'Lucky Box: batas bukaan per pengguna per hari', hint: 'Reset 00:00 WIB.', min: 1, max: 100000 },
+    { k: 'lucky_daily_limit', label: 'Lucky Box: batas bukaan per pengguna per hari', hint: '0 = tanpa batas. Reset 00:00 WIB.', min: 0, max: 100000 },
     { k: 'lucky_warn_percent', label: 'Lucky Box: peringatan jika rata-rata host melebihi (% harga kotak)', min: 1, max: 100 },
     { k: 'lucky_max_percent', label: 'Lucky Box: tolak jika rata-rata host melebihi (% harga kotak)', min: 1, max: 100 },
     { k: 'task_like_target', label: 'Tugas host: target pengguna yang disukai per hari', min: 1, max: 500 },

@@ -331,7 +331,7 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('task_like_target', 'Target sukai per hari', 1, 500);
   whole('salary_require_live', 'Gaji pokok wajib live', 0, 1);
   whole('lucky_box_price', 'Harga Lucky Box (koin)', 1, 1e7);
-  whole('lucky_daily_limit', 'Batas bukaan Lucky Box per hari', 1, 100000);
+  whole('lucky_daily_limit', 'Batas bukaan Lucky Box per hari', 0, 100000);
   whole('lucky_warn_percent', 'Batas peringatan persen host Lucky Box', 1, 100);
   whole('lucky_max_percent', 'Batas maksimum persen host Lucky Box', 1, 100);
   for (const k of ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));

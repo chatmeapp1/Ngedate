@@ -81,7 +81,7 @@ test('peluang dihitung dari bobot; admin menolak pengaturan yang membuat persen 
   assert.equal((await api('PATCH', `/api/admin/gifts/${g3}`, { token: admin, body: { luckyWeight: 0.001 } })).status, 200);
   assert.ok((await lucky.stats()).hostPercent < 35);
   // ambang pengaturan divalidasi
-  assert.equal((await setSetting({ lucky_daily_limit: 0 })).status, 400);
+  assert.equal((await setSetting({ lucky_daily_limit: -1 })).status, 400);
 });
 
 test('undian mengikuti bobot (pengacak aman)', async () => {
@@ -108,7 +108,7 @@ test('buka kotak di chat: koin dipotong sebesar harga kotak, host menerima bagia
   const cfg = (await api('GET', '/api/lucky', { token: user.token })).body;
   assert.equal(cfg.enabled, true);
   assert.equal(cfg.price, 1000);
-  assert.equal(cfg.remainingToday, 200);
+  assert.equal(cfg.remainingToday, null, 'bawaan tanpa batas harian');
   assert.ok(cfg.gifts.length >= 2);
   assert.ok(Math.abs(cfg.gifts.reduce((a, g) => a + g.chancePercent, 0) - 100) < 0.01, 'peluang berjumlah 100%');
 
@@ -129,17 +129,22 @@ test('buka kotak di chat: koin dipotong sebesar harga kotak, host menerima bagia
   const led = (await db.query(`SELECT reason FROM ledger WHERE user_id = $1 AND reason = 'lucky_box'`, [user.id])).rows;
   assert.equal(led.length, 1);
 
+  // bawaan tanpa batas: bukaan berikutnya lolos
+  assert.equal((await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token })).status, 201);
+  await db.query(`DELETE FROM lucky_spins WHERE user_id = $1`, [user.id]);
+  await db.query(`UPDATE users SET coins = 8000 WHERE id = $1`, [user.id]);
   // batas harian: setel 2, bukaan ke-3 ditolak
   assert.equal((await setSetting({ lucky_daily_limit: 2 })).status, 200);
+  assert.equal((await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token })).status, 201);
   assert.equal((await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token })).status, 201);
   const third = await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token });
   assert.equal(third.status, 429);
   assert.equal(third.body.error.code, 'LUCKY_LIMIT');
-  assert.equal(Number((await db.query(`SELECT coins FROM users WHERE id = $1`, [user.id])).rows[0].coins), 8000, 'tidak dipotong saat ditolak');
+  assert.equal(Number((await db.query(`SELECT coins FROM users WHERE id = $1`, [user.id])).rows[0].coins), 6000, 'tidak dipotong saat ditolak');
   assert.equal((await api('GET', '/api/lucky', { token: user.token })).body.remainingToday, 0);
 
   // saldo kurang
-  await setSetting({ lucky_daily_limit: 200 });
+  await setSetting({ lucky_daily_limit: 0 });
   await db.query(`UPDATE users SET coins = 500 WHERE id = $1`, [user.id]);
   assert.equal((await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token })).status, 402);
 

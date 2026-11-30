@@ -65,7 +65,7 @@ async function config(userId) {
     price: st.price,
     dailyLimit: st.dailyLimit,
     openedToday: used,
-    remainingToday: Math.max(0, st.dailyLimit - used),
+    remainingToday: st.dailyLimit > 0 ? Math.max(0, st.dailyLimit - used) : null,
     gifts: st.gifts.map((g) => ({ id: g.id, name: g.name, icon: g.icon, imageUrl: g.imageUrl, price: g.price, chancePercent: Math.round(g.chance * 100000) / 1000 })),
   };
 }
@@ -92,8 +92,7 @@ async function pick() {
 
 /** Dipanggil di dalam transaksi (baris user sudah terkunci): cek batas harian lalu catat bukaan. */
 async function consume(client, userId, hostId, ctx, lucky) {
-  const used = await openedToday(client, userId);
-  if (used >= lucky.dailyLimit) throw new ApiError(429, 'LUCKY_LIMIT', `Batas ${lucky.dailyLimit} bukaan Lucky Box hari ini sudah tercapai. Coba lagi besok.`);
+  if (lucky.dailyLimit > 0 && (await openedToday(client, userId)) >= lucky.dailyLimit) throw new ApiError(429, 'LUCKY_LIMIT', `Batas ${lucky.dailyLimit} bukaan Lucky Box hari ini sudah tercapai. Coba lagi besok.`);
   await client.query(
     `INSERT INTO lucky_spins (user_id, host_id, gift_id, paid_coins, prize_value, host_diamonds, context) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
     [userId, hostId, lucky.gift.id, lucky.price, Number(lucky.gift.price), lucky.hostDiamonds, ctx]

@@ -506,6 +506,6 @@ export type LuckyConfig = {
   price: number;
   dailyLimit: number;
   openedToday: number;
-  remainingToday: number;
+  remainingToday: number | null;
   gifts: { id: number; name: string; icon: string; imageUrl: string | null; price: number; chancePercent: number }[];
 };

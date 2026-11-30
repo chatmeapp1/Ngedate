@@ -273,7 +273,7 @@ export function GiftSheet({
               <Text style={s.luckyEmoji}>{prize ? '🎉' : '🎁'}</Text>
               <View style={{ flex: 1 }}>
                 <Text style={s.luckyTitle}>{prize ? `Dapat ${prize.name}!` : 'Lucky Box'}</Text>
-                <Text style={s.hint}>Satu gift acak terkirim ke host. Sisa hari ini: {number(lucky.remainingToday)}x</Text>
+                <Text style={s.hint}>Satu gift acak terkirim ke host.{lucky.remainingToday != null ? ` Sisa hari ini: ${number(lucky.remainingToday)}x` : ''}</Text>
               </View>
             </View>
             <ScrollView style={{ maxHeight: 190 }} contentContainerStyle={{ gap: 6 }}>
@@ -345,8 +345,8 @@ export function GiftSheet({
               <Text style={s.topup}>Top up ›</Text>
             </Pressable>
           )}
-          <GradientButton onPress={tab === 'lucky' ? openBox : asHost ? request : send} loading={sending} disabled={tab === 'lucky' ? !lucky || lucky.remainingToday <= 0 : !selected} style={{ minWidth: 150 }}>
-            <Text style={s.sendText}>{tab === 'lucky' ? (lucky && lucky.remainingToday <= 0 ? 'Batas harian habis' : `Buka · ${compact(lucky?.price ?? 0)}`) : asHost ? (selected ? 'Permintaan' : 'Pilih gift') : selected ? `Kirim · ${compact(total)}` : 'Pilih gift'}</Text>
+          <GradientButton onPress={tab === 'lucky' ? openBox : asHost ? request : send} loading={sending} disabled={tab === 'lucky' ? !lucky || (lucky.remainingToday != null && lucky.remainingToday <= 0) : !selected} style={{ minWidth: 150 }}>
+            <Text style={s.sendText}>{tab === 'lucky' ? (lucky && lucky.remainingToday != null && lucky.remainingToday <= 0 ? 'Batas harian habis' : `Buka · ${compact(lucky?.price ?? 0)}`) : asHost ? (selected ? 'Permintaan' : 'Pilih gift') : selected ? `Kirim · ${compact(total)}` : 'Pilih gift'}</Text>
           </GradientButton>
         </View>
         )}
