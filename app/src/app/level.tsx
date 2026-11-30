@@ -28,16 +28,12 @@ export default function LevelScreen() {
   const next = m.nextLevelAt;
   const isHost = m.kind === 'host';
   const unit = isHost ? '💎' : 'koin';
-  const t = isHost ? hs : s; // host: huruf kecil dan latar gambar
+  const t = hs; // host dan pengguna: huruf kecil dan latar gambar
 
   return (
     <View style={{ flex: 1, backgroundColor: '#17121F' }}>
-      {isHost ? (
-        <>
-          <Image source={require('../../assets/level-bg.jpg')} style={StyleSheet.absoluteFill} contentFit="cover" />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(24,12,44,0.28)' }]} />
-        </>
-      ) : null}
+      <Image source={require('../../assets/level-bg.jpg')} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(24,12,44,0.28)' }]} />
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <Pressable onPress={() => router.back()} hitSlop={12} style={s.back}>
           <Ionicons name="chevron-back" size={26} color="#fff" />
@@ -47,8 +43,8 @@ export default function LevelScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 130, gap: 10 }}>
-        <LinearGradient colors={isHost ? ['rgba(75,53,117,0.78)', 'rgba(43,32,64,0.78)'] : ['#4B3575', '#2B2040']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={t.hero}>
-          {isHost ? <HostLevelBadge level={m.level} size={20} /> : <LevelBadge level={m.level} size={34} />}
+        <LinearGradient colors={['rgba(75,53,117,0.78)', 'rgba(43,32,64,0.78)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={t.hero}>
+          {isHost ? <HostLevelBadge level={m.level} size={20} /> : <LevelBadge level={m.level} size={24} />}
           <Text style={t.heroText}>
             {next === null
               ? 'Kamu sudah di tingkat tertinggi 👑'
@@ -71,10 +67,10 @@ export default function LevelScreen() {
           return (
             <View key={level} style={[t.row, current && { borderColor: st.ring, borderWidth: 1.5 }, !reached && { opacity: 0.55 }]}>
               <View style={{ width: 96 }}>
-                {isHost ? <HostLevelBadge level={level} size={17} /> : <LevelBadge level={level} size={28} />}
+                {isHost ? <HostLevelBadge level={level} size={17} /> : <LevelBadge level={level} size={20} />}
               </View>
               <Text style={t.need}>
-                {number(need)} <Text style={{ fontSize: isHost ? 11 : 13, color: GOLD }}>{unit}</Text>
+                {number(need)} <Text style={{ fontSize: 11, color: GOLD }}>{unit}</Text>
               </Text>
               {current ? <Text style={[t.now, { color: st.ring }]}>Sekarang</Text> : reached ? <Ionicons name="checkmark-circle" size={20} color="#4ADE9F" /> : <Ionicons name="lock-closed" size={16} color="#8E86A0" />}
             </View>
@@ -90,8 +86,8 @@ export default function LevelScreen() {
           <Text style={t.id}>ID {user.id}</Text>
         </View>
         {isHost ? null : (
-          <Pressable onPress={() => router.push('/topup')} style={({ pressed }) => [s.cta, pressed && { opacity: 0.85 }]}>
-            <Text style={s.ctaText}>Top up</Text>
+          <Pressable onPress={() => router.push('/topup')} style={({ pressed }) => [t.cta, pressed && { opacity: 0.85 }]}>
+            <Text style={t.ctaText}>Top up</Text>
           </Pressable>
         )}
       </View>
@@ -131,6 +127,8 @@ const hs = StyleSheet.create({
   need: { flex: 1, color: '#fff', fontSize: 15, fontWeight: '400', textAlign: 'center' },
   now: { fontSize: 11, fontWeight: '500', width: 62, textAlign: 'right' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 12, backgroundColor: 'rgba(30,16,52,0.8)' },
+  cta: { backgroundColor: GOLD, borderRadius: radius.pill, paddingHorizontal: 26, height: 38, alignItems: 'center', justifyContent: 'center' },
+  ctaText: { color: '#5B3A00', fontSize: 13, fontWeight: '500' },
   who: { color: GOLD, fontSize: 14, fontWeight: '500' },
   id: { color: 'rgba(255,255,255,0.65)', fontSize: 11, fontWeight: '400', marginTop: 2 },
 });
