@@ -1,8 +1,8 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HostGrid } from '@/components/HostGrid';
@@ -50,6 +50,39 @@ export default function Home() {
     return () => clearInterval(t);
   }, [isHost, tab, reloadList]);
 
+  // Tab yang terlihat: host tidak punya tab Populer dan Live
+  const visibleTabs = TABS.filter((t) => !isHost || (t.key !== 'popular' && t.key !== 'live'));
+
+  // Geser kiri/kanan di area daftar host untuk pindah tab (kiri = tab berikutnya). Hanya di bawah header supaya
+  // banner dan baris tab tetap bisa digeser sendiri.
+  const headerH = useRef(0);
+  const scrollY = useRef(0);
+  const swipeTab = useRef((_dir: 1 | -1) => {});
+  swipeTab.current = (dir) => {
+    const i = visibleTabs.findIndex((t) => t.key === tab);
+    const next = visibleTabs[i + dir];
+    if (next) setTab(next.key);
+  };
+  const swipe = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (e, g) => {
+        // y awal sentuhan (di web y0 bisa 0, jadi turunkan dari posisi sekarang)
+        const y0 = g.y0 || (e.nativeEvent.pageY ?? 0) - g.dy;
+        return Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 2.2 && y0 > headerH.current - scrollY.current + 4;
+      },
+      onPanResponderRelease: (_e, g) => {
+        if (g.dx < -60) swipeTab.current(1);
+        else if (g.dx > 60) swipeTab.current(-1);
+      },
+    })
+  ).current;
+  const chipsRef = useRef<ScrollView>(null);
+  useEffect(() => {
+    const i = visibleTabs.findIndex((t) => t.key === tab);
+    chipsRef.current?.scrollTo({ x: Math.max(0, i * 92 - 48), animated: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
+
   const loadRegions = useCallback(() => {
     if (isHost) return;
     api.get<RegionCount[]>('/api/hosts/regions').then(setRegions).catch(() => {});
@@ -63,7 +96,7 @@ export default function Home() {
   );
 
   const header = (
-    <View>
+    <View onLayout={(e) => (headerH.current = e.nativeEvent.layout.height)}>
       <LinearGradient colors={gradients.header} style={[s.hero, { paddingTop: insets.top + 12 }]}>
         <View style={s.titleRow}>
           <Text style={s.title}>Amora</Text>
@@ -98,8 +131,8 @@ export default function Home() {
         {isHost ? null : <HomeBanner />}
       </LinearGradient>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs}>
-        {TABS.filter((t) => !isHost || t.key !== 'popular').map((t) => (
+      <ScrollView ref={chipsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs}>
+        {visibleTabs.map((t) => (
           <Chip key={t.key} label={t.label} icon={t.icon} active={tab === t.key} onPress={() => setTab(t.key)} />
         ))}
       </ScrollView>
@@ -108,7 +141,7 @@ export default function Home() {
 
   if (isHost) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ flex: 1, backgroundColor: colors.bg }} {...swipe.panHandlers}>
         <MemberGrid
           members={members.hosts}
           loading={members.loading}
@@ -117,6 +150,7 @@ export default function Home() {
           onRefresh={() => members.reload(true)}
           onEndReached={members.loadMore}
           header={header}
+          onScroll={(y) => (scrollY.current = y)}
           emptyText={tab === 'online' ? 'Belum ada pengguna yang online' : 'Belum ada pengguna'}
         />
       </View>
@@ -124,7 +158,7 @@ export default function Home() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg }} {...swipe.panHandlers}>
       <HostGrid
         hosts={list.hosts}
         loading={list.loading}
@@ -136,6 +170,7 @@ export default function Home() {
         }}
         onEndReached={list.loadMore}
         header={header}
+        onScroll={(y) => (scrollY.current = y)}
         emptyText={tab === 'live' ? 'Belum ada host yang sedang live' : tab === 'online' ? 'Belum ada host yang online' : 'Belum ada host'}
       />
     </View>

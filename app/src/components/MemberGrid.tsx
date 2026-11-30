@@ -67,6 +67,7 @@ export function MemberGrid({
   onEndReached,
   header,
   emptyText = 'Belum ada pengguna',
+  onScroll,
 }: {
   members: User[];
   loading: boolean;
@@ -76,6 +77,7 @@ export function MemberGrid({
   onEndReached: () => void;
   header?: ReactElement;
   emptyText?: string;
+  onScroll?: (y: number) => void;
 }) {
   const presence = usePresence(members.map((m) => m.id));
   return (
@@ -88,6 +90,8 @@ export function MemberGrid({
       ListHeaderComponent={header}
       onEndReached={onEndReached}
       onEndReachedThreshold={0.6}
+      onScroll={onScroll ? (e) => onScroll(e.nativeEvent.contentOffset.y) : undefined}
+      scrollEventThrottle={32}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       renderItem={({ item }) => (
         <MemberCard member={item} online={presence[item.id]} onPress={() => router.push({ pathname: '/member/[id]', params: { id: String(item.id) } })} />

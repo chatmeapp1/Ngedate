@@ -19,6 +19,7 @@ export function HostGrid({
   header,
   emptyText = 'Belum ada host',
   bottomInset = 16,
+  onScroll,
 }: {
   hosts: Host[];
   loading: boolean;
@@ -29,6 +30,7 @@ export function HostGrid({
   header?: ReactElement;
   emptyText?: string;
   bottomInset?: number;
+  onScroll?: (y: number) => void;
 }) {
   const presence = usePresence(hosts.map((h) => h.id));
   // Jumlah ganjil: tambahkan kotak kosong supaya kartu terakhir tidak melebar penuh
@@ -43,6 +45,8 @@ export function HostGrid({
       ListHeaderComponent={header}
       onEndReached={onEndReached}
       onEndReachedThreshold={0.6}
+      onScroll={onScroll ? (e) => onScroll(e.nativeEvent.contentOffset.y) : undefined}
+      scrollEventThrottle={32}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       renderItem={({ item }) =>
         item === null ? (
