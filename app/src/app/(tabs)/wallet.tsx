@@ -126,7 +126,7 @@ export default function WalletScreen() {
 }
 
 const s = StyleSheet.create({
-  withdrawBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 16, paddingRight: 10, height: 34, borderRadius: radius.pill, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  withdrawBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 16, paddingRight: 10, height: 34, borderRadius: radius.pill, backgroundColor: '#fff', justifyContent: 'center' },
   withdrawText: { color: '#6D28D9', fontWeight: '500', fontSize: 13 },
   title: { fontSize: 18, fontWeight: '500', color: colors.text },
   card: { borderRadius: radius.lg, paddingHorizontal: 16, paddingVertical: 14, gap: 4 },
