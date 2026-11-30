@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
-import { Text } from '@/components/I18nText';
-import { GiftIcon } from '@/components/GiftIcon';
+import { PopImage } from '@/components/GiftEffects';
 import { setBoxRevealListener, type BoxReveal } from '@/lib/luckyFx';
 
 const ND = true;
@@ -43,7 +42,7 @@ function Reveal({ r, onDone }: { r: BoxReveal; onDone: () => void }) {
   const pop = useRef(new Animated.Value(0)).current; // kotak muncul
   const wig = useRef(new Animated.Value(0)).current; // goyang
   const open = useRef(new Animated.Value(0)).current; // kotak membesar lalu hilang
-  const prize = useRef(new Animated.Value(0)).current; // gift muncul
+  const [showPrize, setShowPrize] = useState(false);
   const done = useRef(onDone);
   done.current = onDone;
 
@@ -59,33 +58,27 @@ function Reveal({ r, onDone }: { r: BoxReveal; onDone: () => void }) {
         { iterations: 3 }
       ),
       Animated.timing(open, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: ND }),
-      Animated.spring(prize, { toValue: 1, friction: 5, tension: 130, useNativeDriver: ND }),
-      Animated.delay(900),
-      Animated.timing(prize, { toValue: 0, duration: 220, useNativeDriver: ND }),
-    ]).start(({ finished }) => {
-      if (finished) done.current();
-      else done.current();
-    });
-  }, [pop, wig, open, prize]);
+    ]).start(() => setShowPrize(true));
+  }, [pop, wig, open]);
 
   return (
     <View pointerEvents="none" style={s.wrap}>
-      <Animated.View
-        style={{
-          position: 'absolute',
-          opacity: open.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
-          transform: [
-            { scale: Animated.multiply(pop, open.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] })) },
-            { rotate: wig.interpolate({ inputRange: [-1, 1], outputRange: ['-9deg', '9deg'] }) },
-          ],
-        }}
-      >
-        <Image source={require('../../assets/lucky-box-open.png')} style={s.box} resizeMode="contain" />
-      </Animated.View>
-      <Animated.View style={[s.prize, { opacity: prize, transform: [{ scale: prize.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] }]}>
-        <GiftIcon icon={r.icon} imageUrl={r.imageUrl} size={110} />
-        <Text style={s.name}>{r.name}</Text>
-      </Animated.View>
+      {!showPrize ? (
+        <Animated.View
+          style={{
+            position: 'absolute',
+            opacity: open.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+            transform: [
+              { scale: Animated.multiply(pop, open.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] })) },
+              { rotate: wig.interpolate({ inputRange: [-1, 1], outputRange: ['-9deg', '9deg'] }) },
+            ],
+          }}
+        >
+          <Image source={require('../../assets/lucky-box-open.png')} style={s.box} resizeMode="contain" />
+        </Animated.View>
+      ) : (
+        <PopImage icon={r.icon} imageUrl={r.imageUrl} size={130} onDone={() => done.current()} />
+      )}
     </View>
   );
 }
@@ -93,6 +86,4 @@ function Reveal({ r, onDone }: { r: BoxReveal; onDone: () => void }) {
 const s = StyleSheet.create({
   wrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', zIndex: 55 },
   box: { width: 150, height: 150 },
-  prize: { position: 'absolute', alignItems: 'center', gap: 6 },
-  name: { color: '#fff', fontSize: 15, fontWeight: '600', textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 4 },
 });

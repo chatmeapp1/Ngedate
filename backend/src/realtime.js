@@ -57,6 +57,11 @@ function emitLive(id, event, payload) {
   if (io) io.to(`live:${id}`).emit(event, payload);
 }
 
+// Kirim ke satu room live kecuali satu pengguna (mis. host menerima versi pesan yang berbeda)
+function emitLiveExcept(id, event, payload, exceptUserId) {
+  if (io) io.to(`live:${id}`).except(`user:${exceptUserId}`).emit(event, payload);
+}
+
 // Kirim ke semua orang yang sedang berada di ruang live mana pun (pengumuman global)
 function emitAllLive(event, payload) {
   if (!io) return;
@@ -216,4 +221,4 @@ function presentUserIds() {
   return [...ids];
 }
 
-module.exports = { liveCount, liveViewerIds, emitLive, emitAllLive, closeLiveRoom, presentUserIds, attach, emitTo, isOnline, isPresent, onlineUserIds, disconnectUser };
+module.exports = { liveCount, liveViewerIds, emitLive, emitLiveExcept, emitAllLive, closeLiveRoom, presentUserIds, attach, emitTo, isOnline, isPresent, onlineUserIds, disconnectUser };

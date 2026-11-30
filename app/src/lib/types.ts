@@ -464,7 +464,7 @@ export interface LiveChatMessage {
   /** disimpan untuk sinkron ulang tetapi tidak ditampilkan di daftar obrolan */
   quiet?: boolean;
   /** Lucky Box: ucapan selamat (nama pemenang di user, gift yang keluar, dan nilainya dalam koin) */
-  boxInfo?: { gift: { name: string; icon: string | null; imageUrl: string | null }; value: number };
+  boxInfo?: { gift: { name: string; icon: string | null; imageUrl: string | null }; value: number; hostIncome?: number };
   /** Lucky Gift menang: baris ucapan selamat (teks hijau) */
   winInfo?: { coins: number; bestMult: number; icon: string | null; imageUrl: string | null };
   /** rincian gift (untuk menampilkan gift yang terlewat) */

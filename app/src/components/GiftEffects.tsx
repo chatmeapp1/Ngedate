@@ -56,7 +56,45 @@ function Backdrop({ t, fade, colors }: { t: Animated.Value; fade: Animated.Anima
 }
 
 // ---------------------------------------------------------------------------
-// Hujan: ikon gift berjatuhan dari atas (gift biasa)
+// Gambar gift tunggal di tengah layar: muncul, bergoyang sebentar, lalu memudar pelan (gift biasa dan hadiah Lucky Box)
+// ---------------------------------------------------------------------------
+export function PopImage({ icon, imageUrl, size = 130, onDone }: { icon: string | null; imageUrl: string | null; size?: number; onDone: () => void }) {
+  const pop = useRef(new Animated.Value(0)).current;
+  const wig = useRef(new Animated.Value(0)).current;
+  const fade = useRef(new Animated.Value(1)).current;
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    Animated.sequence([
+      Animated.spring(pop, { toValue: 1, friction: 5, tension: 130, useNativeDriver: ND }),
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(wig, { toValue: 1, duration: 130, easing: Easing.linear, useNativeDriver: ND }),
+          Animated.timing(wig, { toValue: -1, duration: 260, easing: Easing.linear, useNativeDriver: ND }),
+          Animated.timing(wig, { toValue: 0, duration: 130, easing: Easing.linear, useNativeDriver: ND }),
+        ]),
+        { iterations: 2 }
+      ),
+      Animated.timing(fade, { toValue: 0, duration: 1300, easing: Easing.in(Easing.quad), useNativeDriver: ND }),
+    ]).start(() => done.current());
+    const safety = setTimeout(() => done.current(), 5000);
+    return () => clearTimeout(safety);
+  }, [pop, wig, fade]);
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+      <Animated.View style={{ opacity: fade, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }, { rotate: wig.interpolate({ inputRange: [-1, 1], outputRange: ['-8deg', '8deg'] }) }] }}>
+        <GiftIcon icon={icon} imageUrl={imageUrl} size={size} />
+      </Animated.View>
+    </View>
+  );
+}
+
+export function PopEffect({ fx, onDone }: { fx: GiftItem; onDone: Done }) {
+  return <PopImage icon={fx.icon} imageUrl={fx.imageUrl} onDone={() => onDone(fx.key)} />;
+}
+
+// ---------------------------------------------------------------------------
+// Hujan: ikon gift berjatuhan dari atas (tidak dipakai lagi untuk gift biasa)
 // ---------------------------------------------------------------------------
 export function RainEffect({ fx, onDone }: { fx: GiftItem; onDone: Done }) {
   const { width, height } = useWindowDimensions();

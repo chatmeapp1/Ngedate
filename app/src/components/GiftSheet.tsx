@@ -172,6 +172,8 @@ export function GiftSheet({
               count: 1,
               price: g.price,
               category: (g as Gift).category ?? 'normal',
+              // gambar hadiah sudah ditampilkan oleh animasi kotak: gift biasa cukup banner, gift mewah/ber-video tetap memutar efeknya
+              bannerOnly: !((g as Gift).animationUrl || isLuxury(g as Gift)),
             }),
         });
       }

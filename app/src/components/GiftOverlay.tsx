@@ -8,7 +8,7 @@ import {
   DriveEffect,
   effectKind,
   GiftBanner,
-  RainEffect,
+  PopEffect,
   RiseEffect,
   SailEffect,
   VideoEffect,
@@ -90,7 +90,7 @@ export function GiftOverlay() {
       else if (kind === 'sail') effect = <SailEffect key={current.key} fx={current} onDone={done} />;
       else if (kind === 'rise') effect = <RiseEffect key={current.key} fx={current} onDone={done} />;
       else if (kind === 'luxury') effect = <LuxuryGift key={current.key} fx={current} onDone={done} />;
-      else effect = <RainEffect key={current.key} fx={current} onDone={done} />;
+      else effect = <PopEffect key={current.key} fx={current} onDone={done} />;
     }
   }
 

@@ -337,7 +337,7 @@ async function detail(id, viewerId) {
     // Penonton tidak perlu tahu berapa diamond yang diterima host dari tiap gift
     // penonton yang baru bergabung (60 detik terakhir): layar yang baru tersambung ulang menampilkannya
     joins: (joinBuffers.get(Number(s.id)) || []).filter((j) => Date.now() - new Date(j.at).getTime() < 60_000),
-    chat: (chatBuffers.get(Number(s.id)) || []).map((m) => (m.giftInfo && Number(s.host_id) !== viewerId ? { ...m, giftInfo: { ...m.giftInfo, hostIncome: undefined } } : m)),
+    chat: (chatBuffers.get(Number(s.id)) || []).map((m) => (Number(s.host_id) === viewerId ? m : m.giftInfo ? { ...m, giftInfo: { ...m.giftInfo, hostIncome: undefined } } : m.boxInfo ? { ...m, boxInfo: { ...m.boxInfo, hostIncome: undefined } } : m)),
   };
 }
 
@@ -663,14 +663,16 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
       id: payload.key + 'b',
       at: new Date().toISOString(),
       body: `Selamat! ${ur[0].display_name} mendapatkan ${g.name} x1 senilai ${Number(g.price)} dari Lucky Box untuk host!`,
-      boxInfo: { gift: { name: g.name, icon: g.icon, imageUrl: g.image_url }, value: Number(g.price) },
+      boxInfo: { gift: { name: g.name, icon: g.icon, imageUrl: g.image_url }, value: Number(g.price), hostIncome: result.hostIncome },
       user: message.user,
     };
     const bbuf = chatBuffers.get(Number(id)) || [];
     bbuf.push(boxMsg);
     if (bbuf.length > CHAT_KEEP) bbuf.shift();
     chatBuffers.set(Number(id), bbuf);
-    realtime.emitLive(Number(id), 'live:chat', { id: Number(id), message: boxMsg });
+    // penonton melihat nilai gift (koin); host melihat diamond yang benar-benar ia terima
+    realtime.emitLiveExcept(Number(id), 'live:chat', { id: Number(id), message: { ...boxMsg, boxInfo: { ...boxMsg.boxInfo, hostIncome: undefined } } }, hostId);
+    realtime.emitTo(hostId, 'live:chat', { id: Number(id), message: boxMsg });
   }
   // Lucky Gift menang: satu baris teks hijau di obrolan live untuk semua orang
   if (result.jackpot && result.jackpot.winCoins > 0) {

@@ -178,6 +178,11 @@ test('buka kotak di live: gift acak terkirim ke host, tercatat di siaran', async
   assert.ok(box, 'ada baris ucapan Lucky Box');
   assert.match(box.body, /^Selamat! fanluck mendapatkan .+ x1 senilai \d+ dari Lucky Box untuk host!$/);
   assert.equal(chat.filter((m) => m.gift && !m.quiet).length, 0);
+  // penonton melihat nilai gift (koin) tanpa diamond host; host melihat diamond yang ia terima
+  assert.equal(box.boxInfo.hostIncome, undefined);
+  assert.equal(box.boxInfo.value > 0, true);
+  const hostChat = (await api('GET', `/api/live/${a.body.id}`, { token: hostTok })).body.chat.find((m) => m.boxInfo);
+  assert.equal(hostChat.boxInfo.hostIncome, r.body.hostIncome);
 });
 
 test('kotak mati saat pengaturan tidak aman atau tidak ada gift yang ikut', async () => {
