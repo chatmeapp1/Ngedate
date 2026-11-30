@@ -211,6 +211,28 @@ async function endByHost(hostId, id) {
   return { ok: true };
 }
 
+// Kemenangan Lucky Gift beruntun per (siaran, pengguna, gift): { total, best, steps, at }
+const winRuns = new Map();
+const WIN_RUN_GAP_MS = 20_000;
+
+/** Tambahkan kemenangan ke total beruntun. Mengembalikan { total, best } bila baris obrolan harus ditampilkan, selain itu null. min = 0: tampilkan tiap kemenangan. */
+function bumpWinRun(liveId, userId, giftId, jackpot, min) {
+  const now = Date.now();
+  if (winRuns.size > 2000) for (const [k, v] of winRuns) if (now - v.at > WIN_RUN_GAP_MS) winRuns.delete(k);
+  if (!(min > 0)) return { total: jackpot.winCoins, best: jackpot.bestMult };
+  const key = `${liveId}:${userId}:${giftId}`;
+  let run = winRuns.get(key);
+  if (!run || now - run.at > WIN_RUN_GAP_MS) run = { total: 0, best: 0, steps: 0, at: now };
+  run.total += jackpot.winCoins;
+  run.best = Math.max(run.best, jackpot.bestMult);
+  run.at = now;
+  winRuns.set(key, run);
+  const steps = Math.floor(run.total / min);
+  if (steps <= run.steps) return null;
+  run.steps = steps;
+  return { total: run.total, best: run.best };
+}
+
 /**
  * Beri tahu pengikut host bahwa ia mulai live (notifikasi dalam app + push). Sekali per siaran,
  * dengan jeda per host dan batas jumlah penerima; pengikut yang memblokir atau diblokir host dilewati.
@@ -718,13 +740,15 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
     realtime.emitLiveExcept(Number(id), 'live:chat', { id: Number(id), message: { ...boxMsg, boxInfo: { ...boxMsg.boxInfo, hostIncome: undefined } } }, hostId);
     realtime.emitTo(hostId, 'live:chat', { id: Number(id), message: boxMsg });
   }
-  // Lucky Gift menang besar: satu baris di obrolan live untuk semua orang (hanya bila >= lucky_chat_min)
-  if (result.jackpot && result.jackpot.winCoins > 0 && result.jackpot.winCoins >= Number(gs.lucky_chat_min || 0)) {
+  // Lucky Gift menang besar: satu baris di obrolan live untuk semua orang. Yang dihitung total BERUNTUN (tap bertubi-tubi
+  // dari pengguna dan gift yang sama, jeda maks 20 detik): baris muncul saat total mencapai lucky_chat_min, lalu lagi tiap kelipatannya.
+  const winRun = result.jackpot && result.jackpot.winCoins > 0 ? bumpWinRun(Number(id), userId, Number(g.id), result.jackpot, Number(gs.lucky_chat_min || 0)) : null;
+  if (winRun) {
     const winMsg = {
       id: payload.key + 'w',
       at: new Date().toISOString(),
-      body: `Selamat ${ur[0].display_name} mendapatkan ${result.jackpot.winCoins} dari ${g.name} x${result.jackpot.bestMult}`,
-      winInfo: { coins: result.jackpot.winCoins, bestMult: result.jackpot.bestMult, giftName: g.name, icon: g.icon, imageUrl: g.image_url },
+      body: `Selamat ${ur[0].display_name} mendapatkan ${winRun.total} dari ${g.name} x${winRun.best}`,
+      winInfo: { coins: winRun.total, bestMult: winRun.best, giftName: g.name, icon: g.icon, imageUrl: g.image_url },
       user: message.user,
     };
     const wbuf = chatBuffers.get(Number(id)) || [];
