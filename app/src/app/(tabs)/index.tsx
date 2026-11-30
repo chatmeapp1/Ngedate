@@ -7,6 +7,7 @@ import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HostGrid } from '@/components/HostGrid';
 import { MemberGrid } from '@/components/MemberGrid';
+import { HomeBanner } from '@/components/HomeBanner';
 import { RegionCard } from '@/components/RegionCard';
 import { Chip, Coin } from '@/components/ui';
 import { useAuth } from '@/context/auth';
@@ -79,12 +80,13 @@ export default function Home() {
         </View>
 
         <View style={s.regionGrid}>
-          {(isHost ? [] : regions).map((r) => (
+          {(isHost ? [] : regions.filter((r) => ['asia', 'arab', 'india'].includes(r.key))).map((r) => (
             <View key={r.key} style={s.regionCell}>
               <RegionCard region={r} onPress={() => router.push({ pathname: '/region/[key]', params: { key: r.key } })} />
             </View>
           ))}
         </View>
+        {isHost ? null : <HomeBanner />}
       </LinearGradient>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs}>

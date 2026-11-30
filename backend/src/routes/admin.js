@@ -49,6 +49,70 @@ router.get('/users', wrap(async (req, res) => {
   res.json(rows.map((u) => publicUser(u, { self: true })));
 }));
 
+// ----- Banner beranda -----
+const banners = require('../services/banners');
+const bannerFields = (b, optional) => ({
+  title: v.str(b.title, 'Judul', { max: 80, optional: true }) || '',
+  linkType: v.str(b.linkType ?? 'none', 'Jenis tautan', { pattern: /^(none|whatsapp|route|url)$/ }),
+  linkValue: v.str(b.linkValue ?? '', 'Tautan', { max: 300, optional: true }) || '',
+  sortOrder: v.int(b.sortOrder ?? 0, 'Urutan', { min: 0, max: 9999 }),
+  active: b.active === undefined ? undefined : !!b.active,
+});
+function checkLink(f) {
+  if (f.linkType === 'none') return '';
+  if (!f.linkValue) throw badRequest('Isi tautan banner');
+  if (f.linkType === 'whatsapp') {
+    // nomor: 08xxx / 628xxx / +628xxx -> 628xxx
+    let n = f.linkValue.replace(/[^0-9]/g, '');
+    if (n.startsWith('0')) n = '62' + n.slice(1);
+    if (n.length < 9 || n.length > 15) throw badRequest('Nomor WhatsApp tidak valid');
+    return n;
+  }
+  if (f.linkType === 'route' && !/^\/[a-z0-9/_-]*$/i.test(f.linkValue)) throw badRequest('Halaman app harus diawali garis miring, mis. /topup');
+  if (f.linkType === 'url' && !/^https:\/\//i.test(f.linkValue)) throw badRequest('Tautan web harus diawali https://');
+  return f.linkValue;
+}
+const publicBaseOf = (req) => (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+
+router.get('/banners', wrap(async (req, res) => {
+  res.json(await banners.listAll(publicBaseOf(req)));
+}));
+
+router.post('/banners', wrap(async (req, res) => {
+  const b = req.body || {};
+  const f = bannerFields(b);
+  const image = v.str(b.imageUrl, 'Gambar', { max: 500 });
+  const link = checkLink(f);
+  const { rows } = await db.query(
+    `INSERT INTO banners (title, image_url, link_type, link_value, sort_order, active) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+    [f.title, image, f.linkType, link, f.sortOrder, f.active ?? true]
+  );
+  res.status(201).json(banners.map(rows[0], publicBaseOf(req)));
+}));
+
+router.patch('/banners/:id', wrap(async (req, res) => {
+  const id = v.id(req.params.id);
+  const b = req.body || {};
+  const { rows: cur } = await db.query(`SELECT * FROM banners WHERE id = $1`, [id]);
+  if (!cur.length) throw notFound('Banner tidak ditemukan');
+  const f = bannerFields({ title: cur[0].title, linkType: cur[0].link_type, linkValue: cur[0].link_value, sortOrder: cur[0].sort_order, ...b });
+  const link = checkLink(f);
+  const image = b.imageUrl ? v.str(b.imageUrl, 'Gambar', { max: 500 }) : cur[0].image_url;
+  const { rows } = await db.query(
+    `UPDATE banners SET title = $2, image_url = $3, link_type = $4, link_value = $5, sort_order = $6, active = $7 WHERE id = $1 RETURNING *`,
+    [id, f.title, image, f.linkType, link, f.sortOrder, f.active ?? cur[0].active]
+  );
+  if (image !== cur[0].image_url && !String(cur[0].image_url).startsWith('/uploads/seed-')) await require('../lib/storage').remove(cur[0].image_url);
+  res.json(banners.map(rows[0], publicBaseOf(req)));
+}));
+
+router.delete('/banners/:id', wrap(async (req, res) => {
+  const { rows } = await db.query(`DELETE FROM banners WHERE id = $1 RETURNING image_url`, [v.id(req.params.id)]);
+  if (!rows.length) throw notFound('Banner tidak ditemukan');
+  if (!String(rows[0].image_url).startsWith('/uploads/seed-')) await require('../lib/storage').remove(rows[0].image_url);
+  res.json({ ok: true });
+}));
+
 // Unggah gambar (mis. gambar gift) -> URL
 router.post('/upload', storage.single, wrap(async (req, res) => {
   const { url } = await storage.save(req);

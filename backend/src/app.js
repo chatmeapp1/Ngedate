@@ -55,6 +55,7 @@ function createApp() {
   app.use('/api/host/settings', authenticate, requireRole('host'), require('./routes/hostSettings'));
   app.use('/api/wallet', authenticate, require('./routes/wallet'));
   app.use('/api/gifts', authenticate, require('./routes/gifts'));
+  app.use('/api/banners', authenticate, require('./routes/banners'));
   app.use('/api/rankings', authenticate, require('./routes/rankings'));
   app.use('/api/presence', authenticate, require('./routes/presence'));
   app.use('/api/conversations', authenticate, require('./routes/conversations'));

@@ -1293,6 +1293,74 @@ async function pageGifts() {
   return root;
 }
 
+// ----- Banner beranda -----
+const LINK_LABEL = { none: 'Tanpa tautan', whatsapp: 'WhatsApp', route: 'Halaman app', url: 'Tautan web' };
+
+async function pageBanners() {
+  const list = await get('/api/admin/banners');
+  const root = h('div', {}, pageHead('Banner beranda', 'Banner tampil di bagian atas Beranda app pengguna dan berganti otomatis tiap beberapa detik. Ukuran gambar yang disarankan 1200 x 360 px (10:3), maks 5 MB.'));
+
+  const fields = (b) => [
+    { name: 'image', label: b ? 'Ganti gambar (opsional)' : 'Gambar banner', type: 'file', maxMB: 5, preview: 'image', current: b && b.imageUrl, hint: 'JPG/PNG/WEBP, 1200 x 360 px (rasio 10:3).' },
+    { name: 'title', label: 'Judul (catatan untuk admin)', value: b ? b.title : '' },
+    { name: 'linkType', label: 'Saat banner diketuk', type: 'select', value: b ? b.linkType : 'none', options: Object.entries(LINK_LABEL).map(([value, label]) => ({ value, label })) },
+    { name: 'linkValue', label: 'Tujuan', value: b ? b.linkValue : '', hint: 'WhatsApp: nomor, mis. 081310731314. Halaman app: /topup, /vip, atau /rankings. Tautan web: harus diawali https://. Kosongkan bila tanpa tautan.' },
+    { name: 'sortOrder', label: 'Urutan', type: 'number', value: b ? b.sortOrder : list.length + 1, hint: 'Angka kecil tampil lebih dulu' },
+    { name: 'active', label: 'Aktif (tampil di app)', type: 'checkbox', value: b ? b.active : true },
+  ];
+
+  const save = async (b, r, ui) => {
+    if (!b && !r.image) throw new Error('Pilih gambar banner');
+    let imageUrl;
+    if (r.image) {
+      ui.progress('Mengunggah gambar…', 0);
+      imageUrl = (await xhrUpload('/api/admin/upload', r.image, (p) => ui.progress('Mengunggah gambar… ' + Math.round(p * 100) + '%', p))).url;
+    }
+    ui.progress('Menyimpan…', 1);
+    const body = { title: r.title || '', linkType: r.linkType, linkValue: r.linkType === 'none' ? '' : r.linkValue || '', sortOrder: r.sortOrder ?? 0, active: r.active };
+    if (imageUrl) body.imageUrl = imageUrl;
+    return b ? patch('/api/admin/banners/' + b.id, body) : post('/api/admin/banners', body);
+  };
+
+  root.append(h('div', { class: 'row', style: 'margin-bottom:14px' }, h('button', { class: 'btn pri', onclick: async () => {
+    const r = await formModal({ title: 'Banner baru', fields: fields(null), submit: 'Tambah', onSubmit: (v, ui) => save(null, v, ui) });
+    if (r) {
+      toast('Banner ditambahkan');
+      render();
+    }
+  } }, '+ Banner baru')));
+  if (!list.length) root.append(empty('Belum ada banner. Beranda app tidak menampilkan banner.'));
+  const grid = h('div', { class: 'grid g2' });
+  for (const b of list) {
+    grid.append(h('div', { class: 'card', style: b.active ? '' : 'opacity:.6' },
+      h('img', { src: b.imageUrl, alt: '', style: 'width:100%;border-radius:10px;display:block;aspect-ratio:10/3;object-fit:cover;background:#eee' }),
+      h('div', { class: 'row', style: 'margin-top:10px' },
+        h('div', { class: 'sp' }, h('b', {}, b.title || '(tanpa judul)'), h('div', { class: 'dim' }, LINK_LABEL[b.linkType] + (b.linkValue ? ' · ' + b.linkValue : '') + ' · urutan ' + b.sortOrder)),
+        b.active ? h('span', { class: 'pill green' }, 'Aktif') : h('span', { class: 'pill red' }, 'Nonaktif')),
+      h('div', { class: 'row wrap', style: 'margin-top:10px;gap:6px' },
+        h('button', { class: 'btn sm', onclick: async () => {
+          const r = await formModal({ title: 'Ubah banner', fields: fields(b), onSubmit: (v, ui) => save(b, v, ui) });
+          if (r) {
+            toast('Banner diperbarui');
+            render();
+          }
+        } }, 'Ubah'),
+        h('button', { class: 'btn sm', onclick: async () => {
+          await patch('/api/admin/banners/' + b.id, { active: !b.active });
+          toast(b.active ? 'Banner dinonaktifkan' : 'Banner diaktifkan');
+          render();
+        } }, b.active ? 'Nonaktifkan' : 'Aktifkan'),
+        h('button', { class: 'btn sm bad', onclick: async () => {
+          if (!confirm('Hapus banner ini? Banner hilang dari Beranda app pengguna.')) return;
+          await del('/api/admin/banners/' + b.id);
+          toast('Banner dihapus');
+          render();
+        } }, 'Hapus'))));
+  }
+  root.append(grid);
+  return root;
+}
+
 // ----- Pengaturan -----
 async function pageSettings() {
   const [s, margin] = await Promise.all([get('/api/admin/settings'), get('/api/admin/margin')]);
@@ -1384,6 +1452,7 @@ const pages = {
   laporan: { title: 'Laporan', icon: '🚩', fn: pageReports, badge: () => stats && stats.pending.reports },
   agency: { title: 'Agency', icon: '🏢', fn: pageAgency },
   gift: { title: 'Gift', icon: '🎁', fn: pageGifts },
+  banner: { title: 'Banner', icon: '🖼️', fn: pageBanners },
   pengaturan: { title: 'Pengaturan', icon: '⚙️', fn: pageSettings },
 };
 

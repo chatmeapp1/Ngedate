@@ -396,6 +396,15 @@ export interface LiveHost {
   verified: boolean;
   countryCode: string | null;
 }
+/** Banner beranda dari panel admin */
+export interface Banner {
+  id: number;
+  title: string;
+  imageUrl: string;
+  linkType: 'none' | 'whatsapp' | 'route' | 'url';
+  linkValue: string;
+}
+
 export interface LiveItem {
   id: number;
   title: string;

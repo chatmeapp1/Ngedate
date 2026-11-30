@@ -9,6 +9,7 @@ const { startLiveJob } = require('./jobs/live');
 
 async function main() {
   await migrate();
+  await require('./services/banners').seedDefaults().catch((e) => console.warn('[banner] banner contoh gagal dibuat:', e.message));
   const app = createApp();
   const server = http.createServer(app);
   realtime.attach(server);
