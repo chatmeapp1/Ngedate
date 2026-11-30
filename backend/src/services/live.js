@@ -576,7 +576,7 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
     const jackpotRes = jp ? await jackpot.settle(client, { userId, hostId, gift, count, total, hostDiamonds: host, ctx: 'live', ref: { type: 'live', id: Number(id) }, settings }) : null;
     await client.query(`UPDATE live_streams SET gift_coins = gift_coins + $2, gift_diamonds = gift_diamonds + $3 WHERE id = $1`, [id, paid, host]);
     await client.query(`INSERT INTO live_gift_log (stream_id, user_id, coins, host_diamonds, gift_id, gift_count) VALUES ($1, $2, $3, $4, $5, $6)`, [id, userId, paid, host, giftId, count]);
-    return { gift, total, hostIncome: host, jackpot: jackpotRes };
+    return { gift, total, paid, hostIncome: host, jackpot: jackpotRes };
   });
 
   const { rows: ur } = await db.query(`SELECT display_name, avatar_url, topup_total FROM users WHERE id = $1`, [userId]);
@@ -620,6 +620,17 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
   if (buf.length > CHAT_KEEP) buf.shift();
   chatBuffers.set(Number(id), buf);
   realtime.emitLive(Number(id), 'live:chat', { id: Number(id), message: { ...message, giftInfo: { ...message.giftInfo, hostIncome: undefined } } });
+  // Pengumuman global (pil di semua ruang live): gift besar atau kemenangan Lucky besar
+  {
+    const who = { id: userId, displayName: ur[0].display_name };
+    const gi = { name: g.name, icon: g.icon, imageUrl: g.image_url };
+    if (Number(gs.announce_gift_min) > 0 && result.paid >= Number(gs.announce_gift_min)) {
+      realtime.emitAllLive('live:announce', { key: payload.key, kind: 'gift', liveId: Number(id), from: who, coins: result.paid, gift: gi });
+    }
+    if (Number(gs.announce_lucky_min) > 0 && result.jackpot && result.jackpot.winCoins >= Number(gs.announce_lucky_min)) {
+      realtime.emitAllLive('live:announce', { key: payload.key + 'w', kind: 'lucky', liveId: Number(id), from: who, coins: result.jackpot.winCoins, gift: gi });
+    }
+  }
   // Lucky Gift menang: satu baris teks hijau di obrolan live untuk semua orang
   if (result.jackpot && result.jackpot.winCoins > 0) {
     const winMsg = {

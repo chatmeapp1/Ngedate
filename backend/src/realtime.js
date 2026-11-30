@@ -57,6 +57,13 @@ function emitLive(id, event, payload) {
   if (io) io.to(`live:${id}`).emit(event, payload);
 }
 
+// Kirim ke semua orang yang sedang berada di ruang live mana pun (pengumuman global)
+function emitAllLive(event, payload) {
+  if (!io) return;
+  const rooms = [...io.sockets.adapter.rooms.keys()].filter((r) => r.startsWith('live:'));
+  if (rooms.length) io.to(rooms).emit(event, payload);
+}
+
 // Siaran berakhir: semua penonton keluar dari room dan hitungannya dibersihkan
 function closeLiveRoom(id) {
   if (!io) return;
@@ -209,4 +216,4 @@ function presentUserIds() {
   return [...ids];
 }
 
-module.exports = { liveCount, liveViewerIds, emitLive, closeLiveRoom, presentUserIds, attach, emitTo, isOnline, isPresent, onlineUserIds, disconnectUser };
+module.exports = { liveCount, liveViewerIds, emitLive, emitAllLive, closeLiveRoom, presentUserIds, attach, emitTo, isOnline, isPresent, onlineUserIds, disconnectUser };

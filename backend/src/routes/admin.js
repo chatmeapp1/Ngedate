@@ -361,6 +361,9 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('lucky_warn_percent', 'Batas peringatan persen host Lucky Box', 1, 100);
   whole('lucky_max_percent', 'Batas maksimum persen host Lucky Box', 1, 100);
   for (const k of ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  whole('announce_gift_min', 'Pengumuman gift besar (koin)', 0, 1e10);
+  whole('announce_lucky_min', 'Pengumuman menang Lucky (koin)', 0, 1e10);
+  for (const k of ['announce_gift_min', 'announce_lucky_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('jackpot_host_share', 'Bagian host Lucky Gift', 0, 1);
   whole('jackpot_max_win', 'Batas kemenangan Lucky Gift per undian', 0, 1e9);
   whole('jackpot_pity', 'Jaminan menang Lucky Gift', 0, 100000);

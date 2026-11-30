@@ -1438,6 +1438,8 @@ async function pageSettings() {
     { k: 'lucky_daily_limit', label: 'Lucky Box: batas bukaan per pengguna per hari', hint: '0 = tanpa batas. Reset 00:00 WIB.', min: 0, max: 100000 },
     { k: 'lucky_warn_percent', label: 'Lucky Box: peringatan jika rata-rata host melebihi (% harga kotak)', min: 1, max: 100 },
     { k: 'lucky_max_percent', label: 'Lucky Box: tolak jika rata-rata host melebihi (% harga kotak)', min: 1, max: 100 },
+    { k: 'announce_gift_min', label: 'Pengumuman global: gift bernilai minimal (koin)', hint: 'Gift live sebesar ini atau lebih muncul sebagai pil berjalan di SEMUA ruang live. 0 = nonaktif.', min: 0 },
+    { k: 'announce_lucky_min', label: 'Pengumuman global: menang Lucky minimal (koin)', hint: 'Kemenangan Lucky sebesar ini atau lebih diumumkan ke semua ruang live. 0 = nonaktif.', min: 0 },
     { k: 'jackpot_host_share', label: 'Lucky Gift: bagian host dari harga gift (%)', hint: 'Host selalu menerima persen ini dari harga gift Lucky. 5 = gift 100 koin → 5 diamond.', conv: (v) => v * 100, back: (v) => v / 100, min: 0, max: 100 },
     { k: 'jackpot_table', list: true, table: true, label: 'Lucky Gift: tabel pengali dan peluang', hint: 'Format pengali:peluang% dipisah koma, mis. 2:12, 3:4, 5:2. Pengirim menang koin = harga gift × pengali. Jumlah peluang maks 100%. Server menolak tabel yang membuat RTP / bagian host kasus terburuk melewati batas.' },
     { k: 'jackpot_max_win', label: 'Lucky Gift: batas kemenangan per undian (koin)', hint: 'Kemenangan satu undian dipotong sampai batas ini. 0 = tanpa batas.', min: 0 },

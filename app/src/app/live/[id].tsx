@@ -7,6 +7,7 @@ import { Keyboard, KeyboardAvoidingView, PanResponder, Pressable, StyleSheet, Vi
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftSheet } from '@/components/GiftSheet';
+import { LiveAnnounce } from '@/components/LiveAnnounce';
 import { LiveQuickGift } from '@/components/LiveQuickGift';
 import { LiveJoinBanner } from '@/components/LiveJoinBanner';
 import { LiveGiftToasts } from '@/components/LiveGiftToasts';
@@ -139,6 +140,7 @@ export default function LiveRoom() {
         </View>
       ) : null}
 
+      {!ended ? <LiveAnnounce top={insets.top + 62} /> : null}
       {!ended ? <LiveGiftToasts notes={giftNotes} top={Math.round(winH * 0.26)} /> : null}
       {!ended ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
       {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} />}
