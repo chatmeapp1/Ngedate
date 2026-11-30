@@ -18,7 +18,12 @@ function AndroidPushBridge() {
 
   useEffect(() => {
     if (!ready || !last) return;
-    const data = last.notification.request.content.data as { type?: string; conversationId?: string } | undefined;
+    const data = last.notification.request.content.data as { type?: string; conversationId?: string; liveId?: string } | undefined;
+    if (data?.type === 'live' && data.liveId) {
+      router.push({ pathname: '/live/[id]', params: { id: String(data.liveId) } });
+      Notifications.clearLastNotificationResponse();
+      return;
+    }
     if (data?.type === 'chat' && data.conversationId) {
       router.push({ pathname: '/chat/[id]', params: { id: String(data.conversationId) } });
       Notifications.clearLastNotificationResponse();

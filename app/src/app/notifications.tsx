@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { Empty, Loading, ScreenHeader } from '@/components/ui';
 import { useRealtime } from '@/context/realtime';
@@ -19,6 +19,7 @@ const META: Record<string, { icon: React.ComponentProps<typeof Ionicons>['name']
   withdraw: { icon: 'cash', color: '#22C55E' },
   salary: { icon: 'wallet', color: '#F59E0B' },
   media: { icon: 'lock-closed', color: '#8B5CF6' },
+  live: { icon: 'videocam', color: '#EF4444' },
 };
 
 function when(iso: string) {
@@ -75,8 +76,13 @@ export default function Notifications() {
           contentContainerStyle={{ paddingVertical: 6 }}
           renderItem={({ item }) => {
             const m = META[item.type] ?? { icon: 'notifications' as const, color: colors.primary };
+            const liveId = item.type === 'live' ? item.data?.liveId : undefined;
             return (
-              <View style={s.row}>
+              <Pressable
+                disabled={!liveId}
+                onPress={() => liveId && router.push({ pathname: '/live/[id]', params: { id: String(liveId) } })}
+                style={({ pressed }) => [s.row, pressed && !!liveId && { backgroundColor: colors.surfaceAlt }]}
+              >
                 <View style={[s.icon, { backgroundColor: m.color + '22' }]}>
                   <Ionicons name={m.icon} size={22} color={m.color} />
                 </View>
@@ -89,7 +95,7 @@ export default function Notifications() {
                   </View>
                   <Text style={s.body}>{item.body}</Text>
                 </View>
-              </View>
+              </Pressable>
             );
           }}
         />

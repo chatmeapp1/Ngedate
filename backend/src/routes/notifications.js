@@ -6,10 +6,10 @@ const router = express.Router();
 
 router.get('/', wrap(async (req, res) => {
   const { rows } = await db.query(
-    `SELECT id, type, title, body, read_at, created_at FROM notifications WHERE user_id = $1 ORDER BY id DESC LIMIT 60`,
+    `SELECT id, type, title, body, data, read_at, created_at FROM notifications WHERE user_id = $1 ORDER BY id DESC LIMIT 60`,
     [req.user.id]
   );
-  res.json(rows.map((r) => ({ id: Number(r.id), type: r.type, title: r.title, body: r.body, read: !!r.read_at, createdAt: r.created_at })));
+  res.json(rows.map((r) => ({ id: Number(r.id), type: r.type, title: r.title, body: r.body, data: r.data || null, read: !!r.read_at, createdAt: r.created_at })));
 }));
 
 router.get('/unread-count', wrap(async (req, res) => {

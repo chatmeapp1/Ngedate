@@ -1443,6 +1443,8 @@ async function pageSettings() {
     { k: 'lucky_warn_percent', label: 'Lucky Box: peringatan jika rata-rata host melebihi (% harga kotak)', min: 1, max: 100 },
     { k: 'lucky_max_percent', label: 'Lucky Box: tolak jika rata-rata host melebihi (% harga kotak)', min: 1, max: 100 },
     { k: 'announce_gift_min', label: 'Pengumuman global: gift bernilai minimal (koin)', hint: 'Gift live sebesar ini atau lebih muncul sebagai pil berjalan di SEMUA ruang live. 0 = nonaktif.', min: 0 },
+    { k: 'live_notify_max', label: 'Notifikasi live ke pengikut: maksimal penerima per siaran', hint: 'Saat host mulai live, pengikutnya diberi notifikasi (dalam app dan push). 0 = nonaktif.', min: 0 },
+    { k: 'live_notify_cooldown_min', label: 'Notifikasi live ke pengikut: jeda per host (menit)', hint: 'Host yang live lagi dalam jeda ini tidak mengirim notifikasi lagi (mencegah spam saat siaran putus-nyambung).', min: 0, max: 1440 },
     { k: 'lucky_chat_min', label: 'Obrolan live: tampilkan kemenangan Lucky minimal (koin)', hint: 'Kemenangan di bawah angka ini tidak ditampilkan sebagai baris di obrolan (pengirim tetap melihat ringkasan pribadinya). 0 = tampilkan semua.', min: 0 },
     { k: 'announce_lucky_min', label: 'Pengumuman global: menang Lucky minimal (koin)', hint: 'Kemenangan Lucky sebesar ini atau lebih diumumkan ke semua ruang live. 0 = nonaktif.', min: 0 },
     { k: 'jackpot_host_share', label: 'Lucky Gift: bagian host dari harga gift (%)', hint: 'Host selalu menerima persen ini dari harga gift Lucky. 5 = gift 100 koin → 5 diamond.', conv: (v) => v * 100, back: (v) => v / 100, min: 0, max: 100 },

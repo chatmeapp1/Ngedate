@@ -10,6 +10,8 @@ const { levelOf, vipOf, weekIncomeSql, assertVipForGift } = require('./membershi
 const { containsContact } = require('../lib/contactFilter');
 const jackpot = require('./jackpot');
 const wallet = require('./wallet');
+const notifications = require('./notifications');
+const push = require('./push');
 const v = require('../lib/validate');
 const { ApiError, badRequest, forbidden, notFound, conflict } = require('../lib/errors');
 
@@ -210,6 +212,47 @@ async function endByHost(hostId, id) {
 }
 
 /**
+ * Beri tahu pengikut host bahwa ia mulai live (notifikasi dalam app + push). Sekali per siaran,
+ * dengan jeda per host dan batas jumlah penerima; pengikut yang memblokir atau diblokir host dilewati.
+ */
+async function notifyFollowers(s) {
+  const st = await getSettings(db);
+  const max = Math.max(0, Math.round(Number(st.live_notify_max) || 0));
+  if (!max) return 0;
+  const cooldown = Math.max(0, Math.round(Number(st.live_notify_cooldown_min) || 0));
+  const hostId = Number(s.host_id);
+  // sekali per siaran
+  const claim = await db.query(`UPDATE live_streams SET followers_notified_at = now() WHERE id = $1 AND followers_notified_at IS NULL RETURNING id`, [s.id]);
+  if (!claim.rowCount) return 0;
+  // jeda per host
+  const cd = await db.query(
+    `UPDATE users SET last_live_notify_at = now()
+     WHERE id = $1 AND (last_live_notify_at IS NULL OR last_live_notify_at < now() - ($2 || ' minutes')::interval) RETURNING display_name`,
+    [hostId, String(cooldown)]
+  );
+  if (!cd.rowCount) return 0;
+  const hostName = cd.rows[0].display_name;
+  const { rows } = await db.query(
+    `SELECT u.id FROM follows f JOIN users u ON u.id = f.follower_id
+     WHERE f.followee_id = $2 AND u.status = 'active' AND ${safety.notBlockedSql('u', 2)}
+     ORDER BY f.created_at DESC LIMIT $1`,
+    [max, hostId]
+  );
+  const title = `${hostName} sedang live`;
+  const body = s.title ? `${s.title} — ketuk untuk menonton` : 'Ketuk untuk menonton sekarang';
+  const data = { liveId: Number(s.id), hostId };
+  for (let i = 0; i < rows.length; i += 20) {
+    await Promise.all(
+      rows.slice(i, i + 20).map(async (r) => {
+        await notifications.notify(Number(r.id), 'live', title, body, data);
+        push.notifyLater(Number(r.id), { title, body, data: { type: 'live', liveId: Number(s.id), hostId } });
+      })
+    );
+  }
+  return rows.length;
+}
+
+/**
  * Menyelaraskan status dengan daftar path MediaMTX (items dari GET /v3/paths/list).
  * waiting -> live saat publisher siap; live yang terputus > DROP_GRACE_MS berakhir; waiting terlalu lama berakhir.
  */
@@ -223,6 +266,7 @@ async function syncFromPaths(items) {
       if (s.status !== 'live') {
         await db.query(`UPDATE live_streams SET status = 'live', started_at = COALESCE(started_at, now()), disconnected_at = NULL WHERE id = $1`, [s.id]);
         realtime.emitTo(Number(s.host_id), 'live:started', { id: Number(s.id) });
+        notifyFollowers(s).catch((e) => console.warn('[live] notifikasi pengikut gagal:', e.message));
       } else if (s.disconnected_at) {
         await db.query(`UPDATE live_streams SET disconnected_at = NULL WHERE id = $1`, [s.id]);
       }
@@ -735,6 +779,7 @@ module.exports = {
   endByHost,
   syncOnce,
   syncFromPaths,
+  notifyFollowers,
   listLive,
   liveIdMap,
   liveInfoMap,

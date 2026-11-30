@@ -53,6 +53,9 @@ const DEFAULTS = {
   announce_lucky_min: 5000,
   // Kemenangan Lucky Gift yang tampil sebagai baris di obrolan live: minimal koin (0 = semua kemenangan)
   lucky_chat_min: 5000,
+  // Notifikasi ke pengikut saat host mulai live: maksimal penerima per siaran (0 = nonaktif) dan jeda antar notifikasi per host (menit)
+  live_notify_max: 1000,
+  live_notify_cooldown_min: 30,
   // Lucky Gift (jackpot): host menerima jackpot_host_share dari harga gift; pengirim bisa menang koin (harga x pengali) dari tabel peluang.
   // jackpot_table = [[pengali, peluang %], ...]; jackpot_max_win = batas koin kemenangan per undian; jackpot_pity = jaminan menang kecil setelah N undian kosong (0 = nonaktif);
   // jackpot_rtp_max (%) dan jackpot_worst_max (%) = pengaman: tabel/bagian host yang melewatinya ditolak; jackpot_daily_spend_limit = batas belanja Lucky Gift per pengguna per hari (0 = tanpa batas)

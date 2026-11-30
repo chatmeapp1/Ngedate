@@ -364,6 +364,8 @@ export interface AppNotification {
   type: 'topup' | 'photo' | 'avatar' | 'moment' | 'agency' | 'withdraw' | string;
   title: string;
   body: string;
+  /** data tambahan (mis. { liveId } untuk notifikasi live) */
+  data?: { liveId?: number; hostId?: number } | null;
   read: boolean;
   createdAt: string;
 }
