@@ -8,7 +8,6 @@ import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, View, useWin
 import { RawText, Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftIcon } from '@/components/GiftIcon';
-import { GiftSheet } from '@/components/GiftSheet';
 import { SafetyMenu } from '@/components/SafetyMenu';
 import { Avatar, Coin, Empty, Loading } from '@/components/ui';
 import { HostLevelBadge } from '@/components/Badges';
@@ -33,7 +32,6 @@ export default function HostProfileScreen() {
   const [viewer, setViewer] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [giftOpen, setGiftOpen] = useState(false);
 
   const load = useCallback(() => {
     api.get<HostProfile>(`/api/hosts/${id}`).then(setHost).catch((e) => setError(errorMessage(e)));
@@ -41,12 +39,6 @@ export default function HostProfileScreen() {
   }, [id]);
 
   useFocusEffect(load);
-
-  // Gift dari profil: buat percakapan dulu jika belum ada
-  const getConvId = useCallback(async () => {
-    const conv = await api.post<Conversation>('/api/conversations', { hostId: Number(id) });
-    return conv.id;
-  }, [id]);
 
   if (!host) {
     return (
@@ -298,11 +290,6 @@ export default function HostProfileScreen() {
           <Pressable onPress={() => toggle('like')} style={[s.circle, { backgroundColor: host.isLiked ? colors.pink : '#FFE4EF' }]}>
             <Ionicons name={host.isLiked ? 'heart' : 'heart-outline'} size={26} color={host.isLiked ? '#fff' : colors.pink} />
           </Pressable>
-          {user?.role === 'user' ? (
-            <Pressable onPress={() => setGiftOpen(true)} style={[s.circle, { backgroundColor: '#FFF1DB' }]}>
-              <Ionicons name="gift" size={24} color="#F59E0B" />
-            </Pressable>
-          ) : null}
           <Pressable style={{ flex: 1 }} onPress={() => openChat(host.id)}>
             <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.msgBtn}>
               <Ionicons name="chatbubble-ellipses" size={22} color="#fff" />
@@ -331,15 +318,6 @@ export default function HostProfileScreen() {
         </Pressable>
       </Modal>
 
-      {user?.role === 'user' && !isSelf ? (
-        <GiftSheet
-          visible={giftOpen}
-          onClose={() => setGiftOpen(false)}
-          getConversationId={getConvId}
-          hostName={host.displayName}
-          onSent={() => load()}
-        />
-      ) : null}
     </View>
   );
 }
