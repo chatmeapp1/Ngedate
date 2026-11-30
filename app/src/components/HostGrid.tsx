@@ -31,10 +31,12 @@ export function HostGrid({
   bottomInset?: number;
 }) {
   const presence = usePresence(hosts.map((h) => h.id));
+  // Jumlah ganjil: tambahkan kotak kosong supaya kartu terakhir tidak melebar penuh
+  const data: (Host | null)[] = hosts.length % 2 ? [...hosts, null] : hosts;
   return (
     <FlatList
-      data={hosts}
-      keyExtractor={(h) => String(h.id)}
+      data={data}
+      keyExtractor={(h, i) => (h ? String(h.id) : `spacer${i}`)}
       numColumns={2}
       columnWrapperStyle={{ gap: 12, paddingHorizontal: 16 }}
       contentContainerStyle={{ gap: 12, paddingBottom: bottomInset }}
@@ -42,14 +44,18 @@ export function HostGrid({
       onEndReached={onEndReached}
       onEndReachedThreshold={0.6}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
-      renderItem={({ item }) => (
+      renderItem={({ item }) =>
+        item === null ? (
+          <View style={{ flex: 1 }} />
+        ) : (
         <HostCard
           host={item}
           online={presence[item.id]}
           onPress={() => router.push({ pathname: '/host/[id]', params: { id: String(item.id) } })}
           onMessage={() => openChat(item.id)}
         />
-      )}
+        )
+      }
       ListEmptyComponent={
         loading ? null : error ? <Empty icon="cloud-offline-outline" title={error} subtitle="Tarik ke bawah untuk mencoba lagi" /> : <Empty icon="people-outline" title={emptyText} />
       }

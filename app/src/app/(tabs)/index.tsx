@@ -1,7 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,8 +17,9 @@ import { colors, gradients, radius } from '@/lib/theme';
 import type { HostTab, RegionCount, RegionKey, User } from '@/lib/types';
 import { useHosts } from '@/lib/useHosts';
 
-const TABS: { key: HostTab; label: string; icon: 'globe-outline' | 'flame-outline' | 'flash-outline' | 'radio-button-on' }[] = [
+const TABS: { key: HostTab; label: string; icon: 'globe-outline' | 'flame-outline' | 'flash-outline' | 'radio-button-on' | 'videocam-outline' }[] = [
   { key: 'all', label: 'Semua', icon: 'globe-outline' },
+  { key: 'live', label: 'Live', icon: 'videocam-outline' },
   { key: 'popular', label: 'Populer', icon: 'flame-outline' },
   { key: 'new', label: 'Baru', icon: 'flash-outline' },
   { key: 'online', label: 'Online', icon: 'radio-button-on' },
@@ -40,6 +41,14 @@ export default function Home() {
   const isHost = user?.role === 'host';
   const list = useHosts({ tab, enabled: !isHost });
   const members = useHosts<User>({ tab: tab === 'popular' ? 'all' : tab, path: '/api/members', enabled: isHost });
+
+  // Tab Live: segarkan diam-diam tiap 8 detik supaya kartu muncul saat host mulai live dan hilang saat berakhir
+  const reloadList = list.reload;
+  useEffect(() => {
+    if (isHost || tab !== 'live') return;
+    const t = setInterval(() => reloadList(false, true), 8000);
+    return () => clearInterval(t);
+  }, [isHost, tab, reloadList]);
 
   const loadRegions = useCallback(() => {
     if (isHost) return;
@@ -127,7 +136,7 @@ export default function Home() {
         }}
         onEndReached={list.loadMore}
         header={header}
-        emptyText={tab === 'online' ? 'Belum ada host yang online' : 'Belum ada host'}
+        emptyText={tab === 'live' ? 'Belum ada host yang sedang live' : tab === 'online' ? 'Belum ada host yang online' : 'Belum ada host'}
       />
     </View>
   );

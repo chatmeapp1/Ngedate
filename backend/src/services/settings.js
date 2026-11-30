@@ -41,6 +41,8 @@ const DEFAULTS = {
   task_reward_checkin: 10,
   task_reward_like: 20,
   task_like_target: 50,
+  // Host dengan penghasilan 7 hari terbesar: tampil di urutan atas dengan kartu berkilau (0 = nonaktif)
+  top_host_count: 3,
   // Gaji pokok host: 1 = waktu dihitung saat host SIARAN LIVE, 0 = saat host online di app
   salary_require_live: 1,
   // Batas durasi SEKALI siaran live (menit). 0 = tanpa batas. Siaran diputus otomatis saat batas tercapai; host boleh langsung mulai lagi.

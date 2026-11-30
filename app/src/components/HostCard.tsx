@@ -6,6 +6,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { LiveBars } from '@/components/LiveBars';
+import { TopGlow } from '@/components/TopGlow';
 import { Avatar, Coin } from '@/components/ui';
 import { Verified } from '@/components/Verified';
 import { countryName, flag } from '@/lib/countries';
@@ -24,6 +25,7 @@ function HostCardBase({ host, online, onPress, onMessage }: { host: Host; online
         </LinearGradient>
       )}
       <LinearGradient colors={gradients.photoFade} style={s.fade} />
+      {host.topRank ? <TopGlow radius={radius.lg} /> : null}
 
       <View style={s.top}>
         {/* Sedang live: tanda sinyal hijau bergerak (ketuk kartu langsung masuk ke siaran). Selain itu bulat hijau = online, abu-abu = offline */}
@@ -47,6 +49,12 @@ function HostCardBase({ host, online, onPress, onMessage }: { host: Host; online
 
       <View style={s.bottom}>
         <View style={{ flex: 1 }}>
+          {host.topRank ? (
+            <LinearGradient colors={['#FFE27A', '#FFB300']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.topPill}>
+              <Ionicons name="trophy" size={10} color="#7A4A00" />
+              <Text style={s.topText}>TOP HOST</Text>
+            </LinearGradient>
+          ) : null}
           {host.liveId && host.liveTitle ? (
             <View style={s.titlePill}>
               <Text style={s.titleText} numberOfLines={1}>
@@ -121,6 +129,8 @@ const s = StyleSheet.create({
   },
   countryText: { color: '#fff', fontSize: 11, fontWeight: '700', flexShrink: 1 },
   bottom: { position: 'absolute', left: 12, right: 10, bottom: 12, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  topPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 5 },
+  topText: { color: '#7A4A00', fontSize: 10, fontWeight: '600', letterSpacing: 0.4 },
   titlePill: { alignSelf: 'flex-start', maxWidth: '100%', backgroundColor: 'rgba(37,99,235,0.6)', borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3, marginBottom: 5 },
   titleText: { color: '#fff', fontSize: 11.5, fontWeight: '500' },
   name: { color: '#fff', fontSize: 17, fontWeight: '800' },

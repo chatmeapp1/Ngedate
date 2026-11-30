@@ -317,6 +317,8 @@ router.patch('/settings', wrap(async (req, res) => {
   for (const [k, label] of [['task_reward_moment', 'Hadiah tugas momen'], ['task_reward_photos', 'Hadiah tugas foto'], ['task_reward_checkin', 'Hadiah tugas check-in host'], ['task_reward_like', 'Hadiah tugas sukai']]) whole(k, label, 0, 10000);
   whole('task_like_target', 'Target sukai per hari', 1, 500);
   whole('salary_require_live', 'Gaji pokok wajib live', 0, 1);
+  whole('top_host_count', 'Jumlah host teratas berkilau', 0, 10);
+  if (b.top_host_count !== undefined) b.top_host_count = Math.round(Number(b.top_host_count));
   whole('live_max_minutes', 'Batas durasi sekali siaran (menit)', 0, 1440);
   if (b.live_max_minutes !== undefined) b.live_max_minutes = Math.round(Number(b.live_max_minutes));
   if (b.salary_require_live !== undefined) b.salary_require_live = Math.round(Number(b.salary_require_live));

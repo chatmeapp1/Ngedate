@@ -90,6 +90,8 @@ export interface Host extends User {
   liveId?: number | null;
   /** judul siaran yang sedang berlangsung (kosong bila tanpa judul) */
   liveTitle?: string | null;
+  /** 1..N bila host termasuk yang penghasilannya terbesar (tampil di atas dengan kartu berkilau) */
+  topRank?: number | null;
   chatPrice: number;
   waAvailable: boolean;
   waUnlockThreshold: number | null;
@@ -225,7 +227,7 @@ export interface HostSettings {
   limits: { chatPriceMin: number; chatPriceMax: number; waThresholdMin: number; waThresholdMax: number };
 }
 
-export type HostTab = 'all' | 'popular' | 'new' | 'online';
+export type HostTab = 'all' | 'live' | 'popular' | 'new' | 'online';
 
 export type RegionKey = 'asia' | 'arab' | 'india' | 'latino' | 'afrika' | 'barat';
 

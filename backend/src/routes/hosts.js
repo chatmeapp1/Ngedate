@@ -17,19 +17,34 @@ const HOST_FROM = `FROM users u LEFT JOIN host_profiles hp ON hp.user_id = u.id
                    WHERE u.role = 'host' AND u.status = 'active' AND u.host_status = 'approved'
                    AND u.gender IS DISTINCT FROM 'male'`;
 
+// Host dengan penghasilan 7 hari terbesar (urut), disimpan sebentar supaya tidak dihitung ulang tiap permintaan
+let topCache = { at: 0, n: -1, ids: [] };
+async function topHostIds() {
+  const n = Math.max(0, Math.round(Number((await getSettings()).top_host_count) || 0));
+  if (!n) return [];
+  if (topCache.n === n && Date.now() - topCache.at < 30000) return topCache.ids;
+  const { rows } = await db.query(
+    `SELECT u.id, ${weekIncomeSql('u.id')} AS inc ${HOST_FROM} ORDER BY inc DESC, u.id LIMIT $1`,
+    [n]
+  );
+  const ids = rows.filter((r) => Number(r.inc) > 0).map((r) => Number(r.id));
+  topCache = { at: Date.now(), n, ids };
+  return ids;
+}
+
 /**
  * Daftar host.
  *   q        cari nama / username / ID
  *   country  kode negara (ID, PH, VN, ...)
  *   region   asia | arab | india | latino | afrika | barat
- *   tab      all | popular | new | online
+ *   tab      all | live | popular | new | online
  *   page     mulai dari 1
  */
 router.get('/', wrap(async (req, res) => {
   const page = v.int(req.query.page ?? 1, 'page', { min: 1, max: 1000 });
   const q = v.str(req.query.q, 'q', { max: 50, optional: true });
   const country = v.str(req.query.country, 'country', { optional: true, pattern: /^[A-Za-z]{2}$/ });
-  const tab = v.str(req.query.tab ?? 'all', 'tab', { pattern: /^(all|popular|new|online)$/ });
+  const tab = v.str(req.query.tab ?? 'all', 'tab', { pattern: /^(all|live|popular|new|online)$/ });
   const region = v.str(req.query.region, 'region', {
     optional: true,
     pattern: new RegExp(`^(${REGION_KEYS.join('|')})$`),
@@ -56,7 +71,18 @@ router.get('/', wrap(async (req, res) => {
   params.push(req.user.id);
   where.push(safety.notBlockedSql('u', params.length));
 
-  let order = `(u.id = ANY($1::bigint[])) DESC, u.last_seen_at DESC NULLS LAST, u.id DESC`;
+  // Host teratas (penghasilan besar) selalu di urutan atas pada tab Semua, Live, dan Online
+  const tops = await topHostIds();
+  params.push(tops);
+  const topParam = params.length;
+  const topFirst = `COALESCE(array_position($${topParam}::bigint[], u.id), 999) ASC`;
+  if (tab === 'live') {
+    // Hanya host yang sedang siaran; kartu hilang begitu siarannya berakhir
+    const { rows: lv } = await db.query(`SELECT host_id FROM live_streams WHERE status = 'live'`);
+    params.push(lv.map((r) => Number(r.host_id)));
+    where.push(`u.id = ANY($${params.length}::bigint[])`);
+  }
+  let order = `${tab === 'new' ? '' : topFirst + ', '}(u.id = ANY($1::bigint[])) DESC, u.last_seen_at DESC NULLS LAST, u.id DESC`;
   let popularJoin = '';
   if (tab === 'new') order = `u.created_at DESC, u.id DESC`;
   if (tab === 'popular') {
@@ -79,7 +105,14 @@ router.get('/', wrap(async (req, res) => {
   const { host_level_thresholds: th } = await getSettings();
   const cards = rows.map((r) => hostCard(r, th));
   const lives = await require('../services/live').liveInfoMap(cards.map((c) => c.id));
-  res.json(cards.map((c) => ({ ...c, liveId: lives.get(c.id)?.id || null, liveTitle: lives.get(c.id)?.title || null })));
+  res.json(
+    cards.map((c) => ({
+      ...c,
+      liveId: lives.get(c.id)?.id || null,
+      liveTitle: lives.get(c.id)?.title || null,
+      topRank: tops.indexOf(c.id) >= 0 ? tops.indexOf(c.id) + 1 : null,
+    }))
+  );
 }));
 
 // Jumlah host per negara (untuk kartu negara di beranda)

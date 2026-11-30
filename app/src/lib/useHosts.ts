@@ -36,10 +36,10 @@ export function useHosts<T extends { id: number } = Host>(params: {
   );
 
   const reload = useCallback(
-    async (pull = false) => {
+    async (pull = false, silent = false) => {
       if (!enabled) return;
       const id = ++request.current;
-      pull ? setRefreshing(true) : setLoading(true);
+      if (!silent) pull ? setRefreshing(true) : setLoading(true);
       setError(null);
       try {
         const list = await query(1);
@@ -48,7 +48,7 @@ export function useHosts<T extends { id: number } = Host>(params: {
         done.current = list.length < PAGE_SIZE;
         setHosts(list);
       } catch (e) {
-        if (id === request.current) setError(errorMessage(e));
+        if (id === request.current && !silent) setError(errorMessage(e));
       } finally {
         if (id === request.current) {
           setLoading(false);
