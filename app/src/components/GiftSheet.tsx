@@ -55,7 +55,7 @@ export function GiftSheet({
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [gifts, setGifts] = useState<Gift[] | null>(cache);
-  const [tab, setTab] = useState<'normal' | 'luxury'>('normal');
+  const [tab, setTab] = useState<'normal' | 'luxury' | 'lucky'>('normal');
   const [box, setBox] = useState(false);
   const [odds, setOdds] = useState(false);
   const [lucky, setLucky] = useState<LuckyConfig | null>(null);
@@ -95,8 +95,10 @@ export function GiftSheet({
     }
   }, [visible, preselect, gifts]);
 
-  const list = (gifts ?? []).filter((g) => (tab === 'luxury') === isLuxury(g) && (liveId != null || !g.jackpot)); // Lucky Gift hanya di live
-  const showBox = liveId != null && !asHost && !viewOnly && !!lucky?.enabled && tab === 'normal'; // Lucky Box hanya di live
+  // Lucky (kotak + gift jackpot) hanya di live dan punya tab sendiri; tab Populer/Mewah tidak memuatnya
+  const luckyTab = liveId != null && !asHost && !viewOnly && (!!lucky?.enabled || (gifts ?? []).some((g) => g.jackpot));
+  const list = (gifts ?? []).filter((g) => (tab === 'lucky' ? !!g.jackpot && luckyTab : !g.jackpot && (tab === 'luxury') === isLuxury(g)));
+  const showBox = luckyTab && !!lucky?.enabled && tab === 'lucky';
   const coins = user?.coins ?? 0;
   const total = selected ? selected.price * count : 0;
   const enough = coins >= total;
@@ -278,6 +280,7 @@ export function GiftSheet({
             [
               ['normal', 'Populer'],
               ['luxury', '✨ Mewah'],
+              ...(luckyTab ? ([['lucky', '🍀 Lucky']] as const) : []),
             ] as const
           ).map(([k, label]) => (
             <Pressable
@@ -321,7 +324,7 @@ export function GiftSheet({
         ) : !gifts ? (
           <ActivityIndicator color={colors.primary} style={{ marginVertical: 60 }} />
         ) : (
-          <ScrollView style={{ maxHeight: 300 }} contentContainerStyle={s.grid}>
+          <ScrollView style={{ height: 300 }} contentContainerStyle={s.grid}>
             {showBox && lucky ? (
               <Pressable
                 testID="gift-lucky"

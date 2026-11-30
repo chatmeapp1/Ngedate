@@ -1202,10 +1202,9 @@ async function pageGifts() {
     { name: 'name', label: 'Nama', value: g && g.name },
     { name: 'price', label: 'Harga (koin)', type: 'number', value: g ? g.price : '' },
     { name: 'icon', label: 'Ikon emoji', value: g ? g.icon : '🎁', hint: 'Dipakai jika tidak ada gambar' },
-    { name: 'category', label: 'Kategori', type: 'select', value: g ? g.category : 'normal', options: [{ value: 'normal', label: 'Populer' }, { value: 'luxury', label: 'Mewah (animasi layar penuh)' }] },
+    { name: 'category', label: 'Kategori', type: 'select', value: g ? (g.jackpot ? 'lucky' : g.category) : 'normal', options: [{ value: 'normal', label: 'Populer' }, { value: 'luxury', label: 'Mewah (animasi layar penuh)' }, { value: 'lucky', label: 'Lucky (jackpot: pengirim bisa menang koin, hanya di live)' }], hint: 'Kategori Lucky punya tab sendiri di panel gift live. Tabel pengali & peluang diatur di Pengaturan.' },
     { name: 'hostMultiplier', label: 'Pengali bagian host', type: 'select', value: g ? String(g.hostMultiplier) : '1', options: [{ value: '1', label: 'x1 (normal, host 10%)' }, { value: '2', label: 'x2 (host 20%)' }, { value: '3', label: 'x3 (host 30%)' }], hint: 'Gift bertanda x2: host menerima dua kali bagian normal. Server menolak jika membuat app rugi.' },
     { name: 'sortOrder', label: 'Urutan', type: 'number', value: g ? g.sortOrder : 0, hint: 'Angka kecil tampil lebih dulu' },
-    { name: 'jackpot', label: 'Lucky Gift (jackpot): pengirim bisa menang koin', type: 'checkbox', value: g ? g.jackpot : false, hint: 'Tabel pengali & peluang diatur di Pengaturan. Bagian host memakai persen khusus Lucky Gift.' },
     { name: 'luckyWeight', label: 'Bobot Lucky Box', type: 'number', value: g ? g.luckyWeight : 0, hint: '0 = tidak ikut Lucky Box. Peluang gift = bobot ÷ total bobot semua gift yang ikut. Gift mahal beri bobot sangat kecil (mis. 0.01). Server menolak bobot yang membuat rata-rata host melebihi batas.' },
     { name: 'image', label: 'Gambar gift (opsional)', type: 'file', maxMB: 5, preview: 'image', current: g && g.imageUrl, hint: 'PNG/WEBP transparan, maks 5 MB. Menggantikan emoji.' },
     ...(g && g.imageUrl ? [{ name: 'removeImage', label: 'Hapus gambar yang ada', type: 'checkbox', value: false }] : []),
@@ -1243,7 +1242,7 @@ async function pageGifts() {
       imageUrl = (await xhrUpload('/api/admin/upload', thumb, (p) => ui.progress('Mengunggah gambar… ' + Math.round(p * 100) + '%', p))).url;
     }
     ui.progress('Menyimpan…', 1);
-    const body = { name: r.name, price: r.price, icon: r.icon || undefined, hostMultiplier: Number(r.hostMultiplier) || 1, category: r.category, sortOrder: r.sortOrder ?? 0, luckyWeight: Number(r.luckyWeight) || 0, jackpot: !!r.jackpot, active: r.active, animationBlend: r.blend };
+    const body = { name: r.name, price: r.price, icon: r.icon || undefined, hostMultiplier: Number(r.hostMultiplier) || 1, category: r.category === 'lucky' ? 'normal' : r.category, jackpot: r.category === 'lucky', sortOrder: r.sortOrder ?? 0, luckyWeight: Number(r.luckyWeight) || 0, active: r.active, animationBlend: r.blend };
     if (imageUrl !== undefined) body.imageUrl = imageUrl;
     if (animationUrl !== undefined) body.animationUrl = animationUrl;
     if (soundUrl !== undefined) body.soundUrl = soundUrl;
@@ -1265,7 +1264,7 @@ async function pageGifts() {
         giftIcon(g),
         h('div', { class: 'sp' }, h('b', {}, g.name), h('div', { class: 'dim' }, fmt(g.price) + ' koin · urutan ' + g.sortOrder)),
         h('div', { style: 'text-align:right' },
-          h('span', { class: 'pill ' + (g.category === 'luxury' ? 'amber' : '') }, g.category === 'luxury' ? 'Mewah' : 'Populer'), g.hostMultiplier > 1 ? h('span', { class: 'pill green', style: 'margin-left:4px' }, 'host x' + g.hostMultiplier) : null,
+          h('span', { class: 'pill ' + (g.jackpot ? 'green' : g.category === 'luxury' ? 'amber' : '') }, g.jackpot ? 'Lucky' : g.category === 'luxury' ? 'Mewah' : 'Populer'), g.hostMultiplier > 1 ? h('span', { class: 'pill green', style: 'margin-left:4px' }, 'host x' + g.hostMultiplier) : null,
           h('div', { style: 'margin-top:4px' }, g.active ? null : h('span', { class: 'pill red' }, 'Nonaktif'), g.animationUrl ? h('span', { class: 'pill purple', style: 'margin-left:4px' }, '🎬 MP4') : null, g.soundUrl ? h('span', { class: 'pill', style: 'margin-left:4px' }, '🔊') : null, g.animationUrl && !g.imageUrl ? h('span', { class: 'pill amber', style: 'margin-left:4px' }, 'tanpa gambar') : null))),
       h('div', { class: 'row wrap', style: 'margin-top:12px;gap:6px' }, h('button', { class: 'btn sm', onclick: async () => {
         const r = await formModal({ title: 'Ubah gift', fields: fields(g), onSubmit: (v, ui) => save(g, v, ui) });
