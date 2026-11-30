@@ -149,6 +149,7 @@ router.post('/:id/gifts', wrap(async (req, res) => {
     giftTotal: result.giftTotal,
     waUnlocked: result.unlocked,
     requestId: result.fulfilledRequestId,
+    jackpot: result.jackpot,
   });
 }));
 

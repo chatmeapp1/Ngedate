@@ -251,6 +251,22 @@ export interface Gift {
   active: boolean;
   /** hanya untuk host: diamond yang akan diterima dari gift ini */
   hostIncome?: number;
+  /** Lucky Gift: pengirim bisa menang koin kembali */
+  jackpot?: boolean;
+}
+
+export interface JackpotResult {
+  winCoins: number;
+  hits: number;
+  bestMult: number;
+}
+
+export interface JackpotConfig {
+  table: { mult: number; chancePercent: number }[];
+  maxWin: number;
+  pity: number;
+  dailySpendLimit: number;
+  remainingSpend: number | null;
 }
 
 export interface SendGiftResult {
@@ -259,6 +275,7 @@ export interface SendGiftResult {
   giftTotal: number;
   waUnlocked: boolean;
   requestId?: number | null;
+  jackpot?: JackpotResult | null;
 }
 
 export interface Withdrawal {

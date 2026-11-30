@@ -8,6 +8,7 @@ const safety = require('./safety');
 const { getSettings } = require('./settings');
 const { levelOf, vipOf, weekIncomeSql } = require('./membership');
 const { containsContact } = require('../lib/contactFilter');
+const jackpot = require('./jackpot');
 const wallet = require('./wallet');
 const v = require('../lib/validate');
 const { ApiError, badRequest, forbidden, notFound, conflict } = require('../lib/errors');
@@ -561,7 +562,9 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
     const total = Number(gift.price) * count;
     if (!Number.isSafeInteger(total)) throw badRequest('Jumlah terlalu besar');
     const settings = await getSettings(client);
+    const jp = !lucky && !!gift.jackpot;
     await wallet.lockUsers(client, [userId, hostId]);
+    if (jp) await jackpot.assertSpend(client, userId, total, settings);
     // siaran bisa berakhir selagi menunggu giliran kunci: pastikan masih live
     const { rows: still } = await client.query(`SELECT 1 FROM live_streams WHERE id = $1 AND status = 'live' FOR UPDATE`, [id]);
     if (!still.length) throw conflict('Siaran tidak sedang berlangsung', 'NOT_LIVE');
@@ -569,10 +572,11 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
     await wallet.debitCoins(client, userId, paid, lucky ? 'lucky_box' : 'gift_send', { type: 'live', id: Number(id) });
     const { host } = lucky
       ? await wallet.payHostValue(client, hostId, paid, lucky.hostDiamonds, 'gift', { type: 'live', id: Number(id) })
-      : await wallet.payHost(client, hostId, total, settings, 'gift', { type: 'live', id: Number(id) }, { share: Number(settings.gift_host_share), multiplier: Number(gift.host_multiplier) || 1 });
+      : await wallet.payHost(client, hostId, total, settings, 'gift', { type: 'live', id: Number(id) }, { share: Number(jp ? settings.jackpot_host_share : settings.gift_host_share), multiplier: jp ? 1 : Number(gift.host_multiplier) || 1 });
+    const jackpotRes = jp ? await jackpot.settle(client, { userId, hostId, gift, count, total, hostDiamonds: host, ctx: 'live', ref: { type: 'live', id: Number(id) }, settings }) : null;
     await client.query(`UPDATE live_streams SET gift_coins = gift_coins + $2, gift_diamonds = gift_diamonds + $3 WHERE id = $1`, [id, paid, host]);
     await client.query(`INSERT INTO live_gift_log (stream_id, user_id, coins, host_diamonds) VALUES ($1, $2, $3, $4)`, [id, userId, paid, host]);
-    return { gift, total, hostIncome: host };
+    return { gift, total, hostIncome: host, jackpot: jackpotRes };
   });
 
   const { rows: ur } = await db.query(`SELECT display_name, avatar_url, topup_total FROM users WHERE id = $1`, [userId]);
@@ -617,7 +621,7 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
   realtime.emitTo(hostId, 'wallet:update', await wallet.balances(db, hostId));
   const b = await wallet.balances(db, userId);
   realtime.emitTo(userId, 'wallet:update', b);
-  return { ok: true, key: payload.key, coins: b.coins, hostIncome: result.hostIncome };
+  return { ok: true, key: payload.key, coins: b.coins, hostIncome: result.hostIncome, jackpot: result.jackpot };
 }
 
 // ---- Admin ----

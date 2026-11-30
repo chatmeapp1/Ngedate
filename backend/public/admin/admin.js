@@ -1194,9 +1194,9 @@ function giftIcon(g) {
 }
 
 async function pageGifts() {
-  const [list, lk] = await Promise.all([get('/api/admin/gifts'), get('/api/admin/lucky')]);
+  const [list, lk, jp] = await Promise.all([get('/api/admin/gifts'), get('/api/admin/lucky'), get('/api/admin/jackpot')]);
   const root = h('div', {}, pageHead('Gift', 'Kelola gift yang bisa dikirim pengguna. Gift kategori "mewah" tampil dengan animasi layar penuh.'));
-  root.append(luckyCard(lk));
+  root.append(luckyCard(lk), jackpotCard(jp));
 
   const fields = (g) => [
     { name: 'name', label: 'Nama', value: g && g.name },
@@ -1205,6 +1205,7 @@ async function pageGifts() {
     { name: 'category', label: 'Kategori', type: 'select', value: g ? g.category : 'normal', options: [{ value: 'normal', label: 'Populer' }, { value: 'luxury', label: 'Mewah (animasi layar penuh)' }] },
     { name: 'hostMultiplier', label: 'Pengali bagian host', type: 'select', value: g ? String(g.hostMultiplier) : '1', options: [{ value: '1', label: 'x1 (normal, host 10%)' }, { value: '2', label: 'x2 (host 20%)' }, { value: '3', label: 'x3 (host 30%)' }], hint: 'Gift bertanda x2: host menerima dua kali bagian normal. Server menolak jika membuat app rugi.' },
     { name: 'sortOrder', label: 'Urutan', type: 'number', value: g ? g.sortOrder : 0, hint: 'Angka kecil tampil lebih dulu' },
+    { name: 'jackpot', label: 'Lucky Gift (jackpot): pengirim bisa menang koin', type: 'checkbox', value: g ? g.jackpot : false, hint: 'Tabel pengali & peluang diatur di Pengaturan. Bagian host memakai persen khusus Lucky Gift.' },
     { name: 'luckyWeight', label: 'Bobot Lucky Box', type: 'number', value: g ? g.luckyWeight : 0, hint: '0 = tidak ikut Lucky Box. Peluang gift = bobot ÷ total bobot semua gift yang ikut. Gift mahal beri bobot sangat kecil (mis. 0.01). Server menolak bobot yang membuat rata-rata host melebihi batas.' },
     { name: 'image', label: 'Gambar gift (opsional)', type: 'file', maxMB: 5, preview: 'image', current: g && g.imageUrl, hint: 'PNG/WEBP transparan, maks 5 MB. Menggantikan emoji.' },
     ...(g && g.imageUrl ? [{ name: 'removeImage', label: 'Hapus gambar yang ada', type: 'checkbox', value: false }] : []),
@@ -1242,7 +1243,7 @@ async function pageGifts() {
       imageUrl = (await xhrUpload('/api/admin/upload', thumb, (p) => ui.progress('Mengunggah gambar… ' + Math.round(p * 100) + '%', p))).url;
     }
     ui.progress('Menyimpan…', 1);
-    const body = { name: r.name, price: r.price, icon: r.icon || undefined, hostMultiplier: Number(r.hostMultiplier) || 1, category: r.category, sortOrder: r.sortOrder ?? 0, luckyWeight: Number(r.luckyWeight) || 0, active: r.active, animationBlend: r.blend };
+    const body = { name: r.name, price: r.price, icon: r.icon || undefined, hostMultiplier: Number(r.hostMultiplier) || 1, category: r.category, sortOrder: r.sortOrder ?? 0, luckyWeight: Number(r.luckyWeight) || 0, jackpot: !!r.jackpot, active: r.active, animationBlend: r.blend };
     if (imageUrl !== undefined) body.imageUrl = imageUrl;
     if (animationUrl !== undefined) body.animationUrl = animationUrl;
     if (soundUrl !== undefined) body.soundUrl = soundUrl;
@@ -1374,6 +1375,21 @@ function luckyCard(lk) {
     h('div', { style: 'display:grid;gap:6px' }, ...(rows.length ? rows : [h('div', { class: 'dim' }, 'Isi bobot lebih dari 0 pada minimal satu gift.')])));
 }
 
+// Ringkasan Lucky Gift (jackpot): RTP per harga, peluang menang, bagian host kasus terburuk
+function jackpotCard(jp) {
+  const color = { ok: 'green', warn: 'amber', blocked: 'red', empty: '' }[jp.status];
+  const label = { ok: 'Aman', warn: 'Hati-hati', blocked: 'Ditutup', empty: 'Belum ada gift Lucky' }[jp.status];
+  const card = h('div', { class: 'card', style: 'margin-bottom:14px' },
+    h('div', { class: 'row' }, h('b', { class: 'sp' }, '🍀 Lucky Gift (jackpot)'), h('span', { class: 'pill ' + color }, label)),
+    h('div', { class: 'dim', style: 'margin:6px 0' }, 'RTP ' + jp.rtp + '% (maks ' + jp.rtpMax + '%) · peluang menang ' + jp.hitChance + '% per undian · host ' + jp.hostShare + '% dari harga · bagian host kasus terburuk ' + jp.worstHost + '% (maks ' + jp.worstMax + '%) · kemenangan maks ' + fmt(jp.maxWin) + ' koin/undian · jaminan menang tiap ' + (jp.pity || 'nonaktif') + ' undian kosong. Tabel & angka diubah di Pengaturan.'),
+    h('div', { class: 'dim', style: 'margin-bottom:6px' }, 'Tabel: ' + jp.table.map((t) => 'x' + t.mult + ' ' + t.chance + '%').join(' · ')),
+    h('div', { class: 'dim' }, 'RTP per harga (setelah batas kemenangan): ' + jp.prices.map((p) => fmt(p.price) + ' → ' + p.rtp + '%' + (p.maxMult != null && p.maxMult < 500 ? ' (maks x' + p.maxMult + ')' : '')).join(' · ')));
+  card.append(h('div', { style: 'margin-top:10px' }, h('button', { class: 'btn sm', onclick: async () => {
+    if (await act(() => post('/api/admin/jackpot/seed', {}), 'Gift Lucky dibuat (harga 50, 100, 200, 300, 500, 1000)')) render();
+  } }, 'Buat 6 gift Lucky bawaan')));
+  return card;
+}
+
 // ----- Pengaturan -----
 async function pageSettings() {
   const [s, margin] = await Promise.all([get('/api/admin/settings'), get('/api/admin/margin')]);
@@ -1423,6 +1439,13 @@ async function pageSettings() {
     { k: 'lucky_daily_limit', label: 'Lucky Box: batas bukaan per pengguna per hari', hint: '0 = tanpa batas. Reset 00:00 WIB.', min: 0, max: 100000 },
     { k: 'lucky_warn_percent', label: 'Lucky Box: peringatan jika rata-rata host melebihi (% harga kotak)', min: 1, max: 100 },
     { k: 'lucky_max_percent', label: 'Lucky Box: tolak jika rata-rata host melebihi (% harga kotak)', min: 1, max: 100 },
+    { k: 'jackpot_host_share', label: 'Lucky Gift: bagian host dari harga gift (%)', hint: 'Host selalu menerima persen ini dari harga gift Lucky. 5 = gift 100 koin → 5 diamond.', conv: (v) => v * 100, back: (v) => v / 100, min: 0, max: 100 },
+    { k: 'jackpot_table', list: true, table: true, label: 'Lucky Gift: tabel pengali dan peluang', hint: 'Format pengali:peluang% dipisah koma, mis. 2:12, 3:4, 5:2. Pengirim menang koin = harga gift × pengali. Jumlah peluang maks 100%. Server menolak tabel yang membuat RTP / bagian host kasus terburuk melewati batas.' },
+    { k: 'jackpot_max_win', label: 'Lucky Gift: batas kemenangan per undian (koin)', hint: 'Kemenangan satu undian dipotong sampai batas ini. 0 = tanpa batas.', min: 0 },
+    { k: 'jackpot_pity', label: 'Lucky Gift: jaminan menang setelah N undian kosong', hint: 'Setelah N undian kosong berturut-turut, undian berikutnya pasti menang pengali terkecil. 0 = nonaktif.', min: 0, max: 100000 },
+    { k: 'jackpot_rtp_max', label: 'Lucky Gift: RTP maksimal yang diizinkan (%)', hint: 'RTP = rata-rata koin kembali ke pengirim. Tabel dengan RTP di atas ini ditolak.', min: 1, max: 99 },
+    { k: 'jackpot_worst_max', label: 'Lucky Gift: batas bagian host kasus terburuk (%)', hint: 'Bagian host ÷ (1 − RTP): total bagian host bila semua kemenangan diputar ulang jadi gift. Di atas batas ini ditolak.', min: 1, max: 100 },
+    { k: 'jackpot_daily_spend_limit', label: 'Lucky Gift: batas belanja per pengguna per hari (koin)', hint: '0 = tanpa batas. Reset 00:00 WIB.', min: 0 },
     { k: 'task_like_target', label: 'Tugas host: target pengguna yang disukai per hari', min: 1, max: 500 },
     { k: 'withdraw_min_diamonds', label: 'Penarikan: minimal diamond per pengajuan', min: 1 },
     { k: 'withdraw_fee_percent', label: 'Penarikan: biaya (%)', hint: 'Dipotong dari jumlah penarikan. 0 = tanpa biaya.', min: 0, max: 50 },
@@ -1442,7 +1465,7 @@ async function pageSettings() {
   } },
     defs.map((d) => {
       const input = d.list
-        ? h('input', { type: 'text', value: (s[d.k] || []).join(', ') })
+        ? h('input', { type: 'text', value: d.table ? (s[d.k] || []).map((p) => p.join(':')).join(', ') : (s[d.k] || []).join(', ') })
         : h('input', { type: 'number', step: 'any', min: d.min, max: d.max, value: d.conv ? d.conv(Number(s[d.k])) : s[d.k] });
       inputs[d.k] = input;
       return h('label', { class: 'f' }, h('span', {}, d.label), input, d.hint ? h('small', { class: 'hint' }, d.hint) : null);

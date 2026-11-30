@@ -214,6 +214,7 @@ router.get('/coin-log', wrap(async (req, res) => {
 }));
 
 const adminGift = (g) => ({ ...mapGift(g), luckyWeight: Number(g.lucky_weight) });
+const jackpotSvc = require('../services/jackpot');
 
 router.get('/gifts', wrap(async (req, res) => {
   const { rows } = await db.query(`SELECT * FROM gifts ORDER BY sort_order, price`);
@@ -221,6 +222,28 @@ router.get('/gifts', wrap(async (req, res) => {
 }));
 
 // Lucky Box: ringkasan peluang dan persen diamond host (untuk halaman Gift)
+router.get('/jackpot', wrap(async (req, res) => {
+  res.json(await jackpotSvc.stats());
+}));
+
+// Buat 6 gift Lucky bawaan (harga 50 - 1000) bila belum ada gift jackpot dengan harga itu
+router.post('/jackpot/seed', wrap(async (req, res) => {
+  const made = [];
+  await db.tx(async (client) => {
+    for (const price of [50, 100, 200, 300, 500, 1000]) {
+      const ex = await client.query(`SELECT 1 FROM gifts WHERE jackpot AND price = $1`, [price]);
+      if (ex.rowCount) continue;
+      const { rows } = await client.query(
+        `INSERT INTO gifts (name, price, icon, category, sort_order, jackpot) VALUES ($1, $2, '🍀', 'normal', $3, true) RETURNING id`,
+        [`Lucky ${price}`, price, 900 + price / 10]
+      );
+      made.push(Number(rows[0].id));
+    }
+    await jackpotSvc.assertSafe(client, await getSettings(client));
+  });
+  res.json({ created: made.length });
+}));
+
 router.get('/lucky', wrap(async (req, res) => {
   res.json(await require('../services/lucky').stats());
 }));
@@ -240,6 +263,7 @@ function giftFields(b, optional) {
     animation_blend: v.bool(b.animationBlend, 'Mode transparan', { optional: true }),
     host_multiplier: v.int(b.hostMultiplier, 'Pengali host', { min: 1, max: 5, optional: true }),
     lucky_weight: v.num(b.luckyWeight, 'Peluang Lucky Box', { min: 0, max: 1e9, optional: true }),
+    jackpot: v.bool(b.jackpot, 'Lucky Gift', { optional: true }),
   };
 }
 
@@ -249,10 +273,11 @@ router.post('/gifts', wrap(async (req, res) => {
     let out;
     await economy.guard(client, {}, async () => {
       out = (await client.query(
-    `INSERT INTO gifts (name, price, image_url, animation_url, sound_url, category, sort_order, active, icon, animation_blend, host_multiplier)
-     VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'normal'), COALESCE($7, 0), COALESCE($8, true), $9, COALESCE($10, false), COALESCE($11, 1)) RETURNING *`,
-    [f.name, f.price, f.image_url, f.animation_url, f.sound_url, f.category, f.sort_order, f.active, f.icon, f.animation_blend, f.host_multiplier]
+    `INSERT INTO gifts (name, price, image_url, animation_url, sound_url, category, sort_order, active, icon, animation_blend, host_multiplier, jackpot)
+     VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'normal'), COALESCE($7, 0), COALESCE($8, true), $9, COALESCE($10, false), COALESCE($11, 1), COALESCE($12, false)) RETURNING *`,
+    [f.name, f.price, f.image_url, f.animation_url, f.sound_url, f.category, f.sort_order, f.active, f.icon, f.animation_blend, f.host_multiplier, f.jackpot]
       )).rows;
+      if (f.jackpot) await jackpotSvc.assertSafe(client, await getSettings(client));
     });
     return out;
   });
@@ -278,6 +303,7 @@ router.patch('/gifts/:id', wrap(async (req, res) => {
         const st = await require('../services/lucky').stats(client);
         if (st.status === 'blocked') throw badRequest(`Pengaturan ditolak: rata-rata diamond host ${st.hostPercent}% dari harga kotak, melebihi batas ${st.maxPercent}%`);
       }
+      if (out.length && (f.jackpot !== undefined || f.active !== undefined || f.price !== undefined)) await jackpotSvc.assertSafe(client, await getSettings(client));
     });
     return out;
   });
@@ -335,6 +361,17 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('lucky_warn_percent', 'Batas peringatan persen host Lucky Box', 1, 100);
   whole('lucky_max_percent', 'Batas maksimum persen host Lucky Box', 1, 100);
   for (const k of ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  whole('jackpot_host_share', 'Bagian host Lucky Gift', 0, 1);
+  whole('jackpot_max_win', 'Batas kemenangan Lucky Gift per undian', 0, 1e9);
+  whole('jackpot_pity', 'Jaminan menang Lucky Gift', 0, 100000);
+  whole('jackpot_rtp_max', 'RTP maksimal Lucky Gift (%)', 1, 99);
+  whole('jackpot_worst_max', 'Batas bagian host kasus terburuk (%)', 1, 100);
+  whole('jackpot_daily_spend_limit', 'Batas belanja Lucky Gift per hari', 0, 1e10);
+  for (const k of ['jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  if (b.jackpot_table !== undefined) b.jackpot_table = jackpotSvc.tableOf({ jackpot_table: jackpotSvc.parseTable(b.jackpot_table).map((t) => [t.mult, t.chance]) }).map((t) => [t.mult, t.chance]);
+  if (Object.keys(b).some((k) => k.startsWith('jackpot_'))) {
+    await jackpotSvc.assertSafe(db, { ...(await getSettings()), ...b });
+  }
   whole('top_host_count', 'Jumlah host teratas berkilau', 0, 10);
   if (b.top_host_count !== undefined) b.top_host_count = Math.round(Number(b.top_host_count));
   whole('live_max_minutes', 'Batas durasi sekali siaran (menit)', 0, 1440);

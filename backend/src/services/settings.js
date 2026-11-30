@@ -48,6 +48,16 @@ const DEFAULTS = {
   lucky_daily_limit: 0,
   lucky_warn_percent: 25,
   lucky_max_percent: 35,
+  // Lucky Gift (jackpot): host menerima jackpot_host_share dari harga gift; pengirim bisa menang koin (harga x pengali) dari tabel peluang.
+  // jackpot_table = [[pengali, peluang %], ...]; jackpot_max_win = batas koin kemenangan per undian; jackpot_pity = jaminan menang kecil setelah N undian kosong (0 = nonaktif);
+  // jackpot_rtp_max (%) dan jackpot_worst_max (%) = pengaman: tabel/bagian host yang melewatinya ditolak; jackpot_daily_spend_limit = batas belanja Lucky Gift per pengguna per hari (0 = tanpa batas)
+  jackpot_host_share: 0.05,
+  jackpot_table: [[2, 12], [3, 4], [5, 2], [10, 0.8], [50, 0.2], [100, 0.04], [500, 0.0048]],
+  jackpot_max_win: 50000,
+  jackpot_pity: 30,
+  jackpot_rtp_max: 75,
+  jackpot_worst_max: 35,
+  jackpot_daily_spend_limit: 0,
   // Gaji pokok host: 1 = waktu dihitung saat host SIARAN LIVE, 0 = saat host online di app
   salary_require_live: 1,
   // Batas durasi SEKALI siaran live (menit). 0 = tanpa batas. Siaran diputus otomatis saat batas tercapai; host boleh langsung mulai lagi.

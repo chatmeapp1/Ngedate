@@ -1,4 +1,5 @@
 const db = require('../db');
+const jackpot = require('./jackpot');
 const wallet = require('./wallet');
 const safety = require('./safety');
 const membership = require('./membership');
@@ -537,6 +538,8 @@ async function sendGift(senderId, convIdRaw, giftIdRaw, countRaw, requestIdRaw, 
     if (!Number.isSafeInteger(total)) throw badRequest('Jumlah terlalu besar');
 
     const settings = await getSettings(client);
+    const jp = !lucky && !!gift.jackpot;
+    if (jp) await jackpot.assertSpend(client, senderId, total, settings);
     const messageId = await insertMessage(client, {
       conversationId: conv.id,
       senderId,
@@ -558,9 +561,12 @@ async function sendGift(senderId, convIdRaw, giftIdRaw, countRaw, requestIdRaw, 
           settings,
           'gift',
           { type: 'message', id: messageId },
-          { share: Number(settings.gift_host_share), multiplier: Number(gift.host_multiplier) || 1 }
+          { share: Number(jp ? settings.jackpot_host_share : settings.gift_host_share), multiplier: jp ? 1 : Number(gift.host_multiplier) || 1 }
         );
     await client.query(`UPDATE messages SET host_income = $2 WHERE id = $1`, [messageId, host]);
+    const jackpotRes = jp
+      ? await jackpot.settle(client, { userId: senderId, hostId: Number(conv.host_id), gift, count, total, hostDiamonds: host, ctx: 'chat', ref: { type: 'message', id: messageId }, settings })
+      : null;
 
     const { rows: upd } = await client.query(
       `UPDATE conversations SET gift_total = gift_total + $2 WHERE id = $1 RETURNING gift_total`,
@@ -593,6 +599,7 @@ async function sendGift(senderId, convIdRaw, giftIdRaw, countRaw, requestIdRaw, 
       giftTotal,
       unlocked,
       hostIncome: host,
+      jackpot: jackpotRes,
       fulfilledRequestId,
     };
   });

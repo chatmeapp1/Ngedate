@@ -19,17 +19,20 @@ function mapGift(g) {
     sortOrder: g.sort_order,
     active: g.active,
     hostMultiplier: Number(g.host_multiplier) || 1,
+    jackpot: !!g.jackpot,
   };
 }
 
 router.get('/', wrap(async (req, res) => {
   const { rows } = await db.query(`SELECT * FROM gifts WHERE active ORDER BY sort_order, price`);
   // Host melihat diamond yang akan ia terima dari tiap gift (bukan harga koin)
-  const share = req.user && req.user.role === 'host' ? Number((await getSettings(db)).gift_host_share) : null;
+  const st = req.user && req.user.role === 'host' ? await getSettings(db) : null;
+  const share = st ? Number(st.gift_host_share) : null;
+  const jpShare = st ? Number(st.jackpot_host_share) : 0;
   res.json(
     rows.map((g) => ({
       ...mapGift(g),
-      ...(share != null ? { hostIncome: Math.floor(Number(g.price) * share * (Number(g.host_multiplier) || 1)) } : {}),
+      ...(share != null ? { hostIncome: g.jackpot ? Math.floor(Number(g.price) * jpShare) : Math.floor(Number(g.price) * share * (Number(g.host_multiplier) || 1)) } : {}),
     }))
   );
 }));

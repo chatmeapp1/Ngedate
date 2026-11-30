@@ -10,11 +10,12 @@ import { Coin, GradientButton } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { compact, number } from '@/lib/format';
-import { LUXURY_PRICE, playGift, playWaUnlocked } from '@/lib/giftFx';
+import { LUXURY_PRICE, playGift, playWaUnlocked, showJackpotWin } from '@/lib/giftFx';
 import { colors, radius } from '@/lib/theme';
-import type { Gift, LuckyConfig, Message, SendGiftResult, WhatsappStatus } from '@/lib/types';
+import type { Gift, JackpotConfig, JackpotResult, LuckyConfig, Message, SendGiftResult, WhatsappStatus } from '@/lib/types';
 
 const COUNTS = [1, 10, 99, 520];
+const COMBOS = [1, 10, 20, 50, 100]; // Lucky Gift: combo tap
 let cache: Gift[] | null = null;
 
 const isLuxury = (g: Gift) => g.category === 'luxury' || g.price >= LUXURY_PRICE;
@@ -177,6 +178,19 @@ export function GiftSheet({
     }
   };
 
+  const showOdds = async () => {
+    try {
+      const c = await api.get<JackpotConfig>('/api/jackpot');
+      const lines = c.table.map((t) => `x${t.mult}  ·  ${t.chancePercent}%`).join('\n');
+      Alert.alert(
+        'Peluang Lucky Gift',
+        `Tiap gift diundi sendiri. Kalau menang, kamu dapat koin sebesar harga gift × pengali.\n\n${lines}\n\nKemenangan maksimal ${number(c.maxWin)} koin per undian.${c.pity > 0 ? `\nSetelah ${c.pity} undian kosong berturut-turut, undian berikutnya pasti menang.` : ''}${c.remainingSpend != null ? `\nSisa belanja Lucky Gift hari ini: ${number(c.remainingSpend)} koin.` : ''}`
+      );
+    } catch (e) {
+      Alert.alert('Peluang', errorMessage(e));
+    }
+  };
+
   const send = async () => {
     if (!selected || sending) return;
     if (!enough) {
@@ -189,9 +203,10 @@ export function GiftSheet({
     setSending(true);
     try {
       if (liveId != null) {
-        const lr = await api.post<{ key: string; hostIncome: number }>(`/api/live/${liveId}/gift`, { giftId: selected.id, count });
+        const lr = await api.post<{ key: string; hostIncome: number; jackpot?: JackpotResult | null }>(`/api/live/${liveId}/gift`, { giftId: selected.id, count });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         onClose();
+        if (lr.jackpot) showJackpotWin(lr.jackpot, count);
         playGift({
           messageId: `live${lr.key}`,
           giftId: selected.id,
@@ -211,6 +226,7 @@ export function GiftSheet({
       const r = await api.post<SendGiftResult>(`/api/conversations/${convId}/gifts`, { giftId: selected.id, count, ...(preselect && preselect.giftId === selected.id ? { requestId: preselect.requestId } : {}) });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       onClose();
+      if (r.jackpot) showJackpotWin(r.jackpot, count);
       playGift({
         messageId: r.message.id,
         giftId: selected.id,
@@ -333,11 +349,13 @@ export function GiftSheet({
                     if (viewOnly) return;
                     setBox(false);
                     setSelected(g);
+                    if (g.jackpot && !COMBOS.includes(count)) setCount(1);
+                    if (!g.jackpot && !COUNTS.includes(count)) setCount(1);
                     Haptics.selectionAsync().catch(() => {});
                   }}
                   style={[s.cell, on && s.cellOn]}
                 >
-                  {isLuxury(g) ? <Text style={s.lux}>MEWAH</Text> : null}
+                  {g.jackpot ? <Text style={s.luckyTag}>LUCKY</Text> : isLuxury(g) ? <Text style={s.lux}>MEWAH</Text> : null}
                   <GiftIcon icon={g.icon} imageUrl={g.imageUrl} size={44} />
                   <Text style={s.name} numberOfLines={1}>
                     {g.name}
@@ -360,9 +378,16 @@ export function GiftSheet({
           </Pressable>
         ) : null}
 
+        {selected?.jackpot && !asHost && !viewOnly && !box ? (
+          <Pressable onPress={showOdds} style={s.boxInfo}>
+            <Text style={s.hint}>🍀 Lucky Gift: tiap gift bisa menang koin kembali.</Text>
+            <Text style={s.topup}>Lihat peluang ›</Text>
+          </Pressable>
+        ) : null}
+
         {!asHost && !viewOnly && !box ? (
         <View style={s.counts}>
-          {COUNTS.map((c) => (
+          {(selected?.jackpot ? COMBOS : COUNTS).map((c) => (
             <Pressable key={c} onPress={() => setCount(c)} style={[s.count, count === c && s.countOn]}>
               <Text style={[s.countText, count === c && s.countTextOn]}>x{c}</Text>
             </Pressable>
@@ -417,6 +442,7 @@ const s = StyleSheet.create({
     gap: 2,
   },
   cellOn: { borderColor: colors.pink, backgroundColor: '#FFF0F7' },
+  luckyTag: { position: 'absolute', top: 4, right: 4, fontSize: 7, fontWeight: '900', color: '#fff', backgroundColor: '#10B981', paddingHorizontal: 3, borderRadius: 4, overflow: 'hidden' },
   lux: { position: 'absolute', top: 4, right: 4, fontSize: 7, fontWeight: '900', color: '#B45309', backgroundColor: '#FDE68A', paddingHorizontal: 3, borderRadius: 4, overflow: 'hidden' },
   name: { fontSize: 12, fontWeight: '700', color: colors.text, maxWidth: '90%' },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
