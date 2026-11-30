@@ -12,8 +12,7 @@ import { LiveGiftToasts } from '@/components/LiveGiftToasts';
 import { LiveLoading } from '@/components/LiveLoading';
 import { LiveViewers } from '@/components/LiveViewers';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
-import { SafetyMenu } from '@/components/SafetyMenu';
-import { Avatar } from '@/components/ui';
+import { LiveHostBar } from '@/components/LiveHostBar';
 import { useAuth } from '@/context/auth';
 import { AgoraRemoteView, hasAgora } from '@/lib/agoraLive';
 import { api, getServerUrl } from '@/lib/api';
@@ -108,20 +107,9 @@ export default function LiveRoom() {
 
       {/* Atas: host, jumlah penonton, tutup */}
       <View style={[s.top, { paddingTop: insets.top + 8 }]}>
-        <View style={s.hostPill}>
-          <Avatar uri={d?.host.avatarUrl} name={d?.host.displayName} size={34} />
-          <View style={{ maxWidth: 130 }}>
-            <Text style={s.hostName} numberOfLines={1}>
-              {d?.host.displayName ?? ''}
-            </Text>
-            <Text style={s.hostSub} numberOfLines={1}>
-              {d?.title || 'Live'}
-            </Text>
-          </View>
-        </View>
+        <LiveHostBar host={d?.host} title={d?.title} />
         <LiveViewers liveId={liveId} count={viewers} list={viewerList} unit={viewerUnit} />
         <View style={{ flex: 1 }} />
-        {d && user && d.host.id !== user.id ? <SafetyMenu userId={d.host.id} name={d.host.displayName} light onBlocked={() => router.back()} /> : null}
         <Pressable onPress={() => router.back()} hitSlop={10} style={s.close}>
           <Ionicons name="close" size={22} color="#fff" />
         </Pressable>
