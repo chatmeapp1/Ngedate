@@ -55,11 +55,11 @@ export default function Topup() {
       {!info ? (
         error ? <Empty icon="cloud-offline-outline" title={error} subtitle="Periksa koneksi lalu buka lagi" /> : <Loading />
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 12 }}>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 8 }}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.balance}>
             <Text style={s.balanceLabel}>Saldo koinmu</Text>
             <View style={s.balanceRow}>
-              <Coin size={28} />
+              <Coin size={20} />
               <Text style={s.balanceValue}>{number(user?.coins ?? 0)}</Text>
             </View>
           </LinearGradient>
@@ -88,7 +88,7 @@ export default function Topup() {
                   </View>
                 ) : null}
                 <View style={s.coinCircle}>
-                  <Coin size={30} />
+                  <Coin size={22} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.coins}>{number(p.coins)}</Text>
@@ -111,29 +111,30 @@ export default function Topup() {
 }
 
 const s = StyleSheet.create({
-  balance: { borderRadius: radius.lg, padding: 18, gap: 6 },
-  balanceLabel: { color: 'rgba(255,255,255,0.85)', fontWeight: '700' },
+  balance: { borderRadius: radius.lg, paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
+  balanceLabel: { color: 'rgba(255,255,255,0.85)', fontWeight: '400', fontSize: 12 },
   balanceRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  balanceValue: { color: '#fff', fontSize: 32, fontWeight: '900' },
+  balanceValue: { color: '#fff', fontSize: 22, fontWeight: '500' },
   note: { flexDirection: 'row', gap: 10, backgroundColor: '#F3E8FF', borderRadius: radius.md, padding: 12, alignItems: 'flex-start' },
-  noteText: { flex: 1, color: colors.textSub, fontSize: 13, lineHeight: 19 },
+  noteText: { flex: 1, color: colors.textSub, fontSize: 12, lineHeight: 17, fontWeight: '400' },
   pack: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: 10,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    padding: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     borderWidth: 1,
     borderColor: colors.border,
     overflow: 'hidden',
   },
-  coinCircle: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#FFF7E0', alignItems: 'center', justifyContent: 'center' },
-  coins: { fontSize: 22, fontWeight: '900', color: colors.text, letterSpacing: -0.3 },
-  coinsLabel: { fontSize: 12, color: colors.textDim, fontWeight: '700', marginTop: -2 },
-  price: { paddingHorizontal: 16, height: 42, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  priceText: { color: '#fff', fontWeight: '800', fontSize: 15 },
-  badge: { position: 'absolute', top: 0, right: 0, backgroundColor: colors.pink, paddingHorizontal: 12, paddingVertical: 3, borderBottomLeftRadius: 12 },
-  badgeText: { color: '#fff', fontSize: 11, fontWeight: '800' },
-  footer: { color: colors.textDim, fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 4 },
+  coinCircle: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFF7E0', alignItems: 'center', justifyContent: 'center' },
+  coins: { fontSize: 15, fontWeight: '500', color: colors.text },
+  coinsLabel: { fontSize: 11, color: colors.textDim, fontWeight: '400', marginTop: -1 },
+  price: { paddingHorizontal: 13, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  priceText: { color: '#fff', fontWeight: '500', fontSize: 12 },
+  badge: { position: 'absolute', top: 0, right: 0, backgroundColor: colors.pink, paddingHorizontal: 10, paddingVertical: 2, borderBottomLeftRadius: 10 },
+  badgeText: { color: '#fff', fontSize: 10, fontWeight: '500' },
+  footer: { color: colors.textDim, fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: 4 },
 });
