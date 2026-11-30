@@ -575,7 +575,7 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
       : await wallet.payHost(client, hostId, total, settings, 'gift', { type: 'live', id: Number(id) }, { share: Number(jp ? settings.jackpot_host_share : settings.gift_host_share), multiplier: jp ? 1 : Number(gift.host_multiplier) || 1 });
     const jackpotRes = jp ? await jackpot.settle(client, { userId, hostId, gift, count, total, hostDiamonds: host, ctx: 'live', ref: { type: 'live', id: Number(id) }, settings }) : null;
     await client.query(`UPDATE live_streams SET gift_coins = gift_coins + $2, gift_diamonds = gift_diamonds + $3 WHERE id = $1`, [id, paid, host]);
-    await client.query(`INSERT INTO live_gift_log (stream_id, user_id, coins, host_diamonds) VALUES ($1, $2, $3, $4)`, [id, userId, paid, host]);
+    await client.query(`INSERT INTO live_gift_log (stream_id, user_id, coins, host_diamonds, gift_id, gift_count) VALUES ($1, $2, $3, $4, $5, $6)`, [id, userId, paid, host, giftId, count]);
     return { gift, total, hostIncome: host, jackpot: jackpotRes };
   });
 

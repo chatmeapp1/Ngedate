@@ -19,17 +19,26 @@ const INCOME = `('chat_income', 'gift_income', 'free_card_income', 'media_income
 async function computeGifts(period) {
   const since = period === 'week' ? `AND m.created_at > now() - interval '7 days'` : '';
   const { rows } = await db.query(
-    `SELECT m.id, m.price AS score, m.gift_count AS count, m.created_at,
+    `WITH sends AS (
+       SELECT m.id AS id, m.price AS score, m.gift_count AS count, m.created_at, m.gift_id, m.sender_id, c.host_id
+       FROM messages m JOIN conversations c ON c.id = m.conversation_id
+       WHERE m.type = 'gift' ${since}
+       UNION ALL
+       -- gift dari siaran live (id dibuat negatif supaya tidak bentrok dengan id pesan)
+       SELECT -lg.id, lg.coins, lg.gift_count, lg.created_at, lg.gift_id, lg.user_id, ls.host_id
+       FROM live_gift_log lg JOIN live_streams ls ON ls.id = lg.stream_id
+       WHERE lg.gift_id IS NOT NULL ${since.replace(/m\.created_at/g, 'lg.created_at')}
+     )
+     SELECT s.id, s.score, s.count, s.created_at,
             g.name AS gift_name, g.image_url AS gift_image, g.icon AS gift_icon,
             su.id AS sender_id, su.display_name AS sender_name, su.avatar_url AS sender_avatar,
             hu.id AS host_id, hu.display_name AS host_name, hu.avatar_url AS host_avatar
-     FROM messages m
-     JOIN gifts g ON g.id = m.gift_id
-     JOIN conversations c ON c.id = m.conversation_id
-     JOIN users su ON su.id = m.sender_id
-     JOIN users hu ON hu.id = c.host_id
-     WHERE m.type = 'gift' AND su.status = 'active' AND hu.status = 'active' ${since}
-     ORDER BY m.price DESC, m.id DESC LIMIT ${LIMIT}`
+     FROM sends s
+     JOIN gifts g ON g.id = s.gift_id
+     JOIN users su ON su.id = s.sender_id
+     JOIN users hu ON hu.id = s.host_id
+     WHERE su.status = 'active' AND hu.status = 'active'
+     ORDER BY s.score DESC, s.id DESC LIMIT ${LIMIT}`
   );
   return rows;
 }
@@ -52,6 +61,8 @@ async function compute(type, period) {
        SELECT m.sender_id AS user_id, m.price AS amount, m.created_at AS at FROM messages m WHERE m.type = 'gift'
        UNION ALL
        SELECT mu.user_id, mu.paid, mu.created_at FROM media_unlocks mu WHERE mu.paid > 0
+       UNION ALL
+       SELECT lg.user_id, lg.coins, lg.created_at FROM live_gift_log lg
      )
      SELECT u.id, u.display_name, u.avatar_url, u.verified, u.country_code, SUM(s.amount)::bigint AS score
      FROM spent s JOIN users u ON u.id = s.user_id
