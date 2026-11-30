@@ -422,11 +422,12 @@ export function GiftBanner({ b, onGone }: { b: BannerData; onGone: (id: string, 
         transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [-280, 0] }) }],
       }}
     >
-      <LinearGradient colors={['rgba(139,92,246,0.92)', 'rgba(236,72,153,0.92)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.banner}>
+      <LinearGradient colors={['rgba(32,16,64,0.94)', 'rgba(92,30,120,0.94)', 'rgba(32,16,64,0.94)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.banner}>
+        <View style={s.shine} />
         <View style={s.avatar}>
           <Text style={s.avatarText}>{(b.from || '?').trim().charAt(0).toUpperCase()}</Text>
         </View>
-        <View style={{ maxWidth: 130 }}>
+        <View style={{ maxWidth: 112 }}>
           <Text style={s.from} numberOfLines={1}>
             {b.from}
           </Text>
@@ -439,7 +440,7 @@ export function GiftBanner({ b, onGone }: { b: BannerData; onGone: (id: string, 
             </Text>
           ) : null}
         </View>
-        <GiftIcon icon={b.icon} imageUrl={b.imageUrl} size={40} />
+        <GiftIcon icon={b.icon} imageUrl={b.imageUrl} size={30} />
         <Animated.Text style={[s.count, { transform: [{ scale: pop }] }]}>x{number(b.count)}</Animated.Text>
       </LinearGradient>
     </Animated.View>
@@ -447,11 +448,12 @@ export function GiftBanner({ b, onGone }: { b: BannerData; onGone: (id: string, 
 }
 
 const s = StyleSheet.create({
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6, paddingRight: 14, paddingVertical: 6, borderRadius: 999, alignSelf: 'flex-start' },
-  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.9)', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontWeight: '900', color: '#6D3FE0', fontSize: 16 },
-  from: { color: '#fff', fontWeight: '800', fontSize: 13 },
-  sub: { color: 'rgba(255,255,255,0.92)', fontSize: 11, fontWeight: '600' },
-  income: { color: '#FDE68A', fontSize: 11, fontWeight: '800' },
-  count: { color: '#FDE68A', fontWeight: '900', fontSize: 26, fontStyle: 'italic', textShadowColor: 'rgba(0,0,0,0.3)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: 4, paddingRight: 12, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start', borderWidth: 1.2, borderColor: '#F5C451', overflow: 'hidden', shadowColor: '#F5C451', shadowOpacity: 0.55, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
+  shine: { position: 'absolute', left: 0, right: 0, top: 0, height: '45%', backgroundColor: 'rgba(255,255,255,0.09)' },
+  avatar: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#FDE9A8', borderWidth: 1.5, borderColor: '#F5C451', alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontWeight: '700', color: '#5B2A86', fontSize: 13 },
+  from: { color: '#FDE9A8', fontWeight: '600', fontSize: 11.5 },
+  sub: { color: 'rgba(255,255,255,0.9)', fontSize: 10, fontWeight: '400' },
+  income: { color: '#FDE68A', fontSize: 10, fontWeight: '600' },
+  count: { color: '#FCD34D', fontWeight: '800', fontSize: 20, fontStyle: 'italic', textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
 });
