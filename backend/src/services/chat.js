@@ -535,6 +535,7 @@ async function sendGift(senderId, convIdRaw, giftIdRaw, countRaw, requestIdRaw, 
     if (!giftRows.length) throw notFound('Gift tidak ditemukan');
     const gift = giftRows[0];
     const total = Number(gift.price) * count;
+    await membership.assertVipForGift(client, senderId, gift.vip_min, await getSettings(client));
     if (!Number.isSafeInteger(total)) throw badRequest('Jumlah terlalu besar');
 
     const settings = await getSettings(client);

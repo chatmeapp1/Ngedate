@@ -1137,6 +1137,7 @@ async function pagePackages() {
     { name: 'priceIdr', label: 'Harga Rupiah (Indonesia)', type: 'number', value: pk ? pk.priceIdr : '', hint: 'Diabaikan jika hitung otomatis dicentang' },
     { name: 'priceUsd', label: 'Harga USD (negara lain)', type: 'number', value: pk ? +(pk.priceUsdCents / 100).toFixed(2) : '', hint: 'Dalam dolar, mis. 2.70' },
     { name: 'badge', label: 'Label (opsional)', value: pk ? pk.badge || '' : '', hint: 'Mis. Populer, Hemat. Maks 20 karakter.' },
+    { name: 'vipMin', label: 'Khusus VIP', type: 'select', value: g ? String(g.vipMin || 0) : '0', options: [{ value: '0', label: 'Semua pengguna' }, { value: '1', label: 'VIP 1 ke atas' }, { value: '2', label: 'VIP 2 ke atas' }, { value: '3', label: 'VIP 3 ke atas' }, { value: '4', label: 'VIP 4 ke atas' }, { value: '5', label: 'VIP 5' }], hint: 'Gift bertanda VIP hanya bisa dikirim pengguna dengan level VIP ini atau lebih. Level VIP dihitung dari total top up.' },
     { name: 'sortOrder', label: 'Urutan', type: 'number', value: pk ? pk.sortOrder : list.length + 1, hint: 'Angka kecil tampil lebih dulu' },
     { name: 'active', label: 'Aktif (tampil di aplikasi)', type: 'checkbox', value: pk ? pk.active : true },
   ];
@@ -1245,7 +1246,7 @@ async function pageGifts() {
       imageUrl = (await xhrUpload('/api/admin/upload', thumb, (p) => ui.progress('Mengunggah gambar… ' + Math.round(p * 100) + '%', p))).url;
     }
     ui.progress('Menyimpan…', 1);
-    const body = { name: r.name, price: r.price, icon: r.icon || undefined, hostMultiplier: Number(r.hostMultiplier) || 1, category: r.category === 'lucky' ? 'normal' : r.category, jackpot: r.category === 'lucky', sortOrder: r.sortOrder ?? 0, luckyWeight: Number(r.luckyWeight) || 0, active: r.active, animationBlend: r.blend };
+    const body = { name: r.name, price: r.price, icon: r.icon || undefined, hostMultiplier: Number(r.hostMultiplier) || 1, category: r.category === 'lucky' ? 'normal' : r.category, jackpot: r.category === 'lucky', sortOrder: r.sortOrder ?? 0, luckyWeight: Number(r.luckyWeight) || 0, vipMin: Number(r.vipMin) || 0, active: r.active, animationBlend: r.blend };
     if (imageUrl !== undefined) body.imageUrl = imageUrl;
     if (animationUrl !== undefined) body.animationUrl = animationUrl;
     if (soundUrl !== undefined) body.soundUrl = soundUrl;

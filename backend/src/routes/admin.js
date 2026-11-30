@@ -264,6 +264,7 @@ function giftFields(b, optional) {
     host_multiplier: v.int(b.hostMultiplier, 'Pengali host', { min: 1, max: 5, optional: true }),
     lucky_weight: v.num(b.luckyWeight, 'Peluang Lucky Box', { min: 0, max: 1e9, optional: true }),
     jackpot: v.bool(b.jackpot, 'Lucky Gift', { optional: true }),
+    vip_min: v.int(b.vipMin, 'VIP minimum', { min: 0, max: 5, optional: true }),
   };
 }
 
@@ -273,9 +274,9 @@ router.post('/gifts', wrap(async (req, res) => {
     let out;
     await economy.guard(client, {}, async () => {
       out = (await client.query(
-    `INSERT INTO gifts (name, price, image_url, animation_url, sound_url, category, sort_order, active, icon, animation_blend, host_multiplier, jackpot)
-     VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'normal'), COALESCE($7, 0), COALESCE($8, true), $9, COALESCE($10, false), COALESCE($11, 1), COALESCE($12, false)) RETURNING *`,
-    [f.name, f.price, f.image_url, f.animation_url, f.sound_url, f.category, f.sort_order, f.active, f.icon, f.animation_blend, f.host_multiplier, f.jackpot]
+    `INSERT INTO gifts (name, price, image_url, animation_url, sound_url, category, sort_order, active, icon, animation_blend, host_multiplier, jackpot, vip_min)
+     VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'normal'), COALESCE($7, 0), COALESCE($8, true), $9, COALESCE($10, false), COALESCE($11, 1), COALESCE($12, false), COALESCE($13, 0)) RETURNING *`,
+    [f.name, f.price, f.image_url, f.animation_url, f.sound_url, f.category, f.sort_order, f.active, f.icon, f.animation_blend, f.host_multiplier, f.jackpot, f.vip_min]
       )).rows;
       if (f.jackpot) await jackpotSvc.assertSafe(client, await getSettings(client));
     });

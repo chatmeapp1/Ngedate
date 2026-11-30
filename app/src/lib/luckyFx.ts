@@ -20,3 +20,14 @@ export function onLuckyResult(fn: (r: LuckyResult) => void) {
 export function emitLuckyResult(r: LuckyResult) {
   listeners.forEach((f) => f(r));
 }
+
+/** Animasi buka Lucky Box: kotak bergoyang, terbuka, lalu gift hasil undian muncul; setelah itu `then` dijalankan (memutar efek gift). */
+export type BoxReveal = { name: string; icon: string | null; imageUrl: string | null; then: () => void };
+let boxListener: ((r: BoxReveal) => void) | null = null;
+export function setBoxRevealListener(fn: ((r: BoxReveal) => void) | null) {
+  boxListener = fn;
+}
+export function playBoxReveal(r: BoxReveal) {
+  if (boxListener) boxListener(r);
+  else r.then();
+}

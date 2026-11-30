@@ -584,6 +584,7 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
     if (!gr.length) throw notFound('Gift tidak ditemukan');
     const gift = gr[0];
     const total = Number(gift.price) * count;
+    await membership.assertVipForGift(client, userId, gift.vip_min, await getSettings(client));
     if (!Number.isSafeInteger(total)) throw badRequest('Jumlah terlalu besar');
     const settings = await getSettings(client);
     const jp = !lucky && !!gift.jackpot;

@@ -10,7 +10,7 @@ import { Coin, GradientButton } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { compact, number } from '@/lib/format';
-import { emitLuckyResult } from '@/lib/luckyFx';
+import { emitLuckyResult, playBoxReveal } from '@/lib/luckyFx';
 import { LUXURY_PRICE, playGift, playWaUnlocked } from '@/lib/giftFx';
 import { colors, radius } from '@/lib/theme';
 import type { Gift, JackpotConfig, JackpotResult, LuckyConfig, Message, SendGiftResult, WhatsappStatus } from '@/lib/types';
@@ -153,19 +153,26 @@ export function GiftSheet({
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       const g = (gifts ?? []).find((x) => x.id === prizeId) ?? lucky.gifts.find((x) => x.id === prizeId);
       if (g) {
-        setPrize(g as Gift);
-        playGift({
-          messageId: key,
-          giftId: g.id,
+        // tutup panel, tampilkan animasi kotak terbuka, baru munculkan gift hasil undian
+        onClose();
+        playBoxReveal({
           name: g.name,
           icon: g.icon,
           imageUrl: g.imageUrl,
-          videoUrl: (g as Gift).animationUrl,
-          soundUrl: (g as Gift).soundUrl,
-          blend: (g as Gift).animationBlend,
-          count: 1,
-          price: g.price,
-          category: (g as Gift).category ?? 'normal',
+          then: () =>
+            playGift({
+              messageId: key,
+              giftId: g.id,
+              name: g.name,
+              icon: g.icon,
+              imageUrl: g.imageUrl,
+              videoUrl: (g as Gift).animationUrl,
+              soundUrl: (g as Gift).soundUrl,
+              blend: (g as Gift).animationBlend,
+              count: 1,
+              price: g.price,
+              category: (g as Gift).category ?? 'normal',
+            }),
         });
       }
       loadLucky();
@@ -259,6 +266,11 @@ export function GiftSheet({
         Alert.alert('Koin tidak cukup', 'Top up koin untuk mengirim gift ini.', [
           { text: 'Nanti', style: 'cancel' },
           { text: 'Top up', onPress: () => (onClose(), router.push('/topup')) },
+        ]);
+      } else if (e instanceof ApiError && e.code === 'VIP_REQUIRED') {
+        Alert.alert('Gift khusus VIP', errorMessage(e), [
+          { text: 'Nanti', style: 'cancel' },
+          { text: 'Lihat VIP', onPress: () => (onClose(), router.push('/vip')) },
         ]);
       } else {
         Alert.alert('Gift gagal dikirim', errorMessage(e));
@@ -365,7 +377,8 @@ export function GiftSheet({
                   }}
                   style={[s.cell, on && s.cellOn]}
                 >
-                  {g.jackpot ? <Text style={s.luckyTag}>LUCKY</Text> : isLuxury(g) ? <Text style={s.lux}>MEWAH</Text> : null}
+                  {g.hostMultiplier === 2 ? <Image source={require('../../assets/gift-x2.png')} style={s.tagX2} resizeMode="contain" /> : null}
+                  {g.vipMin ? <Image source={require('../../assets/gift-vip.png')} style={s.tagVip} resizeMode="contain" /> : g.jackpot ? <Text style={s.luckyTag}>LUCKY</Text> : isLuxury(g) ? <Text style={s.lux}>MEWAH</Text> : null}
                   <GiftIcon icon={g.icon} imageUrl={g.imageUrl} size={44} />
                   <Text style={s.name} numberOfLines={1}>
                     {g.name}
@@ -452,6 +465,8 @@ const s = StyleSheet.create({
     gap: 2,
   },
   cellOn: { borderColor: colors.pink, backgroundColor: '#FFF0F7' },
+  tagX2: { position: 'absolute', top: 2, left: 2, width: 34, height: 17, zIndex: 2 },
+  tagVip: { position: 'absolute', top: 2, right: 2, width: 36, height: 14.4, zIndex: 2 },
   luckyTag: { position: 'absolute', top: 4, right: 4, fontSize: 7, fontWeight: '900', color: '#fff', backgroundColor: '#10B981', paddingHorizontal: 3, borderRadius: 4, overflow: 'hidden' },
   lux: { position: 'absolute', top: 4, right: 4, fontSize: 7, fontWeight: '900', color: '#B45309', backgroundColor: '#FDE68A', paddingHorizontal: 3, borderRadius: 4, overflow: 'hidden' },
   name: { fontSize: 12, fontWeight: '700', color: colors.text, maxWidth: '90%' },

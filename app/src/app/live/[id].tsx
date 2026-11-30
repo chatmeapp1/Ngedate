@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftSheet } from '@/components/GiftSheet';
 import { LiveAnnounce } from '@/components/LiveAnnounce';
 import { LiveQuickGift } from '@/components/LiveQuickGift';
+import { LuckyBoxReveal } from '@/components/LuckyBoxReveal';
 import { LuckySummary } from '@/components/LuckySummary';
 import { LuckyWinFx } from '@/components/LuckyWinFx';
 import { LiveJoinBanner } from '@/components/LiveJoinBanner';
@@ -145,6 +146,7 @@ export default function LiveRoom() {
       {!ended ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
       {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
       {!ended ? <LuckyWinFx /> : null}
+      {!ended ? <LuckyBoxReveal /> : null}
       {!ended && quick && !giftOpen ? <LiveQuickGift liveId={liveId} gift={quick} bottom={insets.bottom + 290} onGone={() => setQuick(null)} /> : null}
       <GiftSheet visible={giftOpen} onClose={() => setGiftOpen(false)} liveId={liveId} hostName={d?.host.displayName} onQuickGift={setQuick} />
     </KeyboardAvoidingView>

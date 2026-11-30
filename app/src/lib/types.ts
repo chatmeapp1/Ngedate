@@ -253,6 +253,10 @@ export interface Gift {
   hostIncome?: number;
   /** Lucky Gift: pengirim bisa menang koin kembali */
   jackpot?: boolean;
+  /** pengali bagian host (2 = tanda x2) */
+  hostMultiplier?: number;
+  /** gift khusus VIP: level VIP minimum (0 = semua) */
+  vipMin?: number;
 }
 
 export interface JackpotResult {

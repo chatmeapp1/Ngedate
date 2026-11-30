@@ -20,6 +20,7 @@ function mapGift(g) {
     active: g.active,
     hostMultiplier: Number(g.host_multiplier) || 1,
     jackpot: !!g.jackpot,
+    vipMin: Number(g.vip_min) || 0,
   };
 }
 

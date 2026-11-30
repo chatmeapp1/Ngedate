@@ -114,4 +114,14 @@ async function addTopup(client, userId, amount) {
   if (amount > 0) await client.query(`UPDATE users SET topup_total = topup_total + $2 WHERE id = $1`, [userId, amount]);
 }
 
-module.exports = { weekIncomeSql, DAY_START_SQL, summary, addTopup, levelOf, vipOf, parseList, freeCardsUsed };
+/** Tolak bila gift khusus VIP dan pengirim belum mencapai level VIP-nya. */
+async function assertVipForGift(client, userId, vipMin, settings) {
+  if (!(Number(vipMin) > 0)) return;
+  const { ApiError } = require('../lib/errors');
+  const { rows } = await client.query(`SELECT topup_total FROM users WHERE id = $1`, [userId]);
+  if (vipOf(Number(rows[0] ? rows[0].topup_total : 0), settings.vip_thresholds) < Number(vipMin)) {
+    throw new ApiError(403, 'VIP_REQUIRED', `Gift ini khusus VIP ${vipMin} ke atas`);
+  }
+}
+
+module.exports = { assertVipForGift, weekIncomeSql, DAY_START_SQL, summary, addTopup, levelOf, vipOf, parseList, freeCardsUsed };
