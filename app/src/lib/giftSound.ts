@@ -32,3 +32,36 @@ export function playGiftSound(url: string | null | undefined) {
     /* abaikan */
   }
 }
+
+/** Suara "cring cring" saat Lucky Gift menang (bawaan app, tanpa unduhan). */
+export function playCring() {
+  try {
+    if (!modeSet) {
+      modeSet = true;
+      setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => {});
+    }
+    const player = createAudioPlayer(require('../../assets/cring.wav'));
+    player.volume = 1;
+    const sub = player.addListener('playbackStatusUpdate', (st) => {
+      if (st.didJustFinish) {
+        try {
+          sub.remove();
+          player.release();
+        } catch {
+          /* sudah dilepas */
+        }
+      }
+    });
+    player.play();
+    setTimeout(() => {
+      try {
+        sub.remove();
+        player.release();
+      } catch {
+        /* sudah dilepas */
+      }
+    }, 5000);
+  } catch {
+    /* abaikan */
+  }
+}

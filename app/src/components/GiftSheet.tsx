@@ -10,6 +10,7 @@ import { Coin, GradientButton } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { compact, number } from '@/lib/format';
+import { emitLuckyResult } from '@/lib/luckyFx';
 import { LUXURY_PRICE, playGift, playWaUnlocked } from '@/lib/giftFx';
 import { colors, radius } from '@/lib/theme';
 import type { Gift, JackpotConfig, JackpotResult, LuckyConfig, Message, SendGiftResult, WhatsappStatus } from '@/lib/types';
@@ -211,7 +212,10 @@ export function GiftSheet({
         const lr = await api.post<{ key: string; hostIncome: number; jackpot?: JackpotResult | null }>(`/api/live/${liveId}/gift`, { giftId: selected.id, count });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         onClose();
-        if (selected.jackpot) onQuickGift?.(selected);
+        if (selected.jackpot) {
+          onQuickGift?.(selected);
+          if (lr.jackpot) emitLuckyResult({ giftName: selected.name, price: selected.price, count, win: lr.jackpot.winCoins, hits: lr.jackpot.hits, best: lr.jackpot.bestMult });
+        }
         playGift({
           messageId: `live${lr.key}`,
           giftId: selected.id,

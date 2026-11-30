@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { HostLevelBadge, LevelBadge, VipBadge } from '@/components/Badges';
 import { GiftIcon } from '@/components/GiftIcon';
@@ -10,7 +10,7 @@ import { LIVE_WELCOME } from '@/lib/liveNotice';
 import type { LiveChatMessage } from '@/lib/types';
 
 /** Obrolan live: pemberitahuan pembuka, daftar komentar, dan kolom ketik. Dipakai penonton dan host. */
-export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore, onGift }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void; onGift?: () => void }) {
+export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore, onGift, footer }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void; onGift?: () => void; footer?: ReactNode }) {
   const listRef = useRef<FlatList<LiveChatMessage>>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -52,6 +52,7 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
         keyExtractor={(m) => m.id}
         style={s.chatList}
         showsVerticalScrollIndicator={false}
+        ListFooterComponent={footer ? <>{footer}</> : null}
         ListHeaderComponent={
           <View style={s.notice}>
             <Text style={s.msgText}>
