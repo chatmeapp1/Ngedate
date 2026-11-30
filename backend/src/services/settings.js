@@ -53,6 +53,8 @@ const DEFAULTS = {
   announce_lucky_min: 5000,
   // Kemenangan Lucky Gift yang tampil sebagai baris di obrolan live: minimal koin (0 = semua kemenangan)
   lucky_chat_min: 5000,
+  // Kemenangan Lucky kecil (>= lucky_ticker_min dan < lucky_chat_min) tampil sebagai pil sementara di layar, bukan baris obrolan (0 = semua kemenangan)
+  lucky_ticker_min: 200,
   // Notifikasi ke pengikut saat host mulai live: maksimal penerima per siaran (0 = nonaktif) dan jeda antar notifikasi per host (menit)
   live_notify_max: 1000,
   live_notify_cooldown_min: 30,

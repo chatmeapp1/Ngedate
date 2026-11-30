@@ -743,6 +743,10 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
   // Lucky Gift menang besar: satu baris di obrolan live untuk semua orang. Yang dihitung total BERUNTUN (tap bertubi-tubi
   // dari pengguna dan gift yang sama, jeda maks 20 detik): baris muncul saat total mencapai lucky_chat_min, lalu lagi tiap kelipatannya.
   const winRun = result.jackpot && result.jackpot.winCoins > 0 ? bumpWinRun(Number(id), userId, Number(g.id), result.jackpot, Number(gs.lucky_chat_min || 0)) : null;
+  // Kemenangan kecil: pil sementara di layar semua orang di room (tidak masuk obrolan)
+  if (result.jackpot && result.jackpot.winCoins > 0 && result.jackpot.winCoins < Number(gs.lucky_chat_min || 0) && result.jackpot.winCoins >= Number(gs.lucky_ticker_min || 0)) {
+    realtime.emitLive(Number(id), 'live:luckywin', { id: Number(id), from: { id: userId, displayName: ur[0].display_name }, giftName: g.name, win: result.jackpot.winCoins, best: result.jackpot.bestMult });
+  }
   if (winRun) {
     const winMsg = {
       id: payload.key + 'w',
