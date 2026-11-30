@@ -59,7 +59,7 @@ const DEFAULTS = {
   // Lucky Gift (jackpot): host menerima jackpot_host_share dari harga gift; pengirim bisa menang koin (harga x pengali) dari tabel peluang.
   // jackpot_table = [[pengali, peluang %], ...]; jackpot_max_win = batas koin kemenangan per undian; jackpot_pity = jaminan menang kecil setelah N undian kosong (0 = nonaktif);
   // jackpot_rtp_max (%) dan jackpot_worst_max (%) = pengaman: tabel/bagian host yang melewatinya ditolak; jackpot_daily_spend_limit = batas belanja Lucky Gift per pengguna per hari (0 = tanpa batas)
-  jackpot_host_share: 0.05,
+  jackpot_host_share: 0.01,
   jackpot_table: [[2, 12], [3, 4], [5, 2], [10, 0.8], [50, 0.2], [100, 0.04], [500, 0.0048]],
   jackpot_max_win: 50000,
   jackpot_pity: 30,
