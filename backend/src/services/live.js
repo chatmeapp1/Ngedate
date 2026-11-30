@@ -599,6 +599,7 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
       soundUrl: g.sound_url,
       category: g.category,
       price: Number(g.price),
+      jackpot: !!g.jackpot,
     },
     key: crypto.randomBytes(6).toString('hex'),
   };

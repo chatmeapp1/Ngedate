@@ -59,6 +59,7 @@ export function GiftOverlay() {
           return [...cur.filter((b) => b.id !== id), next].slice(-3);
         });
       }
+      if (fx.kind === 'gift' && fx.bannerOnly) return;
       setQueue((q) => {
         if (q.length > 20) return q;
         // Combo gift biasa: cukup banner, jangan menumpuk hujan terus-menerus

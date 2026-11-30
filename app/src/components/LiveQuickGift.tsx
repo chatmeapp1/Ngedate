@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Pressable, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Text } from '@/components/I18nText';
@@ -23,6 +23,7 @@ export function LiveQuickGift({ liveId, gift, bottom, onGone }: { liveId: number
   const [won, setWon] = useState(0);
   const [left, setLeft] = useState(1); // sisa waktu 0..1
   const lastTap = useRef(Date.now());
+  const pop = useRef(new Animated.Value(1)).current;
   const goneRef = useRef(onGone);
   goneRef.current = onGone;
 
@@ -49,6 +50,8 @@ export function LiveQuickGift({ liveId, gift, bottom, onGone }: { liveId: number
       const lr = await api.post<{ key: string; jackpot?: JackpotResult | null }>(`/api/live/${liveId}/gift`, { giftId: gift.id, count: 1 });
       lastTap.current = Date.now();
       setTaps((n) => n + 1);
+      pop.setValue(1.7);
+      Animated.spring(pop, { toValue: 1, friction: 4, tension: 220, useNativeDriver: true }).start();
       if (lr.jackpot) {
         setWon((w) => w + lr.jackpot!.winCoins);
         emitLuckyResult({ giftName: gift.name, price: gift.price, count: 1, win: lr.jackpot.winCoins, hits: lr.jackpot.hits, best: lr.jackpot.bestMult });
@@ -65,6 +68,7 @@ export function LiveQuickGift({ liveId, gift, bottom, onGone }: { liveId: number
         count: 1,
         price: gift.price,
         category: gift.category,
+        bannerOnly: true,
       });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'INSUFFICIENT_COINS') {
@@ -87,7 +91,7 @@ export function LiveQuickGift({ liveId, gift, bottom, onGone }: { liveId: number
   const visible = Math.ceil(DOTS * left);
   return (
     <View style={[s.wrap, { bottom }]} pointerEvents="box-none">
-      {taps > 0 ? <Text style={s.count}>x{taps}</Text> : null}
+      {taps > 0 ? <Animated.Text style={[s.count, { transform: [{ scale: pop }] }]}>x{taps}</Animated.Text> : null}
       <View style={s.ringBox}>
         {Array.from({ length: DOTS }, (_, i) => {
           const a = (i / DOTS) * 2 * Math.PI - Math.PI / 2;

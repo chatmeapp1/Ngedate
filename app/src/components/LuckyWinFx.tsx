@@ -27,7 +27,7 @@ export function LuckyWinFx() {
         const batch = Array.from({ length: n }, (_, i): Coin => ({
           id: ++seq,
           x: Math.random() * (width - 30),
-          size: 22 + Math.random() * 16,
+          size: 11 + Math.random() * 8,
           delay: Math.random() * 700 + (i % 5) * 20,
           dur: 1300 + Math.random() * 900,
           spin: (Math.random() - 0.5) * 6,

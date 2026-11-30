@@ -27,6 +27,8 @@ export interface GiftInfo {
   soundUrl: string | null;
   category: string;
   price: number;
+  /** Lucky Gift: hanya banner + angka combo, tanpa efek berjatuhan */
+  jackpot?: boolean;
   count?: number;
   hostIncome?: number;
 }
@@ -85,6 +87,7 @@ export function useLiveRoom(liveId: number | null) {
       price: g.price,
       category: g.category,
       hostIncome: myIsHost.current ? hostIncome : null,
+      bannerOnly: !!g.jackpot,
       from: fromName,
     });
   };

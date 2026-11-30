@@ -228,6 +228,7 @@ export function GiftSheet({
           count,
           price: selected.price,
           category: selected.category,
+          bannerOnly: !!selected.jackpot,
         });
         return;
       }

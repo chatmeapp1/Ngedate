@@ -27,6 +27,8 @@ export type GiftFx =
       count: number;
       price: number; // harga satuan
       luxury: boolean;
+      /** hanya banner + angka combo (Lucky Gift): tidak masuk antrean efek layar */
+      bannerOnly?: boolean;
       from?: string;
     }
   | { kind: 'wa'; key: string; hostName?: string; link?: string | null };
@@ -63,6 +65,7 @@ export function playGift(args: {
   price?: number | null;
   category?: string | null;
   total?: number;
+  bannerOnly?: boolean;
   from?: string;
 }) {
   const unit = args.price ?? (args.total && args.count ? Math.round(args.total / args.count) : 0);
@@ -79,6 +82,7 @@ export function playGift(args: {
     blend: !!args.blend,
     count: args.count,
     price: unit,
+    bannerOnly: !!args.bannerOnly,
     luxury: args.category === 'luxury' || unit >= LUXURY_PRICE || unit * args.count >= LUXURY_PRICE * 5,
     from: args.from,
   });
