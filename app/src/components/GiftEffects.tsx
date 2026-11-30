@@ -427,18 +427,20 @@ export function GiftBanner({ b, onGone }: { b: BannerData; onGone: (id: string, 
         <View style={s.avatar}>
           <Text style={s.avatarText}>{(b.from || '?').trim().charAt(0).toUpperCase()}</Text>
         </View>
-        <View style={{ maxWidth: 112 }}>
-          <Text style={s.from} numberOfLines={1}>
-            {b.from}
-          </Text>
+        <View style={{ maxWidth: 138 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={[s.from, { flexShrink: 1 }]} numberOfLines={1}>
+              {b.from}
+            </Text>
+            {b.income ? (
+              <Text style={s.income} numberOfLines={1}>
+                +{compact(b.income)} 💎
+              </Text>
+            ) : null}
+          </View>
           <Text style={s.sub} numberOfLines={1}>
             mengirim {b.name}
           </Text>
-          {b.income ? (
-            <Text style={s.income} numberOfLines={1}>
-              +{compact(b.income)} 💎
-            </Text>
-          ) : null}
         </View>
         <GiftIcon icon={b.icon} imageUrl={b.imageUrl} size={30} />
         <Animated.Text style={[s.count, { transform: [{ scale: pop }] }]}>x{number(b.count)}</Animated.Text>
