@@ -6,7 +6,7 @@ const config = require('../config');
 const realtime = require('../realtime');
 const safety = require('./safety');
 const { getSettings } = require('./settings');
-const { levelOf, vipOf, weekIncomeSql } = require('./membership');
+const { levelOf, vipOf, weekIncomeSql, assertVipForGift } = require('./membership');
 const { containsContact } = require('../lib/contactFilter');
 const jackpot = require('./jackpot');
 const wallet = require('./wallet');
@@ -584,7 +584,7 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
     if (!gr.length) throw notFound('Gift tidak ditemukan');
     const gift = gr[0];
     const total = Number(gift.price) * count;
-    await membership.assertVipForGift(client, userId, gift.vip_min, await getSettings(client));
+    await assertVipForGift(client, userId, gift.vip_min, await getSettings(client));
     if (!Number.isSafeInteger(total)) throw badRequest('Jumlah terlalu besar');
     const settings = await getSettings(client);
     const jp = !lucky && !!gift.jackpot;
