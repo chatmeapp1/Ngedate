@@ -73,16 +73,18 @@ router.get('/', wrap(async (req, res) => {
 
   // Host teratas (penghasilan besar) selalu di urutan atas pada tab Semua, Live, dan Online
   const tops = await topHostIds();
-  params.push(tops);
-  const topParam = params.length;
-  const topFirst = `COALESCE(array_position($${topParam}::bigint[], u.id), 999) ASC`;
+  let topFirst = '';
+  if (tab !== 'new' && tab !== 'popular') {
+    params.push(tops);
+    topFirst = `COALESCE(array_position($${params.length}::bigint[], u.id), 999) ASC, `;
+  }
   if (tab === 'live') {
     // Hanya host yang sedang siaran; kartu hilang begitu siarannya berakhir
     const { rows: lv } = await db.query(`SELECT host_id FROM live_streams WHERE status = 'live'`);
     params.push(lv.map((r) => Number(r.host_id)));
     where.push(`u.id = ANY($${params.length}::bigint[])`);
   }
-  let order = `${tab === 'new' ? '' : topFirst + ', '}(u.id = ANY($1::bigint[])) DESC, u.last_seen_at DESC NULLS LAST, u.id DESC`;
+  let order = `${topFirst}(u.id = ANY($1::bigint[])) DESC, u.last_seen_at DESC NULLS LAST, u.id DESC`;
   let popularJoin = '';
   if (tab === 'new') order = `u.created_at DESC, u.id DESC`;
   if (tab === 'popular') {
