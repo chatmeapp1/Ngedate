@@ -199,12 +199,21 @@ test('kirim gift Lucky di live: host 5%, kemenangan kembali ke pengirim, tercata
   assert.equal(Number(ls.gift_coins), 5000);
   assert.equal(Number(ls.gift_diamonds), 250);
   assert.equal((await db.query(`SELECT context FROM jackpot_draws WHERE user_id = $1 ORDER BY id DESC LIMIT 1`, [fan.id])).rows[0].context, 'live');
-  // Menang: satu baris ucapan selamat di obrolan live, terlihat semua penonton (tidak ada baris bila tidak menang)
+  // Kemenangan kecil (di bawah lucky_chat_min = 5.000) tidak muncul di obrolan
+  assert.ok(r.body.jackpot.winCoins < 5000);
   const det = await api('GET', `/api/live/${a.body.id}`, { token: fan.token });
-  const wins = (det.body.chat || []).filter((m) => m.winInfo);
-  assert.equal(wins.length, r.body.jackpot.winCoins > 0 ? 1 : 0);
-  if (wins.length) {
-    assert.match(wins[0].body, /^Selamat fanjp mendapat \d+ koin$/);
-    assert.equal(wins[0].winInfo.coins, r.body.jackpot.winCoins);
+  assert.equal((det.body.chat || []).filter((m) => m.winInfo).length, 0);
+  // Ambang diturunkan ke 0: setiap kemenangan tampil sebagai satu baris
+  await db.query(`INSERT INTO settings (key, value) VALUES ('lucky_chat_min', '0') ON CONFLICT (key) DO UPDATE SET value = '0'`);
+  let shown = null;
+  for (let i = 0; i < 40 && !shown; i++) {
+    const r2 = await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gid, count: 20 } });
+    if (r2.body.jackpot && r2.body.jackpot.winCoins > 0) shown = r2.body.jackpot;
   }
+  assert.ok(shown, 'ada kemenangan');
+  const det2 = await api('GET', `/api/live/${a.body.id}`, { token: fan.token });
+  const wins = (det2.body.chat || []).filter((m) => m.winInfo);
+  assert.ok(wins.length >= 1);
+  assert.match(wins[wins.length - 1].body, /^Selamat fanjp mendapatkan \d+ dari .+ x\d+$/);
+  assert.equal(wins[wins.length - 1].winInfo.giftName, 'Lucky 100');
 });

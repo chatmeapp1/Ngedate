@@ -674,13 +674,13 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
     realtime.emitLiveExcept(Number(id), 'live:chat', { id: Number(id), message: { ...boxMsg, boxInfo: { ...boxMsg.boxInfo, hostIncome: undefined } } }, hostId);
     realtime.emitTo(hostId, 'live:chat', { id: Number(id), message: boxMsg });
   }
-  // Lucky Gift menang: satu baris teks hijau di obrolan live untuk semua orang
-  if (result.jackpot && result.jackpot.winCoins > 0) {
+  // Lucky Gift menang besar: satu baris di obrolan live untuk semua orang (hanya bila >= lucky_chat_min)
+  if (result.jackpot && result.jackpot.winCoins > 0 && result.jackpot.winCoins >= Number(gs.lucky_chat_min || 0)) {
     const winMsg = {
       id: payload.key + 'w',
       at: new Date().toISOString(),
-      body: `Selamat ${ur[0].display_name} mendapat ${result.jackpot.winCoins} koin`,
-      winInfo: { coins: result.jackpot.winCoins, bestMult: result.jackpot.bestMult, icon: g.icon, imageUrl: g.image_url },
+      body: `Selamat ${ur[0].display_name} mendapatkan ${result.jackpot.winCoins} dari ${g.name} x${result.jackpot.bestMult}`,
+      winInfo: { coins: result.jackpot.winCoins, bestMult: result.jackpot.bestMult, giftName: g.name, icon: g.icon, imageUrl: g.image_url },
       user: message.user,
     };
     const wbuf = chatBuffers.get(Number(id)) || [];

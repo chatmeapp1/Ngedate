@@ -101,9 +101,13 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
           }
           if (item.winInfo) {
             return (
-              <View style={[s.bubble, s.bubbleWin]}>
-                <Text style={s.winText}>{item.body}</Text>
-                <GiftIcon icon={item.winInfo.icon} imageUrl={item.winInfo.imageUrl} size={22} />
+              <View style={[s.bubble, s.bubbleBox]}>
+                <Text style={s.boxText}>
+                  Selamat <Text style={s.boxName}>{u.displayName}</Text> mendapatkan <Text style={s.boxGift}>{number(item.winInfo.coins)}</Text> dari{' '}
+                  <Text style={s.boxGift}>
+                    {item.winInfo.giftName ?? 'Lucky'} x{item.winInfo.bestMult}
+                  </Text>
+                </Text>
               </View>
             );
           }
