@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftIcon } from '@/components/GiftIcon';
@@ -278,7 +278,7 @@ export function GiftSheet({
         {box && odds && lucky ? (
           <View>
             <View style={s.luckyHead}>
-              <Text style={s.luckyEmoji}>{prize ? '🎉' : '🎁'}</Text>
+              <Image source={require('../../assets/lucky-box.png')} style={s.luckyHeadImg} resizeMode="contain" />
               <View style={{ flex: 1 }}>
                 <Text style={s.luckyTitle}>{prize ? `Dapat ${prize.name}!` : 'Lucky Box'}</Text>
                 <Text style={s.hint}>Satu gift acak terkirim ke host.{lucky.remainingToday != null ? ` Sisa hari ini: ${number(lucky.remainingToday)}x` : ''}</Text>
@@ -315,7 +315,7 @@ export function GiftSheet({
                 }}
                 style={[s.cell, box && s.cellOn]}
               >
-                <Text style={s.luckyCellEmoji}>🎁</Text>
+                <Image source={require('../../assets/lucky-box.png')} style={s.luckyCellImg} resizeMode="contain" />
                 <Text style={s.name} numberOfLines={1}>Lucky Box</Text>
                 <View style={s.priceRow}>
                   <Coin size={11} />
@@ -433,7 +433,8 @@ const s = StyleSheet.create({
   topup: { color: colors.primary, fontWeight: '700', marginLeft: 4 },
   sendText: { color: '#fff', fontWeight: '800', fontSize: 16 },
   luckyHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
-  luckyCellEmoji: { fontSize: 40, lineHeight: 48 },
+  luckyCellImg: { width: 44, height: 44 },
+  luckyHeadImg: { width: 52, height: 52 },
   boxInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 8 },
   luckyEmoji: { fontSize: 38 },
   luckyTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
