@@ -20,6 +20,7 @@ export function HostGrid({
   emptyText = 'Belum ada host',
   bottomInset = 16,
   onScroll,
+  liveMode,
 }: {
   hosts: Host[];
   loading: boolean;
@@ -31,6 +32,8 @@ export function HostGrid({
   emptyText?: string;
   bottomInset?: number;
   onScroll?: (y: number) => void;
+  /** tab Live: kartu tanpa tombol pesan, judul live menggantikan harga */
+  liveMode?: boolean;
 }) {
   const presence = usePresence(hosts.map((h) => h.id));
   // Jumlah ganjil: tambahkan kotak kosong supaya kartu terakhir tidak melebar penuh
@@ -54,6 +57,7 @@ export function HostGrid({
         ) : (
         <HostCard
           host={item}
+          liveMode={liveMode}
           online={presence[item.id]}
           onPress={() => router.push({ pathname: '/host/[id]', params: { id: String(item.id) } })}
           onMessage={() => openChat(item.id)}

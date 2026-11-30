@@ -170,6 +170,7 @@ export default function Home() {
         }}
         onEndReached={list.loadMore}
         header={header}
+        liveMode={tab === 'live'}
         onScroll={(y) => (scrollY.current = y)}
         emptyText={tab === 'live' ? 'Belum ada host yang sedang live' : tab === 'online' ? 'Belum ada host yang online' : 'Belum ada host'}
       />

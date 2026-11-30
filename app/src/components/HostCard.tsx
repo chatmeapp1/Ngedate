@@ -14,7 +14,8 @@ import { compact } from '@/lib/format';
 import { colors, gradients, radius } from '@/lib/theme';
 import type { Host } from '@/lib/types';
 
-function HostCardBase({ host, online, onPress, onMessage }: { host: Host; online?: boolean; onPress: () => void; onMessage: () => void }) {
+/** liveMode: kartu di tab Live: tanpa tombol pesan, TOP HOST di bawah label negara, dan judul live menggantikan harga pesan */
+function HostCardBase({ host, online, onPress, onMessage, liveMode }: { host: Host; online?: boolean; onPress: () => void; onMessage: () => void; liveMode?: boolean }) {
   return (
     <Pressable onPress={host.liveId ? () => router.push({ pathname: '/live/[id]', params: { id: String(host.liveId), avatar: host.avatarUrl ?? '' } }) : onPress} style={({ pressed }) => [s.card, pressed && { transform: [{ scale: 0.98 }] }]}>
       {host.avatarUrl ? (
@@ -47,15 +48,22 @@ function HostCardBase({ host, online, onPress, onMessage }: { host: Host; online
         ) : null}
       </View>
 
+      {liveMode && host.topRank ? (
+        <LinearGradient colors={['#FFE27A', '#FFB300']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.topPillRight}>
+          <Ionicons name="trophy" size={10} color="#7A4A00" />
+          <Text style={s.topText}>TOP HOST</Text>
+        </LinearGradient>
+      ) : null}
+
       <View style={s.bottom}>
         <View style={{ flex: 1 }}>
-          {host.topRank ? (
+          {!liveMode && host.topRank ? (
             <LinearGradient colors={['#FFE27A', '#FFB300']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.topPill}>
               <Ionicons name="trophy" size={10} color="#7A4A00" />
               <Text style={s.topText}>TOP HOST</Text>
             </LinearGradient>
           ) : null}
-          {host.liveId && host.liveTitle ? (
+          {!liveMode && host.liveId && host.liveTitle ? (
             <View style={s.titlePill}>
               <Text style={s.titleText} numberOfLines={1}>
                 {host.liveTitle}
@@ -69,6 +77,11 @@ function HostCardBase({ host, online, onPress, onMessage }: { host: Host; online
             </Text>
             {host.verified ? <Verified size={15} /> : null}
           </View>
+          {liveMode ? (
+            <Text style={s.liveTitleText} numberOfLines={1}>
+              {host.liveTitle || 'Live'}
+            </Text>
+          ) : (
           <View style={s.price}>
             {host.chatPrice > 0 ? (
               <>
@@ -79,12 +92,15 @@ function HostCardBase({ host, online, onPress, onMessage }: { host: Host; online
               <Text style={s.priceText}>Gratis</Text>
             )}
           </View>
+          )}
         </View>
-        <Pressable onPress={onMessage} hitSlop={8}>
-          <LinearGradient colors={gradients.brand} style={s.msgBtn}>
-            <Ionicons name="chatbubble-ellipses" size={22} color="#fff" />
-          </LinearGradient>
-        </Pressable>
+        {liveMode ? null : (
+          <Pressable onPress={onMessage} hitSlop={8}>
+            <LinearGradient colors={gradients.brand} style={s.msgBtn}>
+              <Ionicons name="chatbubble-ellipses" size={22} color="#fff" />
+            </LinearGradient>
+          </Pressable>
+        )}
       </View>
     </Pressable>
   );
@@ -130,6 +146,8 @@ const s = StyleSheet.create({
   countryText: { color: '#fff', fontSize: 11, fontWeight: '700', flexShrink: 1 },
   bottom: { position: 'absolute', left: 12, right: 10, bottom: 12, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   topPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 5 },
+  topPillRight: { position: 'absolute', top: 42, right: 10, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
+  liveTitleText: { color: 'rgba(255,255,255,0.92)', fontSize: 12.5, fontWeight: '500', marginTop: 4 },
   topText: { color: '#7A4A00', fontSize: 10, fontWeight: '600', letterSpacing: 0.4 },
   titlePill: { alignSelf: 'flex-start', maxWidth: '100%', backgroundColor: 'rgba(37,99,235,0.6)', borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3, marginBottom: 5 },
   titleText: { color: '#fff', fontSize: 11.5, fontWeight: '500' },
