@@ -1,6 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { LiveMessagesSheet } from '@/components/LiveMessagesSheet';
+import { useRealtime } from '@/context/realtime';
 import { HostLevelBadge, LevelBadge, VipBadge } from '@/components/Badges';
 import { GiftIcon } from '@/components/GiftIcon';
 import { Text, TextInput } from '@/components/I18nText';
@@ -14,6 +17,8 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
   const listRef = useRef<FlatList<LiveChatMessage>>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [msgOpen, setMsgOpen] = useState(false);
+  const { unread } = useRealtime();
   // Android edge-to-edge: layar tidak mengecil saat keyboard muncul, jadi kolom komentar dinaikkan setinggi keyboard
   const [kbH, setKbH] = useState(0);
   const insets = useSafeAreaInsets(); // tinggi keyboard yang dilaporkan Android tidak termasuk bilah navigasi, padahal keyboard menutupinya
@@ -134,6 +139,16 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
           <Pressable onPress={send} disabled={!text.trim() || sending} style={[s.sendBtn, !text.trim() && { opacity: 0.45 }]}>
             <Ionicons name="send" size={18} color="#fff" />
           </Pressable>
+          <Pressable onPress={() => setMsgOpen(true)} style={s.msgBtn} hitSlop={6}>
+            <LinearGradient colors={['rgba(139,92,246,0.9)', 'rgba(236,72,153,0.9)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.msgGrad}>
+              <Ionicons name="chatbubble-ellipses" size={20} color="#fff" />
+            </LinearGradient>
+            {unread > 0 ? (
+              <View style={s.msgBadge}>
+                <Text style={s.msgBadgeText}>{unread > 99 ? '99+' : unread}</Text>
+              </View>
+            ) : null}
+          </Pressable>
           {onGift ? (
             <Pressable onPress={onGift} style={s.giftBtn} hitSlop={6}>
               <Ionicons name="gift" size={22} color="#FB923C" />
@@ -146,6 +161,7 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
           ) : null}
         </View>
       ) : null}
+      <LiveMessagesSheet visible={msgOpen} onClose={() => setMsgOpen(false)} />
     </View>
   );
 }
@@ -174,6 +190,10 @@ const s = StyleSheet.create({
   msgName: { color: '#C4B5FD', fontWeight: '500' },
   composer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: { flex: 1, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.45)', color: '#fff', paddingHorizontal: 16, fontSize: 13, fontWeight: '400' },
+  msgBtn: { width: 42, height: 42 },
+  msgGrad: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)' },
+  msgBadge: { position: 'absolute', top: -3, right: -3, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 1.5, borderColor: '#fff' },
+  msgBadgeText: { color: '#fff', fontSize: 9, fontWeight: '700' },
   giftBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   moreBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   sendBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#8B5CF6', alignItems: 'center', justifyContent: 'center' },
