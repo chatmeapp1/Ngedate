@@ -19,7 +19,7 @@ import { countryName, flag } from '@/lib/countries';
 import { compact, lastSeen, number, replyTime } from '@/lib/format';
 import { openChat } from '@/lib/openChat';
 import { colors, gradients, radius } from '@/lib/theme';
-import type { Conversation, GiftWall, HostProfile } from '@/lib/types';
+import type { GiftWall, HostProfile } from '@/lib/types';
 
 export default function HostProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
