@@ -5,7 +5,6 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CheckinModal } from '@/components/CheckinModal';
 import { GiftOverlay } from '@/components/GiftOverlay';
-import { JackpotWin } from '@/components/JackpotWin';
 import { PushBridge } from '@/components/PushBridge';
 import { Loading } from '@/components/ui';
 import { UpdateWatcher } from '@/components/UpdateWatcher';
@@ -85,7 +84,6 @@ export default function RootLayout() {
           <View key={lang} style={{ flex: 1 }}>
             <AuthGate />
             <GiftOverlay />
-            <JackpotWin />
             <CheckinModal />
             <UpdateWatcher />
           </View>

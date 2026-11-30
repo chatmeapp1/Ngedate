@@ -10,7 +10,7 @@ import { Coin, GradientButton } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { compact, number } from '@/lib/format';
-import { LUXURY_PRICE, playGift, playWaUnlocked, showJackpotWin } from '@/lib/giftFx';
+import { LUXURY_PRICE, playGift, playWaUnlocked } from '@/lib/giftFx';
 import { colors, radius } from '@/lib/theme';
 import type { Gift, JackpotConfig, JackpotResult, LuckyConfig, Message, SendGiftResult, WhatsappStatus } from '@/lib/types';
 
@@ -34,6 +34,7 @@ export function GiftSheet({
   asHost,
   viewOnly,
   preselect,
+  onQuickGift,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -46,6 +47,8 @@ export function GiftSheet({
   viewOnly?: boolean;
   /** host: memilih gift untuk DIMINTA dari pengguna (gratis, tanpa potongan saldo) */
   asHost?: boolean;
+  /** live: setelah mengirim gift Lucky, tampilkan tombol tap cepat untuk gift ini */
+  onQuickGift?: (gift: Gift) => void;
   /** pengguna menanggapi permintaan host: gift ini langsung terpilih & tercatat sebagai pemenuhan permintaan */
   preselect?: { giftId: number; requestId: number } | null;
 }) {
@@ -206,7 +209,7 @@ export function GiftSheet({
         const lr = await api.post<{ key: string; hostIncome: number; jackpot?: JackpotResult | null }>(`/api/live/${liveId}/gift`, { giftId: selected.id, count });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         onClose();
-        if (lr.jackpot) showJackpotWin(lr.jackpot, count);
+        if (selected.jackpot) onQuickGift?.(selected);
         playGift({
           messageId: `live${lr.key}`,
           giftId: selected.id,
@@ -226,7 +229,6 @@ export function GiftSheet({
       const r = await api.post<SendGiftResult>(`/api/conversations/${convId}/gifts`, { giftId: selected.id, count, ...(preselect && preselect.giftId === selected.id ? { requestId: preselect.requestId } : {}) });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       onClose();
-      if (r.jackpot) showJackpotWin(r.jackpot, count);
       playGift({
         messageId: r.message.id,
         giftId: selected.id,

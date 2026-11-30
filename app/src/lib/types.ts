@@ -457,6 +457,8 @@ export interface LiveChatMessage {
   gift?: boolean;
   /** baris "bergabung" saat penonton masuk room (hanya di layar, tidak disimpan server) */
   join?: boolean;
+  /** Lucky Gift menang: baris ucapan selamat (teks hijau) */
+  winInfo?: { coins: number; bestMult: number; icon: string | null; imageUrl: string | null };
   /** rincian gift (untuk menampilkan gift yang terlewat) */
   giftInfo?: { id: number; name: string; icon: string | null; imageUrl: string | null; animationUrl: string | null; animationBlend: boolean; soundUrl: string | null; category: string; price: number; count: number; hostIncome?: number };
   user: { id: number; displayName: string; avatarUrl: string | null; role: string; isHost: boolean; level: number | null; vip?: number };

@@ -84,16 +84,6 @@ export function playGift(args: {
   });
 }
 
-type WinListener = (r: { winCoins: number; hits: number; bestMult: number; count: number }) => void;
-let winListener: WinListener | null = null;
-export function setJackpotWinListener(fn: WinListener | null) {
-  winListener = fn;
-}
-/** Hasil Lucky Gift: tampilkan "+X koin" (atau tanda tidak menang untuk satu undian tidak ditampilkan). */
-export function showJackpotWin(r: { winCoins: number; hits: number; bestMult: number }, count: number) {
-  if (r.winCoins > 0) winListener?.({ ...r, count });
-}
-
 export function playWaUnlocked(conversationId: number, hostName?: string, link?: string | null) {
   push({ kind: 'wa', key: `wa${conversationId}`, hostName, link });
 }

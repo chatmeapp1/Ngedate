@@ -199,4 +199,12 @@ test('kirim gift Lucky di live: host 5%, kemenangan kembali ke pengirim, tercata
   assert.equal(Number(ls.gift_coins), 5000);
   assert.equal(Number(ls.gift_diamonds), 250);
   assert.equal((await db.query(`SELECT context FROM jackpot_draws WHERE user_id = $1 ORDER BY id DESC LIMIT 1`, [fan.id])).rows[0].context, 'live');
+  // Menang: satu baris ucapan selamat di obrolan live, terlihat semua penonton (tidak ada baris bila tidak menang)
+  const det = await api('GET', `/api/live/${a.body.id}`, { token: fan.token });
+  const wins = (det.body.chat || []).filter((m) => m.winInfo);
+  assert.equal(wins.length, r.body.jackpot.winCoins > 0 ? 1 : 0);
+  if (wins.length) {
+    assert.match(wins[0].body, /^Selamat fanjp mendapat \d+ koin$/);
+    assert.equal(wins[0].winInfo.coins, r.body.jackpot.winCoins);
+  }
 });

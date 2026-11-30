@@ -82,6 +82,14 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
               </View>
             );
           }
+          if (item.winInfo) {
+            return (
+              <View style={[s.bubble, s.bubbleWin]}>
+                <Text style={s.winText}>{item.body}</Text>
+                <GiftIcon icon={item.winInfo.icon} imageUrl={item.winInfo.imageUrl} size={22} />
+              </View>
+            );
+          }
           if (item.gift) {
             return (
               <View style={s.bubble}>
@@ -147,6 +155,8 @@ const s = StyleSheet.create({
   notice: { alignSelf: 'flex-start', backgroundColor: 'rgba(16,64,32,0.8)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 4, maxWidth: '88%' },
   noticeTag: { color: '#86EFAC', fontWeight: '500' },
   bubble: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(29,78,216,0.58)', borderRadius: 18, paddingHorizontal: 10, paddingVertical: 5, marginBottom: 5, maxWidth: '90%' },
+  bubbleWin: { backgroundColor: 'rgba(22,163,74,0.9)' },
+  winText: { color: '#fff', fontWeight: '600', fontSize: 13, flexShrink: 1 },
   bubbleJoin: { backgroundColor: 'rgba(29,78,216,0.42)' },
   bubbleText: { color: '#fff', fontSize: 13, lineHeight: 18, fontWeight: '400', flexShrink: 1 },
   bName: { color: '#BAE6FD', fontWeight: '500' },

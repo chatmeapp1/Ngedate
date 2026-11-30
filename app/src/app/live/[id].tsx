@@ -7,6 +7,7 @@ import { Keyboard, KeyboardAvoidingView, PanResponder, Pressable, StyleSheet, Vi
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftSheet } from '@/components/GiftSheet';
+import { LiveQuickGift } from '@/components/LiveQuickGift';
 import { LiveJoinBanner } from '@/components/LiveJoinBanner';
 import { LiveGiftToasts } from '@/components/LiveGiftToasts';
 import { LiveLoading } from '@/components/LiveLoading';
@@ -16,7 +17,7 @@ import { LiveHostBar } from '@/components/LiveHostBar';
 import { useAuth } from '@/context/auth';
 import { AgoraRemoteView, hasAgora } from '@/lib/agoraLive';
 import { api, getServerUrl } from '@/lib/api';
-import type { LiveItem } from '@/lib/types';
+import type { Gift, LiveItem } from '@/lib/types';
 import { useLiveRoom } from '@/lib/useLiveRoom';
 
 /** Pemutar siaran: video LL-HLS di belakang, obrolan live di depan. */
@@ -29,6 +30,7 @@ export default function LiveRoom() {
   const [kbShown, setKbShown] = useState(false);
   const [agoraVideo, setAgoraVideo] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
+  const [quick, setQuick] = useState<Gift | null>(null);
 
   // Geser ke atas/bawah: pindah ke siaran live lain (daftar live yang sedang berlangsung)
   const [lives, setLives] = useState<LiveItem[]>([]);
@@ -139,7 +141,8 @@ export default function LiveRoom() {
       {!ended ? <LiveGiftToasts notes={giftNotes} top={insets.top + 64} /> : null}
       {!ended ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
       {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} />}
-      <GiftSheet visible={giftOpen} onClose={() => setGiftOpen(false)} liveId={liveId} hostName={d?.host.displayName} />
+      {!ended && quick && !giftOpen ? <LiveQuickGift liveId={liveId} gift={quick} bottom={insets.bottom + 78} onGone={() => setQuick(null)} /> : null}
+      <GiftSheet visible={giftOpen} onClose={() => setGiftOpen(false)} liveId={liveId} hostName={d?.host.displayName} onQuickGift={setQuick} />
     </KeyboardAvoidingView>
   );
 }

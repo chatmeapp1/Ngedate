@@ -618,6 +618,21 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
   if (buf.length > CHAT_KEEP) buf.shift();
   chatBuffers.set(Number(id), buf);
   realtime.emitLive(Number(id), 'live:chat', { id: Number(id), message: { ...message, giftInfo: { ...message.giftInfo, hostIncome: undefined } } });
+  // Lucky Gift menang: satu baris teks hijau di obrolan live untuk semua orang
+  if (result.jackpot && result.jackpot.winCoins > 0) {
+    const winMsg = {
+      id: payload.key + 'w',
+      at: new Date().toISOString(),
+      body: `Selamat ${ur[0].display_name} mendapat ${result.jackpot.winCoins} koin`,
+      winInfo: { coins: result.jackpot.winCoins, bestMult: result.jackpot.bestMult, icon: g.icon, imageUrl: g.image_url },
+      user: message.user,
+    };
+    const wbuf = chatBuffers.get(Number(id)) || [];
+    wbuf.push(winMsg);
+    if (wbuf.length > CHAT_KEEP) wbuf.shift();
+    chatBuffers.set(Number(id), wbuf);
+    realtime.emitLive(Number(id), 'live:chat', { id: Number(id), message: winMsg });
+  }
   realtime.emitTo(hostId, 'wallet:update', await wallet.balances(db, hostId));
   const b = await wallet.balances(db, userId);
   realtime.emitTo(userId, 'wallet:update', b);
