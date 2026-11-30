@@ -689,6 +689,10 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
     chatBuffers.set(Number(id), wbuf);
     realtime.emitLive(Number(id), 'live:chat', { id: Number(id), message: winMsg });
   }
+  // Host melihat ringkasan Lucky Gift per pengirim (jumlah kirim dan total menang); app host menggabungkannya jadi satu baris
+  if (result.jackpot) {
+    realtime.emitTo(hostId, 'live:luckysum', { id: Number(id), from: { id: userId, displayName: ur[0].display_name }, giftName: g.name, count, win: result.jackpot.winCoins });
+  }
   realtime.emitTo(hostId, 'wallet:update', await wallet.balances(db, hostId));
   const b = await wallet.balances(db, userId);
   realtime.emitTo(userId, 'wallet:update', b);

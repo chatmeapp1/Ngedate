@@ -147,7 +147,7 @@ export default function LiveRoom() {
       {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
       {!ended ? <LuckyWinFx /> : null}
       {!ended ? <LuckyBoxReveal /> : null}
-      {!ended && quick && !giftOpen ? <LiveQuickGift liveId={liveId} gift={quick} bottom={insets.bottom + 290} onGone={() => setQuick(null)} /> : null}
+      {!ended && quick && !giftOpen ? <LiveQuickGift liveId={liveId} gift={quick} bottom={insets.bottom + 235} onGone={() => setQuick(null)} /> : null}
       <GiftSheet visible={giftOpen} onClose={() => setGiftOpen(false)} liveId={liveId} hostName={d?.host.displayName} onQuickGift={setQuick} />
     </KeyboardAvoidingView>
   );

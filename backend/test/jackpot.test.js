@@ -217,3 +217,26 @@ test('kirim gift Lucky di live: host 5%, kemenangan kembali ke pengirim, tercata
   assert.match(wins[wins.length - 1].body, /^Selamat fanjp mendapatkan \d+ dari .+ x\d+$/);
   assert.equal(wins[wins.length - 1].winInfo.giftName, 'Lucky 100');
 });
+
+test('host menerima ringkasan Lucky Gift per kiriman (jumlah dan kemenangan) lewat socket', async () => {
+  const { io: ioClient } = require('socket.io-client');
+  const hostTok = (await api('POST', '/api/auth/login', { body: { login: 'hostjp', password: 'rahasia123' } })).body.accessToken;
+  const live = (await db.query(`SELECT id FROM live_streams WHERE host_id = $1 AND status = 'live' ORDER BY id DESC LIMIT 1`, [host.id])).rows[0];
+  const sock = await new Promise((resolve, reject) => {
+    const s = ioClient(base, { auth: { token: hostTok }, transports: ['websocket'] });
+    s.on('connect', () => resolve(s));
+    s.on('connect_error', reject);
+  });
+  await new Promise((r) => sock.emit('live:join', { id: live.id }, r));
+  const got = [];
+  sock.on('live:luckysum', (e) => got.push(e));
+  const r = await api('POST', `/api/live/${live.id}/gift`, { token: fan.token, body: { giftId: gid, count: 5 } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.equal(got.length, 1);
+  assert.equal(got[0].from.displayName, 'fanjp');
+  assert.equal(got[0].giftName, 'Lucky 100');
+  assert.equal(got[0].count, 5);
+  assert.equal(got[0].win, r.body.jackpot.winCoins);
+  sock.close();
+});
