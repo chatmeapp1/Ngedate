@@ -973,7 +973,7 @@ async function pageLive() {
   root.append(...pageHead('Live stream', 'Pantau siaran yang sedang berlangsung dan hentikan yang melanggar (konten tidak pantas, nomor kontak, dll). Halaman memuat ulang sendiri tiap 10 detik.'));
   const active = list.filter((x) => x.status !== 'ended');
   const done = list.filter((x) => x.status === 'ended');
-  const reasons = { host: 'Diakhiri host', admin: 'Dihentikan admin', dropped: 'Terputus', timeout: 'Tidak pernah mulai' };
+  const reasons = { host: 'Diakhiri host', admin: 'Dihentikan admin', dropped: 'Terputus', timeout: 'Tidak pernah mulai', limit: 'Batas durasi' };
   const dur = (a, b) => { if (!a) return '-'; const m = Math.max(0, Math.round(((b ? new Date(b) : new Date()) - new Date(a)) / 60000)); return m < 60 ? m + ' mnt' : Math.floor(m / 60) + ' j ' + (m % 60) + ' mnt'; };
 
   root.append(h('h3', {}, 'Sedang berlangsung (' + active.length + ')'));
@@ -1000,12 +1000,15 @@ async function pageLive() {
       h('thead', {}, h('tr', {}, ['Host', 'Judul', 'Mulai', 'Durasi', 'Puncak', 'Berakhir'].map((c) => h('th', {}, c)))),
       h('tbody', {}, done.map((x) => h('tr', {},
         h('td', {}, x.hostName), h('td', {}, x.title || '-'), h('td', {}, x.startedAt ? ago(x.startedAt) : '-'),
-        h('td', {}, dur(x.startedAt, x.endedAt)), h('td', {}, String(x.peakViewers)), h('td', {}, reasons[x.endedReason] || '-')))))));
+        h('td', {}, dur(x.startedAt, x.endedAt)), h('td', {}, String(x.peakViewers)), h('td', {}, (reasons[x.endedReason] || '-') + (x.endedNote ? ' · ' + x.endedNote : ''))))))));
   }
 
   async function stop(x) {
-    if (!confirm('Hentikan live ' + x.hostName + '? Siaran diputus dan penonton keluar.')) return;
-    if (await act(() => post('/api/admin/live/' + x.id + '/end', {}), 'Live dihentikan')) render();
+    const r = await formModal({ title: 'Hentikan live ' + x.hostName, submit: 'Hentikan live', danger: true, fields: [
+      { name: 'note', label: 'Alasan (dilihat host)', type: 'textarea', hint: 'Mis. konten tidak pantas / menyebut nomor kontak. Kosongkan bila tidak perlu.' },
+      { name: 'ban', label: 'Larang host siaran lagi', type: 'select', value: '0', options: [{ value: '0', label: 'Tidak (boleh langsung live lagi)' }, { value: '10', label: '10 menit' }, { value: '60', label: '1 jam' }, { value: '1440', label: '1 hari' }, { value: '10080', label: '7 hari' }, { value: '43200', label: '30 hari' }], hint: 'Siaran langsung diputus dan penonton keluar. Larangan bisa dicabut dari halaman pengguna.' },
+    ] });
+    if (r && await act(() => post('/api/admin/live/' + x.id + '/end', { note: r.note || undefined, banMinutes: Number(r.ban) || 0 }), 'Live dihentikan')) render();
   }
   // Muat ulang sendiri selama masih di halaman ini
   clearInterval(liveTimer);

@@ -106,6 +106,11 @@ async function start(hostId, titleRaw) {
     if (!u.length || u[0].role !== 'host') throw forbidden('Hanya host yang bisa live');
     if (u[0].status !== 'active' || u[0].host_status !== 'approved') throw forbidden('Akun host belum aktif');
     if (!u[0].verified) throw new ApiError(403, 'NOT_VERIFIED', 'Selesaikan verifikasi wajah dulu sebelum live');
+    const { rows: bn } = await client.query(`SELECT live_banned_until FROM users WHERE id = $1 AND live_banned_until > now()`, [hostId]);
+    if (bn.length) {
+      const until = new Date(bn[0].live_banned_until).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' });
+      throw new ApiError(403, 'LIVE_BANNED', `Kamu dilarang siaran sampai ${until} WIB karena pelanggaran. Hubungi admin bila ada pertanyaan.`);
+    }
 
     const { rows: cur } = await client.query(`SELECT * FROM live_streams WHERE host_id = $1 AND status <> 'ended' FOR UPDATE`, [hostId]);
     const secret = crypto.randomBytes(12).toString('hex');
@@ -158,23 +163,42 @@ async function kickPublisher(publicId) {
   }
 }
 
-/** Mengakhiri siaran. reason: host | admin | dropped | timeout. */
-async function end(id, reason) {
+/** Agora: keluarkan host dari channel lewat REST (butuh AGORA_CUSTOMER_ID/SECRET). Gagal diam-diam; siaran tetap ditandai berakhir. */
+async function kickAgora(publicId, hostId, minutes) {
+  if (config.liveProvider !== 'agora' || !config.agoraCustomerId || !config.agoraCustomerSecret || !config.agoraAppId) return;
+  try {
+    await fetch('https://api.agora.io/dev/v1/kicking-rule', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: 'Basic ' + Buffer.from(`${config.agoraCustomerId}:${config.agoraCustomerSecret}`).toString('base64'),
+      },
+      body: JSON.stringify({ appid: config.agoraAppId, cname: publicId, uid: Number(hostId), time: Math.min(1440, Math.max(1, Math.round(minutes || 5))), privileges: ['join_channel'] }),
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch (e) {
+    /* Agora tidak terjangkau */
+  }
+}
+
+/** Mengakhiri siaran. reason: host | admin | dropped | timeout | limit. note: catatan admin untuk host (opsional). */
+async function end(id, reason, note = null, banMinutes = 0) {
   const peak = Math.max(peaks.get(Number(id)) || 0, realtime.liveCount(id));
   const { rows } = await db.query(
-    `UPDATE live_streams SET status = 'ended', ended_at = now(), ended_reason = $2, peak_viewers = GREATEST(peak_viewers, $3)
+    `UPDATE live_streams SET status = 'ended', ended_at = now(), ended_reason = $2, peak_viewers = GREATEST(peak_viewers, $3), ended_note = $4
      WHERE id = $1 AND status <> 'ended' RETURNING *`,
-    [id, reason, peak]
+    [id, reason, peak, note]
   );
   if (!rows.length) return null;
   const s = rows[0];
   realtime.emitLive(Number(s.id), 'live:ended', { id: Number(s.id), reason });
-  realtime.emitTo(Number(s.host_id), 'live:ended', { id: Number(s.id), reason });
+  realtime.emitTo(Number(s.host_id), 'live:ended', { id: Number(s.id), reason, note: note || null });
   realtime.closeLiveRoom(Number(s.id));
   chatBuffers.delete(Number(s.id));
   joinBuffers.delete(Number(s.id));
   peaks.delete(Number(s.id));
   kickPublisher(s.public_id);
+  if (reason === 'admin') kickAgora(s.public_id, s.host_id, banMinutes || 5);
   return s;
 }
 
@@ -671,6 +695,7 @@ async function adminList() {
     startedAt: s.started_at,
     endedAt: s.ended_at,
     endedReason: s.ended_reason,
+    endedNote: s.ended_note,
   }));
 }
 

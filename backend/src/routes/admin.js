@@ -964,9 +964,22 @@ router.get('/live', wrap(async (req, res) => {
   res.json(await require('../services/live').adminList());
 }));
 
+// Hentikan siaran. note = alasan (dilihat host), banMinutes = larangan siaran lagi selama N menit (0 = tidak ada)
 router.post('/live/:id/end', wrap(async (req, res) => {
-  const ended = await require('../services/live').end(v.id(req.params.id), 'admin');
+  const b = req.body || {};
+  const note = v.str(b.note, 'Alasan', { max: 200, optional: true }) || null;
+  const banMinutes = v.int(b.banMinutes ?? 0, 'Larangan siaran (menit)', { min: 0, max: 60 * 24 * 30 });
+  const ended = await require('../services/live').end(v.id(req.params.id), 'admin', note, banMinutes);
   if (!ended) throw notFound('Siaran tidak ditemukan atau sudah berakhir');
+  if (banMinutes > 0) {
+    await db.query(`UPDATE users SET live_banned_until = now() + ($2 || ' minutes')::interval WHERE id = $1`, [ended.host_id, String(banMinutes)]);
+  }
+  res.json({ ok: true });
+}));
+
+// Cabut larangan siaran
+router.post('/users/:id/live-unban', wrap(async (req, res) => {
+  await db.query(`UPDATE users SET live_banned_until = NULL WHERE id = $1`, [v.id(req.params.id)]);
   res.json({ ok: true });
 }));
 

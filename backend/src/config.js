@@ -23,6 +23,9 @@ module.exports = {
   agoraAppId: process.env.AGORA_APP_ID || '',
   // Kosong = proyek Agora mode 'App ID only' (tanpa token, hanya untuk uji coba)
   agoraAppCertificate: process.env.AGORA_APP_CERTIFICATE || '',
+  // Opsional: kunci REST Agora (Customer ID/Secret) agar admin bisa benar-benar mengeluarkan host dari channel saat menghentikan live
+  agoraCustomerId: process.env.AGORA_CUSTOMER_ID || '',
+  agoraCustomerSecret: process.env.AGORA_CUSTOMER_SECRET || '',
   // Live stream: media server (MediaMTX). Kosongkan LIVE_MEDIA_API untuk mematikan sinkronisasi.
   liveMediaApi: process.env.LIVE_MEDIA_API === undefined ? 'http://127.0.0.1:9997' : process.env.LIVE_MEDIA_API,
   liveHlsUpstream: process.env.LIVE_HLS_UPSTREAM || 'http://127.0.0.1:8888',

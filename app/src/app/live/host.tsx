@@ -167,8 +167,9 @@ export default function LiveHost() {
     const t = setInterval(load, 3000);
     const off = [
       onRealtime('live:started', load),
-      onRealtime<{ reason?: string }>('live:ended', (e) => {
+      onRealtime<{ reason?: string; note?: string | null }>('live:ended', (e) => {
         load();
+        if (e?.reason === 'admin') Alert.alert('Siaran dihentikan admin', e.note ? e.note : 'Siaranmu dihentikan karena melanggar aturan. Hubungi admin bila ada pertanyaan.');
         if (e?.reason === 'limit') Alert.alert('Batas durasi siaran tercapai', 'Siaranmu dihentikan otomatis karena sudah mencapai batas durasi. Kamu bisa langsung mulai live lagi.');
       }),
     ];
