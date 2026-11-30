@@ -6,7 +6,7 @@ const config = require('../config');
 const realtime = require('../realtime');
 const safety = require('./safety');
 const { getSettings } = require('./settings');
-const { levelOf, vipOf } = require('./membership');
+const { levelOf, vipOf, weekIncomeSql } = require('./membership');
 const { containsContact } = require('../lib/contactFilter');
 const wallet = require('./wallet');
 const v = require('../lib/validate');
@@ -421,7 +421,7 @@ async function sendChat(userId, id, bodyRaw) {
   if (Date.now() - last < CHAT_GAP_MS) throw new ApiError(429, 'TOO_FAST', 'Terlalu cepat, tunggu sebentar');
   lastChatAt.set(userId, Date.now());
 
-  const { rows } = await db.query(`SELECT id, display_name, avatar_url, role, topup_total FROM users WHERE id = $1`, [userId]);
+  const { rows } = await db.query(`SELECT id, display_name, avatar_url, role, topup_total, ${weekIncomeSql('users.id')} AS week_income FROM users WHERE id = $1`, [userId]);
   const u = rows[0];
   const settings = await getSettings(db);
   const message = {
@@ -434,7 +434,8 @@ async function sendChat(userId, id, bodyRaw) {
       avatarUrl: u.avatar_url,
       role: u.role,
       isHost: Number(u.id) === Number(s.host_id),
-      level: u.role === 'host' ? null : levelOf(Number(u.topup_total || 0), settings.level_thresholds),
+      // host: level dari penghasilan 7 hari (lencana level host); pengguna: level dari total top up
+      level: u.role === 'host' ? levelOf(Number(u.week_income || 0), settings.host_level_thresholds) : levelOf(Number(u.topup_total || 0), settings.level_thresholds),
       vip: u.role === 'host' ? 0 : vipOf(Number(u.topup_total || 0), settings.vip_thresholds),
     },
   };

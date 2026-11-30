@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
-import { LevelBadge, VipBadge } from '@/components/Badges';
+import { HostLevelBadge, LevelBadge, VipBadge } from '@/components/Badges';
 import { GiftIcon } from '@/components/GiftIcon';
 import { Text, TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -66,6 +66,7 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
           const badges = (
             <>
               {/* tinggi sama: lencana level (lambang 1,18x ukuran) = tinggi lencana VIP */}
+              {u.isHost && u.level != null ? <HostLevelBadge level={u.level} size={16} style={{ alignSelf: 'center' }} /> : null}
               {!u.isHost && u.level != null ? <LevelBadge level={u.level} size={14} style={{ alignSelf: 'center' }} /> : null}
               {u.vip ? <VipBadge vip={u.vip} size={16.5} /> : null}
             </>
@@ -99,7 +100,7 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
               {badges}
               <Text style={s.bubbleText}>
                 <Text style={[s.bName, u.isHost && { color: '#FDE047' }]}>
-                  {u.isHost ? '★ ' : ''}
+                  {u.isHost && u.level == null ? '★ ' : ''}
                   {u.displayName}:{' '}
                 </Text>
                 {item.body}
