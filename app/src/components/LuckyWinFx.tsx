@@ -7,6 +7,7 @@ import { onLuckyResult } from '@/lib/luckyFx';
 
 const BIG_MULT = 50; // lencana "N Kali" hanya untuk pengali sebesar ini ke atas
 const ND = true;
+const COIN = require('../../assets/coin-gold.png');
 
 type Coin = { id: number; x: number; size: number; delay: number; dur: number; spin: number };
 let seq = 0;
@@ -27,7 +28,7 @@ export function LuckyWinFx() {
         const batch = Array.from({ length: n }, (_, i): Coin => ({
           id: ++seq,
           x: Math.random() * (width - 30),
-          size: 11 + Math.random() * 8,
+          size: 14 + Math.random() * 8,
           delay: Math.random() * 700 + (i % 5) * 20,
           dur: 1300 + Math.random() * 900,
           spin: (Math.random() - 0.5) * 6,
@@ -66,21 +67,21 @@ function FallingCoin({ c, h }: { c: Coin; h: number }) {
     Animated.timing(t, { toValue: 1, duration: c.dur, delay: c.delay, easing: Easing.in(Easing.quad), useNativeDriver: ND }).start();
   }, [t, c.dur, c.delay]);
   return (
-    <Animated.Text
+    <Animated.Image
+      source={COIN}
       style={{
         position: 'absolute',
         left: c.x,
         top: -50,
-        fontSize: c.size,
+        width: c.size,
+        height: c.size,
         opacity: t.interpolate({ inputRange: [0, 0.05, 0.85, 1], outputRange: [0, 1, 1, 0] }),
         transform: [
           { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, h + 80] }) },
           { rotate: t.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${c.spin * 180}deg`] }) },
         ],
       }}
-    >
-      🪙
-    </Animated.Text>
+    />
   );
 }
 
