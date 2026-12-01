@@ -106,6 +106,11 @@ test('bukti siaran: host unggah, admin lihat/minta/hapus, host lain ditolak, rea
   });
   assert.equal((await got).streamId, id);
 
+  // cadangan: permintaan terbaca sekali lewat /live/mine
+  await A('POST', `/api/admin/live/${id}/snapshot-request`);
+  assert.equal((await api('GET', '/api/live/mine', { token: tok })).body.current.snapshotRequested, true);
+  assert.equal((await api('GET', '/api/live/mine', { token: tok })).body.current.snapshotRequested, false);
+
   // hapus satu; kedaluwarsa dibersihkan
   assert.equal((await A('DELETE', `/api/admin/live/snapshots/${l.body.items[0].id}`)).status, 200);
   await db.query(`UPDATE live_snapshots SET created_at = now() - interval '10 days'`);

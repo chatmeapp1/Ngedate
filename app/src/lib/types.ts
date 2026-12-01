@@ -528,6 +528,8 @@ export interface LiveCurrent {
   ticket?: { giftId: number; name: string; icon: string | null; imageUrl: string | null; price: number } | null;
   /** menit sunyi + tanpa sentuhan sebelum app menanyakan kehadiran host (0 = mati) */
   presenceMinutes?: number;
+  /** admin meminta foto bukti sekarang */
+  snapshotRequested?: boolean;
 }
 
 export interface EarningsPeriod {

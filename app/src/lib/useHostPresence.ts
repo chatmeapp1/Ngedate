@@ -19,8 +19,10 @@ export function useHostPresence(opts: {
   snapshot: () => Promise<string | null>;
   silentMs: () => number;
   onAbsent: () => void;
+  /** naik tiap kali server menandai ada permintaan foto dari admin (cadangan bila socket putus) */
+  requestTick?: number;
 }) {
-  const { liveId, active, minutes, snapshot, silentMs, onAbsent } = opts;
+  const { liveId, active, minutes, snapshot, silentMs, onAbsent, requestTick = 0 } = opts;
   const lastTouch = useRef(Date.now());
   const [asking, setAsking] = useState(false);
   const [left, setLeft] = useState(ASK_SECONDS);
@@ -55,6 +57,11 @@ export function useHostPresence(opts: {
       if (!e?.streamId || e.streamId === liveId) upload('manual');
     });
   }, [active, liveId, upload]);
+
+  useEffect(() => {
+    if (active && requestTick > 0) upload('manual');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestTick]);
 
   // Pantau kesunyian + tidak ada sentuhan
   useEffect(() => {

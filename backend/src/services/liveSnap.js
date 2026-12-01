@@ -2,7 +2,13 @@ const db = require('../db');
 const realtime = require('../realtime');
 const storage = require('../lib/storage');
 const { getSettings } = require('./settings');
-const { notFound, badRequest, conflict } = require('../lib/errors');
+const { notFound, conflict } = require('../lib/errors');
+
+// Permintaan foto yang belum diambil app host (cadangan bila socket host sedang putus; host membacanya lewat /live/mine)
+const pending = new Set();
+function takePending(streamId) {
+  return pending.delete(Number(streamId));
+}
 
 const REASONS = ['manual', 'auto', 'prompt'];
 
@@ -47,7 +53,7 @@ async function remove(id) {
 async function request(streamId) {
   const { rows } = await db.query(`SELECT host_id, status FROM live_streams WHERE id = $1`, [streamId]);
   if (!rows.length || rows[0].status === 'ended') throw notFound('Siaran tidak ditemukan atau sudah berakhir');
-  if (!realtime.isOnline(Number(rows[0].host_id))) throw badRequest('App host sedang tidak terhubung', 'HOST_OFFLINE');
+  pending.add(Number(streamId));
   realtime.emitTo(Number(rows[0].host_id), 'live:snapshot-request', { streamId });
   return { ok: true };
 }
@@ -63,4 +69,4 @@ async function cleanup() {
   return rows.length;
 }
 
-module.exports = { add, list, remove, request, cleanup };
+module.exports = { takePending, add, list, remove, request, cleanup };

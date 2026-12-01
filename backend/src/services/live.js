@@ -602,6 +602,7 @@ async function hostCurrent(hostId) {
     remainingSeconds: limit && s.started_at ? Math.max(0, limit - elapsed) : null,
     ticket: await ticketInfoOf(s.ticket_gift_id),
     presenceMinutes: Number((await getSettings(db)).presence_check_minutes) || 0,
+    snapshotRequested: require('./liveSnap').takePending(s.id),
   };
 }
 

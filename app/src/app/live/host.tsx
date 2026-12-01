@@ -103,6 +103,7 @@ export default function LiveHost() {
   const timerBase = useRef({ at: Date.now(), elapsed: 0, remaining: null as number | null });
   const [, setTick] = useState(0);
   const [kbShown, setKbShown] = useState(false);
+  const [snapTick, setSnapTick] = useState(0);
   const camOk = !!perm?.granted && (!nativeAvail || micOk);
   const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null);
   const useAgora = agoraWanted && agora.available;
@@ -159,6 +160,7 @@ export default function LiveHost() {
       setProvider(r.provider ?? 'mediamtx');
       setAgoraAppId(r.agoraAppId ?? null);
       setCur(r.current);
+      if (r.current?.snapshotRequested) setSnapTick((n) => n + 1);
       if (r.current) timerBase.current = { at: Date.now(), elapsed: r.current.elapsedSeconds ?? 0, remaining: r.current.remainingSeconds ?? null };
       if (!r.current) setIngest(null);
     } catch {
@@ -240,6 +242,7 @@ export default function LiveHost() {
     snapshot: agora.snapshot,
     silentMs: agora.silentMs,
     onAbsent: endAbsent,
+    requestTick: snapTick,
   });
 
   const localOnly = ingest?.rtmpUrl ? /127\.0\.0\.1|localhost/.test(ingest.rtmpUrl) : false;
