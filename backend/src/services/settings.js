@@ -55,6 +55,13 @@ const DEFAULTS = {
   lucky_chat_min: 5000,
   // Kemenangan Lucky kecil (>= lucky_ticker_min dan < lucky_chat_min) tampil sebagai pil sementara di layar, bukan baris obrolan (0 = semua kemenangan)
   lucky_ticker_min: 200,
+  // Kode undangan: koin sambutan untuk teman yang memakai kode, koin untuk pengundang setelah teman top up pertama (>= referral_min_topup koin),
+  // maksimal referral_max_rewards hadiah per pengundang; kode hanya bisa dipakai dalam referral_redeem_days hari setelah mendaftar (0 = nonaktif per hadiah)
+  referral_reward_referee: 500,
+  referral_reward_referrer: 1000,
+  referral_min_topup: 10000,
+  referral_max_rewards: 50,
+  referral_redeem_days: 7,
   // Bonus top up pertama: persen koin tambahan dari top up pertama pengguna (0 = nonaktif), dibatasi first_topup_bonus_max koin. Tidak menambah total top up (level/VIP).
   first_topup_bonus_percent: 20,
   first_topup_bonus_max: 20000,

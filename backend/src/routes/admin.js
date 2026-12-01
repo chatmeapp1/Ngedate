@@ -157,6 +157,7 @@ router.post('/users/:id/coins', wrap(async (req, res) => {
   if (amount === 0) throw badRequest('amount tidak boleh 0');
   const note = v.str(req.body.note, 'note', { max: 200, optional: true });
   let bonus = 0;
+  let referralPaid = null;
   const balance = await db.tx(async (client) => {
     const { rows } = await client.query(`SELECT id FROM users WHERE id = $1 FOR UPDATE`, [userId]);
     if (!rows.length) throw notFound('User tidak ditemukan');
@@ -164,6 +165,8 @@ router.post('/users/:id/coins', wrap(async (req, res) => {
     if (amount > 0 && req.body.bonus === true && (await membership.firstTopupEligible(client, userId))) {
       bonus = membership.firstTopupBonus(amount, await getSettings(client));
     }
+    // Hadiah pengundang bila ini top up pertama teman yang diundang (dihitung sebelum total top up bertambah)
+    if (amount > 0) referralPaid = await require('../services/referral').payReferrer(client, userId, amount, await getSettings(client));
     if (amount > 0) await membership.addTopup(client, userId, amount); // naikkan level/VIP (bonus tidak dihitung)
     let bal = amount > 0
       ? await wallet.creditCoins(client, userId, amount, 'admin_topup', { type: 'admin', id: req.user.id, note })
@@ -175,6 +178,10 @@ router.post('/users/:id/coins', wrap(async (req, res) => {
   realtime.emitTo(userId, 'wallet:update', b);
   if (amount > 0) {
     await notify(userId, 'topup', 'Top up berhasil', `${amount.toLocaleString('id-ID')} koin sudah ditambahkan ke saldo kamu.` + (bonus > 0 ? ` Plus bonus top up pertama ${bonus.toLocaleString('id-ID')} koin!` : ''));
+  }
+  if (referralPaid) {
+    realtime.emitTo(referralPaid.referrerId, 'wallet:update', await wallet.balances(db, referralPaid.referrerId));
+    await notify(referralPaid.referrerId, 'topup', 'Hadiah undangan', `Temanmu top up pertama! ${referralPaid.coins.toLocaleString('id-ID')} koin hadiah sudah masuk ke saldo kamu.`);
   }
   res.json({ coins: balance, bonus });
 }));
@@ -377,6 +384,12 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('lucky_warn_percent', 'Batas peringatan persen host Lucky Box', 1, 100);
   whole('lucky_max_percent', 'Batas maksimum persen host Lucky Box', 1, 100);
   for (const k of ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  whole('referral_reward_referee', 'Hadiah kode undangan: teman baru (koin)', 0, 1e7);
+  whole('referral_reward_referrer', 'Hadiah kode undangan: pengundang (koin)', 0, 1e7);
+  whole('referral_min_topup', 'Kode undangan: minimal top up teman (koin)', 0, 1e9);
+  whole('referral_max_rewards', 'Kode undangan: maksimal hadiah per pengundang', 0, 100000);
+  whole('referral_redeem_days', 'Kode undangan: batas hari memakai kode', 0, 365);
+  for (const k of ['referral_reward_referee', 'referral_reward_referrer', 'referral_min_topup', 'referral_max_rewards', 'referral_redeem_days']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('first_topup_bonus_percent', 'Bonus top up pertama (%)', 0, 200);
   whole('first_topup_bonus_max', 'Bonus top up pertama maksimal (koin)', 0, 1e9);
   for (const k of ['first_topup_bonus_percent', 'first_topup_bonus_max']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));

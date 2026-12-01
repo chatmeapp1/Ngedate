@@ -58,6 +58,7 @@ function createApp() {
   app.use('/api/banners', authenticate, require('./routes/banners'));
   app.use('/api/lucky', authenticate, require('./routes/lucky'));
   app.use('/api/jackpot', authenticate, require('./routes/jackpot'));
+  app.use('/api/referral', authenticate, require('./routes/referral'));
   app.use('/api/rankings', authenticate, require('./routes/rankings'));
   app.use('/api/presence', authenticate, require('./routes/presence'));
   app.use('/api/conversations', authenticate, require('./routes/conversations'));

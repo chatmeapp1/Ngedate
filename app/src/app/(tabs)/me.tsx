@@ -244,6 +244,7 @@ export default function Me() {
       <View style={s.group}>
         <Item icon="person-circle-outline" label="Edit profil" onPress={() => router.push('/edit-profile')} />
         {!isHost ? <Item icon="bag-handle-outline" label="Ransel saya" onPress={() => router.push('/backpack')} /> : null}
+        {!isHost ? <Item icon="people-outline" label="Undang teman" onPress={() => router.push('/invite')} /> : null}
         {!isHost ? <Item icon="gift-outline" label="Imbalan tugas" onPress={() => router.push('/reward-tasks')} /> : null}
         {!isHost ? <Item icon="receipt-outline" label="Detail penagihan" onPress={() => router.push('/billing')} /> : null}
         {isHost ? (

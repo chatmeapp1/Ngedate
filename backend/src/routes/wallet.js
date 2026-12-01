@@ -24,7 +24,7 @@ router.get('/', wrap(async (req, res) => {
 const KINDS = {
   spend: ['chat_hold', 'gift_send', 'media_unlock', 'lucky_box'],
   topup: ['admin_topup', 'topup', 'first_topup_bonus'],
-  reward: ['checkin', 'task_reward', 'salary_reward', 'jackpot_win'],
+  reward: ['checkin', 'task_reward', 'salary_reward', 'jackpot_win', 'referral_welcome', 'referral_reward'],
   refund: ['chat_refund'],
 };
 
