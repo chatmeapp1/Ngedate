@@ -169,7 +169,7 @@ async function kickPublisher(publicId) {
 async function kickAgora(publicId, hostId, minutes) {
   if (config.liveProvider !== 'agora' || !config.agoraCustomerId || !config.agoraCustomerSecret || !config.agoraAppId) return;
   try {
-    await fetch('https://api.agora.io/dev/v1/kicking-rule', {
+    const r = await fetch('https://api.agora.io/dev/v1/kicking-rule', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -178,8 +178,12 @@ async function kickAgora(publicId, hostId, minutes) {
       body: JSON.stringify({ appid: config.agoraAppId, cname: publicId, uid: Number(hostId), time: Math.min(1440, Math.max(1, Math.round(minutes || 5))), privileges: ['join_channel'] }),
       signal: AbortSignal.timeout(5000),
     });
+    // Catat hasilnya supaya terlihat di log server (isi balasan tidak memuat kunci)
+    const text = (await r.text().catch(() => '')).slice(0, 200);
+    if (r.ok) console.log(`[agora] host ${hostId} dikeluarkan dari channel (HTTP ${r.status})`);
+    else console.warn(`[agora] gagal mengeluarkan host ${hostId}: HTTP ${r.status} ${text}`);
   } catch (e) {
-    /* Agora tidak terjangkau */
+    console.warn(`[agora] gagal mengeluarkan host ${hostId}: ${e.message}`);
   }
 }
 
