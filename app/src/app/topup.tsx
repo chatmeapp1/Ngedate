@@ -12,6 +12,8 @@ import { number } from '@/lib/format';
 import { colors, gradients, radius } from '@/lib/theme';
 import type { CoinPackage, TopupInfo } from '@/lib/types';
 
+const bonusOf = (coins: number, fb?: { percent: number; max: number; eligible: boolean }) => (fb && fb.eligible && fb.percent > 0 ? Math.min(fb.max, Math.floor((coins * fb.percent) / 100)) : 0);
+
 const priceText = (p: CoinPackage, currency: 'IDR' | 'USD') =>
   currency === 'IDR' ? `Rp ${number(p.priceIdr)}` : `$${(p.priceUsdCents / 100).toFixed(2)}`;
 
@@ -64,6 +66,16 @@ export default function Topup() {
             </View>
           </LinearGradient>
 
+          {info.firstBonus?.eligible ? (
+            <LinearGradient colors={['#F59E0B', '#EF4444']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.promo}>
+              <Ionicons name="gift" size={18} color="#fff" />
+              <View style={{ flex: 1 }}>
+                <Text style={s.promoTitle}>Bonus top up pertama +{info.firstBonus.percent}% koin</Text>
+                <Text style={s.promoSub}>Berlaku sekali untuk top up pertamamu (maksimal {number(info.firstBonus.max)} koin bonus).</Text>
+              </View>
+            </LinearGradient>
+          ) : null}
+
           {info.note ? (
             <View style={s.note}>
               <Ionicons name="information-circle-outline" size={20} color={colors.primary} />
@@ -93,6 +105,7 @@ export default function Topup() {
                 <View style={{ flex: 1 }}>
                   <Text style={s.coins}>{number(p.coins)}</Text>
                   <Text style={s.coinsLabel}>koin</Text>
+                  {bonusOf(p.coins, info.firstBonus) > 0 ? <Text style={s.bonusText}>+ {number(bonusOf(p.coins, info.firstBonus))} bonus</Text> : null}
                 </View>
                 <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.price}>
                   <Text style={s.priceText}>{priceText(p, info.currency)}</Text>
@@ -115,6 +128,10 @@ const s = StyleSheet.create({
   balanceLabel: { color: 'rgba(255,255,255,0.85)', fontWeight: '400', fontSize: 12 },
   balanceRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   balanceValue: { color: '#fff', fontSize: 22, fontWeight: '500' },
+  promo: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 9 },
+  promoTitle: { color: '#fff', fontSize: 13, fontWeight: '500' },
+  promoSub: { color: 'rgba(255,255,255,0.92)', fontSize: 11, marginTop: 1 },
+  bonusText: { fontSize: 11, color: '#D97706', fontWeight: '500', marginTop: 1 },
   note: { flexDirection: 'row', gap: 10, backgroundColor: '#F3E8FF', borderRadius: radius.md, padding: 12, alignItems: 'flex-start' },
   noteText: { flex: 1, color: colors.textSub, fontSize: 12, lineHeight: 17, fontWeight: '400' },
   pack: {

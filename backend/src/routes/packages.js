@@ -2,6 +2,7 @@ const express = require('express');
 const db = require('../db');
 const { getSettings } = require('../services/settings');
 const { wrap } = require('../lib/errors');
+const membership = require('../services/membership');
 
 const router = express.Router();
 
@@ -20,6 +21,12 @@ router.get('/', wrap(async (req, res) => {
     currency: isId ? 'IDR' : 'USD',
     contact: settings.topup_contact || null,
     note: settings.topup_note || '',
+    // bonus top up pertama untuk pengguna ini (eligible = belum pernah top up)
+    firstBonus: {
+      percent: Number(settings.first_topup_bonus_percent) || 0,
+      max: Number(settings.first_topup_bonus_max) || 0,
+      eligible: (Number(settings.first_topup_bonus_percent) || 0) > 0 && (await membership.firstTopupEligible(db, req.user.id)),
+    },
     packages: pk.map((r) => ({
       id: r.id,
       coins: Number(r.coins),

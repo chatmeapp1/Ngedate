@@ -19,6 +19,7 @@ const REASONS: Record<string, string> = {
   gift_send: 'Kirim gift',
   gift_income: 'Penghasilan gift',
   admin_topup: 'Top up',
+  first_topup_bonus: 'Bonus top up pertama',
   checkin: 'Check-in harian',
   admin_adjust: 'Penyesuaian admin',
   withdraw_hold: 'Penarikan diamond',

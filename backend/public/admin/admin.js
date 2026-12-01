@@ -834,6 +834,13 @@ async function pageTopup(param) {
       h('button', { type: 'button', class: 'tab', onclick: () => { amount.value = n; } }, fmt(n))));
     const balance = h('b', {}, fmt(u.coins) + ' koin');
     const submit = h('button', { class: 'btn pri', type: 'submit' }, 'Kirim koin');
+    const bonusBox = h('label', { class: 'f', style: 'display:none' });
+    const bonusCheck = h('input', { type: 'checkbox', checked: true });
+    get('/api/admin/users/' + u.id + '/first-topup').then((fb) => {
+      if (!fb.eligible) return;
+      bonusBox.style.display = '';
+      bonusBox.replaceChildren(h('span', {}, 'Bonus top up pertama'), h('div', { class: 'row', style: 'gap:8px' }, bonusCheck, h('span', { class: 'dim' }, 'Pengguna ini belum pernah top up: beri bonus +' + fb.percent + '% (maks ' + fmt(fb.max) + ' koin) otomatis')));
+    }).catch(() => {});
 
     formBox.replaceChildren(h('form', { class: 'card', style: 'max-width:520px;margin-bottom:6px', onsubmit: async (e) => {
       e.preventDefault();
@@ -844,14 +851,15 @@ async function pageTopup(param) {
         (sign > 0 ? 'Kirim ' : 'Kurangi ') + fmt(n) + ' koin ' + (sign > 0 ? 'ke ' : 'dari ') + u.displayName + ' (@' + u.username + ')?', sign > 0 ? 'Kirim' : 'Kurangi');
       if (!ok) return;
       submit.disabled = true;
-      const r = await act(() => post('/api/admin/users/' + u.id + '/coins', { amount: sign * n, note: note.value.trim() || undefined }));
+      const r = await act(() => post('/api/admin/users/' + u.id + '/coins', { amount: sign * n, note: note.value.trim() || undefined, bonus: bonusCheck.checked }));
       submit.disabled = false;
       if (!r) return;
       u.coins = r.coins;
       balance.textContent = fmt(r.coins) + ' koin';
       amount.value = '';
       note.value = '';
-      toast((sign > 0 ? 'Koin terkirim. ' : 'Koin dikurangi. ') + 'Saldo sekarang ' + fmt(r.coins));
+      toast((sign > 0 ? 'Koin terkirim' + (r.bonus ? ' + bonus ' + fmt(r.bonus) : '') + '. ' : 'Koin dikurangi. ') + 'Saldo sekarang ' + fmt(r.coins));
+      bonusBox.style.display = 'none';
       drawHistory();
     } },
       h('div', { class: 'row', style: 'margin-bottom:14px' },
@@ -861,6 +869,7 @@ async function pageTopup(param) {
       h('label', { class: 'f' }, h('span', {}, 'Jenis'), mode),
       h('label', { class: 'f' }, h('span', {}, 'Jumlah'), amount),
       chips,
+      bonusBox,
       h('label', { class: 'f' }, h('span', {}, 'Catatan'), note),
       submit));
     amount.focus();
@@ -1443,6 +1452,8 @@ async function pageSettings() {
     { k: 'lucky_warn_percent', label: 'Lucky Box: peringatan jika rata-rata host melebihi (% harga kotak)', min: 1, max: 100 },
     { k: 'lucky_max_percent', label: 'Lucky Box: tolak jika rata-rata host melebihi (% harga kotak)', min: 1, max: 100 },
     { k: 'announce_gift_min', label: 'Pengumuman global: gift bernilai minimal (koin)', hint: 'Gift live sebesar ini atau lebih muncul sebagai pil berjalan di SEMUA ruang live. 0 = nonaktif.', min: 0 },
+    { k: 'first_topup_bonus_percent', label: 'Bonus top up pertama (%)', hint: 'Saat admin mengirim koin ke pengguna yang BELUM PERNAH top up, koin bonus ditambahkan otomatis sebesar persen ini dari jumlah top up. 0 = nonaktif. Bonus tidak menambah total top up (level/VIP).', min: 0, max: 200 },
+    { k: 'first_topup_bonus_max', label: 'Bonus top up pertama: maksimal (koin)', min: 0 },
     { k: 'live_notify_max', label: 'Notifikasi live ke pengikut: maksimal penerima per siaran', hint: 'Saat host mulai live, pengikutnya diberi notifikasi (dalam app dan push). 0 = nonaktif.', min: 0 },
     { k: 'live_notify_cooldown_min', label: 'Notifikasi live ke pengikut: jeda per host (menit)', hint: 'Host yang live lagi dalam jeda ini tidak mengirim notifikasi lagi (mencegah spam saat siaran putus-nyambung).', min: 0, max: 1440 },
     { k: 'lucky_ticker_min', label: 'Layar live: tampilkan kemenangan Lucky kecil minimal (koin)', hint: 'Kemenangan di bawah batas obrolan tapi sebesar ini atau lebih tampil sebagai pil kecil sementara (hilang sendiri, tidak masuk obrolan) di layar host dan penonton. 0 = semua kemenangan.', min: 0 },

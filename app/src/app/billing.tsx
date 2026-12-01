@@ -24,6 +24,7 @@ const REASONS: Record<string, string> = {
   gift_send: 'Kirim gift',
   media_unlock: 'Buka foto/video privat',
   admin_topup: 'Top up koin',
+  first_topup_bonus: 'Bonus top up pertama',
   topup: 'Top up koin',
   checkin: 'Hadiah untuk check in',
   task_reward: 'Imbalan tugas',

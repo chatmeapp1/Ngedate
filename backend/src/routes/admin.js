@@ -156,18 +156,33 @@ router.post('/users/:id/coins', wrap(async (req, res) => {
   const amount = v.int(req.body.amount, 'amount', { min: -1e12, max: 1e12 });
   if (amount === 0) throw badRequest('amount tidak boleh 0');
   const note = v.str(req.body.note, 'note', { max: 200, optional: true });
+  let bonus = 0;
   const balance = await db.tx(async (client) => {
-    const { rows } = await client.query(`SELECT id FROM users WHERE id = $1`, [userId]);
+    const { rows } = await client.query(`SELECT id FROM users WHERE id = $1 FOR UPDATE`, [userId]);
     if (!rows.length) throw notFound('User tidak ditemukan');
-    if (amount > 0) await membership.addTopup(client, userId, amount); // naikkan level/VIP
-    return amount > 0
-      ? wallet.creditCoins(client, userId, amount, 'admin_topup', { type: 'admin', id: req.user.id, note })
-      : wallet.debitCoins(client, userId, -amount, 'admin_adjust', { type: 'admin', id: req.user.id, note });
+    // Bonus top up pertama (dihitung sebelum total top up bertambah); admin bisa menonaktifkannya dengan bonus: false
+    if (amount > 0 && req.body.bonus !== false && (await membership.firstTopupEligible(client, userId))) {
+      bonus = membership.firstTopupBonus(amount, await getSettings(client));
+    }
+    if (amount > 0) await membership.addTopup(client, userId, amount); // naikkan level/VIP (bonus tidak dihitung)
+    let bal = amount > 0
+      ? await wallet.creditCoins(client, userId, amount, 'admin_topup', { type: 'admin', id: req.user.id, note })
+      : await wallet.debitCoins(client, userId, -amount, 'admin_adjust', { type: 'admin', id: req.user.id, note });
+    if (bonus > 0) bal = await wallet.creditCoins(client, userId, bonus, 'first_topup_bonus', { type: 'admin', id: req.user.id, note: 'Bonus top up pertama' });
+    return bal;
   });
   const b = await wallet.balances(db, userId);
   realtime.emitTo(userId, 'wallet:update', b);
-  if (amount > 0) await notify(userId, 'topup', 'Top up berhasil', `${amount.toLocaleString('id-ID')} koin sudah ditambahkan ke saldo kamu.`);
-  res.json({ coins: balance });
+  if (amount > 0) {
+    await notify(userId, 'topup', 'Top up berhasil', `${amount.toLocaleString('id-ID')} koin sudah ditambahkan ke saldo kamu.` + (bonus > 0 ? ` Plus bonus top up pertama ${bonus.toLocaleString('id-ID')} koin!` : ''));
+  }
+  res.json({ coins: balance, bonus });
+}));
+
+// Apakah pengguna ini berhak bonus top up pertama (untuk petunjuk di formulir top up)
+router.get('/users/:id/first-topup', wrap(async (req, res) => {
+  const st = await getSettings();
+  res.json({ eligible: (await membership.firstTopupEligible(db, v.id(req.params.id))) && Number(st.first_topup_bonus_percent) > 0, percent: Number(st.first_topup_bonus_percent), max: Number(st.first_topup_bonus_max) });
 }));
 
 // Riwayat top up / penyesuaian koin oleh admin (terbaru dulu)
@@ -362,6 +377,9 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('lucky_warn_percent', 'Batas peringatan persen host Lucky Box', 1, 100);
   whole('lucky_max_percent', 'Batas maksimum persen host Lucky Box', 1, 100);
   for (const k of ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  whole('first_topup_bonus_percent', 'Bonus top up pertama (%)', 0, 200);
+  whole('first_topup_bonus_max', 'Bonus top up pertama maksimal (koin)', 0, 1e9);
+  for (const k of ['first_topup_bonus_percent', 'first_topup_bonus_max']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('live_notify_max', 'Notifikasi live: maksimal penerima', 0, 100000);
   whole('live_notify_cooldown_min', 'Notifikasi live: jeda (menit)', 0, 1440);
   for (const k of ['live_notify_max', 'live_notify_cooldown_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));

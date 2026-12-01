@@ -114,6 +114,24 @@ async function addTopup(client, userId, amount) {
   if (amount > 0) await client.query(`UPDATE users SET topup_total = topup_total + $2 WHERE id = $1`, [userId, amount]);
 }
 
+/** Pengguna berhak bonus top up pertama bila belum pernah top up (total top up 0, tanpa top up admin sebelumnya, belum pernah dapat bonus). */
+async function firstTopupEligible(client, userId) {
+  const { rows } = await client.query(
+    `SELECT u.topup_total,
+       EXISTS (SELECT 1 FROM ledger l WHERE l.user_id = u.id AND l.currency = 'coin' AND l.reason IN ('admin_topup', 'topup', 'first_topup_bonus')) AS had
+     FROM users u WHERE u.id = $1`,
+    [userId]
+  );
+  return !!rows.length && Number(rows[0].topup_total) === 0 && !rows[0].had;
+}
+
+/** Koin bonus top up pertama untuk top up sebesar amount (0 bila nonaktif). */
+function firstTopupBonus(amount, settings) {
+  const pct = Number(settings.first_topup_bonus_percent) || 0;
+  if (pct <= 0 || !(amount > 0)) return 0;
+  return Math.min(Math.max(0, Math.round(Number(settings.first_topup_bonus_max) || 0)), Math.floor((amount * pct) / 100));
+}
+
 /** Tolak bila gift khusus VIP dan pengirim belum mencapai level VIP-nya. */
 async function assertVipForGift(client, userId, vipMin, settings) {
   if (!(Number(vipMin) > 0)) return;
@@ -124,4 +142,4 @@ async function assertVipForGift(client, userId, vipMin, settings) {
   }
 }
 
-module.exports = { assertVipForGift, weekIncomeSql, DAY_START_SQL, summary, addTopup, levelOf, vipOf, parseList, freeCardsUsed };
+module.exports = { firstTopupEligible, firstTopupBonus, assertVipForGift, weekIncomeSql, DAY_START_SQL, summary, addTopup, levelOf, vipOf, parseList, freeCardsUsed };
