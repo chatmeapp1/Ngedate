@@ -83,6 +83,11 @@ export default function LiveHost() {
   const [front, setFront] = useState(true);
   const [policy, setPolicy] = useState(false);
   const [preview, setPreview] = useState(false);
+  // pratinjau live: tombol-tombolnya berfungsi seperti di siaran sungguhan (tanpa mengirim apa pun)
+  const [pvMenu, setPvMenu] = useState(false);
+  const [pvGift, setPvGift] = useState(false);
+  const [pvEmoji, setPvEmoji] = useState(false);
+  const [pvText, setPvText] = useState('');
   const [cur, setCur] = useState<LiveCurrent | null | undefined>(undefined);
   const [ingest, setIngest] = useState<LiveIngest | null>(null);
   const [title, setTitle] = useState('');
@@ -566,13 +571,68 @@ export default function LiveHost() {
                   {LIVE_WELCOME}
                 </Text>
               </View>
+              {pvEmoji ? (
+                <View style={s.pvEmojiRow}>
+                  {['😀', '😂', '😍', '🥰', '😘', '👍', '🙏', '🔥', '🎉', '❤️'].map((e) => (
+                    <Pressable key={e} onPress={() => setPvText((t) => t + e)} hitSlop={4}>
+                      <Text style={s.pvEmoji}>{e}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
               <View style={s.pvComposer}>
-                <Text style={s.pvInput}>Katakan sesuatu…</Text>
-                <Ionicons name="happy-outline" size={22} color="#fff" />
-                <Ionicons name="gift" size={22} color="#F59E0B" />
+                <TextInput style={s.pvInput} value={pvText} onChangeText={setPvText} placeholder="Katakan sesuatu…" placeholderTextColor="rgba(255,255,255,0.7)" maxLength={200} />
+                <Pressable onPress={() => setPvEmoji((v) => !v)} hitSlop={10}>
+                  <Ionicons name="happy-outline" size={22} color="#fff" />
+                </Pressable>
+                <Pressable onPress={() => setPvGift(true)} hitSlop={10}>
+                  <Ionicons name="gift" size={22} color="#F59E0B" />
+                </Pressable>
+                <Pressable onPress={() => setPvMenu(true)} hitSlop={10}>
+                  <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
+                </Pressable>
               </View>
             </View>
           </View>
+        ) : null}
+
+        {preview ? (
+          <>
+            <GiftSheet visible={pvGift} onClose={() => setPvGift(false)} asHost viewOnly />
+            <LiveHostMenu
+              previewOnly
+              visible={pvMenu}
+              onClose={() => setPvMenu(false)}
+              bottomInset={insets.bottom}
+              muted={muted}
+              onToggleMute={() => {
+                if (useAgora) agora.mute(!muted);
+                setMuted((m) => !m);
+              }}
+              onFlip={() => {
+                if (useAgora) agora.switchCamera();
+                else setFront((f) => !f);
+              }}
+              agoraTools={useAgora}
+              beauty={agora.beauty}
+              beautyOk={agora.beautyOk}
+              onBeauty={(b) => {
+                agora.setBeauty(b);
+                savePrefs({ beauty: b, res: agora.res });
+              }}
+              res={agora.res}
+              onRes={(r) => {
+                agora.setResolution(r);
+                savePrefs({ beauty: agora.beauty, res: r });
+              }}
+              title={title}
+              onSaveTitle={async (t) => setTitle(t)}
+              note={null}
+              onSetNote={async () => {}}
+              ticket={null}
+              onSetTicket={async () => {}}
+            />
+          </>
         ) : null}
 
         <Modal visible={policy} transparent animationType="fade" onRequestClose={() => setPolicy(false)}>
@@ -692,7 +752,9 @@ const s = StyleSheet.create({
   pvNoticeText: { color: '#fff', fontSize: 12, lineHeight: 17, fontWeight: '400' },
   pvNoticeTag: { color: '#86EFAC', fontWeight: '500' },
   pvComposer: { flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 22, height: 42, paddingHorizontal: 16 },
-  pvInput: { flex: 1, color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '400' },
+  pvInput: { flex: 1, color: '#fff', fontSize: 13, fontWeight: '400', paddingVertical: 0 },
+  pvEmojiRow: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 8 },
+  pvEmoji: { fontSize: 22 },
   setupTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 },
   setupBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   policy: { backgroundColor: '#8B5CF6', borderRadius: 16, paddingHorizontal: 14, height: 30, alignItems: 'center', justifyContent: 'center' },
