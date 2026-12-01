@@ -39,6 +39,7 @@ export const ENDED_TEXT: Record<string, string> = {
   dropped: 'Siaran terputus',
   timeout: 'Live telah berakhir',
   limit: 'Siaran dihentikan karena mencapai batas durasi',
+  absent: 'Siaran diakhiri karena host tidak ada di tempat',
 };
 
 /**

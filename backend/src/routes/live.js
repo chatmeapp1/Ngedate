@@ -3,6 +3,8 @@ const http = require('http');
 const config = require('../config');
 const v = require('../lib/validate');
 const live = require('../services/live');
+const liveSnap = require('../services/liveSnap');
+const storage = require('../lib/storage');
 const { wrap, forbidden, badRequest } = require('../lib/errors');
 
 /** Daftar & tonton live, obrolan live, dan kendali siaran host. Dipasang di /api/live (wajib login). */
@@ -40,7 +42,14 @@ router.post('/:id/heartbeat', wrap(async (req, res) => {
 }));
 
 router.post('/:id/end', wrap(async (req, res) => {
-  res.json(await live.endByHost(req.user.id, v.id(req.params.id)));
+  const reason = req.body && req.body.reason === 'absent' ? 'absent' : 'host';
+  res.json(await live.endByHost(req.user.id, v.id(req.params.id), reason));
+}));
+
+// Host: unggah foto bukti siaran (otomatis dari app atas permintaan admin / cek kehadiran)
+router.post('/:id/snapshot', storage.single, wrap(async (req, res) => {
+  if (req.user.role !== 'host') throw forbidden('Hanya host');
+  res.status(201).json(await liveSnap.add(req, req.user.id, v.id(req.params.id), req.body && req.body.reason));
 }));
 
 router.patch('/:id', wrap(async (req, res) => {

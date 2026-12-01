@@ -98,6 +98,9 @@ const DEFAULTS = {
   salary_require_live: 1,
   // Batas durasi SEKALI siaran live (menit). 0 = tanpa batas. Siaran diputus otomatis saat batas tercapai; host boleh langsung mulai lagi.
   live_max_minutes: 120,
+  // Bukti siaran: app host menanyakan "Kamu masih di sana?" bila sunyi & tanpa aktivitas selama N menit (0 = mati); foto bukti disimpan N hari
+  presence_check_minutes: 5,
+  snapshot_keep_days: 7,
   utask_reward_avatar: 30,
   utask_reward_match: 20,
   utask_reward_follow: 20,

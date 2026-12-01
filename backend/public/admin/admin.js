@@ -982,7 +982,7 @@ async function pageLive() {
   root.append(...pageHead('Live stream', 'Pantau siaran yang sedang berlangsung dan hentikan yang melanggar (konten tidak pantas, nomor kontak, dll). Halaman memuat ulang sendiri tiap 10 detik.'));
   const active = list.filter((x) => x.status !== 'ended');
   const done = list.filter((x) => x.status === 'ended');
-  const reasons = { host: 'Diakhiri host', admin: 'Dihentikan admin', dropped: 'Terputus', timeout: 'Tidak pernah mulai', limit: 'Batas durasi' };
+  const reasons = { host: 'Diakhiri host', admin: 'Dihentikan admin', dropped: 'Terputus', timeout: 'Tidak pernah mulai', limit: 'Batas durasi', absent: 'Host tidak ada di tempat' };
   const dur = (a, b) => { if (!a) return '-'; const m = Math.max(0, Math.round(((b ? new Date(b) : new Date()) - new Date(a)) / 60000)); return m < 60 ? m + ' mnt' : Math.floor(m / 60) + ' j ' + (m % 60) + ' mnt'; };
 
   root.append(h('h3', {}, 'Sedang berlangsung (' + active.length + ')'));
@@ -1002,6 +1002,7 @@ async function pageLive() {
       h('div', { class: 'row', style: 'gap:8px;margin-top:10px' },
         h('a', { class: 'btn sm', href: '#pengguna/' + x.hostId }, 'Lihat host'),
         x.ticket ? h('button', { class: 'btn sm', onclick: () => unlock(x) }, 'Buka kunci') : null,
+        h('button', { class: 'btn sm', onclick: () => snapNow(x) }, '📸 Ambil foto'),
         h('button', { class: 'btn danger sm', onclick: () => stop(x) }, 'Hentikan live'))));
   }
   root.append(grid);
@@ -1013,6 +1014,23 @@ async function pageLive() {
       h('tbody', {}, done.map((x) => h('tr', {},
         h('td', {}, x.hostName), h('td', {}, x.title || '-'), h('td', {}, x.startedAt ? ago(x.startedAt) : '-'),
         h('td', {}, dur(x.startedAt, x.endedAt)), h('td', {}, String(x.peakViewers)), h('td', {}, x.ticketsSold ? x.ticketsSold + ' · ' + fmt(x.ticketsCoins) : '-'), h('td', {}, (reasons[x.endedReason] || '-') + (x.endedNote ? ' · ' + x.endedNote : ''))))))));
+  }
+
+  // Bukti siaran: foto tangkapan layar host (diminta admin atau otomatis saat host sunyi/tidak aktif)
+  const snaps = (await get('/api/admin/live/snapshots?limit=48')).items;
+  const rl = { manual: 'Diminta admin', auto: 'Otomatis', prompt: 'Cek kehadiran' };
+  root.append(h('h3', { style: 'margin-top:22px' }, 'Bukti siaran (' + snaps.length + ')'));
+  root.append(h('div', { class: 'dim', style: 'margin-bottom:8px' }, 'Foto tangkapan layar host saat live. Tombol "Ambil foto" meminta app host mengambil foto sekarang; app juga mengambil otomatis saat host sunyi dan tanpa aktivitas. Dihapus otomatis sesuai pengaturan "Lama simpan foto bukti".'));
+  if (!snaps.length) root.append(empty('Belum ada foto bukti'));
+  else root.append(h('div', { class: 'grid', style: 'grid-template-columns:repeat(auto-fill,minmax(140px,1fr))' }, snaps.map((n) =>
+    h('div', { class: 'card', style: 'padding:8px' },
+      h('img', { class: 'thumb', src: n.url, alt: '', style: 'aspect-ratio:.75', onclick: () => lightbox(n.url) }),
+      h('div', { style: 'margin-top:6px;font-size:12px' }, h('b', {}, n.hostName), ' · ', rl[n.reason] || n.reason),
+      h('div', { class: 'dim', style: 'font-size:11px' }, ago(n.createdAt)),
+      h('button', { class: 'btn danger sm', style: 'margin-top:6px', onclick: async () => { if (await act(() => del('/api/admin/live/snapshots/' + n.id), 'Foto dihapus')) render(); } }, 'Hapus')))));
+
+  async function snapNow(x) {
+    if (await act(() => post('/api/admin/live/' + x.id + '/snapshot-request', {}), 'Permintaan terkirim, foto muncul sebentar lagi')) setTimeout(() => { if (current() === 'live') render(); }, 4000);
   }
 
   async function unlock(x) {
@@ -1455,6 +1473,8 @@ async function pageSettings() {
     { k: 'salary_require_live', label: 'Gaji pokok: waktu dihitung dari siaran live (1) atau online di app (0)', hint: '1 = menit harian hanya bertambah saat host sedang siaran live. 0 = cukup membuka app. Berlaku untuk semua host program gaji pokok.', min: 0, max: 1 },
     { k: 'top_host_count', label: 'Beranda: jumlah host teratas (kartu berkilau di urutan atas)', hint: 'Host dengan penghasilan diamond 7 hari terbesar tampil paling atas dengan label TOP HOST dan bingkai berkilau. 0 = dimatikan.', min: 0, max: 10 },
     { k: 'live_max_minutes', label: 'Live: batas durasi sekali siaran (menit)', hint: 'Siaran diputus otomatis saat durasinya mencapai batas ini. Host boleh langsung mulai siaran baru. 0 = tanpa batas. Bawaan 120 menit.', min: 0, max: 1440 },
+    { k: 'presence_check_minutes', label: 'Live: cek kehadiran host (menit)', hint: 'Bila host sunyi dan tidak menyentuh layar selama N menit, app host mengambil foto bukti dan menanyakan "Kamu masih di sana?". Tidak dijawab dalam 30 detik, siaran diakhiri. 0 = mati. Bawaan 5 menit.', min: 0, max: 60 },
+    { k: 'snapshot_keep_days', label: 'Live: lama simpan foto bukti siaran (hari)', hint: 'Foto bukti dihapus otomatis setelah N hari. Bawaan 7 hari.', min: 1, max: 90 },
     { k: 'lucky_box_price', label: 'Lucky Box: harga satu kotak (koin)', min: 1, max: 1000000 },
     { k: 'lucky_daily_limit', label: 'Lucky Box: batas bukaan per pengguna per hari', hint: '0 = tanpa batas. Reset 00:00 WIB.', min: 0, max: 100000 },
     { k: 'lucky_warn_percent', label: 'Lucky Box: peringatan jika rata-rata host melebihi (% harga kotak)', min: 1, max: 100 },

@@ -441,6 +441,9 @@ router.patch('/settings', wrap(async (req, res) => {
   if (b.top_host_count !== undefined) b.top_host_count = Math.round(Number(b.top_host_count));
   whole('live_max_minutes', 'Batas durasi sekali siaran (menit)', 0, 1440);
   if (b.live_max_minutes !== undefined) b.live_max_minutes = Math.round(Number(b.live_max_minutes));
+  whole('presence_check_minutes', 'Cek kehadiran host (menit)', 0, 60);
+  whole('snapshot_keep_days', 'Lama simpan foto bukti (hari)', 1, 90);
+  for (const k of ['presence_check_minutes', 'snapshot_keep_days']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   if (b.salary_require_live !== undefined) b.salary_require_live = Math.round(Number(b.salary_require_live));
   for (const [k, label] of [['utask_reward_avatar', 'Hadiah tugas pengguna: unggah avatar'], ['utask_reward_match', 'Hadiah tugas pengguna: cocokkan 3 kali (pemula)'], ['utask_reward_follow', 'Hadiah tugas pengguna: ikuti 3 host'], ['utask_reward_topup', 'Hadiah tugas pengguna: isi ulang pertama'], ['utask_reward_vip', 'Hadiah tugas pengguna: jadi VIP'], ['utask_reward_beginner_all', 'Hadiah tugas pengguna: semua tugas pemula'], ['utask_reward_checkin', 'Hadiah tugas pengguna: check-in harian'], ['utask_reward_match_day', 'Hadiah tugas pengguna: cocokkan 10 kali per hari'], ['utask_reward_chat', 'Hadiah tugas pengguna: chat 3 teman baru per hari'], ['utask_reward_gift', 'Hadiah tugas pengguna: berikan 1 hadiah per hari'], ['utask_reward_momlike', 'Hadiah tugas pengguna: sukai 3 momen per hari'], ['utask_reward_daily_all', 'Hadiah tugas pengguna: semua tugas harian']]) whole(k, label, 0, 100000);
   for (const k of ['utask_reward_avatar', 'utask_reward_match', 'utask_reward_follow', 'utask_reward_topup', 'utask_reward_vip', 'utask_reward_beginner_all', 'utask_reward_checkin', 'utask_reward_match_day', 'utask_reward_chat', 'utask_reward_gift', 'utask_reward_momlike', 'utask_reward_daily_all']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
@@ -1031,6 +1034,21 @@ router.post('/live/:id/unlock', wrap(async (req, res) => {
   const { rowCount } = await db.query(`UPDATE live_streams SET ticket_gift_id = NULL WHERE id = $1 AND status <> 'ended' AND ticket_gift_id IS NOT NULL`, [v.id(req.params.id)]);
   if (!rowCount) throw notFound('Siaran tidak ditemukan atau room tidak dikunci');
   res.json({ ok: true });
+}));
+
+// Bukti siaran (foto tangkapan layar host)
+router.get('/live/snapshots', wrap(async (req, res) => {
+  const q = req.query || {};
+  res.json({ items: await require('../services/liveSnap').list({
+    streamId: q.streamId ? v.id(q.streamId) : null, hostId: q.hostId ? v.id(q.hostId) : null, limit: Number(q.limit) || 60,
+  }) });
+}));
+router.delete('/live/snapshots/:id', wrap(async (req, res) => {
+  await require('../services/liveSnap').remove(v.id(req.params.id));
+  res.json({ ok: true });
+}));
+router.post('/live/:id/snapshot-request', wrap(async (req, res) => {
+  res.json(await require('../services/liveSnap').request(v.id(req.params.id)));
 }));
 
 // Hentikan siaran. note = alasan (dilihat host), banMinutes = larangan siaran lagi selama N menit (0 = tidak ada)

@@ -29,6 +29,7 @@ import { onRealtime } from '@/lib/realtime';
 import { colors, radius } from '@/lib/theme';
 import type { LiveCurrent, LiveIngest } from '@/lib/types';
 import { useLiveRoom } from '@/lib/useLiveRoom';
+import { useHostPresence } from '@/lib/useHostPresence';
 
 function CopyRow({ label, value, secret }: { label: string; value: string; secret?: boolean }) {
   const [copied, setCopied] = useState(false);
@@ -218,6 +219,29 @@ export default function LiveHost() {
       },
     ]);
 
+  // Bukti siaran & cek kehadiran: host sunyi + tanpa sentuhan N menit -> "Kamu masih di sana?"
+  const endAbsent = async () => {
+    if (!cur) return;
+    pub.stop();
+    agora.stop();
+    try {
+      await api.post(`/api/live/${cur.id}/end`, { reason: 'absent' });
+    } catch {
+      /* siaran akan berakhir sendiri lewat heartbeat */
+    }
+    setIngest(null);
+    load();
+    Alert.alert('Siaran diakhiri', 'Kamu tidak menjawab, jadi siaran diakhiri.');
+  };
+  const presence = useHostPresence({
+    liveId: cur?.id ?? null,
+    active: !!cur && useAgora && cur.status === 'live',
+    minutes: cur?.presenceMinutes ?? 0,
+    snapshot: agora.snapshot,
+    silentMs: agora.silentMs,
+    onAbsent: endAbsent,
+  });
+
   const localOnly = ingest?.rtmpUrl ? /127\.0\.0\.1|localhost/.test(ingest.rtmpUrl) : false;
 
   // Latar kamera: pemancar native (bisa mulai siaran) atau pratinjau kamera biasa
@@ -296,8 +320,17 @@ export default function LiveHost() {
     const elapsed = Math.floor(timerBase.current.elapsed + passed);
     const remaining = timerBase.current.remaining === null ? null : Math.max(0, Math.floor(timerBase.current.remaining - passed));
     return (
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={false}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={false} onTouchStart={presence.touch}>
         {camOk ? cameraBg : null}
+        <Modal visible={presence.asking} transparent animationType="fade" onRequestClose={presence.answer}>
+          <View style={s.modalBack}>
+            <View style={s.modalCard}>
+              <Text style={s.h}>Kamu masih di sana?</Text>
+              <Text style={s.step}>Kami tidak mendengar suaramu dan layar tidak disentuh. Siaran diakhiri otomatis dalam {presence.left} detik.</Text>
+              <GradientButton title="Saya masih di sini" onPress={presence.answer} />
+            </View>
+          </View>
+        </Modal>
         <View style={[s.setupTop, { paddingTop: insets.top + 8, gap: 8 }]}>
           <View style={s.hostPill}>
             <Avatar uri={user?.avatarUrl} name={user?.displayName} size={34} />
@@ -506,6 +539,7 @@ export default function LiveHost() {
               <Text style={s.step}>• Dilarang membagikan nomor HP, link, atau akun sosial media.</Text>
               <Text style={s.step}>• Admin dapat menghentikan siaran yang melanggar kapan saja, dan akun dapat ditangguhkan.</Text>
               <Text style={s.step}>• Hanya host yang sudah verifikasi wajah yang bisa live.</Text>
+              <Text style={s.step}>• Demi keamanan, app dapat mengambil foto tangkapan layar siaranmu (atas permintaan admin atau saat kamu lama tidak bersuara dan tidak aktif). Foto hanya dilihat admin dan dihapus otomatis.</Text>
               <GradientButton title="Mengerti" onPress={() => setPolicy(false)} />
             </View>
           </Pressable>

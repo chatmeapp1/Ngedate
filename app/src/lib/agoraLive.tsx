@@ -68,11 +68,16 @@ function getEngine(appId: string): Engine | null {
   return engine;
 }
 
+// Folder cache app (bisa ditulis tanpa modul file tambahan)
+const SNAP_DIR = '/data/user/0/app.amora.chat/cache';
+
 /**
  * Pemancar host. Resolusi 480x848 (<= 409.600 piksel) supaya masuk kelas SD yang lebih murah.
  * appId null = belum dipakai (provider lain / belum diketahui).
  */
 export function useAgoraHost(appId: string | null) {
+  const lastVoiceAt = useRef(Date.now());
+  const snapWait = useRef<((p: string | null) => void) | null>(null);
   const [ready, setReady] = useState(false);
   const [streaming, setStreaming] = useState(false);
   const [connecting, setConnecting] = useState(false);
@@ -166,6 +171,16 @@ export function useAgoraHost(appId: string | null) {
         onNetworkQuality: (_c: unknown, uid: number, tx: number) => {
           if (uid === 0) setNetQuality(tx);
         },
+        // Volume suara host sendiri (uid 0): dipakai untuk mendeteksi host yang sunyi
+        onAudioVolumeIndication: (_c: unknown, speakers: { uid?: number; volume?: number }[], _n: number, total: number) => {
+          const mine = (speakers || []).find((x) => x.uid === 0);
+          if ((mine?.volume ?? total ?? 0) > 20) lastVoiceAt.current = Date.now();
+        },
+        onSnapshotTaken: (_c: unknown, _uid: number, filePath: string, _w: number, _h: number, err: number) => {
+          const done = snapWait.current;
+          snapWait.current = null;
+          done?.(err === 0 ? filePath : null);
+        },
         onConnectionStateChanged: (_c: unknown, state: number) => {
           if (state === a.ConnectionStateType.ConnectionStateConnected) {
             setStreaming(true);
@@ -178,6 +193,12 @@ export function useAgoraHost(appId: string | null) {
         },
       };
       e.registerEventHandler(handler.current);
+      lastVoiceAt.current = Date.now();
+      try {
+        e.enableAudioVolumeIndication(1000, 3, true);
+      } catch {
+        /* abaikan */
+      }
       setConnecting(true);
       e.joinChannel(j.token ?? '', j.channel, j.uid, {
         channelProfile: a.ChannelProfileType.ChannelProfileLiveBroadcasting,
@@ -219,6 +240,32 @@ export function useAgoraHost(appId: string | null) {
     }
   }, []);
 
+  /** Ambil foto dari video yang sedang disiarkan. Hasil: path file lokal, atau null bila gagal. */
+  const snapshot = useCallback((): Promise<string | null> => {
+    const e = engine;
+    if (!e) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        snapWait.current = null;
+        resolve(null);
+      }, 8000);
+      snapWait.current = (p) => {
+        clearTimeout(timer);
+        resolve(p);
+      };
+      try {
+        e.takeSnapshot(0, `${SNAP_DIR}/snap_${Date.now()}.jpg`);
+      } catch {
+        clearTimeout(timer);
+        snapWait.current = null;
+        resolve(null);
+      }
+    });
+  }, []);
+
+  /** Sudah berapa ms host tidak bersuara (suara terdengar terakhir kali). */
+  const silentMs = useCallback(() => Date.now() - lastVoiceAt.current, []);
+
   /** Pratinjau kamera sendiri (layar penuh) */
   const Preview = useCallback(() => {
     const a = agoraLib();
@@ -226,7 +273,7 @@ export function useAgoraHost(appId: string | null) {
     return <a.RtcSurfaceView style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
   }, [ready]);
 
-  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, Preview, res, setResolution, beauty, setBeauty, beautyOk };
+  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk };
 }
 
 /** Penonton: masuk channel sebagai audience dan menampilkan video host. */

@@ -187,7 +187,7 @@ async function kickAgora(publicId, hostId, minutes) {
   }
 }
 
-/** Mengakhiri siaran. reason: host | admin | dropped | timeout | limit. note: catatan admin untuk host (opsional). */
+/** Mengakhiri siaran. reason: host | admin | dropped | timeout | limit | absent. note: catatan admin untuk host (opsional). */
 async function end(id, reason, note = null, banMinutes = 0) {
   const peak = Math.max(peaks.get(Number(id)) || 0, realtime.liveCount(id));
   const { rows } = await db.query(
@@ -208,10 +208,10 @@ async function end(id, reason, note = null, banMinutes = 0) {
   return s;
 }
 
-async function endByHost(hostId, id) {
+async function endByHost(hostId, id, reason = 'host') {
   const { rows } = await db.query(`SELECT host_id FROM live_streams WHERE id = $1`, [id]);
   if (!rows.length || Number(rows[0].host_id) !== hostId) throw notFound('Siaran tidak ditemukan');
-  await end(id, 'host');
+  await end(id, reason);
   return { ok: true };
 }
 
@@ -601,6 +601,7 @@ async function hostCurrent(hostId) {
     limitSeconds: limit,
     remainingSeconds: limit && s.started_at ? Math.max(0, limit - elapsed) : null,
     ticket: await ticketInfoOf(s.ticket_gift_id),
+    presenceMinutes: Number((await getSettings(db)).presence_check_minutes) || 0,
   };
 }
 
