@@ -9,6 +9,7 @@ import { Avatar, Empty, ScreenHeader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { onRealtime } from '@/lib/realtime';
 import { colors } from '@/lib/theme';
+import { compact } from '@/lib/format';
 import type { LiveItem } from '@/lib/types';
 
 /** Daftar siaran live yang sedang berlangsung. */
@@ -61,6 +62,12 @@ export default function LiveList() {
             <View style={s.live}>
               <View style={s.dot} />
               <Text style={s.liveText}>LIVE</Text>
+              {item.ticket ? (
+                <>
+                  <Ionicons name="lock-closed" size={10} color="#FDE68A" />
+                  <Text style={[s.liveText, { color: '#FDE68A' }]}>{compact(item.ticket.price)}</Text>
+                </>
+              ) : null}
             </View>
             <View style={s.viewers}>
               <Ionicons name="eye" size={12} color="#fff" />

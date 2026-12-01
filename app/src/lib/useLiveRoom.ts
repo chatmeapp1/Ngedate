@@ -212,5 +212,11 @@ export function useLiveRoom(liveId: number | null) {
   }, [liveId, load]);
 
   const doneJoin = useCallback((key: string) => setJoinQueue((q) => q.filter((j) => j.key !== key)), []);
-  return { detail, failed, ended, viewers, viewerList, viewerUnit, chat, giftNotes, joinQueue, doneJoin, reload: load };
+  // Setelah membeli tiket: bergabung ke room (yang tadinya ditolak) dan muat ulang detail penuh
+  const rejoin = useCallback(async () => {
+    if (liveId == null) return;
+    emitRealtime('live:join', { id: liveId, fresh: true });
+    await load();
+  }, [liveId, load]);
+  return { detail, failed, ended, viewers, viewerList, viewerUnit, chat, giftNotes, joinQueue, doneJoin, reload: load, rejoin };
 }

@@ -3,7 +3,7 @@ const http = require('http');
 const config = require('../config');
 const v = require('../lib/validate');
 const live = require('../services/live');
-const { wrap, forbidden } = require('../lib/errors');
+const { wrap, forbidden, badRequest } = require('../lib/errors');
 
 /** Daftar & tonton live, obrolan live, dan kendali siaran host. Dipasang di /api/live (wajib login). */
 const router = express.Router();
@@ -45,6 +45,19 @@ router.post('/:id/end', wrap(async (req, res) => {
 
 router.patch('/:id', wrap(async (req, res) => {
   res.json(await live.setTitle(req.user.id, v.id(req.params.id), req.body && req.body.title));
+}));
+
+// Host mengunci room dengan gift sebagai tiket (giftId) atau membuka kunci (giftId kosong)
+router.put('/:id/ticket', wrap(async (req, res) => {
+  res.json(await live.setTicket(req.user.id, v.id(req.params.id), req.body && req.body.giftId));
+}));
+
+// Penonton membeli tiket: mengirim gift tiket (gift biasa, host menerima bagian gift seperti biasa)
+router.post('/:id/ticket', wrap(async (req, res) => {
+  const id = v.id(req.params.id);
+  const t = await live.detail(id, req.user.id);
+  if (!t.ticket) throw badRequest('Room ini tidak dikunci');
+  res.status(201).json(await live.sendGift(req.user.id, id, t.ticket.giftId, 1));
 }));
 
 router.put('/:id/note', wrap(async (req, res) => {

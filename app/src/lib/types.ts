@@ -90,6 +90,8 @@ export interface Host extends User {
   liveId?: number | null;
   /** judul siaran yang sedang berlangsung (kosong bila tanpa judul) */
   liveTitle?: string | null;
+  /** room terkunci: harga tiket (koin) siaran yang sedang berlangsung, null = tidak dikunci */
+  liveTicket?: number | null;
   /** 1..N bila host termasuk yang penghasilannya terbesar (tampil di atas dengan kartu berkilau) */
   topRank?: number | null;
   chatPrice: number;
@@ -438,6 +440,8 @@ export interface LiveItem {
   startedAt: string | null;
   viewers: number;
   host: LiveHost;
+  /** room tiket: gift yang harus dikirim untuk masuk */
+  ticket?: { name: string; price: number } | null;
 }
 export interface LiveViewer {
   id: number;
@@ -488,6 +492,9 @@ export interface LiveDetail extends LiveItem {
   provider?: 'mediamtx' | 'agora';
   /** data masuk channel Agora untuk penonton (hanya saat provider agora dan siaran live) */
   agora?: AgoraJoinInfo | null;
+  /** room tiket: true = belum bayar tiket (hanya info tiket yang tersedia) */
+  locked?: boolean;
+  ticket?: { giftId: number; name: string; icon: string | null; imageUrl: string | null; price: number } | null;
   /** pengumuman host (pil di kanan atas), null bila tidak ada atau sudah habis */
   note?: { text: string; until: string | null } | null;
   status: 'waiting' | 'live' | 'ended';
@@ -517,6 +524,8 @@ export interface LiveCurrent {
   /** batas durasi sekali siaran (detik, 0 = tanpa batas) dan sisanya */
   limitSeconds?: number;
   remainingSeconds?: number | null;
+  /** room tiket yang sedang dipasang host */
+  ticket?: { giftId: number; name: string; icon: string | null; imageUrl: string | null; price: number } | null;
 }
 
 export interface EarningsPeriod {

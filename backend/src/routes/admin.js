@@ -413,6 +413,9 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('first_topup_bonus_percent', 'Bonus top up pertama (%)', 0, 200);
   whole('first_topup_bonus_max', 'Bonus top up pertama maksimal (koin)', 0, 1e9);
   for (const k of ['first_topup_bonus_percent', 'first_topup_bonus_max']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  whole('ticket_min_price', 'Harga tiket minimal', 1, 1e9);
+  whole('ticket_max_price', 'Harga tiket maksimal', 1, 1e9);
+  for (const k of ['ticket_min_price', 'ticket_max_price']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('live_note_minutes', 'Pengumuman host: hilang otomatis (menit)', 0, 1440);
   if (b.live_note_minutes !== undefined) b.live_note_minutes = Math.round(Number(b.live_note_minutes));
   whole('live_notify_max', 'Notifikasi live: maksimal penerima', 0, 100000);

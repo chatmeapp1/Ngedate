@@ -1468,6 +1468,8 @@ async function pageSettings() {
     { k: 'referral_redeem_days', label: 'Kode undangan: batas hari memakai kode setelah mendaftar', min: 0, max: 365 },
     { k: 'first_topup_bonus_percent', label: 'Bonus top up pertama (%)', hint: 'Saat admin mengirim koin ke pengguna yang BELUM PERNAH top up, koin bonus ditambahkan otomatis sebesar persen ini dari jumlah top up. 0 = nonaktif. Bonus tidak menambah total top up (level/VIP).', min: 0, max: 200 },
     { k: 'first_topup_bonus_max', label: 'Bonus top up pertama: maksimal (koin)', min: 0 },
+    { k: 'ticket_min_price', label: 'Room tiket: harga tiket minimal (koin)', hint: 'Host mengunci room dengan satu gift sebagai tiket. Gift tiket harus punya harga dalam rentang ini.', min: 1 },
+    { k: 'ticket_max_price', label: 'Room tiket: harga tiket maksimal (koin)', min: 1 },
     { k: 'live_note_minutes', label: 'Pengumuman host di layar live: hilang otomatis (menit)', hint: 'Pil pengumuman host (mis. "Ke toilet sebentar") di kanan atas layar live hilang sendiri setelah waktu ini. 0 = tetap sampai host menghapusnya.', min: 0, max: 1440 },
     { k: 'live_notify_max', label: 'Notifikasi live ke pengikut: maksimal penerima per siaran', hint: 'Saat host mulai live, pengikutnya diberi notifikasi (dalam app dan push). 0 = nonaktif.', min: 0 },
     { k: 'live_notify_cooldown_min', label: 'Notifikasi live ke pengikut: jeda per host (menit)', hint: 'Host yang live lagi dalam jeda ini tidak mengirim notifikasi lagi (mencegah spam saat siaran putus-nyambung).', min: 0, max: 1440 },

@@ -76,6 +76,9 @@ const DEFAULTS = {
   // Bonus top up pertama: persen koin tambahan dari top up pertama pengguna (0 = nonaktif), dibatasi first_topup_bonus_max koin. Tidak menambah total top up (level/VIP).
   first_topup_bonus_percent: 20,
   first_topup_bonus_max: 20000,
+  // Room tiket: harga gift yang boleh dijadikan tiket (koin)
+  ticket_min_price: 100,
+  ticket_max_price: 100000,
   // Pengumuman host (pil di kanan atas layar live) hilang otomatis setelah sekian menit (0 = tetap sampai dihapus host)
   live_note_minutes: 15,
   // Notifikasi ke pengikut saat host mulai live: maksimal penerima per siaran (0 = nonaktif) dan jeda antar notifikasi per host (menit)

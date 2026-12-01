@@ -34,6 +34,12 @@ function HostCardBase({ host, online, onPress, onMessage, liveMode }: { host: Ho
           <View style={s.liveTag}>
             <LiveBars size={13} />
             <Text style={s.liveTagText}>LIVE</Text>
+            {host.liveTicket ? (
+              <View style={s.lockTag}>
+                <Ionicons name="lock-closed" size={9} color="#FDE68A" />
+                <Text style={s.lockText}>{compact(host.liveTicket)}</Text>
+              </View>
+            ) : null}
           </View>
         ) : (
           <View style={[s.statusDot, { backgroundColor: (online ?? host.online) ? colors.online : '#9CA3AF' }]} />
@@ -120,6 +126,8 @@ const s = StyleSheet.create({
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%' },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 10, gap: 6 },
   liveTag: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, height: 24, borderRadius: radius.pill },
+  lockTag: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 2 },
+  lockText: { color: '#FDE68A', fontSize: 10, fontWeight: '600' },
   liveTagText: { color: '#fff', fontSize: 11, fontWeight: '600' },
   statusDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: '#fff' },
   online: {

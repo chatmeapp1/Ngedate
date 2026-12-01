@@ -112,6 +112,7 @@ router.get('/', wrap(async (req, res) => {
       ...c,
       liveId: lives.get(c.id)?.id || null,
       liveTitle: lives.get(c.id)?.title || null,
+      liveTicket: lives.get(c.id)?.ticketPrice || null,
       topRank: tops.indexOf(c.id) >= 0 ? tops.indexOf(c.id) + 1 : null,
     }))
   );
@@ -194,6 +195,7 @@ router.get('/:id', wrap(async (req, res) => {
     ...hostCard(rows[0], (await getSettings()).host_level_thresholds),
     liveId: liveNow?.id || null,
     liveTitle: liveNow?.title || null,
+    liveTicket: liveNow?.ticketPrice || null,
     followers: s.followers,
     following: s.following,
     likes: s.likes,

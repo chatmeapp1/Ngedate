@@ -367,6 +367,11 @@ export default function LiveHost() {
             agora.setResolution(r);
             savePrefs({ beauty: agora.beauty, res: r });
           }}
+          ticket={cur.ticket ? { name: cur.ticket.name, price: cur.ticket.price } : null}
+          onSetTicket={async (giftId) => {
+            await api.put(`/api/live/${cur.id}/ticket`, { giftId });
+            load();
+          }}
           note={room.detail?.note?.text ?? null}
           onSetNote={async (t) => {
             await api.put(`/api/live/${cur.id}/note`, { text: t });

@@ -1,10 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/I18nText';
 import { NO_BEAUTY, RESOLUTIONS, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
+import { api } from '@/lib/api';
+import type { Gift } from '@/lib/types';
 
-type View_ = 'main' | 'beauty' | 'res' | 'edit' | 'note';
+type View_ = 'main' | 'beauty' | 'res' | 'edit' | 'note' | 'lock';
 const NOTE_PRESETS = ['🚻 Ke toilet sebentar', '☕ Istirahat sebentar', '⏳ Segera kembali', '🥤 Minum dulu ya', '📶 Sinyal kurang bagus', '🙏 Terima kasih sudah mampir'];
 const BEAUTY_ROWS: { key: keyof Beauty; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { key: 'smooth', label: 'Mulus', icon: 'water-outline' },
@@ -63,6 +65,9 @@ interface Props {
   /** pengumuman yang sedang tampil (null = tidak ada) dan fungsi untuk menampilkan / menghapusnya (teks kosong) */
   note: string | null;
   onSetNote: (text: string) => Promise<void>;
+  /** room tiket: tiket yang sedang dipasang (null = tidak dikunci) dan fungsi mengunci dengan gift / membuka kunci (null) */
+  ticket: { name: string; price: number } | null;
+  onSetTicket: (giftId: number | null) => Promise<void>;
 }
 
 /** Menu host saat live: balik kamera, mikropon, kecantikan, resolusi, dan edit judul ruang. */
@@ -72,6 +77,7 @@ export function LiveHostMenu(p: Props) {
   const [saving, setSaving] = useState(false);
   const [sel, setSel] = useState<keyof Beauty>('smooth');
   const [noteDraft, setNoteDraft] = useState('');
+  const [gifts, setGifts] = useState<Gift[] | null>(null);
 
   useEffect(() => {
     if (p.visible) {
@@ -92,6 +98,27 @@ export function LiveHostMenu(p: Props) {
       </Text>
     </Pressable>
   );
+
+  const openLock = () => {
+    setView('lock');
+    if (!gifts) {
+      api
+        .get<Gift[]>('/api/gifts')
+        .then((g) => setGifts(g.filter((x) => !x.jackpot && x.hostMultiplier !== 2 && !x.vipMin).sort((a, b) => a.price - b.price)))
+        .catch(() => setGifts([]));
+    }
+  };
+  const setLock = async (giftId: number | null) => {
+    setSaving(true);
+    try {
+      await p.onSetTicket(giftId);
+      p.onClose();
+    } catch (e) {
+      Alert.alert('Gagal', e instanceof Error ? e.message : 'Kunci room tidak bisa diubah');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const sendNote = async (text: string) => {
     setSaving(true);
@@ -141,6 +168,7 @@ export function LiveHostMenu(p: Props) {
             />
             {p.agoraTools ? <Item icon="sparkles-outline" label="Kecantikan" onPress={() => setView('beauty')} /> : null}
             {p.agoraTools ? <Item icon="contrast-outline" label="Resolusi" onPress={() => setView('res')} /> : null}
+            <Item icon={p.ticket ? 'lock-closed' : 'lock-open-outline'} label={p.ticket ? 'Room terkunci' : 'Kunci room'} onPress={openLock} />
             <Item icon="megaphone-outline" label="Pengumuman" onPress={() => setView('note')} />
             <Item icon="create-outline" label="Edit ruang" onPress={() => setView('edit')} />
           </View>
@@ -148,7 +176,7 @@ export function LiveHostMenu(p: Props) {
           <View style={{ gap: 14 }}>
             <Pressable onPress={() => setView('main')} style={s.back} hitSlop={8}>
               <Ionicons name="chevron-back" size={18} color="#fff" />
-              <Text style={s.title}>{view === 'beauty' ? 'Kecantikan' : view === 'res' ? 'Resolusi' : view === 'note' ? 'Pengumuman' : 'Edit ruang'}</Text>
+              <Text style={s.title}>{view === 'beauty' ? 'Kecantikan' : view === 'res' ? 'Resolusi' : view === 'note' ? 'Pengumuman' : view === 'lock' ? 'Kunci room' : 'Edit ruang'}</Text>
             </Pressable>
 
             {view === 'beauty' ? (
@@ -189,6 +217,32 @@ export function LiveHostMenu(p: Props) {
                     {p.res === k ? <Ionicons name="checkmark-circle" size={22} color="#A78BFA" /> : null}
                   </Pressable>
                 ))}
+              </>
+            ) : null}
+
+            {view === 'lock' ? (
+              <>
+                <Text style={s.noteHint}>
+                  {p.ticket ? `Room terkunci: tiket ${p.ticket.name} (${p.ticket.price.toLocaleString('id-ID')} koin). ` : ''}Penonton baru harus mengirim gift tiket untuk masuk; kamu menerima bagian gift seperti biasa (10%). Yang sudah di dalam tetap bisa menonton. Tiket tidak dikembalikan.
+                </Text>
+                {!gifts ? (
+                  <ActivityIndicator color="#C4B5FD" style={{ marginVertical: 16 }} />
+                ) : (
+                  <ScrollView style={{ maxHeight: 200 }} contentContainerStyle={s.chips}>
+                    {gifts.map((g) => (
+                      <Pressable key={g.id} onPress={() => setLock(g.id)} disabled={saving} style={[s.chip, p.ticket?.name === g.name && { borderColor: '#FDE68A' }]}>
+                        <Text style={s.chipText}>
+                          {g.icon ?? '🎁'} {g.name} · {g.price.toLocaleString('id-ID')}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                )}
+                {p.ticket ? (
+                  <Pressable onPress={() => setLock(null)} disabled={saving} style={[s.save, s.saveGhost, saving && { opacity: 0.6 }]}>
+                    <Text style={s.saveText}>Buka kunci room</Text>
+                  </Pressable>
+                ) : null}
               </>
             ) : null}
 

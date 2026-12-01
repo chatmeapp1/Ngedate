@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftSheet } from '@/components/GiftSheet';
 import { LiveAnnounce } from '@/components/LiveAnnounce';
 import { LiveNotePill } from '@/components/LiveNotePill';
+import { LiveTicketGate } from '@/components/LiveTicketGate';
 import { LiveQuickGift } from '@/components/LiveQuickGift';
 import { LuckyBoxReveal } from '@/components/LuckyBoxReveal';
 import { LuckyTicker } from '@/components/LuckyTicker';
@@ -32,7 +33,7 @@ export default function LiveRoom() {
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
   const { user } = useAuth();
-  const { detail: d, failed, ended, viewers, viewerList, viewerUnit, chat, giftNotes, joinQueue, doneJoin } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
+  const { detail: d, failed, ended, viewers, viewerList, viewerUnit, chat, giftNotes, joinQueue, doneJoin, rejoin } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
   const [kbShown, setKbShown] = useState(false);
   const [agoraVideo, setAgoraVideo] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
@@ -112,6 +113,8 @@ export default function LiveRoom() {
       {d?.agora && hasAgora() && !ended ? <AgoraRemoteView join={d.agora} hostUid={d.host.id} onVideo={setAgoraVideo} /> : null}
       {url && !ended ? <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} /> : null}
       {!ended && !(d?.agora && hasAgora() ? agoraVideo : url ? hlsReady : false) ? <LiveLoading avatar={d?.host.avatarUrl || avatar} /> : null}
+
+      {d?.locked && !ended ? <LiveTicketGate detail={d} avatar={avatar} onPaid={rejoin} /> : null}
 
       {/* Atas: host, jumlah penonton, tutup */}
       <View style={[s.top, { paddingTop: insets.top + 8 }]}>

@@ -352,8 +352,11 @@ const hostBrief = (r) => ({
 async function liveInfoMap(hostIds) {
   const ids = [...new Set((hostIds || []).map(Number).filter(Number.isFinite))];
   if (!ids.length) return new Map();
-  const { rows } = await db.query(`SELECT host_id, id, title FROM live_streams WHERE status = 'live' AND host_id = ANY($1::bigint[])`, [ids]);
-  return new Map(rows.map((r) => [Number(r.host_id), { id: Number(r.id), title: r.title || null }]));
+  const { rows } = await db.query(
+    `SELECT s.host_id, s.id, s.title, g.price AS ticket_price FROM live_streams s LEFT JOIN gifts g ON g.id = s.ticket_gift_id WHERE s.status = 'live' AND s.host_id = ANY($1::bigint[])`,
+    [ids]
+  );
+  return new Map(rows.map((r) => [Number(r.host_id), { id: Number(r.id), title: r.title || null, ticketPrice: r.ticket_price ? Number(r.ticket_price) : null }]));
 }
 
 /** Seperti liveInfoMap, hanya id siaran. */
@@ -364,13 +367,29 @@ async function liveIdMap(hostIds) {
 
 async function listLive(viewerId) {
   const { rows } = await db.query(
-    `SELECT s.id, s.title, s.started_at, s.host_id, u.display_name, u.avatar_url, u.verified, u.country_code
-     FROM live_streams s JOIN users u ON u.id = s.host_id
+    `SELECT s.id, s.title, s.started_at, s.host_id, u.display_name, u.avatar_url, u.verified, u.country_code, g.price AS ticket_price, g.name AS ticket_name
+     FROM live_streams s JOIN users u ON u.id = s.host_id LEFT JOIN gifts g ON g.id = s.ticket_gift_id
      WHERE s.status = 'live' AND u.status = 'active' AND ${safety.notBlockedSql('u', 1)}
      ORDER BY s.started_at DESC LIMIT 50`,
     [viewerId]
   );
-  return rows.map((r) => ({ id: Number(r.id), title: r.title, startedAt: r.started_at, viewers: realtime.liveCount(Number(r.id)), host: hostBrief(r) }));
+  return rows.map((r) => ({ id: Number(r.id), title: r.title, startedAt: r.started_at, viewers: realtime.liveCount(Number(r.id)), host: hostBrief(r), ticket: r.ticket_price ? { name: r.ticket_name, price: Number(r.ticket_price) } : null }));
+}
+
+/** Info tiket room (gift yang harus dikirim) atau null bila room tidak dikunci. */
+async function ticketInfoOf(giftId) {
+  if (!giftId) return null;
+  const { rows } = await db.query(`SELECT id, name, icon, image_url, price FROM gifts WHERE id = $1`, [giftId]);
+  if (!rows.length) return null;
+  const g = rows[0];
+  return { giftId: Number(g.id), name: g.name, icon: g.icon, imageUrl: g.image_url, price: Number(g.price) };
+}
+
+/** Boleh masuk: host, room tidak dikunci, atau sudah punya tiket untuk siaran ini. */
+async function hasAccess(s, userId) {
+  if (!s.ticket_gift_id || Number(s.host_id) === Number(userId)) return true;
+  const { rows } = await db.query(`SELECT 1 FROM live_tickets WHERE stream_id = $1 AND user_id = $2`, [s.id, userId]);
+  return rows.length > 0;
 }
 
 async function load(id, viewerId) {
@@ -388,9 +407,32 @@ async function load(id, viewerId) {
 async function detail(id, viewerId) {
   const s = await load(id, viewerId);
   const live = s.status !== 'ended';
+  const ticket = await ticketInfoOf(s.ticket_gift_id);
+  // Room tiket: yang belum bayar hanya melihat info tiket (tanpa token video, obrolan, atau penonton)
+  if (ticket && !(await hasAccess(s, viewerId))) {
+    return {
+      provider: config.liveProvider,
+      agora: null,
+      id: Number(s.id),
+      title: s.title,
+      note: null,
+      status: s.status,
+      startedAt: s.started_at,
+      endedReason: s.ended_reason,
+      viewers: 0,
+      playbackUrl: null,
+      host: hostBrief(s),
+      joins: [],
+      chat: [],
+      locked: true,
+      ticket,
+    };
+  }
   const agora = config.liveProvider === 'agora' && s.status === 'live' && Number(s.host_id) !== viewerId ? agoraInfo(s, viewerId, false) : null;
   return {
     provider: config.liveProvider,
+    locked: false,
+    ticket,
     agora,
     id: Number(s.id),
     title: s.title,
@@ -413,7 +455,9 @@ async function detail(id, viewerId) {
 async function watchable(userId, id) {
   try {
     const s = await load(id, userId);
-    return s.status === 'ended' ? null : s;
+    if (s.status === 'ended') return null;
+    if (!(await hasAccess(s, userId))) return null; // room tiket: belum bayar
+    return s;
   } catch (e) {
     return null;
   }
@@ -436,6 +480,40 @@ async function setTitle(hostId, id, titleRaw) {
   if (!rows.length) throw notFound('Siaran tidak ditemukan');
   realtime.emitLive(id, 'live:title', { id, title });
   return { id, title };
+}
+
+/**
+ * Host mengunci room dengan satu gift sebagai tiket (giftId), atau membuka kunci (giftId kosong). Gift harus biasa (bukan Lucky, tanpa pengali x2,
+ * tanpa syarat VIP) dengan harga dalam batas ticket_min_price..ticket_max_price. Penonton yang sudah ada di room saat dikunci tetap boleh menonton.
+ */
+async function setTicket(hostId, id, giftIdRaw) {
+  const { rows: sr } = await db.query(`SELECT id, status FROM live_streams WHERE id = $1 AND host_id = $2 AND status <> 'ended'`, [id, hostId]);
+  if (!sr.length) throw notFound('Siaran tidak ditemukan');
+  let giftId = null;
+  if (giftIdRaw !== null && giftIdRaw !== undefined && giftIdRaw !== '') {
+    giftId = v.id(giftIdRaw, 'giftId');
+    const st = await getSettings(db);
+    const { rows } = await db.query(`SELECT * FROM gifts WHERE id = $1 AND active`, [giftId]);
+    if (!rows.length) throw notFound('Gift tidak ditemukan');
+    const g = rows[0];
+    if (g.jackpot) throw badRequest('Gift Lucky tidak bisa dijadikan tiket');
+    if (Number(g.host_multiplier) > 1) throw badRequest('Gift bertanda x2 tidak bisa dijadikan tiket');
+    if (Number(g.vip_min) > 0) throw badRequest('Gift khusus VIP tidak bisa dijadikan tiket');
+    if (Number(g.price) < Number(st.ticket_min_price) || Number(g.price) > Number(st.ticket_max_price)) {
+      throw badRequest(`Harga tiket harus antara ${Number(st.ticket_min_price)} dan ${Number(st.ticket_max_price)} koin`);
+    }
+  }
+  await db.tx(async (client) => {
+    await client.query(`UPDATE live_streams SET ticket_gift_id = $2 WHERE id = $1`, [id, giftId]);
+    if (giftId) {
+      // yang sudah di dalam saat dikunci tidak perlu membayar
+      const inside = realtime.liveViewerIds(id).map(Number);
+      if (inside.length) {
+        await client.query(`INSERT INTO live_tickets (stream_id, user_id, gift_id, paid) SELECT $1, x, $2, 0 FROM unnest($3::bigint[]) AS x ON CONFLICT DO NOTHING`, [id, giftId, inside]);
+      }
+    }
+  });
+  return { id, ticket: await ticketInfoOf(giftId) };
 }
 
 /** Pengumuman singkat host (maks 40 karakter) yang tampil sebagai pil di layar semua orang di room. Teks kosong = hapus. Hilang otomatis setelah live_note_minutes. */
@@ -518,6 +596,7 @@ async function hostCurrent(hostId) {
     elapsedSeconds: elapsed,
     limitSeconds: limit,
     remainingSeconds: limit && s.started_at ? Math.max(0, limit - elapsed) : null,
+    ticket: await ticketInfoOf(s.ticket_gift_id),
   };
 }
 
@@ -527,6 +606,7 @@ async function sendChat(userId, id, bodyRaw) {
   if (body.length > CHAT_MAX) throw badRequest(`Pesan maksimal ${CHAT_MAX} karakter`);
   const s = await load(id, userId);
   if (s.status !== 'live') throw conflict('Siaran tidak sedang berlangsung', 'NOT_LIVE');
+  if (!(await hasAccess(s, userId))) throw new ApiError(403, 'TICKET_REQUIRED', 'Beli tiket dulu untuk masuk room ini');
   if (containsContact(body)) throw new ApiError(422, 'CONTACT_BLOCKED', 'Dilarang membagikan nomor HP, link, atau akun sosial media');
   const last = lastChatAt.get(userId) || 0;
   if (Date.now() - last < CHAT_GAP_MS) throw new ApiError(429, 'TOO_FAST', 'Terlalu cepat, tunggu sebentar');
@@ -725,6 +805,9 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
   if (s.status !== 'live') throw conflict('Siaran tidak sedang berlangsung', 'NOT_LIVE');
   const hostId = Number(s.host_id);
   if (hostId === userId) throw forbidden('Host tidak bisa mengirim gift ke siarannya sendiri');
+  // Room tiket: yang belum punya tiket hanya boleh mengirim gift tiketnya (gift itu sekaligus menjadi tiket)
+  const ticketNeeded = !!s.ticket_gift_id && !(await hasAccess(s, userId));
+  if (ticketNeeded && giftId !== Number(s.ticket_gift_id)) throw new ApiError(403, 'TICKET_REQUIRED', 'Beli tiket dulu untuk masuk room ini');
 
   const result = await db.tx(async (client) => {
     await safety.assertNotBlocked(client, userId, hostId);
@@ -750,6 +833,7 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
     const jackpotRes = jp ? await jackpot.settle(client, { userId, hostId, gift, count, total, hostDiamonds: host, ctx: 'live', ref: { type: 'live', id: Number(id) }, settings }) : null;
     await client.query(`UPDATE live_streams SET gift_coins = gift_coins + $2, gift_diamonds = gift_diamonds + $3 WHERE id = $1`, [id, paid, host]);
     await client.query(`INSERT INTO live_gift_log (stream_id, user_id, coins, host_diamonds, gift_id, gift_count) VALUES ($1, $2, $3, $4, $5, $6)`, [id, userId, paid, host, giftId, count]);
+    if (ticketNeeded) await client.query(`INSERT INTO live_tickets (stream_id, user_id, gift_id, paid) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`, [id, userId, giftId, paid]);
     return { gift, total, paid, hostIncome: host, jackpot: jackpotRes };
   });
 
@@ -886,6 +970,7 @@ module.exports = {
   enforceLimits,
   setTitle,
   setNote,
+  setTicket,
   viewerList,
   start,
   authorize,
