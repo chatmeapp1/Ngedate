@@ -8,7 +8,7 @@ const GROUPS = {
   chat: ['chat_income', 'free_card_income'],
   gift: ['gift_income'],
   media: ['media_income'],
-  bonus: ['salary_reward', 'task_reward'],
+  bonus: ['salary_reward', 'task_reward', 'weekly_rank_reward'],
 };
 const ALL = Object.values(GROUPS).flat();
 const DAY = `((l.created_at AT TIME ZONE 'Asia/Jakarta')::date)`;

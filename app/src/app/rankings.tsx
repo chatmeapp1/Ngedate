@@ -1,3 +1,4 @@
+import { WeeklyPrizes } from '@/components/WeeklyPrizes';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -204,6 +205,7 @@ export default function Rankings() {
             </Pressable>
           ))}
         </View>
+        <WeeklyPrizes />
         <Text style={s.sub}>
           {kind === 'gifts' ? 'Gift bernilai terbesar dari pengirim untuk host' : kind === 'hosts' ? 'Host dengan penghasilan terbanyak' : 'Pengirim gift terbanyak'}
         </Text>

@@ -72,6 +72,11 @@ async function compute(type, period) {
   return rows;
 }
 
+// Hadiah peringkat mingguan: daftar hadiah, sisa waktu, juara minggu lalu
+router.get('/rewards', wrap(async (req, res) => {
+  res.json(await require('../services/weeklyRank').info());
+}));
+
 router.get('/', wrap(async (req, res) => {
   const type = v.str(req.query.type ?? 'hosts', 'type', { pattern: /^(hosts|senders|gifts)$/ });
   const period = v.str(req.query.period ?? 'week', 'period', { pattern: /^(week|all)$/ });

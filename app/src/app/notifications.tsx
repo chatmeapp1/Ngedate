@@ -20,6 +20,7 @@ const META: Record<string, { icon: React.ComponentProps<typeof Ionicons>['name']
   salary: { icon: 'wallet', color: '#F59E0B' },
   media: { icon: 'lock-closed', color: '#8B5CF6' },
   live: { icon: 'videocam', color: '#EF4444' },
+  rank: { icon: 'trophy', color: '#F59E0B' },
 };
 
 function when(iso: string) {

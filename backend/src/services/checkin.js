@@ -97,4 +97,4 @@ async function claim(userId, role) {
   return { ...granted, ...(await status(db, userId)) };
 }
 
-module.exports = { status, claim, parseReward, parseRewardList };
+module.exports = { status, claim, grant, parseReward, parseRewardList };

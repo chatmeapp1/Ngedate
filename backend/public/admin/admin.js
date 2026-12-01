@@ -1452,6 +1452,15 @@ async function pageSettings() {
     { k: 'lucky_warn_percent', label: 'Lucky Box: peringatan jika rata-rata host melebihi (% harga kotak)', min: 1, max: 100 },
     { k: 'lucky_max_percent', label: 'Lucky Box: tolak jika rata-rata host melebihi (% harga kotak)', min: 1, max: 100 },
     { k: 'announce_gift_min', label: 'Pengumuman global: gift bernilai minimal (koin)', hint: 'Gift live sebesar ini atau lebih muncul sebagai pil berjalan di SEMUA ruang live. 0 = nonaktif.', min: 0 },
+    { k: 'weekly_rank_enabled', label: 'Hadiah peringkat mingguan: aktif (1) atau mati (0)', hint: 'Setiap Senin pagi (WIB), 3 pengirim gift terbesar dan 3 host berpenghasilan terbesar minggu lalu mendapat hadiah otomatis.', min: 0, max: 1 },
+    { k: 'weekly_rank_senders_1', text: true, label: 'Hadiah pengirim gift peringkat 1', hint: 'Daftar dipisah koma: coins:N (koin), cards:N (kartu pesan gratis), frame:MODEL(1-2):HARI (bingkai avatar). Contoh: frame:1:7, cards:5' },
+    { k: 'weekly_rank_senders_2', text: true, label: 'Hadiah pengirim gift peringkat 2' },
+    { k: 'weekly_rank_senders_3', text: true, label: 'Hadiah pengirim gift peringkat 3' },
+    { k: 'weekly_rank_hosts_1', text: true, label: 'Hadiah host peringkat 1', hint: 'Untuk host: diamonds:N. Contoh: diamonds:1000' },
+    { k: 'weekly_rank_hosts_2', text: true, label: 'Hadiah host peringkat 2' },
+    { k: 'weekly_rank_hosts_3', text: true, label: 'Hadiah host peringkat 3' },
+    { k: 'weekly_rank_min_senders', label: 'Hadiah peringkat: skor minimal pengirim gift (koin dibelanjakan)', hint: 'Di bawah angka ini tidak mendapat hadiah, walau peringkat 1. 0 = siapa saja.', min: 0 },
+    { k: 'weekly_rank_min_hosts', label: 'Hadiah peringkat: skor minimal host (diamond)', min: 0 },
     { k: 'referral_reward_referee', label: 'Kode undangan: koin sambutan untuk teman baru', hint: 'Diberikan langsung saat teman baru memasukkan kode undangan. 0 = tidak ada.', min: 0 },
     { k: 'referral_reward_referrer', label: 'Kode undangan: koin hadiah untuk pengundang', hint: 'Dibayar saat teman yang diundang top up pertama (lewat admin). 0 = tidak ada.', min: 0 },
     { k: 'referral_min_topup', label: 'Kode undangan: minimal top up pertama teman (koin)', hint: 'Top up pertama yang lebih kecil dari ini tidak memberi hadiah ke pengundang (mencegah akun palsu).', min: 0 },
@@ -1481,7 +1490,7 @@ async function pageSettings() {
     e.preventDefault();
     const body = {};
     for (const d of defs) {
-      if (d.list) { body[d.k] = inputs[d.k].value; continue; }
+      if (d.list || d.text) { body[d.k] = inputs[d.k].value; continue; }
       const raw = Number(inputs[d.k].value);
       if (!Number.isFinite(raw)) return toast(d.label + ' harus angka', true);
       body[d.k] = d.back ? d.back(raw) : raw;
@@ -1489,7 +1498,9 @@ async function pageSettings() {
     if (await act(() => patch('/api/admin/settings', body), 'Pengaturan disimpan')) render();
   } },
     defs.map((d) => {
-      const input = d.list
+      const input = d.text
+        ? h('input', { type: 'text', value: s[d.k] ?? '' })
+        : d.list
         ? h('input', { type: 'text', value: d.table ? (s[d.k] || []).map((p) => p.join(':')).join(', ') : (s[d.k] || []).join(', ') })
         : h('input', { type: 'number', step: 'any', min: d.min, max: d.max, value: d.conv ? d.conv(Number(s[d.k])) : s[d.k] });
       inputs[d.k] = input;

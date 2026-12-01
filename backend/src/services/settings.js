@@ -55,6 +55,17 @@ const DEFAULTS = {
   lucky_chat_min: 5000,
   // Kemenangan Lucky kecil (>= lucky_ticker_min dan < lucky_chat_min) tampil sebagai pil sementara di layar, bukan baris obrolan (0 = semua kemenangan)
   lucky_ticker_min: 200,
+  // Hadiah peringkat mingguan (Senin-Minggu WIB), dibagikan otomatis setelah minggu berakhir. Hadiah = daftar token dipisah koma:
+  // pengirim gift: coins:N | cards:N | frame:MODEL:HARI; host: diamonds:N. weekly_rank_min_* = skor minimal untuk berhak (0 = siapa saja). weekly_rank_enabled 0 = nonaktif.
+  weekly_rank_enabled: 1,
+  weekly_rank_senders_1: 'frame:1:7, cards:5',
+  weekly_rank_senders_2: 'cards:3',
+  weekly_rank_senders_3: 'cards:1',
+  weekly_rank_hosts_1: 'diamonds:1000',
+  weekly_rank_hosts_2: 'diamonds:500',
+  weekly_rank_hosts_3: 'diamonds:200',
+  weekly_rank_min_senders: 10000,
+  weekly_rank_min_hosts: 10000,
   // Kode undangan: koin sambutan untuk teman yang memakai kode, koin untuk pengundang setelah teman top up pertama (>= referral_min_topup koin),
   // maksimal referral_max_rewards hadiah per pengundang; kode hanya bisa dipakai dalam referral_redeem_days hari setelah mendaftar (0 = nonaktif per hadiah)
   referral_reward_referee: 500,

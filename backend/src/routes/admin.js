@@ -186,6 +186,12 @@ router.post('/users/:id/coins', wrap(async (req, res) => {
   res.json({ coins: balance, bonus });
 }));
 
+// Bagikan hadiah peringkat mingguan sekarang (idempoten; default minggu lalu, atau weekStart = hari Senin YYYY-MM-DD)
+router.post('/rank-rewards/run', wrap(async (req, res) => {
+  const ws = req.body && req.body.weekStart ? v.str(req.body.weekStart, 'weekStart', { pattern: /^\d{4}-\d{2}-\d{2}$/ }) : null;
+  res.json(await require('../services/weeklyRank').runLastWeek(ws));
+}));
+
 // Apakah pengguna ini berhak bonus top up pertama (untuk petunjuk di formulir top up)
 router.get('/users/:id/first-topup', wrap(async (req, res) => {
   const st = await getSettings();
@@ -384,6 +390,20 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('lucky_warn_percent', 'Batas peringatan persen host Lucky Box', 1, 100);
   whole('lucky_max_percent', 'Batas maksimum persen host Lucky Box', 1, 100);
   for (const k of ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  for (const type of ['senders', 'hosts']) {
+    for (let rank = 1; rank <= 3; rank++) {
+      const k = `weekly_rank_${type}_${rank}`;
+      if (b[k] !== undefined) {
+        const text = String(b[k]).trim();
+        if (text) require('../services/weeklyRank').parseTokens(text, type);
+        b[k] = text;
+      }
+    }
+  }
+  whole('weekly_rank_enabled', 'Hadiah peringkat mingguan aktif', 0, 1);
+  whole('weekly_rank_min_senders', 'Skor minimal pengirim gift', 0, 1e12);
+  whole('weekly_rank_min_hosts', 'Skor minimal host', 0, 1e12);
+  for (const k of ['weekly_rank_enabled', 'weekly_rank_min_senders', 'weekly_rank_min_hosts']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('referral_reward_referee', 'Hadiah kode undangan: teman baru (koin)', 0, 1e7);
   whole('referral_reward_referrer', 'Hadiah kode undangan: pengundang (koin)', 0, 1e7);
   whole('referral_min_topup', 'Kode undangan: minimal top up teman (koin)', 0, 1e9);

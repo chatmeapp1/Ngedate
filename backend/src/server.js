@@ -6,6 +6,7 @@ const { migrate } = require('./migrate');
 const { startRefundJob } = require('./jobs/refund');
 const { startSalaryJob } = require('./jobs/salary');
 const { startLiveJob } = require('./jobs/live');
+const { startWeeklyRankJob } = require('./jobs/weeklyRank');
 
 async function main() {
   await migrate();
@@ -16,6 +17,7 @@ async function main() {
   startRefundJob(config.refundJobIntervalMs);
   startSalaryJob();
   startLiveJob();
+  startWeeklyRankJob();
   server.listen(config.port, () => console.log(`Ngedate backend jalan di port ${config.port}`));
 }
 
