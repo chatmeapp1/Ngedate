@@ -16,6 +16,7 @@ import { LiveSummary } from '@/components/LiveSummary';
 import { LiveJoinBanner } from '@/components/LiveJoinBanner';
 import { LiveAnnounce } from '@/components/LiveAnnounce';
 import { LiveHostMenu } from '@/components/LiveHostMenu';
+import { LiveNotePill } from '@/components/LiveNotePill';
 import { LiveViewers } from '@/components/LiveViewers';
 import { Avatar, GradientButton, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
@@ -333,7 +334,8 @@ export default function LiveHost() {
         {!connected && cur.status === 'live' ? (
           <Text style={[s.hintCam, { top: insets.top + 100 }]}>Siaran lama masih berjalan di server. Tekan Akhiri lalu mulai lagi, atau tunggu 30 detik.</Text>
         ) : null}
-        <LiveAnnounce top={insets.top + 62} />
+        <LiveNotePill note={room.detail?.note} top={insets.top + 60} />
+        <LiveAnnounce top={insets.top + 110} />
         <LuckyTicker liveId={cur.id} bottom={insets.bottom + 290} />
         <LiveJoinBanner events={room.joinQueue} onDone={room.doneJoin} bottom={insets.bottom + 300} />
         <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} onMore={() => setMenu(true)} onGift={() => setGiftList(true)} footer={<LuckySummaryHost liveId={cur.id} />} />
@@ -364,6 +366,11 @@ export default function LiveHost() {
           onRes={(r) => {
             agora.setResolution(r);
             savePrefs({ beauty: agora.beauty, res: r });
+          }}
+          note={room.detail?.note?.text ?? null}
+          onSetNote={async (t) => {
+            await api.put(`/api/live/${cur.id}/note`, { text: t });
+            room.reload();
           }}
           title={cur.title}
           onSaveTitle={async (t) => {

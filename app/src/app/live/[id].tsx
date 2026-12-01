@@ -8,6 +8,7 @@ import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftSheet } from '@/components/GiftSheet';
 import { LiveAnnounce } from '@/components/LiveAnnounce';
+import { LiveNotePill } from '@/components/LiveNotePill';
 import { LiveQuickGift } from '@/components/LiveQuickGift';
 import { LuckyBoxReveal } from '@/components/LuckyBoxReveal';
 import { LuckyTicker } from '@/components/LuckyTicker';
@@ -143,7 +144,8 @@ export default function LiveRoom() {
         </View>
       ) : null}
 
-      {!ended ? <LiveAnnounce top={insets.top + 62} /> : null}
+      {!ended ? <LiveNotePill note={d?.note} top={insets.top + 60} /> : null}
+      {!ended ? <LiveAnnounce top={insets.top + 110} /> : null}
       {!ended ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
       {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
       {!ended ? <LuckyWinFx /> : null}

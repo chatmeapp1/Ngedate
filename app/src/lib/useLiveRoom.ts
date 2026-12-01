@@ -187,6 +187,7 @@ export function useLiveRoom(liveId: number | null) {
         gotCount.current = true;
         setViewers(e.count);
       }),
+      onRealtime<{ id: number; note: { text: string; until: string | null } | null }>('live:note', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, note: e.note } : d))),
       onRealtime<{ id: number; title: string }>('live:title', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, title: e.title } : d))),
       // Gift dari penonton lain: animasi ikut diputar di layar semua orang di room (pengirim sudah memutarnya sendiri)
       onRealtime<{ id: number; key: string; from: { id: number; displayName: string }; count: number; hostIncome: number; gift: GiftInfo }>('live:gift', (e) => {

@@ -394,6 +394,8 @@ async function detail(id, viewerId) {
     agora,
     id: Number(s.id),
     title: s.title,
+    // pengumuman host yang masih berlaku
+    note: s.note && (!s.note_until || new Date(s.note_until) > new Date()) ? { text: s.note, until: s.note_until } : null,
     status: s.status,
     startedAt: s.started_at,
     endedReason: s.ended_reason,
@@ -434,6 +436,24 @@ async function setTitle(hostId, id, titleRaw) {
   if (!rows.length) throw notFound('Siaran tidak ditemukan');
   realtime.emitLive(id, 'live:title', { id, title });
   return { id, title };
+}
+
+/** Pengumuman singkat host (maks 40 karakter) yang tampil sebagai pil di layar semua orang di room. Teks kosong = hapus. Hilang otomatis setelah live_note_minutes. */
+async function setNote(hostId, id, textRaw) {
+  const text = String(textRaw || '').trim().slice(0, 40);
+  if (text && containsContact(text)) {
+    throw new ApiError(422, 'CONTACT_BLOCKED', 'Pengumuman tidak boleh berisi nomor HP, link, atau akun sosial media');
+  }
+  const minutes = Math.max(0, Math.round(Number((await getSettings(db)).live_note_minutes) || 0));
+  const { rows } = await db.query(
+    `UPDATE live_streams SET note = $3::text, note_until = CASE WHEN $3::text IS NULL OR $4::int = 0 THEN NULL ELSE now() + make_interval(mins => $4::int) END
+     WHERE id = $1 AND host_id = $2 AND status <> 'ended' RETURNING note_until`,
+    [id, hostId, text || null, minutes]
+  );
+  if (!rows.length) throw notFound('Siaran tidak ditemukan');
+  const note = text ? { text, until: rows[0].note_until } : null;
+  realtime.emitLive(id, 'live:note', { id, note });
+  return { id, note };
 }
 
 /**
@@ -865,6 +885,7 @@ module.exports = {
   sendGift,
   enforceLimits,
   setTitle,
+  setNote,
   viewerList,
   start,
   authorize,

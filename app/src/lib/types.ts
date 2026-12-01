@@ -488,6 +488,8 @@ export interface LiveDetail extends LiveItem {
   provider?: 'mediamtx' | 'agora';
   /** data masuk channel Agora untuk penonton (hanya saat provider agora dan siaran live) */
   agora?: AgoraJoinInfo | null;
+  /** pengumuman host (pil di kanan atas), null bila tidak ada atau sudah habis */
+  note?: { text: string; until: string | null } | null;
   status: 'waiting' | 'live' | 'ended';
   endedReason: string | null;
   playbackUrl: string | null;

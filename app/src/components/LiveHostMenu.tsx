@@ -4,7 +4,8 @@ import { Alert, Modal, PanResponder, Pressable, StyleSheet, View } from 'react-n
 import { Text, TextInput } from '@/components/I18nText';
 import { NO_BEAUTY, RESOLUTIONS, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
 
-type View_ = 'main' | 'beauty' | 'res' | 'edit';
+type View_ = 'main' | 'beauty' | 'res' | 'edit' | 'note';
+const NOTE_PRESETS = ['🚻 Ke toilet sebentar', '☕ Istirahat sebentar', '⏳ Segera kembali', '🥤 Minum dulu ya', '📶 Sinyal kurang bagus', '🙏 Terima kasih sudah mampir'];
 const BEAUTY_ROWS: { key: keyof Beauty; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { key: 'smooth', label: 'Mulus', icon: 'water-outline' },
   { key: 'bright', label: 'Cerah', icon: 'sunny-outline' },
@@ -59,6 +60,9 @@ interface Props {
   onRes: (r: ResolutionKey) => void;
   title: string;
   onSaveTitle: (t: string) => Promise<void>;
+  /** pengumuman yang sedang tampil (null = tidak ada) dan fungsi untuk menampilkan / menghapusnya (teks kosong) */
+  note: string | null;
+  onSetNote: (text: string) => Promise<void>;
 }
 
 /** Menu host saat live: balik kamera, mikropon, kecantikan, resolusi, dan edit judul ruang. */
@@ -67,11 +71,13 @@ export function LiveHostMenu(p: Props) {
   const [draft, setDraft] = useState(p.title);
   const [saving, setSaving] = useState(false);
   const [sel, setSel] = useState<keyof Beauty>('smooth');
+  const [noteDraft, setNoteDraft] = useState('');
 
   useEffect(() => {
     if (p.visible) {
       setView('main');
       setDraft(p.title);
+      setNoteDraft('');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.visible]);
@@ -86,6 +92,18 @@ export function LiveHostMenu(p: Props) {
       </Text>
     </Pressable>
   );
+
+  const sendNote = async (text: string) => {
+    setSaving(true);
+    try {
+      await p.onSetNote(text);
+      p.onClose();
+    } catch (e) {
+      Alert.alert('Gagal', e instanceof Error ? e.message : 'Pengumuman tidak bisa ditampilkan');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const save = async () => {
     setSaving(true);
@@ -123,13 +141,14 @@ export function LiveHostMenu(p: Props) {
             />
             {p.agoraTools ? <Item icon="sparkles-outline" label="Kecantikan" onPress={() => setView('beauty')} /> : null}
             {p.agoraTools ? <Item icon="contrast-outline" label="Resolusi" onPress={() => setView('res')} /> : null}
+            <Item icon="megaphone-outline" label="Pengumuman" onPress={() => setView('note')} />
             <Item icon="create-outline" label="Edit ruang" onPress={() => setView('edit')} />
           </View>
         ) : (
           <View style={{ gap: 14 }}>
             <Pressable onPress={() => setView('main')} style={s.back} hitSlop={8}>
               <Ionicons name="chevron-back" size={18} color="#fff" />
-              <Text style={s.title}>{view === 'beauty' ? 'Kecantikan' : view === 'res' ? 'Resolusi' : 'Edit ruang'}</Text>
+              <Text style={s.title}>{view === 'beauty' ? 'Kecantikan' : view === 'res' ? 'Resolusi' : view === 'note' ? 'Pengumuman' : 'Edit ruang'}</Text>
             </Pressable>
 
             {view === 'beauty' ? (
@@ -170,6 +189,30 @@ export function LiveHostMenu(p: Props) {
                     {p.res === k ? <Ionicons name="checkmark-circle" size={22} color="#A78BFA" /> : null}
                   </Pressable>
                 ))}
+              </>
+            ) : null}
+
+            {view === 'note' ? (
+              <>
+                <Text style={s.noteHint}>Tampil sebagai pil di kanan atas layar penonton.{p.note ? ` Sekarang: "${p.note}"` : ''}</Text>
+                <View style={s.chips}>
+                  {NOTE_PRESETS.map((t) => (
+                    <Pressable key={t} onPress={() => sendNote(t)} disabled={saving} style={s.chip}>
+                      <Text style={s.chipText}>{t}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <TextInput value={noteDraft} onChangeText={setNoteDraft} placeholder="Tulis pengumuman sendiri (maks 40 huruf)" placeholderTextColor="rgba(255,255,255,0.5)" maxLength={40} style={s.input} />
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  {p.note ? (
+                    <Pressable onPress={() => sendNote('')} disabled={saving} style={[s.save, s.saveGhost, saving && { opacity: 0.6 }]}>
+                      <Text style={s.saveText}>Hapus</Text>
+                    </Pressable>
+                  ) : null}
+                  <Pressable onPress={() => sendNote(noteDraft.trim())} disabled={saving || !noteDraft.trim()} style={[s.save, { flex: 1 }, (saving || !noteDraft.trim()) && { opacity: 0.5 }]}>
+                    <Text style={s.saveText}>Tampilkan</Text>
+                  </Pressable>
+                </View>
               </>
             ) : null}
 
@@ -221,6 +264,11 @@ const s = StyleSheet.create({
   optLabel: { color: '#fff', fontSize: 14, fontWeight: '500' },
   optNote: { color: 'rgba(255,255,255,0.65)', fontSize: 12, fontWeight: '400', marginTop: 2 },
   input: { color: '#fff', backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 12, paddingHorizontal: 14, height: 46, fontSize: 14, fontWeight: '400' },
+  noteHint: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { backgroundColor: 'rgba(139,92,246,0.28)', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(196,181,253,0.45)', paddingHorizontal: 12, paddingVertical: 7 },
+  chipText: { color: '#fff', fontSize: 12.5, fontWeight: '400' },
+  saveGhost: { backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 24 },
   save: { backgroundColor: '#8B5CF6', borderRadius: 24, height: 44, alignItems: 'center', justifyContent: 'center' },
   saveText: { color: '#fff', fontWeight: '500', fontSize: 14 },
 });
