@@ -347,6 +347,7 @@ async function syncOnce() {
 }
 
 const hostBrief = (r) => ({
+  checkinFrame: r.checkin_frame_until && new Date(r.checkin_frame_until) > new Date() ? Number(r.checkin_frame) : 0,
   id: Number(r.host_id),
   displayName: r.display_name,
   avatarUrl: r.avatar_url,
@@ -400,7 +401,7 @@ async function hasAccess(s, userId) {
 
 async function load(id, viewerId) {
   const { rows } = await db.query(
-    `SELECT s.*, u.display_name, u.avatar_url, u.verified, u.country_code, u.status AS host_account
+    `SELECT s.*, u.display_name, u.avatar_url, u.verified, u.country_code, u.status AS host_account, u.checkin_frame, u.checkin_frame_until
      FROM live_streams s JOIN users u ON u.id = s.host_id WHERE s.id = $1`,
     [id]
   );

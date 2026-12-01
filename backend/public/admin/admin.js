@@ -1500,6 +1500,7 @@ async function pageSettings() {
     { k: 'pk_enabled', label: 'Battle PK: nyala (1) atau mati (0)', hint: 'Bila mati, host tidak bisa mengajak PK. PK yang sedang berjalan tetap selesai.', min: 0, max: 1 },
     { k: 'pk_minutes', label: 'Battle PK: durasi sekali PK (menit)', hint: 'Bawaan 5 menit. Selama PK penonton menonton dua video sekaligus, jadi biaya menit Agora kira-kira dua kali lipat.', min: 1, max: 30 },
     { k: 'pk_invite_seconds', label: 'Battle PK: waktu menjawab undangan (detik)', hint: 'Undangan hangus bila tidak dijawab. Bawaan 30 detik.', min: 10, max: 120 },
+    { k: 'pk_reward_hours', label: 'Battle PK: lama bingkai avatar Juara PK (jam)', hint: 'Pemenang PK mendapat bingkai avatar "Juara PK" selama N jam. Seri atau skor 0 tidak mendapat hadiah. 0 = tanpa hadiah. Bawaan 24 jam.', min: 0, max: 720 },
     { k: 'pk_user_daily_limit', label: 'Battle PK: batas gift per pengguna per hari (koin)', hint: 'Batas koin yang bisa dikirim satu pengguna ke host yang sedang PK dalam sehari, untuk mencegah belanja berlebihan. 0 = tanpa batas.', min: 0, max: 100000000 },
     { k: 'presence_check_minutes', label: 'Live: cek kehadiran host (menit)', hint: 'Bila host sunyi dan tidak menyentuh layar selama N menit, app host mengambil foto bukti dan menanyakan "Kamu masih di sana?". Tidak dijawab dalam 30 detik, siaran diakhiri. 0 = mati. Bawaan 5 menit.', min: 0, max: 60 },
     { k: 'snapshot_keep_days', label: 'Live: lama simpan foto bukti siaran (hari)', hint: 'Foto bukti dihapus otomatis setelah N hari. Bawaan 7 hari.', min: 1, max: 90 },

@@ -15,6 +15,8 @@ export const FRAMES = [
 const CHECKIN_FRAMES = [
   { src: require('../../assets/vip/ci1.png'), hole: 0.58 },
   { src: require('../../assets/vip/ci2.png'), hole: 0.62 },
+  // 3 = hadiah "Juara PK" untuk host pemenang Battle PK (sementara)
+  { src: require('../../assets/pk/juara-frame.webp'), hole: 0.62 },
 ];
 
 /**

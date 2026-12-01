@@ -53,6 +53,8 @@ function hostCard(r, levelThresholds) {
     chatPrice: r.chat_price === null || r.chat_price === undefined ? 0 : Number(r.chat_price),
     waAvailable: !!(r.wa_enabled && r.wa_number),
     waUnlockThreshold: r.wa_unlock_threshold === null || r.wa_unlock_threshold === undefined ? null : Number(r.wa_unlock_threshold),
+    // bingkai avatar sementara (mis. hadiah Juara PK); 0 = tidak ada
+    checkinFrame: r.checkin_frame_until && new Date(r.checkin_frame_until) > new Date() ? Number(r.checkin_frame) : 0,
   };
 }
 

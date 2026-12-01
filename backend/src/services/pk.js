@@ -55,9 +55,11 @@ async function view(p, streamId, viewerId = null, withAgora = false) {
   let result = null;
   if (p.status === 'ended' && p.winner) result = p.winner === 'draw' ? 'draw' : p.winner === mine ? 'win' : 'lose';
   const st = await getSettings(db);
+  const hours = Number(st.pk_reward_hours) || 0;
   return {
     id: Number(p.id),
     status: p.status,
+    rewardHours: result === 'win' && Number(p.score_a) + Number(p.score_b) > 0 ? hours : 0,
     endsAt: p.ends_at,
     serverNow: new Date().toISOString(),
     seconds: Number(st.pk_minutes) * 60,
@@ -182,6 +184,12 @@ async function finish(pkId) {
   );
   if (!rows.length) return null;
   const p = await loadPk(pkId);
+  // Hadiah pemenang: bingkai avatar "Juara PK" (model 3) sementara. Seri atau skor 0 tidak mendapat hadiah.
+  const hours = Number((await getSettings(db)).pk_reward_hours) || 0;
+  if (hours > 0 && p.winner !== 'draw' && Number(p.score_a) + Number(p.score_b) > 0) {
+    const win = p.winner === 'a' ? p.a_host_id : p.b_host_id;
+    await db.query(`UPDATE users SET checkin_frame = 3, checkin_frame_until = now() + make_interval(hours => $2::int) WHERE id = $1`, [win, hours]);
+  }
   await emitState(p);
   return p;
 }

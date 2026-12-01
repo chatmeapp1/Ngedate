@@ -21,6 +21,8 @@ export interface PkState {
   left: PkSide;
   right: PkSide;
   result: 'win' | 'lose' | 'draw' | null;
+  /** lama hadiah bingkai Juara PK (jam) untuk pemenang, 0 = tanpa hadiah */
+  rewardHours?: number;
   assets?: Record<string, string>;
 }
 

@@ -149,7 +149,14 @@ test('battle PK: undang, terima, skor dari gift, batas harian, hasil, siaran ber
   const row = await db.query(`SELECT status, winner FROM live_pk WHERE id = $1`, [inv3.body.id]);
   assert.equal(row.rows[0].status, 'ended');
   assert.equal(row.rows[0].winner, 'a');
-  assert.ok(states.some((p) => p.status === 'ended' && p.result === 'win'));
+  assert.ok(states.some((p) => p.status === 'ended' && p.result === 'win' && p.rewardHours === 24));
+  // pemenang mendapat bingkai Juara PK (model 3) 24 jam; yang kalah tidak
+  const fr = async (id) => (await db.query(`SELECT checkin_frame, checkin_frame_until > now() AS on FROM users WHERE id = $1`, [id])).rows[0];
+  assert.deepEqual(await fr(h1.id), { checkin_frame: 3, on: true });
+  assert.equal((await fr(h2.id)).on, null);
+  const hc = await api('GET', `/api/hosts/${h1.id}`, { token: fan.token });
+  assert.equal(hc.body.checkinFrame, 3);
+
   sock.close();
 
   // gift sesudah PK tidak menambah skor; PK baru berakhir saat siaran berakhir

@@ -355,7 +355,7 @@ export interface Moment {
   createdAt: string;
   status: 'pending' | 'approved' | 'rejected';
   rejectReason: string | null;
-  host: { id: number; displayName: string; avatarUrl: string | null; verified: boolean };
+  host: { id: number; displayName: string; avatarUrl: string | null; verified: boolean; checkinFrame?: number };
 }
 
 export interface MomentComment {

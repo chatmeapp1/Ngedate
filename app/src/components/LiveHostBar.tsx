@@ -8,6 +8,7 @@ import { HostLevelBadge } from '@/components/Badges';
 import { RawText, Text } from '@/components/I18nText';
 import { SafetyMenu } from '@/components/SafetyMenu';
 import { Avatar } from '@/components/ui';
+import { FramedAvatar } from '@/components/FramedAvatar';
 import { Verified } from '@/components/Verified';
 import { api, errorMessage } from '@/lib/api';
 import { countryName, flag } from '@/lib/countries';
@@ -20,7 +21,7 @@ import type { HostProfile } from '@/lib/types';
  * Pil host di layar penonton: avatar + nama + judul, dengan tombol "+" bulat kecil untuk mengikuti.
  * Ketuk pil untuk membuka profil mini host (ikuti, pesan, lapor/blokir lewat ⋯).
  */
-export function LiveHostBar({ host, title }: { host?: { id: number; displayName: string; avatarUrl: string | null }; title?: string }) {
+export function LiveHostBar({ host, title }: { host?: { id: number; displayName: string; avatarUrl: string | null; checkinFrame?: number }; title?: string }) {
   const insets = useSafeAreaInsets();
   const [p, setP] = useState<HostProfile | null>(null);
   const [open, setOpen] = useState(false);
@@ -57,7 +58,7 @@ export function LiveHostBar({ host, title }: { host?: { id: number; displayName:
     <>
       <View style={s.pill}>
         <Pressable onPress={() => setOpen(true)} style={s.hit}>
-          <Avatar uri={host?.avatarUrl} name={host?.displayName} size={34} />
+          <FramedAvatar uri={host?.avatarUrl} name={host?.displayName} size={34} checkinFrame={host?.checkinFrame ?? 0} />
           <View style={{ maxWidth: 110 }}>
             <Text style={s.name} numberOfLines={1}>
               {host?.displayName ?? ''}

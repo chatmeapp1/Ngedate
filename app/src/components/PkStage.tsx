@@ -112,6 +112,12 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
         </>
       ) : null}
 
+      {ended && pk.result === 'win' && (pk.rewardHours ?? 0) > 0 ? (
+        <View pointerEvents="none" style={[s.reward, { top: L.bottom - 4 }]}>
+          <Text style={s.rewardTxt}>🏆 Hadiah: bingkai Juara PK {pk.rewardHours} jam</Text>
+        </View>
+      ) : null}
+
       {active && onStop ? (
         <Pressable onPress={onStop} hitSlop={8} style={[s.stop, { top: L.bottom - 4, right: 14 }]}>
           <Text style={s.stopTxt}>Akhiri PK</Text>
@@ -132,6 +138,8 @@ const s = StyleSheet.create({
   supTxt: { color: '#fff', fontSize: 11, fontWeight: '700' },
   supCrown: { position: 'absolute', top: -3, alignSelf: 'center', width: 14, height: 10 },
   dim: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.55)' },
+  reward: { position: 'absolute', alignSelf: 'center', backgroundColor: 'rgba(122,76,194,0.92)', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6 },
+  rewardTxt: { color: '#fff', fontSize: 12, fontWeight: '700' },
   stop: { position: 'absolute', backgroundColor: 'rgba(239,68,68,0.9)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 5 },
   stopTxt: { color: '#fff', fontSize: 11, fontWeight: '700' },
 });
