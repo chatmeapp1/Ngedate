@@ -301,7 +301,7 @@ function wireFile(f, input, box) {
       media.addEventListener('loadedmetadata', () => {
         const d = media.duration;
         info.textContent += ' · ' + d.toFixed(1) + ' dtk';
-        if (d > 6.05) warn.textContent = 'Video ' + d.toFixed(1) + ' detik: hanya 6 detik pertama yang diputar, lalu memudar.';
+        if (d > 30.05) warn.textContent = 'Video ' + d.toFixed(1) + ' detik: hanya 30 detik pertama yang diputar, lalu memudar.';
       });
       media.addEventListener('error', () => {
         warn.textContent = 'Browser tidak bisa memutar pratinjau ini. Pakai MP4 H.264 supaya aman di semua HP.';
@@ -1271,7 +1271,7 @@ async function pageGifts() {
     { name: 'luckyWeight', label: 'Bobot Lucky Box', type: 'number', value: g ? g.luckyWeight : 0, hint: '0 = tidak ikut Lucky Box. Peluang gift = bobot ÷ total bobot semua gift yang ikut. Gift mahal beri bobot sangat kecil (mis. 0.01). Server menolak bobot yang membuat rata-rata host melebihi batas.' },
     { name: 'image', label: 'Gambar gift (opsional)', type: 'file', maxMB: 5, preview: 'image', current: g && g.imageUrl, hint: 'PNG/WEBP transparan, maks 5 MB. Menggantikan emoji.' },
     ...(g && g.imageUrl ? [{ name: 'removeImage', label: 'Hapus gambar yang ada', type: 'checkbox', value: false }] : []),
-    { name: 'video', label: 'Efek MP4 layar penuh (opsional)', type: 'file', accept: 'video/mp4', maxMB: 15, preview: 'video', current: g && g.animationUrl, hint: 'MP4 maks 15 MB, disarankan portrait (mis. 720x1280) dan H.264. Diputar maksimal 6 detik lalu memudar halus. Suara tidak diputar.' },
+    { name: 'video', label: 'Efek MP4 layar penuh (opsional)', type: 'file', accept: 'video/mp4', maxMB: 15, preview: 'video', current: g && g.animationUrl, hint: 'MP4 maks 15 MB, disarankan portrait (mis. 720x1280) dan H.264. Diputar sepanjang video (maksimal 30 detik) lalu memudar halus. Suara tidak diputar.' },
     ...(g && g.animationUrl ? [{ name: 'removeVideo', label: 'Hapus efek MP4 yang ada', type: 'checkbox', value: false }] : []),
     { name: 'sound', label: 'Suara gift (opsional)', type: 'file', accept: 'audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav', maxMB: 2, preview: 'audio', current: g && g.soundUrl, hint: 'MP3/M4A/AAC/OGG/WAV maks 2 MB, sebaiknya 1–4 detik. Diputar di HP penerima dan pengirim saat gift datang.' },
     ...(g && g.soundUrl ? [{ name: 'removeSound', label: 'Hapus suara yang ada', type: 'checkbox', value: false }] : []),

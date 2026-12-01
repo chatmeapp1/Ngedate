@@ -16,7 +16,7 @@ export type GiftFx =
       name: string;
       icon: string | null;
       imageUrl: string | null;
-      /** efek MP4 layar penuh (dari admin), diputar maksimal 6 detik */
+      /** efek MP4 layar penuh (dari admin), diputar sepanjang video (maksimal 30 detik) */
       videoUrl: string | null;
       /** diamond yang diterima host (tampil di layar host sebagai pengganti harga) */
       hostIncome: number | null;

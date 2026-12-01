@@ -302,10 +302,10 @@ export function RiseEffect({ fx, onDone }: { fx: GiftItem; onDone: Done }) {
 }
 
 // ---------------------------------------------------------------------------
-// Efek MP4 layar penuh: maksimal 6 detik, lalu memudar halus.
+// Efek MP4 layar penuh: diputar sepanjang videonya (maksimal 30 detik), lalu memudar halus.
 // Jika video gagal dimuat / terlalu lama, onFail -> efek bawaan dipakai.
 // ---------------------------------------------------------------------------
-export const VIDEO_MAX_MS = 6000;
+export const VIDEO_MAX_MS = 30000;
 const VIDEO_FADE_OUT_MS = 700;
 
 export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; onFail: (key: string) => void }) {
@@ -338,7 +338,7 @@ export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done
       started = true;
       player.play();
       Animated.timing(opacity, { toValue: 1, duration: 350, useNativeDriver: ND }).start();
-      // Lama tayang = durasi video, paling lama 6 detik; pemudaran selesai tepat di batas itu
+      // Lama tayang = durasi video, paling lama 30 detik; pemudaran selesai tepat di batas itu
       const dur = player.duration > 0 ? Math.min(player.duration * 1000, VIDEO_MAX_MS) : VIDEO_MAX_MS;
       timers.push(setTimeout(finish, Math.max(900, dur - VIDEO_FADE_OUT_MS)));
     };
