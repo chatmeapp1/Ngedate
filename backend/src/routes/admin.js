@@ -202,11 +202,12 @@ router.get('/users/:id/first-topup', wrap(async (req, res) => {
 // Unggah video efek gift (MP4, maks 15 MB) -> URL
 router.post('/upload-video', storage.singleVideo, wrap(async (req, res) => {
   const { name, url } = await storage.saveVideo(req);
-  // layout=sidebyside: warna di kiri, mask hitam-putih di kanan -> dijadikan video berlatar hitam (untuk mode blend)
-  if (req.query.layout === 'sidebyside') {
+  // layout=half|vap: video bermask -> dijadikan video berlatar hitam (untuk mode blend); lihat lib/alphaVideo.js
+  const layout = req.query.layout;
+  if (layout) {
     const file = require('path').join(storage.UPLOAD_DIR, name);
     try {
-      await require('../lib/alphaVideo').convertSideBySide(file);
+      await require('../lib/alphaVideo').convertAlpha(file, layout);
     } catch (e) {
       await storage.remove(url);
       throw e;

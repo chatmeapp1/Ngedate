@@ -1275,7 +1275,7 @@ async function pageGifts() {
     ...(g && g.animationUrl ? [{ name: 'removeVideo', label: 'Hapus efek MP4 yang ada', type: 'checkbox', value: false }] : []),
     { name: 'sound', label: 'Suara gift (opsional)', type: 'file', accept: 'audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav', maxMB: 2, preview: 'audio', current: g && g.soundUrl, hint: 'MP3/M4A/AAC/OGG/WAV maks 2 MB, sebaiknya 1–4 detik. Diputar di HP penerima dan pengirim saat gift datang.' },
     ...(g && g.soundUrl ? [{ name: 'removeSound', label: 'Hapus suara yang ada', type: 'checkbox', value: false }] : []),
-    { name: 'sbs', label: 'Video dua sisi: warna di kiri, mask hitam-putih di kanan', type: 'checkbox', value: false, hint: 'Untuk video yang dibuat dengan mask. Server mengubahnya jadi video berlatar hitam yang bersih lalu otomatis memakai mode transparan. Perlu ffmpeg di server.' },
+    { name: 'layout', label: 'Video bermask (alpha dikemas)', type: 'select', value: '', options: [{ value: '', label: 'Bukan — video biasa' }, { value: 'half', label: 'Warna kiri, mask hitam-putih kanan (sama besar, 50/50)' }, { value: 'vap', label: 'Warna 2/3 kiri, mask kecil di kanan atas (format VAP / Baobab)' }], hint: 'Untuk video yang dibuat dengan mask. Server mengubahnya jadi video berlatar hitam yang bersih lalu otomatis memakai mode transparan. Perlu ffmpeg di server. Pilih sesuai tata letak videomu.' },
     { name: 'blend', label: 'Latar video hitam → jadikan transparan', type: 'checkbox', value: g ? g.animationBlend : false },
     { name: 'autoThumb', label: 'Buat gambar gift otomatis dari video (jika gambar kosong)', type: 'checkbox', value: true },
     { name: 'active', label: 'Aktif (tampil di panel gift)', type: 'checkbox', value: g ? g.active : true },
@@ -1291,7 +1291,7 @@ async function pageGifts() {
     let animationUrl;
     if (r.video) {
       ui.progress('Mengunggah efek MP4…', 0);
-      animationUrl = (await xhrUpload('/api/admin/upload-video' + (r.sbs ? '?layout=sidebyside' : ''), r.video, (p) => ui.progress('Mengunggah efek MP4… ' + Math.round(p * 100) + '%', p))).url;
+      animationUrl = (await xhrUpload('/api/admin/upload-video' + (r.layout ? '?layout=' + r.layout : ''), r.video, (p) => ui.progress('Mengunggah efek MP4… ' + Math.round(p * 100) + '%', p))).url;
     } else if (r.removeVideo) animationUrl = '';
     let soundUrl;
     if (r.sound) {
@@ -1303,11 +1303,11 @@ async function pageGifts() {
     if (r.video && r.autoThumb && !hasImage && imageUrl === undefined) {
       ui.progress('Membuat gambar dari video…', 0);
       // video dua sisi: gambar dibuat dari hasil konversi di server (bukan file asli yang berisi dua belahan)
-      const thumb = await makeThumb(r.sbs ? animationUrl : URL.createObjectURL(r.video), r.blend || r.sbs);
+      const thumb = await makeThumb(r.layout ? animationUrl : URL.createObjectURL(r.video), r.blend || !!r.layout);
       imageUrl = (await xhrUpload('/api/admin/upload', thumb, (p) => ui.progress('Mengunggah gambar… ' + Math.round(p * 100) + '%', p))).url;
     }
     ui.progress('Menyimpan…', 1);
-    const body = { name: r.name, price: r.price, icon: r.icon || undefined, hostMultiplier: Number(r.hostMultiplier) || 1, category: r.category === 'lucky' ? 'normal' : r.category, jackpot: r.category === 'lucky', sortOrder: r.sortOrder ?? 0, luckyWeight: Number(r.luckyWeight) || 0, vipMin: Number(r.vipMin) || 0, active: r.active, animationBlend: r.blend || (r.sbs && !!r.video) };
+    const body = { name: r.name, price: r.price, icon: r.icon || undefined, hostMultiplier: Number(r.hostMultiplier) || 1, category: r.category === 'lucky' ? 'normal' : r.category, jackpot: r.category === 'lucky', sortOrder: r.sortOrder ?? 0, luckyWeight: Number(r.luckyWeight) || 0, vipMin: Number(r.vipMin) || 0, active: r.active, animationBlend: r.blend || (!!r.layout && !!r.video) };
     if (imageUrl !== undefined) body.imageUrl = imageUrl;
     if (animationUrl !== undefined) body.animationUrl = animationUrl;
     if (soundUrl !== undefined) body.soundUrl = soundUrl;

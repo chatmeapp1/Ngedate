@@ -3,40 +3,76 @@ const fs = require('fs');
 const { badRequest } = require('./errors');
 
 /**
- * Video efek "dua sisi" (gambar warna di kiri, mask hitam-putih di kanan; putih = tampil) diubah jadi satu video
- * berlatar hitam: warna dikalikan mask. Diputar dengan mode blend di app, bagian hitam menjadi transparan.
- * Butuh ffmpeg di server (Termux: pkg install ffmpeg).
+ * Video efek bermask diubah jadi satu video berlatar hitam: warna dikalikan mask. Diputar dengan mode blend di app,
+ * bagian hitam menjadi transparan. Butuh ffmpeg di server (Termux: pkg install ffmpeg).
+ *
+ * Tata letak:
+ *   half = warna di separuh kiri, mask hitam-putih di separuh kanan (sama besar)
+ *   vap  = warna di 2/3 kiri, mask berukuran setengah di kanan atas (format VAP / Baobab; sisa kanan bawah diabaikan)
  */
-function convertSideBySide(file) {
-  const out = `${file}.conv.mp4`;
-  const filter =
-    '[0:v]crop=trunc(iw/4)*2:ih:0:0,format=gbrp[c];' +
-    '[0:v]crop=trunc(iw/4)*2:ih:trunc(iw/4)*2:0,format=gray,format=gbrp[m];' +
-    '[c][m]blend=all_mode=multiply,format=yuv420p[v]';
-  const args = ['-y', '-i', file, '-filter_complex', filter, '-map', '[v]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-movflags', '+faststart', out];
+const LAYOUTS = ['half', 'vap'];
+const even = (n) => Math.max(2, Math.floor(n / 2) * 2);
+
+function run(cmd, args, { capture = false, timeout = 90_000 } = {}) {
   return new Promise((resolve, reject) => {
-    const p = spawn('ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const p = spawn(cmd, args, { stdio: ['ignore', capture ? 'pipe' : 'ignore', 'pipe'] });
+    let out = '';
     let err = '';
+    if (capture) p.stdout.on('data', (d) => { out += d; });
     p.stderr.on('data', (d) => { err = (err + d).slice(-400); });
-    const timer = setTimeout(() => p.kill('SIGKILL'), 90_000);
+    const timer = setTimeout(() => p.kill('SIGKILL'), timeout);
     p.on('error', (e) => {
       clearTimeout(timer);
       reject(e.code === 'ENOENT' ? badRequest('Server belum punya ffmpeg. Di Termux jalankan: pkg install ffmpeg', 'NO_FFMPEG') : e);
     });
-    p.on('close', async (code) => {
+    p.on('close', (code) => {
       clearTimeout(timer);
-      if (code !== 0) {
-        await fs.promises.unlink(out).catch(() => {});
-        return reject(badRequest('Video dua sisi tidak bisa diproses. Pastikan MP4 H.264 dengan warna di kiri dan mask di kanan.', 'CONVERT_FAILED'));
-      }
-      try {
-        await fs.promises.rename(out, file);
-        resolve();
-      } catch (e) {
-        reject(e);
-      }
+      if (code !== 0) return reject(Object.assign(new Error(err || `exit ${code}`), { exitCode: code }));
+      resolve(out);
     });
   });
 }
 
-module.exports = { convertSideBySide };
+async function probe(file) {
+  const out = await run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file], { capture: true, timeout: 20_000 });
+  const [w, h] = out.trim().split(',').map(Number);
+  if (!(w > 0 && h > 0)) throw badRequest('Video tidak bisa dibaca', 'CONVERT_FAILED');
+  return { w, h };
+}
+
+function filterFor(layout, w, h) {
+  if (layout === 'vap') {
+    const cw = even((w * 2) / 3);
+    const ch = even(h);
+    const mw = Math.max(2, w - cw);
+    const mh = Math.max(2, Math.floor(h / 2));
+    return (
+      `[0:v]crop=${cw}:${ch}:0:0,format=gbrp[c];` +
+      `[0:v]crop=${mw}:${mh}:${cw}:0,scale=${cw}:${ch}:flags=bicubic,format=gray,format=gbrp[m];` +
+      '[c][m]blend=all_mode=multiply,format=yuv420p[v]'
+    );
+  }
+  const cw = even(w / 2);
+  const ch = even(h);
+  return (
+    `[0:v]crop=${cw}:${ch}:0:0,format=gbrp[c];` +
+    `[0:v]crop=${cw}:${ch}:${cw}:0,format=gray,format=gbrp[m];` +
+    '[c][m]blend=all_mode=multiply,format=yuv420p[v]'
+  );
+}
+
+async function convertAlpha(file, layout = 'half') {
+  if (!LAYOUTS.includes(layout)) throw badRequest('Tata letak video tidak dikenal');
+  const out = `${file}.conv.mp4`;
+  try {
+    const { w, h } = await probe(file);
+    await run('ffmpeg', ['-y', '-i', file, '-filter_complex', filterFor(layout, w, h), '-map', '[v]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-movflags', '+faststart', out]);
+    await fs.promises.rename(out, file);
+  } catch (e) {
+    await fs.promises.unlink(out).catch(() => {});
+    if (e.code === 'NO_FFMPEG' || e.status === 400) throw e;
+    throw badRequest('Video bermask tidak bisa diproses. Pastikan MP4 H.264 dan tata letaknya sesuai pilihan.', 'CONVERT_FAILED');
+  }
+}
+
+module.exports = { convertAlpha, LAYOUTS };

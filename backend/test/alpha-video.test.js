@@ -94,7 +94,7 @@ async function upload(file, query) {
 
 test('video efek dua sisi: warna x mask jadi video berlatar hitam setengah lebar', { skip: !hasFfmpeg }, async () => {
   for (const [mask, expectBright] of [['white', true], ['black', false]]) {
-    const up = await upload(makeSbs(mask), '?layout=sidebyside');
+    const up = await upload(makeSbs(mask), '?layout=half');
     assert.equal(up.status, 201, JSON.stringify(up.body));
     const name = up.body.url.split('/uploads/')[1];
     const out = fs.readFileSync(path.join(require('../src/lib/storage').UPLOAD_DIR, name));
@@ -113,7 +113,27 @@ test('video dua sisi: file bukan video ditolak dan tidak ada sisa file', async (
   const f = path.join(os.tmpdir(), 'bukan.mp4');
   fs.writeFileSync(f, Buffer.concat([Buffer.alloc(4), Buffer.from('ftyp'), Buffer.alloc(40, 1)])); // lolos tanda tangan, bukan video sungguhan
   const before = fs.readdirSync(require('../src/lib/storage').UPLOAD_DIR).length;
-  const r = await upload(f, '?layout=sidebyside');
+  const r = await upload(f, '?layout=half');
   assert.ok(r.status === 400, JSON.stringify(r.body));
   assert.equal(fs.readdirSync(require('../src/lib/storage').UPLOAD_DIR).length, before);
+});
+
+// format VAP: warna 96x64 di kiri, mask 48x32 (atas) + hitam (bawah) di kanan
+function makeVap(maskColor) {
+  const f = path.join(os.tmpdir(), `vap-${maskColor}-${Date.now()}.mp4`);
+  const r = spawnSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=c=red:s=96x64:d=1:r=10', '-f', 'lavfi', '-i', `color=c=${maskColor}:s=48x32:d=1:r=10`, '-filter_complex', '[1]pad=48:64:0:0:black[m];[0][m]hstack,format=yuv420p', '-c:v', 'libx264', f]);
+  assert.equal(r.status, 0);
+  return f;
+}
+test('video bermask format VAP: mask kecil diperbesar lalu dikalikan warna', { skip: !hasFfmpeg }, async () => {
+  for (const [mask, expectBright] of [['white', true], ['black', false]]) {
+    const up = await upload(makeVap(mask), '?layout=vap');
+    assert.equal(up.status, 201, JSON.stringify(up.body));
+    const out = fs.readFileSync(path.join(require('../src/lib/storage').UPLOAD_DIR, up.body.url.split('/uploads/')[1]));
+    const px = centerPixel(out);
+    assert.equal(px.size, '96,64');
+    if (expectBright) assert.ok(px.rgb[0] > 150 && px.rgb[1] < 80, `merah: ${px.rgb}`);
+    else assert.ok(px.rgb.every((c) => c < 30), `hitam: ${px.rgb}`);
+  }
+  assert.equal((await upload(makeVap('white'), '?layout=aneh')).status, 400);
 });
