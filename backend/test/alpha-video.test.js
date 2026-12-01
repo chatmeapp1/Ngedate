@@ -1,0 +1,119 @@
+/**
+ * Pengumuman host di layar live.
+ * PERINGATAN: database di DATABASE_URL akan DIKOSONGKAN.
+ */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('http');
+const bcrypt = require('bcryptjs');
+
+process.env.NODE_ENV = 'test';
+if (!process.env.DATABASE_URL || !/test/.test(process.env.DATABASE_URL)) {
+  throw new Error('Set DATABASE_URL ke database khusus test (nama mengandung "test")');
+}
+
+const db = require('../src/db');
+const { migrate } = require('../src/migrate');
+const { createApp } = require('../src/app');
+const realtime = require('../src/realtime');
+
+let server;
+let base;
+let admin;
+
+async function api(method, p, { token, body } = {}) {
+  const res = await fetch(base + p, {
+    method,
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+const A = (method, p, body) => api(method, p, { token: admin, body });
+const register = async (name) => {
+  const r = await api('POST', '/api/auth/register', { body: { username: name, password: 'rahasia123', displayName: name } });
+  return { id: r.body.user.id, token: r.body.accessToken };
+};
+async function makeHost(name) {
+  const h = await register(name);
+  await db.query(`UPDATE users SET verified = true WHERE id = $1`, [h.id]);
+  await A('PATCH', `/api/admin/users/${h.id}/role`, { role: 'host' });
+  await db.query(`UPDATE users SET host_status = 'approved', profile_completed = true, gender = 'female' WHERE id = $1`, [h.id]);
+  return h;
+}
+
+before(async () => {
+  await db.query(`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`);
+  await migrate();
+  const hash = await bcrypt.hash('admin123', 4);
+  await db.query(`INSERT INTO users (username, password_hash, display_name, role) VALUES ('admin', $1, 'Admin', 'admin')`, [hash]);
+  server = http.createServer(createApp());
+  realtime.attach(server);
+  await new Promise((r) => server.listen(0, r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  admin = (await api('POST', '/api/auth/login', { body: { login: 'admin', password: 'admin123' } })).body.accessToken;
+});
+
+after(async () => {
+  server.closeAllConnections();
+  await new Promise((r) => server.close(r));
+  await db.pool.end();
+});
+
+const { io: ioClient } = require('socket.io-client');
+const login = async (u) => (await api('POST', '/api/auth/login', { body: { login: u, password: 'rahasia123' } })).body.accessToken;
+
+
+const { spawnSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
+
+// video dua sisi sintetis: kiri merah penuh, kanan = mask (putih / hitam)
+function makeSbs(maskColor) {
+  const f = path.join(os.tmpdir(), `sbs-${maskColor}-${Date.now()}.mp4`);
+  const r = spawnSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=c=red:s=64x64:d=1:r=10', '-f', 'lavfi', '-i', `color=c=${maskColor}:s=64x64:d=1:r=10`, '-filter_complex', '[0][1]hstack,format=yuv420p', '-c:v', 'libx264', f]);
+  assert.equal(r.status, 0);
+  return f;
+}
+function centerPixel(buf) {
+  const f = path.join(os.tmpdir(), `out-${Date.now()}.mp4`);
+  fs.writeFileSync(f, buf);
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-i', f, '-vframes', '1', '-vf', 'scale=2:2', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+  const size = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', f]).stdout.toString().trim();
+  fs.unlinkSync(f);
+  return { rgb: [...r.stdout.subarray(0, 3)], size };
+}
+async function upload(file, query) {
+  const fd = new FormData();
+  fd.append('file', new Blob([fs.readFileSync(file)], { type: 'video/mp4' }), 'fx.mp4');
+  const res = await fetch(`${base}/api/admin/upload-video${query}`, { method: 'POST', headers: { authorization: `Bearer ${admin}` }, body: fd });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+
+test('video efek dua sisi: warna x mask jadi video berlatar hitam setengah lebar', { skip: !hasFfmpeg }, async () => {
+  for (const [mask, expectBright] of [['white', true], ['black', false]]) {
+    const up = await upload(makeSbs(mask), '?layout=sidebyside');
+    assert.equal(up.status, 201, JSON.stringify(up.body));
+    const name = up.body.url.split('/uploads/')[1];
+    const out = fs.readFileSync(path.join(require('../src/lib/storage').UPLOAD_DIR, name));
+    const px = centerPixel(out);
+    assert.equal(px.size, '64,64');
+    if (expectBright) assert.ok(px.rgb[0] > 150 && px.rgb[1] < 80, `merah di mask putih: ${px.rgb}`);
+    else assert.ok(px.rgb.every((c) => c < 30), `hitam di mask hitam: ${px.rgb}`);
+  }
+  // tanpa layout: video apa adanya (lebar penuh)
+  const plain = await upload(makeSbs('white'), '');
+  const name = plain.body.url.split('/uploads/')[1];
+  assert.equal(centerPixel(fs.readFileSync(path.join(require('../src/lib/storage').UPLOAD_DIR, name))).size, '128,64');
+});
+
+test('video dua sisi: file bukan video ditolak dan tidak ada sisa file', async () => {
+  const f = path.join(os.tmpdir(), 'bukan.mp4');
+  fs.writeFileSync(f, Buffer.concat([Buffer.alloc(4), Buffer.from('ftyp'), Buffer.alloc(40, 1)])); // lolos tanda tangan, bukan video sungguhan
+  const before = fs.readdirSync(require('../src/lib/storage').UPLOAD_DIR).length;
+  const r = await upload(f, '?layout=sidebyside');
+  assert.ok(r.status === 400, JSON.stringify(r.body));
+  assert.equal(fs.readdirSync(require('../src/lib/storage').UPLOAD_DIR).length, before);
+});

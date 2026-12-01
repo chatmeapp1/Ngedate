@@ -201,7 +201,17 @@ router.get('/users/:id/first-topup', wrap(async (req, res) => {
 // Riwayat top up / penyesuaian koin oleh admin (terbaru dulu)
 // Unggah video efek gift (MP4, maks 15 MB) -> URL
 router.post('/upload-video', storage.singleVideo, wrap(async (req, res) => {
-  const { url } = await storage.saveVideo(req);
+  const { name, url } = await storage.saveVideo(req);
+  // layout=sidebyside: warna di kiri, mask hitam-putih di kanan -> dijadikan video berlatar hitam (untuk mode blend)
+  if (req.query.layout === 'sidebyside') {
+    const file = require('path').join(storage.UPLOAD_DIR, name);
+    try {
+      await require('../lib/alphaVideo').convertSideBySide(file);
+    } catch (e) {
+      await storage.remove(url);
+      throw e;
+    }
+  }
   res.status(201).json({ url });
 }));
 
