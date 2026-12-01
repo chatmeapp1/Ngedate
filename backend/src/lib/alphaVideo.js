@@ -44,8 +44,9 @@ function filterFor(layout, w, h) {
   if (layout === 'vap') {
     const cw = even((w * 2) / 3);
     const ch = even(h);
-    const mw = Math.max(2, w - cw);
-    const mh = Math.max(2, Math.floor(h / 2));
+    // mask persis setengah ukuran warna (cw/2 x ch/2) di pojok kanan atas, sisanya (mis. watermark) diabaikan
+    const mw = cw / 2;
+    const mh = ch / 2;
     return (
       `[0:v]crop=${cw}:${ch}:0:0,format=gbrp[c];` +
       `[0:v]crop=${mw}:${mh}:${cw}:0,scale=${cw}:${ch}:flags=bicubic,format=gray,format=gbrp[m];` +
