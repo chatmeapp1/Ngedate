@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
@@ -14,7 +14,9 @@ import { countryName, flag } from '@/lib/countries';
 import { openChatWithMember } from '@/lib/openChat';
 import { useRealtime } from '@/context/realtime';
 import { onRealtime, onRealtimeConnect } from '@/lib/realtime';
-import { colors, gradients, radius } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette, type Palette } from '@/lib/palette';
+import { gradients, radius } from '@/lib/theme';
 import type { Conversation, Host, Message, User } from '@/lib/types';
 
 function time(iso: string | null) {
@@ -27,6 +29,8 @@ function time(iso: string | null) {
 
 // Barisan host yang sedang online (hanya untuk user): bulat dengan cincin gradien & titik hijau
 function OnlineStrip({ hosts }: { hosts: Host[] }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   if (!hosts.length) return null;
   return (
     <View style={s.stripWrap}>
@@ -69,6 +73,8 @@ function agoText(iso: string) {
 }
 
 export default function Messages() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { notifUnread } = useRealtime();
@@ -146,7 +152,8 @@ export default function Messages() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <LinearGradient colors={gradients.header} style={[s.hero, { paddingTop: insets.top + 12 }]}>
+      <DarkStatus />
+      <LinearGradient colors={colors.header} style={[s.hero, { paddingTop: insets.top + 12 }]}>
         <Text style={s.title}>Pesan</Text>
         <OnlineStrip hosts={online} />
       </LinearGradient>
@@ -188,7 +195,7 @@ export default function Messages() {
                 colors={[colors.primary]}
               />
             }
-            ListEmptyComponent={<Empty icon="eye-outline" title="Belum ada orang asing" subtitle="Pengguna yang melihat profilmu dan belum pernah chat akan muncul di sini" />}
+            ListEmptyComponent={<Empty dark={colors.dark} icon="eye-outline" title="Belum ada orang asing" subtitle="Pengguna yang melihat profilmu dan belum pernah chat akan muncul di sini" />}
             renderItem={({ item }) => (
               <Pressable
                 style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.surfaceAlt }]}
@@ -255,7 +262,7 @@ export default function Messages() {
           }
           ListEmptyComponent={
             error ? (
-              <Empty icon="cloud-offline-outline" title={error} />
+              <Empty dark={colors.dark} icon="cloud-offline-outline" title={error} />
             ) : (
               <Empty
                 icon="chatbubbles-outline"
@@ -302,7 +309,7 @@ export default function Messages() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   hero: { paddingBottom: 6 },
   title: { fontSize: 22, fontWeight: '800', color: colors.text, letterSpacing: -0.3, paddingHorizontal: 16, marginBottom: 10 },
   stripWrap: { marginBottom: 6 },
@@ -330,7 +337,7 @@ const s = StyleSheet.create({
   sysBadge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: colors.pink, alignItems: 'center', justifyContent: 'center' },
   sysBadgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   chips: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: radius.pill, backgroundColor: '#F1EEF6' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: radius.pill, backgroundColor: colors.chipBg },
   chipOn: { backgroundColor: colors.primary },
   chipText: { color: colors.text, fontWeight: '600', fontSize: 14 },
   statusDot: { position: 'absolute', right: 0, bottom: 0, width: 13, height: 13, borderRadius: 7, borderWidth: 2, borderColor: '#fff' },

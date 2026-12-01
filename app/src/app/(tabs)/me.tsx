@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
@@ -17,9 +17,13 @@ import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
 import { countryName, flag } from '@/lib/countries';
 import { number } from '@/lib/format';
-import { colors, gradients, radius } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette, type Palette } from '@/lib/palette';
+import { radius } from '@/lib/theme';
 
 function Item({ icon, label, onPress, danger }: { icon: ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void; danger?: boolean }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.item, pressed && { backgroundColor: colors.surfaceAlt }]}>
       <Ionicons name={icon} size={22} color={danger ? colors.danger : colors.primary} />
@@ -31,6 +35,8 @@ function Item({ icon, label, onPress, danger }: { icon: ComponentProps<typeof Io
 
 // Profil akun host: identitas + kartu "Pendapatan saya" (penghasilan hari ini, saldo diamond, level)
 function HostHeader({ top }: { top: number }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   if (!user) return null;
   const m = user.membership;
@@ -40,7 +46,7 @@ function HostHeader({ top }: { top: number }) {
       .catch(() => {});
   };
   return (
-    <LinearGradient colors={gradients.header} style={{ paddingTop: top + 20, paddingHorizontal: 16, paddingBottom: 8 }}>
+    <LinearGradient colors={colors.header} style={{ paddingTop: top + 20, paddingHorizontal: 16, paddingBottom: 8 }}>
       <Pressable style={s.profile} onPress={() => router.push('/edit-profile')}>
         <Avatar uri={user.avatarUrl} name={user.displayName} size={78} />
         <View style={{ flex: 1, gap: 6 }}>
@@ -120,6 +126,8 @@ function HostHeader({ top }: { top: number }) {
 }
 
 export default function Me() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { user, refreshMe } = useAuth();
   // Menu Gaji pokok hanya muncul untuk host yang ditambahkan admin ke program
@@ -142,9 +150,10 @@ export default function Me() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 32 }}>
+      <DarkStatus />
       {isHost ? <HostHeader top={insets.top} /> : null}
       {isHost ? null : (
-      <LinearGradient colors={gradients.header} style={{ paddingTop: insets.top + 20, paddingHorizontal: 16, paddingBottom: 8 }}>
+      <LinearGradient colors={colors.header} style={{ paddingTop: insets.top + 20, paddingHorizontal: 16, paddingBottom: 8 }}>
         <View style={s.profile}>
           <FramedAvatar uri={user.avatarUrl} name={user.displayName} size={72} vip={m?.vip ?? 0} checkinFrame={m?.checkinFrame ?? 0} worn={m?.frameWorn} />
           <View style={{ flex: 1, gap: 6 }}>
@@ -275,7 +284,7 @@ export default function Me() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   name: { fontSize: 16, fontWeight: '600', color: colors.text },
   meta: { color: colors.textSub, fontSize: 13 },
@@ -305,7 +314,7 @@ const s = StyleSheet.create({
   earnBalanceLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 11, fontWeight: '500', marginTop: 3 },
   idChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.8)', paddingHorizontal: 8, height: 24, borderRadius: radius.pill },
   idLabel: { color: '#F59E5B', fontWeight: '900', fontSize: 12 },
-  idValue: { color: colors.textSub, fontWeight: '700', fontSize: 13 },
+  idValue: { color: '#6E6280', fontWeight: '700', fontSize: 13 },
   levelCard: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md + 2, paddingHorizontal: 14, paddingVertical: 11 },
   levelTitle: { color: '#FFE3A8', fontSize: 15, fontWeight: '500' },
   levelSub: { color: 'rgba(255,255,255,0.85)', fontSize: 11, fontWeight: '400' },

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,7 +11,9 @@ import { Coin, Empty, Loading } from '@/components/ui';
 import { Verified } from '@/components/Verified';
 import { api } from '@/lib/api';
 import { countryName, flag } from '@/lib/countries';
-import { colors, gradients } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette, type Palette } from '@/lib/palette';
+import { gradients } from '@/lib/theme';
 import type { Host } from '@/lib/types';
 
 type Card = Host & { photos?: string[] };
@@ -20,6 +22,8 @@ const SWIPE = 110;
 
 /** Match: geser kartu host ke kanan = suka, ke kiri = lewati. */
 export default function Match() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [deck, setDeck] = useState<Card[] | null>(null);
@@ -138,14 +142,15 @@ export default function Match() {
   );
 
   return (
-    <LinearGradient colors={gradients.header} style={{ flex: 1, paddingTop: insets.top + 14 }}>
+    <LinearGradient colors={colors.header} style={{ flex: 1, paddingTop: insets.top + 14 }}>
+      <DarkStatus />
       <Text style={s.title}>Match</Text>
 
       {deck === null ? (
         <Loading />
       ) : !top ? (
         <View style={{ flex: 1, justifyContent: 'center' }}>
-          <Empty icon="heart-circle-outline" title="Kartu habis" subtitle="Kamu sudah melihat semua host untuk saat ini. Coba lagi nanti." />
+          <Empty dark={colors.dark} icon="heart-circle-outline" title="Kartu habis" subtitle="Kamu sudah melihat semua host untuk saat ini. Coba lagi nanti." />
           <Pressable
             onPress={() => {
               seen.current.clear();
@@ -201,7 +206,7 @@ export default function Match() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   title: { fontSize: 20, fontWeight: '700', color: colors.text, textAlign: 'center' },
   card: { position: 'absolute', left: 0, top: 0, borderRadius: 26, overflow: 'hidden', backgroundColor: colors.surfaceAlt, elevation: 4 },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 200 },

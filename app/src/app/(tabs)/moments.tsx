@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +10,9 @@ import { Empty, Loading } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
 import { compact } from '@/lib/format';
-import { colors, gradients } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette, type Palette } from '@/lib/palette';
+import { gradients } from '@/lib/theme';
 import type { Moment } from '@/lib/types';
 
 type Tab = 'popular' | 'new' | 'mine';
@@ -27,6 +29,8 @@ const TEXT_BG: readonly (readonly [string, string])[] = [
 ];
 
 export default function Moments() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const { user } = useAuth();
   const isHost = user?.role === 'host';
   const insets = useSafeAreaInsets();
@@ -75,7 +79,8 @@ export default function Moments() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <LinearGradient colors={gradients.header} style={{ paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: 8 }}>
+      <DarkStatus />
+      <LinearGradient colors={colors.header} style={{ paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: 8 }}>
         <Text style={s.title}>Momen</Text>
         <View style={s.tabs}>
           {tabs.map(([k, label]) => (
@@ -157,11 +162,11 @@ export default function Moments() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   title: { fontSize: 20, fontWeight: '700', color: colors.text, textAlign: 'center' },
   tabs: { flexDirection: 'row', gap: 6, marginTop: 12 },
   tab: { paddingHorizontal: 14, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  tabOn: { backgroundColor: '#E9DDFF' },
+  tabOn: { backgroundColor: colors.tabOnBg },
   tabText: { color: colors.textSub, fontSize: 14, fontWeight: '500' },
   tabTextOn: { color: colors.primary, fontWeight: '700' },
   card: { borderRadius: 18, overflow: 'hidden', backgroundColor: colors.surfaceAlt },
