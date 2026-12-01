@@ -53,6 +53,33 @@ function liveLeave(socket, id, { graceful = false } = {}) {
   dropViewer(id, socket.data.userId);
 }
 
+/**
+ * Keluarkan semua penonton dari room live (kecuali pengguna `exceptUserId`, yaitu host): socket mereka keluar dari room,
+ * hitungan penonton dikosongkan, dan tiap penonton menerima event `live:locked` supaya layarnya beralih ke layar tiket.
+ */
+async function kickViewers(id, exceptUserId, keep = new Set()) {
+  id = Number(id);
+  if (!io) return 0;
+  const sockets = await io.in(`live:${id}`).fetchSockets();
+  let n = 0;
+  for (const sk of sockets) {
+    if (Number(sk.data.userId) === Number(exceptUserId) || keep.has(Number(sk.data.userId))) continue;
+    sk.leave(`live:${id}`);
+    if (sk.data.live) sk.data.live.delete(id);
+    if (sk.data.announced) sk.data.announced.delete(id);
+    sk.emit('live:locked', { id });
+    n++;
+  }
+  // semua yang bukan host dihapus dari hitungan penonton (termasuk yang sedang dalam masa tenggang sambungan)
+  const m = liveViewers.get(id);
+  if (m) {
+    for (const uid of [...m.keys()]) if (Number(uid) !== Number(exceptUserId) && !keep.has(Number(uid))) m.delete(uid);
+    if (!m.size) liveViewers.delete(id);
+  }
+  io.to(`live:${id}`).emit('live:viewers', { id, count: liveCount(id) });
+  return n;
+}
+
 function emitLive(id, event, payload) {
   if (io) io.to(`live:${id}`).emit(event, payload);
 }
@@ -221,4 +248,4 @@ function presentUserIds() {
   return [...ids];
 }
 
-module.exports = { liveCount, liveViewerIds, emitLive, emitLiveExcept, emitAllLive, closeLiveRoom, presentUserIds, attach, emitTo, isOnline, isPresent, onlineUserIds, disconnectUser };
+module.exports = { liveCount, liveViewerIds, kickViewers, emitLive, emitLiveExcept, emitAllLive, closeLiveRoom, presentUserIds, attach, emitTo, isOnline, isPresent, onlineUserIds, disconnectUser };

@@ -88,9 +88,12 @@ test('room tiket: host mengunci dengan gift, penonton harus membayar tiket (host
   const liveId = a.body.id;
   await db.query(`UPDATE live_streams SET status = 'live', started_at = now() WHERE id = $1`, [liveId]);
 
-  // penonton yang sudah di dalam sebelum dikunci boleh tetap menonton
+  // penonton yang sedang di dalam saat room dikunci akan dikeluarkan
   const sIn = await connect(inside.token);
   assert.equal((await join(sIn, liveId)).ok, true);
+  const kicked = [];
+  sIn.on('live:locked', (e) => kicked.push(e));
+  assert.equal((await api('GET', `/api/live/${liveId}`, { token: tok })).body.viewers, 1);
 
   // aturan gift tiket
   assert.equal((await api('PUT', `/api/live/${liveId}/ticket`, { token: tok, body: { giftId: lucky } })).status, 400, 'Lucky tidak boleh');
@@ -100,6 +103,12 @@ test('room tiket: host mengunci dengan gift, penonton harus membayar tiket (host
   const lock = await api('PUT', `/api/live/${liveId}/ticket`, { token: tok, body: { giftId: apple } });
   assert.equal(lock.status, 200, JSON.stringify(lock.body));
   assert.equal(lock.body.ticket.price, 2000);
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(kicked.length, 1, 'penonton di dalam dikeluarkan dan diberi tahu');
+  assert.equal(kicked[0].id, liveId);
+  assert.equal((await api('GET', `/api/live/${liveId}`, { token: tok })).body.viewers, 0, 'hitungan penonton dikosongkan');
+  assert.equal((await api('GET', `/api/live/${liveId}`, { token: inside.token })).body.locked, true);
+  assert.equal((await join(sIn, liveId)).ok, false, 'tidak bisa masuk ulang tanpa tiket');
 
   // tanda kunci di daftar live dan kartu host
   const list = (await api('GET', '/api/live', { token: fan.token })).body;
@@ -118,8 +127,6 @@ test('room tiket: host mengunci dengan gift, penonton harus membayar tiket (host
   const other = await api('POST', `/api/live/${liveId}/gift`, { token: fan.token, body: { giftId: cheap, count: 1 } });
   assert.equal(other.status, 403);
   assert.equal(other.body.error.code, 'TICKET_REQUIRED');
-  // yang sudah di dalam sebelum dikunci tetap bisa melihat room
-  assert.equal((await api('GET', `/api/live/${liveId}`, { token: inside.token })).body.locked, false);
 
   // beli tiket: koin 2.000 dipotong, host dapat 10% (200 diamond), langsung boleh masuk
   const cBefore = await coinsOf(fan.id);
@@ -136,7 +143,7 @@ test('room tiket: host mengunci dengan gift, penonton harus membayar tiket (host
   assert.equal(Number(lg.coins), 2000);
   assert.equal(Number(lg.gift_id), apple);
   // tiket tidak dibeli dua kali: kirim gift tiket lagi dihitung gift biasa (pengguna sudah punya tiket) -> detail tetap terbuka
-  assert.equal((await db.query(`SELECT COUNT(*)::int AS n FROM live_tickets WHERE stream_id = $1`, [liveId])).rows[0].n, 2);
+  assert.equal((await db.query(`SELECT COUNT(*)::int AS n FROM live_tickets WHERE stream_id = $1`, [liveId])).rows[0].n, 1);
 
   // saldo kurang: ditolak dan tidak masuk
   await db.query(`UPDATE users SET coins = 100 WHERE id = $1`, [late.id]);
@@ -148,7 +155,7 @@ test('room tiket: host mengunci dengan gift, penonton harus membayar tiket (host
   const al = (await api('GET', '/api/admin/live', { token: adminTok })).body.find((x) => x.id === liveId);
   assert.equal(al.ticket.name, 'Apple');
   assert.equal(al.ticket.price, 2000);
-  assert.equal(al.ticketsSold, 1, 'tiket berbayar (yang sudah di dalam saat dikunci tidak dihitung)');
+  assert.equal(al.ticketsSold, 1);
   assert.equal(al.ticketsCoins, 2000);
   // admin dapat membuka kunci; setelah itu tidak ada kunci lagi
   assert.equal((await api('POST', `/api/admin/live/${liveId}/unlock`, { token: adminTok })).status, 200);

@@ -223,7 +223,7 @@ export function LiveHostMenu(p: Props) {
             {view === 'lock' ? (
               <>
                 <Text style={s.noteHint}>
-                  {p.ticket ? `Room terkunci: tiket ${p.ticket.name} (${p.ticket.price.toLocaleString('id-ID')} koin). ` : ''}Penonton baru harus mengirim gift tiket untuk masuk; kamu menerima bagian gift seperti biasa (10%). Yang sudah di dalam tetap bisa menonton. Tiket tidak dikembalikan.
+                  {p.ticket ? `Room terkunci: tiket ${p.ticket.name} (${p.ticket.price.toLocaleString('id-ID')} koin). ` : ''}Semua penonton yang sedang di dalam akan dikeluarkan dan harus mengirim gift tiket untuk masuk lagi; kamu menerima bagian gift seperti biasa (10%). Tiket tidak dikembalikan.
                 </Text>
                 {!gifts ? (
                   <ActivityIndicator color="#C4B5FD" style={{ marginVertical: 16 }} />

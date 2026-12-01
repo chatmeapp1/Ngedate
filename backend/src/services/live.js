@@ -505,14 +505,14 @@ async function setTicket(hostId, id, giftIdRaw) {
   }
   await db.tx(async (client) => {
     await client.query(`UPDATE live_streams SET ticket_gift_id = $2 WHERE id = $1`, [id, giftId]);
-    if (giftId) {
-      // yang sudah di dalam saat dikunci tidak perlu membayar
-      const inside = realtime.liveViewerIds(id).map(Number);
-      if (inside.length) {
-        await client.query(`INSERT INTO live_tickets (stream_id, user_id, gift_id, paid) SELECT $1, x, $2, 0 FROM unnest($3::bigint[]) AS x ON CONFLICT DO NOTHING`, [id, giftId, inside]);
-      }
-    }
   });
+  // Saat dikunci, semua penonton yang sedang di dalam dikeluarkan; mereka harus membeli tiket untuk masuk lagi.
+  // (Penonton yang sebelumnya sudah membeli tiket untuk siaran ini tetap boleh masuk.)
+  if (giftId) {
+    const { rows: held } = await db.query(`SELECT user_id FROM live_tickets WHERE stream_id = $1`, [id]);
+    const kept = new Set(held.map((r) => Number(r.user_id)));
+    await realtime.kickViewers(id, hostId, kept);
+  }
   return { id, ticket: await ticketInfoOf(giftId) };
 }
 
