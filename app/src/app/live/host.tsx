@@ -512,7 +512,15 @@ export default function LiveHost() {
 
         <View style={[s.setupBottom, { paddingBottom: insets.bottom + 18 }, preview && { display: 'none' }]}>
           <View style={s.tools}>
-            <Pressable onPress={() => setFront((f) => !f)} style={s.tool} hitSlop={8}>
+            <Pressable
+              onPress={() => {
+                // Agora: kamera dibalik lewat mesinnya (state `front` hanya untuk pratinjau non-Agora)
+                if (useAgora) agora.switchCamera();
+                else setFront((f) => !f);
+              }}
+              style={s.tool}
+              hitSlop={12}
+            >
               <Ionicons name="camera-reverse-outline" size={24} color="#fff" />
               <Text style={s.toolText}>Putar</Text>
             </Pressable>
