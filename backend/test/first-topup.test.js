@@ -71,7 +71,7 @@ test('top up pertama dapat bonus persen (dibatasi maks), top up berikutnya tidak
   assert.equal(pk.firstBonus.percent, 20);
   assert.equal((await A('GET', `/api/admin/users/${u.id}/first-topup`)).body.eligible, true);
 
-  const r1 = await A('POST', `/api/admin/users/${u.id}/coins`, { amount: 10000 });
+  const r1 = await A('POST', `/api/admin/users/${u.id}/coins`, { amount: 10000, bonus: true });
   assert.equal(r1.status, 200, JSON.stringify(r1.body));
   assert.equal(r1.body.bonus, 2000);
   assert.equal(await coinsOf(u.id), 12000);
@@ -82,7 +82,7 @@ test('top up pertama dapat bonus persen (dibatasi maks), top up berikutnya tidak
   assert.match(nt, /bonus top up pertama 2\.000 koin/);
 
   // top up kedua: tanpa bonus; tidak berhak lagi
-  const r2 = await A('POST', `/api/admin/users/${u.id}/coins`, { amount: 10000 });
+  const r2 = await A('POST', `/api/admin/users/${u.id}/coins`, { amount: 10000, bonus: true });
   assert.equal(r2.body.bonus, 0);
   assert.equal(await coinsOf(u.id), 22000);
   pk = (await api('GET', '/api/packages', { token: u.token })).body;
@@ -92,7 +92,10 @@ test('top up pertama dapat bonus persen (dibatasi maks), top up berikutnya tidak
 
 test('bonus dibatasi maksimal, bisa dimatikan admin per kiriman, dan dinonaktifkan lewat pengaturan', async () => {
   const cap = await register('capuser');
-  assert.equal((await A('POST', `/api/admin/users/${cap.id}/coins`, { amount: 1000000 })).body.bonus, 20000, 'dibatasi maks 20.000');
+  assert.equal((await A('POST', `/api/admin/users/${cap.id}/coins`, { amount: 1000000, bonus: true })).body.bonus, 20000, 'dibatasi maks 20.000');
+
+  const plain = await register('plainuser');
+  assert.equal((await A('POST', `/api/admin/users/${plain.id}/coins`, { amount: 10000 })).body.bonus, 0, 'tanpa bonus: true tidak ada bonus');
 
   const skip = await register('skipuser');
   assert.equal((await A('POST', `/api/admin/users/${skip.id}/coins`, { amount: 10000, bonus: false })).body.bonus, 0);
@@ -100,14 +103,14 @@ test('bonus dibatasi maksimal, bisa dimatikan admin per kiriman, dan dinonaktifk
 
   await setting('first_topup_bonus_percent', 0);
   const off = await register('offuser');
-  assert.equal((await A('POST', `/api/admin/users/${off.id}/coins`, { amount: 10000 })).body.bonus, 0);
+  assert.equal((await A('POST', `/api/admin/users/${off.id}/coins`, { amount: 10000, bonus: true })).body.bonus, 0);
   assert.equal((await api('GET', '/api/packages', { token: off.token })).body.firstBonus.eligible, false);
   await setting('first_topup_bonus_percent', 20);
 
   // pengurangan koin bukan top up: tidak memberi bonus dan tidak menghabiskan hak
   const sub = await register('subuser');
   await db.query(`UPDATE users SET coins = 500 WHERE id = $1`, [sub.id]);
-  assert.equal((await A('POST', `/api/admin/users/${sub.id}/coins`, { amount: -100 })).body.bonus, 0);
+  assert.equal((await A('POST', `/api/admin/users/${sub.id}/coins`, { amount: -100, bonus: true })).body.bonus, 0);
   assert.equal((await A('GET', `/api/admin/users/${sub.id}/first-topup`)).body.eligible, true);
   // pengaturan divalidasi
   assert.equal((await A('PATCH', '/api/admin/settings', { first_topup_bonus_percent: 500 })).status, 400);

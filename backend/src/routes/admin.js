@@ -160,8 +160,8 @@ router.post('/users/:id/coins', wrap(async (req, res) => {
   const balance = await db.tx(async (client) => {
     const { rows } = await client.query(`SELECT id FROM users WHERE id = $1 FOR UPDATE`, [userId]);
     if (!rows.length) throw notFound('User tidak ditemukan');
-    // Bonus top up pertama (dihitung sebelum total top up bertambah); admin bisa menonaktifkannya dengan bonus: false
-    if (amount > 0 && req.body.bonus !== false && (await membership.firstTopupEligible(client, userId))) {
+    // Bonus top up pertama (dihitung sebelum total top up bertambah); hanya bila diminta (formulir admin mengirim bonus: true secara bawaan)
+    if (amount > 0 && req.body.bonus === true && (await membership.firstTopupEligible(client, userId))) {
       bonus = membership.firstTopupBonus(amount, await getSettings(client));
     }
     if (amount > 0) await membership.addTopup(client, userId, amount); // naikkan level/VIP (bonus tidak dihitung)
