@@ -21,6 +21,7 @@ export function HostGrid({
   bottomInset = 16,
   onScroll,
   liveMode,
+  dark,
 }: {
   hosts: Host[];
   loading: boolean;
@@ -34,6 +35,8 @@ export function HostGrid({
   onScroll?: (y: number) => void;
   /** tab Live: kartu tanpa tombol pesan, judul live menggantikan harga */
   liveMode?: boolean;
+  /** beranda ungu gelap */
+  dark?: boolean;
 }) {
   const presence = usePresence(hosts.map((h) => h.id));
   // Jumlah ganjil: tambahkan kotak kosong supaya kartu terakhir tidak melebar penuh
@@ -65,7 +68,7 @@ export function HostGrid({
         )
       }
       ListEmptyComponent={
-        loading ? null : error ? <Empty icon="cloud-offline-outline" title={error} subtitle="Tarik ke bawah untuk mencoba lagi" /> : <Empty icon="people-outline" title={emptyText} />
+        loading ? null : error ? <Empty dark={dark} icon="cloud-offline-outline" title={error} subtitle="Tarik ke bawah untuk mencoba lagi" /> : <Empty dark={dark} icon="people-outline" title={emptyText} />
       }
       ListFooterComponent={loading ? <View style={{ paddingVertical: 20 }}><ActivityIndicator color={colors.primary} /></View> : null}
     />

@@ -5,7 +5,7 @@ import type { ComponentProps } from 'react';
 import { useAuth } from '@/context/auth';
 import { tr } from '@/lib/i18n';
 import { useRealtime } from '@/context/realtime';
-import { colors } from '@/lib/theme';
+import { colors, darkHome } from '@/lib/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -31,7 +31,21 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: tr('Beranda'), tabBarIcon: icon('home', 'home-outline') }} />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: tr('Beranda'),
+          tabBarIcon: icon('home', 'home-outline'),
+          // Beranda pengguna berlatar ungu gelap: bar bawah ikut gelap (akun host tetap terang)
+          ...(isUser
+            ? {
+                tabBarActiveTintColor: darkHome.tabActive,
+                tabBarInactiveTintColor: darkHome.tabInactive,
+                tabBarStyle: { backgroundColor: darkHome.surface, borderTopWidth: 0, borderTopLeftRadius: 22, borderTopRightRadius: 22, height: 62 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 4 },
+              }
+            : {}),
+        }}
+      />
       <Tabs.Screen name="match" options={{ title: tr('Match'), href: isUser ? undefined : null, tabBarIcon: icon('heart', 'heart-outline') }} />
       <Tabs.Screen name="moments" options={{ title: tr('Momen'), tabBarIcon: icon('images', 'images-outline') }} />
       <Tabs.Screen

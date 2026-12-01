@@ -36,3 +36,15 @@ export const countryCardGradients: readonly (readonly [string, string])[] = [
 ];
 
 export const radius = { sm: 10, md: 16, lg: 22, pill: 999 };
+
+// Beranda pengguna: ungu gelap ala aplikasi live
+export const darkHome = {
+  bg: '#140B2A',
+  surface: '#1C1238',
+  hero: ['#3A1478', '#7B2FC4', '#D2379F'] as const,
+  chip: 'rgba(255,255,255,0.10)',
+  chipText: '#E9DFFF',
+  glass: 'rgba(255,255,255,0.2)',
+  tabInactive: '#9B8BC9',
+  tabActive: '#A78BFA',
+};

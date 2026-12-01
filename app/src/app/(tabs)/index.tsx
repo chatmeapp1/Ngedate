@@ -1,6 +1,8 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
@@ -13,7 +15,7 @@ import { Chip, Coin } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
 import { compact } from '@/lib/format';
-import { colors, gradients, radius } from '@/lib/theme';
+import { colors, darkHome, radius } from '@/lib/theme';
 import type { HostTab, RegionCount, RegionKey, User } from '@/lib/types';
 import { useHosts } from '@/lib/useHosts';
 
@@ -39,6 +41,15 @@ export default function Home() {
   const [regions, setRegions] = useState<RegionCount[]>(EMPTY_REGIONS);
   // Akun host melihat pengguna pria; akun pria melihat host wanita
   const isHost = user?.role === 'host';
+  // Beranda pengguna berlatar ungu gelap; akun host tetap tampilan terang
+  const dark = !isHost;
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, [])
+  );
   const list = useHosts({ tab, enabled: !isHost });
   const members = useHosts<User>({ tab: tab === 'popular' ? 'all' : tab, path: '/api/members', enabled: isHost });
 
@@ -97,14 +108,15 @@ export default function Home() {
 
   const header = (
     <View onLayout={(e) => (headerH.current = e.nativeEvent.layout.height)}>
-      <LinearGradient colors={gradients.header} style={[s.hero, { paddingTop: insets.top + 12 }]}>
+      <LinearGradient colors={dark ? [...darkHome.hero] : ['#EDE3FF', '#FFE9F4', '#FFF7FB']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, dark && s.heroDark, { paddingTop: insets.top + 12 }]}>
+        {dark ? <Image source={require('../../../assets/home-pattern.png')} style={StyleSheet.absoluteFill} contentFit="cover" pointerEvents="none" /> : null}
         <View style={s.titleRow}>
-          <Text style={s.title}>Amora</Text>
+          <Text style={[s.title, dark && { color: '#fff' }]}>Amora</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             {isHost ? null : (
-              <Pressable style={s.coins} onPress={() => router.push('/wallet')}>
+              <Pressable style={[s.coins, dark && { backgroundColor: darkHome.glass }]} onPress={() => router.push('/wallet')}>
                 <Coin size={18} />
-                <Text style={s.coinsText}>{compact(user?.coins ?? 0)}</Text>
+                <Text style={[s.coinsText, dark && { color: '#fff' }]}>{compact(user?.coins ?? 0)}</Text>
               </Pressable>
             )}
             {isHost ? (
@@ -112,11 +124,11 @@ export default function Home() {
                 <Ionicons name="videocam" size={22} color={colors.primary} />
               </Pressable>
             ) : null}
-            <Pressable style={s.iconBtn} onPress={() => router.push('/rankings')} hitSlop={8}>
+            <Pressable style={[s.iconBtn, dark && { backgroundColor: darkHome.glass }]} onPress={() => router.push('/rankings')} hitSlop={8}>
               <MaterialCommunityIcons name="trophy" size={22} color="#E0A82E" />
             </Pressable>
-            <Pressable style={s.iconBtn} onPress={() => router.push('/search')} hitSlop={8}>
-              <Ionicons name="search" size={22} color={colors.text} />
+            <Pressable style={[s.iconBtn, dark && { backgroundColor: darkHome.glass }]} onPress={() => router.push('/search')} hitSlop={8}>
+              <Ionicons name="search" size={22} color={dark ? '#fff' : colors.text} />
             </Pressable>
           </View>
         </View>
@@ -133,7 +145,7 @@ export default function Home() {
 
       <ScrollView ref={chipsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs}>
         {visibleTabs.map((t) => (
-          <Chip key={t.key} label={t.label} icon={t.icon} active={tab === t.key} onPress={() => setTab(t.key)} />
+          <Chip key={t.key} dark={dark} label={t.label} icon={t.icon} active={tab === t.key} onPress={() => setTab(t.key)} />
         ))}
       </ScrollView>
     </View>
@@ -158,8 +170,10 @@ export default function Home() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }} {...swipe.panHandlers}>
+    <View style={{ flex: 1, backgroundColor: darkHome.bg }} {...swipe.panHandlers}>
+      {focused ? <StatusBar style="light" /> : null}
       <HostGrid
+        dark
         hosts={list.hosts}
         loading={list.loading}
         refreshing={list.refreshing}
@@ -180,6 +194,7 @@ export default function Home() {
 
 const s = StyleSheet.create({
   hero: { paddingHorizontal: 16, paddingBottom: 8 },
+  heroDark: { borderBottomLeftRadius: 28, borderBottomRightRadius: 28, paddingBottom: 14, overflow: 'hidden' },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   title: { fontSize: 22, fontWeight: '800', color: colors.text, letterSpacing: -0.3 },
   coins: {

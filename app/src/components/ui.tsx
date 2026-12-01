@@ -89,7 +89,7 @@ export function Field({ label, error, ...props }: TextInputProps & { label: stri
 }
 
 // ---------- Chip / tab ----------
-export function Chip({ label, active, onPress, icon }: { label: string; active?: boolean; onPress?: () => void; icon?: ComponentProps<typeof Ionicons>['name'] }) {
+export function Chip({ label, active, onPress, icon, dark }: { label: string; active?: boolean; onPress?: () => void; icon?: ComponentProps<typeof Ionicons>['name']; dark?: boolean }) {
   return (
     <Pressable onPress={onPress}>
       {active ? (
@@ -98,9 +98,9 @@ export function Chip({ label, active, onPress, icon }: { label: string; active?:
           <Text style={[s.chipText, { color: '#fff' }]}>{label}</Text>
         </LinearGradient>
       ) : (
-        <View style={[s.chip, s.chipOff]}>
-          {icon ? <Ionicons name={icon} size={15} color={colors.textSub} /> : null}
-          <Text style={s.chipText}>{label}</Text>
+        <View style={[s.chip, s.chipOff, dark && { backgroundColor: 'rgba(255,255,255,0.10)', borderColor: 'rgba(255,255,255,0.12)' }]}>
+          {icon ? <Ionicons name={icon} size={15} color={dark ? '#E9DFFF' : colors.textSub} /> : null}
+          <Text style={[s.chipText, dark && { color: '#E9DFFF' }]}>{label}</Text>
         </View>
       )}
     </Pressable>
@@ -124,12 +124,12 @@ export function ScreenHeader({ title, right }: { title: string; right?: ReactNod
 }
 
 // ---------- Kosong / memuat ----------
-export function Empty({ icon = 'sparkles-outline', title, subtitle }: { icon?: ComponentProps<typeof Ionicons>['name']; title: string; subtitle?: string }) {
+export function Empty({ icon = 'sparkles-outline', title, subtitle, dark }: { icon?: ComponentProps<typeof Ionicons>['name']; title: string; subtitle?: string; dark?: boolean }) {
   return (
     <View style={s.empty}>
-      <Ionicons name={icon} size={40} color={colors.textDim} />
-      <Text style={s.emptyTitle}>{title}</Text>
-      {subtitle ? <Text style={s.emptySub}>{subtitle}</Text> : null}
+      <Ionicons name={icon} size={40} color={dark ? '#9B8BC9' : colors.textDim} />
+      <Text style={[s.emptyTitle, dark && { color: '#fff' }]}>{title}</Text>
+      {subtitle ? <Text style={[s.emptySub, dark && { color: '#B9ABDD' }]}>{subtitle}</Text> : null}
     </View>
   );
 }
