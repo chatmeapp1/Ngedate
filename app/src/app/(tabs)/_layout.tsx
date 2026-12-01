@@ -31,7 +31,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: isUser ? darkHome.tabActive : colors.primary,
         tabBarInactiveTintColor: isUser ? darkHome.tabInactive : colors.textDim,
         tabBarStyle: isUser
-          ? { backgroundColor: darkHome.surface, borderTopWidth: 0, borderTopLeftRadius: 22, borderTopRightRadius: 22, height: 62 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 4 }
+          ? { backgroundColor: darkHome.surface, borderTopWidth: 0, height: 62 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 4 }
           : { backgroundColor: colors.surface, borderTopColor: colors.border, height: 62 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 4 },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
       }}
@@ -49,7 +49,8 @@ export default function TabsLayout() {
         }}
       />
       {/* Akun host: tombol Live besar di tengah bar bawah (pengguna tidak punya tombol ini) */}
-      <Tabs.Screen name="golive" options={{ title: tr('Live'), href: isHost ? undefined : null, tabBarButton: () => <GoLiveButton label={tr('Live')} /> }} />
+      {/* href dan tabBarButton tidak boleh dipakai bersamaan: pengguna menyembunyikan tab, host memakai tombol khusus */}
+      <Tabs.Screen name="golive" options={isHost ? { title: tr('Live'), tabBarButton: () => <GoLiveButton label={tr('Live')} /> } : { href: null }} />
       <Tabs.Screen name="wallet" options={{ title: tr('Dompet'), href: isUser ? null : undefined, tabBarIcon: icon('wallet', 'wallet-outline') }} />
       <Tabs.Screen name="me" options={{ title: tr('Saya'), tabBarIcon: icon('person', 'person-outline') }} />
     </Tabs>

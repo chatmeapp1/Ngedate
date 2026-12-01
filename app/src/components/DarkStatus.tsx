@@ -12,5 +12,6 @@ export function DarkStatus() {
       return () => setFocused(false);
     }, [])
   );
-  return focused && usePalette().dark ? <StatusBar style="light" /> : null;
+  const { dark } = usePalette(); // hook dipanggil selalu (tidak boleh di dalam kondisi)
+  return focused && dark ? <StatusBar style="light" /> : null;
 }
