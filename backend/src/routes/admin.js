@@ -1026,6 +1026,13 @@ router.get('/live', wrap(async (req, res) => {
   res.json(await require('../services/live').adminList());
 }));
 
+// Buka kunci room tiket (mis. host melanggar): penonton baru boleh masuk tanpa tiket
+router.post('/live/:id/unlock', wrap(async (req, res) => {
+  const { rowCount } = await db.query(`UPDATE live_streams SET ticket_gift_id = NULL WHERE id = $1 AND status <> 'ended' AND ticket_gift_id IS NOT NULL`, [v.id(req.params.id)]);
+  if (!rowCount) throw notFound('Siaran tidak ditemukan atau room tidak dikunci');
+  res.json({ ok: true });
+}));
+
 // Hentikan siaran. note = alasan (dilihat host), banMinutes = larangan siaran lagi selama N menit (0 = tidak ada)
 router.post('/live/:id/end', wrap(async (req, res) => {
   const b = req.body || {};

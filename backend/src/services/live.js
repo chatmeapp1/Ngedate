@@ -941,7 +941,10 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
 // ---- Admin ----
 async function adminList() {
   const { rows } = await db.query(
-    `SELECT s.*, u.display_name, u.username FROM live_streams s JOIN users u ON u.id = s.host_id
+    `SELECT s.*, u.display_name, u.username, g.name AS ticket_name, g.price AS ticket_price,
+       (SELECT COUNT(*) FROM live_tickets t WHERE t.stream_id = s.id AND t.paid > 0)::int AS tickets_sold,
+       (SELECT COALESCE(SUM(t.paid), 0) FROM live_tickets t WHERE t.stream_id = s.id)::bigint AS tickets_coins
+     FROM live_streams s JOIN users u ON u.id = s.host_id LEFT JOIN gifts g ON g.id = s.ticket_gift_id
      WHERE s.status <> 'ended' OR s.ended_at > now() - interval '7 days' ORDER BY (s.status <> 'ended') DESC, s.created_at DESC LIMIT 60`
   );
   return rows.map((s) => ({
@@ -957,6 +960,10 @@ async function adminList() {
     endedAt: s.ended_at,
     endedReason: s.ended_reason,
     endedNote: s.ended_note,
+    // room tiket: gift tiket, harga, jumlah tiket terjual, dan total koin tiket
+    ticket: s.ticket_name ? { name: s.ticket_name, price: Number(s.ticket_price) } : null,
+    ticketsSold: s.tickets_sold,
+    ticketsCoins: Number(s.tickets_coins),
   }));
 }
 

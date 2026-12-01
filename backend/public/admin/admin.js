@@ -992,13 +992,16 @@ async function pageLive() {
     grid.append(h('div', { class: 'card' },
       h('div', { class: 'row wrap', style: 'gap:6px;margin-bottom:8px' },
         h('span', { class: 'pill ' + (x.status === 'live' ? 'red' : 'amber') }, x.status === 'live' ? '● LIVE' : 'Menunggu video'),
+        x.ticket ? h('span', { class: 'pill amber' }, '🔒 Tiket ' + x.ticket.name + ' · ' + fmt(x.ticket.price)) : null,
         h('span', { class: 'sp' }),
         h('span', { class: 'dim' }, '👁 ' + x.viewers + ' · puncak ' + x.peakViewers)),
       h('b', {}, x.hostName), h('span', { class: 'dim' }, ' @' + x.hostUsername + ' · ID ' + x.hostId),
       h('div', { style: 'margin:6px 0' }, x.title || '(tanpa judul)'),
       h('div', { class: 'dim' }, 'Durasi ' + dur(x.startedAt)),
+      x.ticketsSold || x.ticket ? h('div', { class: 'dim' }, 'Tiket terjual ' + x.ticketsSold + ' · ' + fmt(x.ticketsCoins) + ' koin') : null,
       h('div', { class: 'row', style: 'gap:8px;margin-top:10px' },
         h('a', { class: 'btn sm', href: '#pengguna/' + x.hostId }, 'Lihat host'),
+        x.ticket ? h('button', { class: 'btn sm', onclick: () => unlock(x) }, 'Buka kunci') : null,
         h('button', { class: 'btn danger sm', onclick: () => stop(x) }, 'Hentikan live'))));
   }
   root.append(grid);
@@ -1006,10 +1009,15 @@ async function pageLive() {
   if (done.length) {
     root.append(h('h3', { style: 'margin-top:22px' }, 'Riwayat 7 hari terakhir'));
     root.append(h('div', { class: 'card' }, h('table', { class: 'tbl' },
-      h('thead', {}, h('tr', {}, ['Host', 'Judul', 'Mulai', 'Durasi', 'Puncak', 'Berakhir'].map((c) => h('th', {}, c)))),
+      h('thead', {}, h('tr', {}, ['Host', 'Judul', 'Mulai', 'Durasi', 'Puncak', 'Tiket', 'Berakhir'].map((c) => h('th', {}, c)))),
       h('tbody', {}, done.map((x) => h('tr', {},
         h('td', {}, x.hostName), h('td', {}, x.title || '-'), h('td', {}, x.startedAt ? ago(x.startedAt) : '-'),
-        h('td', {}, dur(x.startedAt, x.endedAt)), h('td', {}, String(x.peakViewers)), h('td', {}, (reasons[x.endedReason] || '-') + (x.endedNote ? ' · ' + x.endedNote : ''))))))));
+        h('td', {}, dur(x.startedAt, x.endedAt)), h('td', {}, String(x.peakViewers)), h('td', {}, x.ticketsSold ? x.ticketsSold + ' · ' + fmt(x.ticketsCoins) : '-'), h('td', {}, (reasons[x.endedReason] || '-') + (x.endedNote ? ' · ' + x.endedNote : ''))))))));
+  }
+
+  async function unlock(x) {
+    if (!confirm('Buka kunci room ' + x.hostName + '? Penonton baru boleh masuk tanpa tiket. Tiket yang sudah dibeli tidak dikembalikan.')) return;
+    if (await act(() => post('/api/admin/live/' + x.id + '/unlock', {}), 'Kunci dibuka')) render();
   }
 
   async function stop(x) {

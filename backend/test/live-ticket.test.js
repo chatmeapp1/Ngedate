@@ -143,6 +143,21 @@ test('room tiket: host mengunci dengan gift, penonton harus membayar tiket (host
   assert.equal((await api('POST', `/api/live/${liveId}/ticket`, { token: late.token })).status, 402);
   assert.equal((await api('GET', `/api/live/${liveId}`, { token: late.token })).body.locked, true);
 
+  // admin melihat room terkunci, tiket terjual, dan total koin tiket
+  const adminTok = (await api('POST', '/api/auth/login', { body: { login: 'admin', password: 'admin123' } })).body.accessToken;
+  const al = (await api('GET', '/api/admin/live', { token: adminTok })).body.find((x) => x.id === liveId);
+  assert.equal(al.ticket.name, 'Apple');
+  assert.equal(al.ticket.price, 2000);
+  assert.equal(al.ticketsSold, 1, 'tiket berbayar (yang sudah di dalam saat dikunci tidak dihitung)');
+  assert.equal(al.ticketsCoins, 2000);
+  // admin dapat membuka kunci; setelah itu tidak ada kunci lagi
+  assert.equal((await api('POST', `/api/admin/live/${liveId}/unlock`, { token: adminTok })).status, 200);
+  assert.equal((await api('POST', `/api/admin/live/${liveId}/unlock`, { token: adminTok })).status, 404);
+  assert.equal((await api('GET', `/api/live/${liveId}`, { token: late.token })).body.locked, false);
+  // kunci lagi untuk melanjutkan pemeriksaan di bawah
+  await api('PUT', `/api/live/${liveId}/ticket`, { token: tok, body: { giftId: apple } });
+  assert.equal((await api('GET', `/api/live/${liveId}`, { token: late.token })).body.locked, true);
+
   // host tidak perlu tiket; buka kunci: semua boleh masuk
   assert.equal((await api('GET', `/api/live/${liveId}`, { token: tok })).body.ticket.giftId, apple);
   assert.equal((await api('PUT', `/api/live/${liveId}/ticket`, { token: tok, body: { giftId: null } })).status, 200);
