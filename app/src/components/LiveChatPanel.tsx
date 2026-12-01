@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { LiveMessagesSheet } from '@/components/LiveMessagesSheet';
 import { useRealtime } from '@/context/realtime';
@@ -14,6 +15,9 @@ import { LIVE_WELCOME } from '@/lib/liveNotice';
 import type { LiveChatMessage } from '@/lib/types';
 
 /** Obrolan live: pemberitahuan pembuka, daftar komentar, dan kolom ketik. Dipakai penonton dan host. */
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const GIFT_ICON = require('../../assets/gift-icon.webp');
+
 export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore, onGift, footer }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void; onGift?: () => void; footer?: ReactNode }) {
   const listRef = useRef<FlatList<LiveChatMessage>>(null);
   const [text, setText] = useState('');
@@ -166,7 +170,7 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
           </Pressable>
           {onGift ? (
             <Pressable onPress={onGift} style={s.giftBtn} hitSlop={6}>
-              <Ionicons name="gift" size={22} color="#FB923C" />
+              <Image source={GIFT_ICON} style={{ width: 40, height: 40 }} contentFit="contain" />
             </Pressable>
           ) : null}
           {onMore ? (
@@ -213,7 +217,7 @@ const s = StyleSheet.create({
   msgGrad: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)' },
   msgBadge: { position: 'absolute', top: -3, right: -3, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 1.5, borderColor: '#fff' },
   msgBadgeText: { color: '#fff', fontSize: 9, fontWeight: '700' },
-  giftBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
+  giftBtn: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
   moreBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   sendBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#8B5CF6', alignItems: 'center', justifyContent: 'center' },
 });

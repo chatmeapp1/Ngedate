@@ -586,7 +586,7 @@ export default function LiveHost() {
                   <Ionicons name="happy-outline" size={22} color="#fff" />
                 </Pressable>
                 <Pressable onPress={() => setPvGift(true)} hitSlop={10}>
-                  <Ionicons name="gift" size={22} color="#F59E0B" />
+                  <Image source={require('../../../assets/gift-icon.webp')} style={{ width: 30, height: 30 }} contentFit="contain" />
                 </Pressable>
                 <Pressable onPress={() => setPvMenu(true)} hitSlop={10}>
                   <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
