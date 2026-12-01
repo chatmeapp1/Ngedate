@@ -631,6 +631,69 @@ async function summary(hostId, id) {
   };
 }
 
+/** Riwayat siaran host: 30 siaran terakhir yang sudah berakhir, ditambah total 7 dan 30 hari terakhir. */
+async function history(hostId) {
+  const [{ rows }, { rows: tot }] = await Promise.all([
+    db.query(
+      `SELECT s.id, s.title, s.started_at, s.ended_at, s.ended_reason, s.peak_viewers, s.gift_diamonds,
+         (SELECT COUNT(*) FROM live_viewers v WHERE v.stream_id = s.id)::int AS viewers,
+         (SELECT COUNT(DISTINCT g.user_id) FROM live_gift_log g WHERE g.stream_id = s.id)::int AS gifters,
+         (SELECT COUNT(*) FROM follows f WHERE f.followee_id = s.host_id AND f.created_at BETWEEN s.started_at AND COALESCE(s.ended_at, now()))::int AS new_followers
+       FROM live_streams s
+       WHERE s.host_id = $1 AND s.status = 'ended' AND s.started_at IS NOT NULL
+       ORDER BY s.started_at DESC LIMIT 30`,
+      [hostId]
+    ),
+    db.query(
+      `SELECT
+         COUNT(*) FILTER (WHERE started_at > now() - interval '7 days')::int AS c7,
+         COALESCE(SUM(EXTRACT(EPOCH FROM (ended_at - started_at))) FILTER (WHERE started_at > now() - interval '7 days'), 0)::bigint AS s7,
+         COALESCE(SUM(gift_diamonds) FILTER (WHERE started_at > now() - interval '7 days'), 0)::bigint AS d7,
+         COALESCE(MAX(peak_viewers) FILTER (WHERE started_at > now() - interval '7 days'), 0)::int AS p7,
+         COUNT(*)::int AS c30,
+         COALESCE(SUM(EXTRACT(EPOCH FROM (ended_at - started_at))), 0)::bigint AS s30,
+         COALESCE(SUM(gift_diamonds), 0)::bigint AS d30,
+         COALESCE(MAX(peak_viewers), 0)::int AS p30
+       FROM live_streams
+       WHERE host_id = $1 AND status = 'ended' AND started_at IS NOT NULL AND ended_at IS NOT NULL AND started_at > now() - interval '30 days'`,
+      [hostId]
+    ),
+  ]);
+  const t = tot[0];
+  const dur = (s) => (s.started_at && s.ended_at ? Math.max(0, Math.round((new Date(s.ended_at).getTime() - new Date(s.started_at).getTime()) / 1000)) : 0);
+  return {
+    totals: {
+      week: { count: t.c7, seconds: Number(t.s7), giftDiamonds: Number(t.d7), peakViewers: t.p7 },
+      month: { count: t.c30, seconds: Number(t.s30), giftDiamonds: Number(t.d30), peakViewers: t.p30 },
+    },
+    items: rows.map((s) => ({
+      id: Number(s.id),
+      title: s.title,
+      startedAt: s.started_at,
+      endedAt: s.ended_at,
+      durationSeconds: dur(s),
+      endedReason: s.ended_reason,
+      peakViewers: Number(s.peak_viewers),
+      viewers: s.viewers,
+      gifters: s.gifters,
+      giftDiamonds: Number(s.gift_diamonds),
+      newFollowers: s.new_followers,
+    })),
+  };
+}
+
+/** Rincian satu siaran dalam riwayat: ringkasan + 5 pengirim gift terbesar (diamond yang diterima host dari masing-masing). */
+async function historyDetail(hostId, id) {
+  const base = await summary(hostId, id);
+  const { rows } = await db.query(
+    `SELECT u.id, u.display_name, u.avatar_url, SUM(g.host_diamonds)::bigint AS diamonds
+     FROM live_gift_log g JOIN users u ON u.id = g.user_id
+     WHERE g.stream_id = $1 GROUP BY u.id ORDER BY diamonds DESC, u.id LIMIT 5`,
+    [id]
+  );
+  return { ...base, topGifters: rows.map((r) => ({ user: { id: Number(r.id), displayName: r.display_name, avatarUrl: r.avatar_url }, diamonds: Number(r.diamonds) })) };
+}
+
 const MAX_GIFT_COUNT = 999;
 
 /** Penonton mengirim gift di room live: koin penonton dipotong, diamond host bertambah, animasi dikirim ke seisi room. */
@@ -796,6 +859,8 @@ async function adminList() {
 module.exports = {
   viewerProfile,
   summary,
+  history,
+  historyDetail,
   announceJoin,
   sendGift,
   enforceLimits,

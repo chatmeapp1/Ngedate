@@ -18,6 +18,17 @@ router.get('/mine', wrap(async (req, res) => {
   res.json({ current: await live.hostCurrent(req.user.id), provider: config.liveProvider, agoraAppId: config.liveProvider === 'agora' ? config.agoraAppId : null });
 }));
 
+// Riwayat siaran host (sebelum rute '/:id' supaya 'history' tidak dianggap id)
+router.get('/history', wrap(async (req, res) => {
+  if (req.user.role !== 'host') throw forbidden('Hanya host');
+  res.json(await live.history(req.user.id));
+}));
+
+router.get('/history/:id', wrap(async (req, res) => {
+  if (req.user.role !== 'host') throw forbidden('Hanya host');
+  res.json(await live.historyDetail(req.user.id, v.id(req.params.id)));
+}));
+
 router.post('/start', wrap(async (req, res) => {
   if (req.user.role !== 'host') throw forbidden('Hanya host yang bisa live');
   res.status(201).json(await live.start(req.user.id, req.body && req.body.title));
