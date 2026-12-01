@@ -370,7 +370,7 @@ export default function LiveHost() {
         {!connected && cur.status === 'live' ? (
           <Text style={[s.hintCam, { top: insets.top + 100 }]}>Siaran lama masih berjalan di server. Tekan Akhiri lalu mulai lagi, atau tunggu 30 detik.</Text>
         ) : null}
-        <LiveNotePill note={room.detail?.note} top={insets.top + 60} />
+        <LiveNotePill note={room.detail?.note} top={insets.top + 140} />
         <LiveAnnounce top={insets.top + 110} />
         <LuckyTicker liveId={cur.id} bottom={insets.bottom + 290} />
         <LiveJoinBanner events={room.joinQueue} onDone={room.doneJoin} bottom={insets.bottom + 300} />

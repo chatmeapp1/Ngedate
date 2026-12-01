@@ -147,7 +147,7 @@ export default function LiveRoom() {
         </View>
       ) : null}
 
-      {!ended ? <LiveNotePill note={d?.note} top={insets.top + 60} /> : null}
+      {!ended ? <LiveNotePill note={d?.note} top={insets.top + 140} /> : null}
       {!ended ? <LiveAnnounce top={insets.top + 110} /> : null}
       {!ended ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
       {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
