@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import type { ImageSource } from 'expo-image';
 import { Text } from '@/components/I18nText';
 import { pkClock, pkImage, pkLayout, type PkState } from '@/lib/pk';
 
@@ -21,6 +22,107 @@ export function usePkSeconds(pk: PkState | null | undefined) {
   }, [pk?.status, pk]);
   if (!pk || pk.status !== 'active' || !pk.endsAt) return 0;
   return Math.max(0, (new Date(pk.endsAt).getTime() - (Date.now() + offset.current)) / 1000);
+}
+
+
+/** Muncul membesar dari kecil dengan efek memantul. Dipasang ulang (key) untuk memutar lagi. */
+function PopIn({ source, style, hold }: { source: ImageSource; style: object; hold?: number }) {
+  const sc = useRef(new Animated.Value(0.2)).current;
+  const op = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.parallel([
+      Animated.spring(sc, { toValue: 1, friction: 4, tension: 120, useNativeDriver: true }),
+      Animated.timing(op, { toValue: 1, duration: 180, useNativeDriver: true }),
+    ]).start();
+    if (hold) {
+      const t = setTimeout(() => Animated.timing(op, { toValue: 0, duration: 450, useNativeDriver: true }).start(), hold);
+      return () => clearTimeout(t);
+    }
+  }, [sc, op, hold]);
+  return (
+    <Animated.View pointerEvents="none" style={[style, { opacity: op, transform: [{ scale: sc }] }]}>
+      <Image source={source} style={StyleSheet.absoluteFill} contentFit="contain" />
+    </Animated.View>
+  );
+}
+
+/** Angka hitung mundur: muncul besar lalu mengecil ke ukuran normal. */
+function Tick({ source, style }: { source: ImageSource; style: object }) {
+  const sc = useRef(new Animated.Value(1.7)).current;
+  const op = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(sc, { toValue: 1, duration: 320, easing: Easing.out(Easing.back(1.6)), useNativeDriver: true }),
+      Animated.timing(op, { toValue: 1, duration: 140, useNativeDriver: true }),
+    ]).start();
+  }, [sc, op]);
+  return (
+    <Animated.View pointerEvents="none" style={[style, { opacity: op, transform: [{ scale: sc }] }]}>
+      <Image source={source} style={StyleSheet.absoluteFill} contentFit="contain" />
+    </Animated.View>
+  );
+}
+
+/** Banner hasil: jatuh dari atas dan memantul (menang) atau muncul perlahan (kalah/seri). */
+function ResultBanner({ source, drop, style }: { source: ImageSource; drop: boolean; style: object }) {
+  const y = useRef(new Animated.Value(drop ? -160 : 0)).current;
+  const op = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(op, { toValue: 1, duration: drop ? 150 : 500, useNativeDriver: true }).start();
+    if (drop) Animated.spring(y, { toValue: 0, friction: 4.5, tension: 70, useNativeDriver: true }).start();
+  }, [y, op, drop]);
+  return (
+    <Animated.View pointerEvents="none" style={[style, { opacity: op, transform: [{ translateY: y }] }]}>
+      <Image source={source} style={StyleSheet.absoluteFill} contentFit="contain" />
+    </Animated.View>
+  );
+}
+
+/** Sisi yang kalah meredup perlahan. */
+function FadeDim({ style }: { style: object }) {
+  const op = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(op, { toValue: 1, duration: 700, useNativeDriver: true }).start();
+  }, [op]);
+  return <Animated.View pointerEvents="none" style={[s.dim, style, { opacity: op }]} />;
+}
+
+/** Angka skor yang "melompat" setiap kali nilainya naik. */
+function Score({ value, size }: { value: number; size: number }) {
+  const sc = useRef(new Animated.Value(1)).current;
+  const prev = useRef(value);
+  useEffect(() => {
+    if (value > prev.current) {
+      sc.setValue(1.35);
+      Animated.spring(sc, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }).start();
+    }
+    prev.current = value;
+  }, [value, sc]);
+  return (
+    <Animated.Text style={[s.score, { fontSize: size, transform: [{ scale: sc }] }]} numberOfLines={1}>
+      {fmt(value)}
+    </Animated.Text>
+  );
+}
+
+/** Mahkota pemimpin: berdenyut pelan. */
+function PulseCrown({ source, style }: { source: ImageSource; style: object }) {
+  const sc = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(sc, { toValue: 1.14, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(sc, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [sc]);
+  return (
+    <Animated.View pointerEvents="none" style={[style, { transform: [{ scale: sc }] }]}>
+      <Image source={source} style={StyleSheet.absoluteFill} contentFit="contain" />
+    </Animated.View>
+  );
 }
 
 /**
@@ -53,7 +155,6 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
     </View>
   );
 
-  const Banner = ({ kind, style }: { kind: 'win' | 'lose' | 'draw'; style: object }) => <Image source={img(kind)} style={style} contentFit="contain" />;
   const half = L.hole.width / 2;
   const bannerStyle = { position: 'absolute' as const, top: L.hole.top + L.hole.height * 0.32, width: half * 0.96, height: half * 0.5 };
 
@@ -72,17 +173,17 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
         <View style={{ position: 'absolute', ...L.right }}>{supporters(right, 'flex-end')}</View>
       </View>
       {/* sisi yang kalah diredupkan saat hasil keluar */}
-      {ended && pk.result && pk.result !== 'draw' ? <View pointerEvents="none" style={[s.dim, pk.result === 'win' ? L.right : L.left]} /> : null}
+      {ended && pk.result && pk.result !== 'draw' ? <FadeDim style={pk.result === 'win' ? L.right : L.left} /> : null}
 
       {/* bingkai */}
       <Image pointerEvents="none" source={img('frame')} style={{ position: 'absolute', ...L.frame }} contentFit="fill" />
 
       {/* skor di dua kotak berwarna */}
       <View pointerEvents="none" style={{ position: 'absolute', left: 60 * L.k, top: pillY, width: 320 * L.k, height: pillH, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={[s.score, { fontSize: Math.max(11, 30 * L.k) }]} numberOfLines={1}>{fmt(left.score)}</Text>
+        <Score value={left.score} size={Math.max(11, 30 * L.k)} />
       </View>
       <View pointerEvents="none" style={{ position: 'absolute', left: 644 * L.k, top: pillY, width: 320 * L.k, height: pillH, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={[s.score, { fontSize: Math.max(11, 30 * L.k) }]} numberOfLines={1}>{fmt(right.score)}</Text>
+        <Score value={right.score} size={Math.max(11, 30 * L.k)} />
       </View>
 
       {/* timer */}
@@ -97,18 +198,18 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
         <LinearGradient colors={['#2D5BE0', '#3B8CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: `${ratio * 100}%` }} />
         <LinearGradient colors={['#FF7AB0', '#FF3D8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
       </View>
-      {lead && active ? <Image pointerEvents="none" source={img('crown')} style={{ position: 'absolute', width: 34 * L.k * 1.6, height: 34 * L.k * 1.4, top: L.hole.top - 26 * L.k * 0.4 + 6, [lead === 'left' ? 'left' : 'right']: lead === 'left' ? L.hole.left + 4 : width - L.hole.left - L.hole.width + 4 }} contentFit="contain" /> : null}
+      {lead && active ? <PulseCrown key={lead} source={img('crown')} style={{ position: 'absolute', width: 34 * L.k * 1.6, height: 34 * L.k * 1.4, top: L.hole.top - 26 * L.k * 0.4 + 6, [lead === 'left' ? 'left' : 'right']: lead === 'left' ? L.hole.left + 4 : width - L.hole.left - L.hole.width + 4 }} /> : null}
 
       {/* PK dimulai (3 detik pertama) */}
-      {active && elapsed < 3 ? <Image pointerEvents="none" source={img('start')} style={{ position: 'absolute', alignSelf: 'center', top: L.hole.top + L.hole.height * 0.38, width: width * 0.78, height: width * 0.27 }} contentFit="contain" /> : null}
+      {active && elapsed < 3 ? <PopIn key="start" hold={2000} source={img('start')} style={{ position: 'absolute', alignSelf: 'center', top: L.hole.top + L.hole.height * 0.38, width: width * 0.78, height: width * 0.27 }} /> : null}
       {/* hitung mundur 3-2-1 di akhir */}
-      {active && secs > 0 && secs <= 3 ? <Image pointerEvents="none" source={img(secs > 2 ? 'n3' : secs > 1 ? 'n2' : 'n1')} style={{ position: 'absolute', alignSelf: 'center', top: L.hole.top + L.hole.height * 0.32, width: width * 0.3, height: width * 0.3 }} contentFit="contain" /> : null}
+      {active && secs > 0 && secs <= 3 ? <Tick key={secs > 2 ? 'n3' : secs > 1 ? 'n2' : 'n1'} source={img(secs > 2 ? 'n3' : secs > 1 ? 'n2' : 'n1')} style={{ position: 'absolute', alignSelf: 'center', top: L.hole.top + L.hole.height * 0.32, width: width * 0.3, height: width * 0.3 }} /> : null}
 
       {/* hasil */}
       {ended && pk.result ? (
         <>
-          <Banner kind={pk.result === 'win' ? 'win' : pk.result === 'draw' ? 'draw' : 'lose'} style={{ ...bannerStyle, left: L.hole.left + 2 }} />
-          <Banner kind={pk.result === 'lose' ? 'win' : pk.result === 'draw' ? 'draw' : 'lose'} style={{ ...bannerStyle, left: L.hole.left + half - 2 }} />
+          <ResultBanner source={img(pk.result === 'win' ? 'win' : pk.result === 'draw' ? 'draw' : 'lose')} drop={pk.result === 'win'} style={{ ...bannerStyle, left: L.hole.left + 2 }} />
+          <ResultBanner source={img(pk.result === 'lose' ? 'win' : pk.result === 'draw' ? 'draw' : 'lose')} drop={pk.result === 'lose'} style={{ ...bannerStyle, left: L.hole.left + half - 2 }} />
         </>
       ) : null}
 
