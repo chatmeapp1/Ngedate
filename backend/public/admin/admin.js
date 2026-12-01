@@ -35,7 +35,10 @@ function toast(msg, err) {
 }
 
 function lightbox(src) {
-  const box = h('div', { class: 'lightbox', onclick: () => box.remove() }, h('img', { src }));
+  const close = () => { box.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const box = h('div', { class: 'lightbox', onclick: close }, h('img', { src }), h('button', { class: 'lightbox-x', onclick: close, 'aria-label': 'Tutup' }, '✕'));
+  document.addEventListener('keydown', onKey);
   document.body.append(box);
 }
 
