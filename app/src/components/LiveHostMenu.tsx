@@ -3,7 +3,7 @@ import { Image, type ImageSource } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/I18nText';
-import { NO_BEAUTY, RESOLUTIONS, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
+import { BEAUTY_PRESETS, NO_BEAUTY, RESOLUTIONS, sameBeauty, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
 import { api } from '@/lib/api';
 import type { Gift } from '@/lib/types';
 
@@ -191,6 +191,18 @@ export function LiveHostMenu(p: Props) {
             {view === 'beauty' ? (
               <>
                 {!p.beautyOk ? <Text style={s.warn}>Efek kecantikan belum didukung di HP atau versi app ini.</Text> : null}
+                {/* Paket siap pakai */}
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                  {[{ key: 'off', label: 'Mati', icon: 'close-circle-outline' as const, values: NO_BEAUTY }, ...BEAUTY_PRESETS].map((pr) => {
+                    const on = sameBeauty(p.beauty, pr.values);
+                    return (
+                      <Pressable key={pr.key} onPress={() => p.onBeauty(pr.values)} style={[s.presetChip, on && s.presetChipOn]}>
+                        <Ionicons name={pr.icon} size={16} color={on ? '#fff' : '#C4B5FD'} />
+                        <Text style={[s.presetText, on && { color: '#fff' }]}>{pr.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
                 <View style={s.sliderRow}>
                   <Slider value={p.beauty[sel]} onChange={(v) => p.onBeauty({ ...p.beauty, [sel]: v })} />
                   <Text style={s.sliderVal}>{Math.round(p.beauty[sel] * 100)}</Text>
@@ -303,6 +315,9 @@ const s = StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   title: { color: '#fff', fontSize: 14, fontWeight: '500' },
   warn: { color: '#FCD34D', fontSize: 12, fontWeight: '400' },
+  presetChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.12)' },
+  presetChipOn: { backgroundColor: '#8B5CF6' },
+  presetText: { color: '#C4B5FD', fontSize: 13, fontWeight: '600' },
   sliderRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   sliderWrap: { flex: 1, height: 36, justifyContent: 'center' },
   sliderTrack: { height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden' },

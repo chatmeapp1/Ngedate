@@ -50,6 +50,17 @@ export interface Beauty {
 }
 export const NO_BEAUTY: Beauty = { smooth: 0, bright: 0, red: 0, sharp: 0 };
 
+/** Paket kecantikan siap pakai. Nilai awal untuk host baru: Natural. */
+export const BEAUTY_PRESETS: { key: string; label: string; icon: 'sparkles-outline' | 'leaf-outline' | 'sunny-outline' | 'diamond-outline' | 'water-outline'; values: Beauty }[] = [
+  { key: 'natural', label: 'Natural', icon: 'leaf-outline', values: { smooth: 0.3, bright: 0.2, red: 0.15, sharp: 0.2 } },
+  { key: 'cerah', label: 'Cerah', icon: 'sunny-outline', values: { smooth: 0.4, bright: 0.55, red: 0.2, sharp: 0.3 } },
+  { key: 'glamor', label: 'Glamor', icon: 'diamond-outline', values: { smooth: 0.7, bright: 0.5, red: 0.4, sharp: 0.5 } },
+  { key: 'mulus', label: 'Mulus', icon: 'water-outline', values: { smooth: 0.85, bright: 0.3, red: 0.2, sharp: 0.3 } },
+];
+export const NATURAL_BEAUTY = BEAUTY_PRESETS[0].values;
+export const hasBeauty = (b: Beauty) => b.smooth > 0 || b.bright > 0 || b.red > 0 || b.sharp > 0;
+export const sameBeauty = (a: Beauty, b: Beauty) => a.smooth === b.smooth && a.bright === b.bright && a.red === b.red && a.sharp === b.sharp;
+
 export interface AgoraJoin {
   appId: string;
   channel: string;

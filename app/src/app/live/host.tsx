@@ -25,7 +25,7 @@ import { Avatar, GradientButton, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
-import { AgoraOpponentView, hasAgora, NO_BEAUTY, useAgoraHost, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
+import { AgoraOpponentView, hasAgora, hasBeauty, NATURAL_BEAUTY, NO_BEAUTY, useAgoraHost, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
 import { storage } from '@/lib/storage';
 import { hasNativePublisher, NativeLive, useLivePublisher } from '@/lib/livePublisher';
 import { onRealtime } from '@/lib/realtime';
@@ -119,13 +119,26 @@ export default function LiveHost() {
   const room = useLiveRoom(nativeAvail ? cur?.id ?? null : null);
 
   // Pilihan kecantikan & resolusi diingat untuk siaran berikutnya
+  // Tombol pintas kecantikan: mati/nyala, nyala memakai pilihan terakhir (awal: Natural)
+  const lastBeauty = useRef<Beauty>(NATURAL_BEAUTY);
+  const toggleBeauty = () => {
+    const cur = agora.beauty;
+    const next = hasBeauty(cur) ? NO_BEAUTY : lastBeauty.current;
+    if (hasBeauty(cur)) lastBeauty.current = cur;
+    agora.setBeauty(next);
+    savePrefs({ beauty: next, res: agora.res });
+  };
   const savePrefs = (p: { beauty: Beauty; res: ResolutionKey }) => storage.set('amora.live.prefs', JSON.stringify(p)).catch(() => {});
   useEffect(() => {
     if (!useAgora || !agora.ready) return;
     storage
       .get('amora.live.prefs')
       .then((raw) => {
-        if (!raw) return;
+        // Pertama kali (belum ada pilihan tersimpan): mulai dengan kecantikan Natural
+        if (!raw) {
+          agora.setBeauty(NATURAL_BEAUTY);
+          return;
+        }
         const p = JSON.parse(raw) as { beauty?: Beauty; res?: ResolutionKey };
         if (p.res === 'hemat' || p.res === 'standar') agora.setResolution(p.res);
         if (p.beauty) agora.setBeauty({ ...NO_BEAUTY, ...p.beauty });
@@ -408,6 +421,11 @@ export default function LiveHost() {
           <Text style={[s.hintCam, { top: insets.top + 100 }]}>Siaran lama masih berjalan di server. Tekan Akhiri lalu mulai lagi, atau tunggu 30 detik.</Text>
         ) : null}
         <LiveNotePill note={room.detail?.note} top={insets.top + 140} />
+        {useAgora && agora.beautyOk && !pk ? (
+          <Pressable onPress={toggleBeauty} hitSlop={8} style={[s.beautyFab, { top: insets.top + 96 }]}>
+            <Ionicons name="sparkles" size={20} color={hasBeauty(agora.beauty) ? '#F9A8D4' : '#fff'} />
+          </Pressable>
+        ) : null}
         <LiveAnnounce top={insets.top + 110} />
         <LuckyTicker liveId={cur.id} bottom={insets.bottom + 290} />
         <LiveJoinBanner events={room.joinQueue} onDone={room.doneJoin} bottom={insets.bottom + 300} />
@@ -529,6 +547,12 @@ export default function LiveHost() {
               <Ionicons name="camera-reverse-outline" size={24} color="#fff" />
               <Text style={s.toolText}>Putar</Text>
             </Pressable>
+            {useAgora && agora.beautyOk ? (
+              <Pressable onPress={toggleBeauty} style={s.tool} hitSlop={12}>
+                <Ionicons name="sparkles" size={24} color={hasBeauty(agora.beauty) ? '#F9A8D4' : '#fff'} />
+                <Text style={[s.toolText, hasBeauty(agora.beauty) && { color: '#F9A8D4' }]}>Cantik</Text>
+              </Pressable>
+            ) : null}
           </View>
           <Pressable onPress={start} disabled={busy || !camOk} style={[s.go, (!camOk || busy) && { opacity: 0.6 }]}>
             <LinearGradient colors={['#FF5FC4', '#FF2D7E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.goBg}>
@@ -769,6 +793,7 @@ const s = StyleSheet.create({
   setupBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 22, gap: 26 },
   tools: { flexDirection: 'row', justifyContent: 'center', gap: 40 },
   tool: { alignItems: 'center', gap: 6 },
+  beautyFab: { position: 'absolute', right: 14, width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', zIndex: 30 },
   toolText: { color: '#fff', fontSize: 11, fontWeight: '400', ...SHADOW },
   go: { borderRadius: 30, overflow: 'hidden' },
   goBg: { height: 46, alignItems: 'center', justifyContent: 'center' },
