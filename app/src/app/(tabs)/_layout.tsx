@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react';
 import { useAuth } from '@/context/auth';
 import { tr } from '@/lib/i18n';
 import { useRealtime } from '@/context/realtime';
+import { GoLiveButton } from '@/components/GoLiveButton';
 import { colors, darkHome } from '@/lib/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -20,6 +21,7 @@ export default function TabsLayout() {
   const unread = chatUnread + notifUnread; // pesan + notifikasi sistem
   const { user } = useAuth();
   const insets = useSafeAreaInsets(); // jangan mepet ke tombol navigasi Android
+  const isHost = user?.role === 'host';
   const isUser = user?.role === 'user'; // pengguna: saldo ada di profil, ada menu Match
   return (
     <Tabs
@@ -57,6 +59,8 @@ export default function TabsLayout() {
           tabBarBadgeStyle: { backgroundColor: colors.pink, fontSize: 10, fontWeight: '800' },
         }}
       />
+      {/* Akun host: tombol Live besar di tengah bar bawah (pengguna tidak punya tombol ini) */}
+      <Tabs.Screen name="golive" options={{ title: tr('Live'), href: isHost ? undefined : null, tabBarButton: () => <GoLiveButton label={tr('Live')} /> }} />
       <Tabs.Screen name="wallet" options={{ title: tr('Dompet'), href: isUser ? null : undefined, tabBarIcon: icon('wallet', 'wallet-outline') }} />
       <Tabs.Screen name="me" options={{ title: tr('Saya'), tabBarIcon: icon('person', 'person-outline') }} />
     </Tabs>
