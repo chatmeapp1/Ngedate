@@ -441,6 +441,12 @@ router.patch('/settings', wrap(async (req, res) => {
   if (b.top_host_count !== undefined) b.top_host_count = Math.round(Number(b.top_host_count));
   whole('live_max_minutes', 'Batas durasi sekali siaran (menit)', 0, 1440);
   if (b.live_max_minutes !== undefined) b.live_max_minutes = Math.round(Number(b.live_max_minutes));
+  whole('pk_minutes', 'Durasi PK (menit)', 1, 30);
+  whole('pk_invite_seconds', 'Waktu menjawab undangan PK (detik)', 10, 120);
+  whole('pk_user_daily_limit', 'Batas gift PK per pengguna per hari (koin)', 0, 100000000);
+  if (b.pk_enabled !== undefined) b.pk_enabled = b.pk_enabled ? 1 : 0;
+  for (const k of ['pk_minutes', 'pk_invite_seconds', 'pk_user_daily_limit']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  delete b.pk_assets; // diubah lewat unggahan gambar (/pk/assets/:slot)
   whole('presence_check_minutes', 'Cek kehadiran host (menit)', 0, 60);
   whole('snapshot_keep_days', 'Lama simpan foto bukti (hari)', 1, 90);
   for (const k of ['presence_check_minutes', 'snapshot_keep_days']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
@@ -1034,6 +1040,28 @@ router.post('/live/:id/unlock', wrap(async (req, res) => {
   const { rowCount } = await db.query(`UPDATE live_streams SET ticket_gift_id = NULL WHERE id = $1 AND status <> 'ended' AND ticket_gift_id IS NOT NULL`, [v.id(req.params.id)]);
   if (!rowCount) throw notFound('Siaran tidak ditemukan atau room tidak dikunci');
   res.json({ ok: true });
+}));
+
+// Gambar tampilan PK yang menggantikan bawaan app (slot -> url)
+const PK_SLOTS = ['frame', 'vs', 'win', 'lose', 'draw', 'start', 'crown', 'bar', 'mvp', 'n3', 'n2', 'n1'];
+router.post('/pk/assets/:slot', storage.single, wrap(async (req, res) => {
+  const slot = req.params.slot;
+  if (!PK_SLOTS.includes(slot)) throw badRequest('Slot gambar tidak dikenal');
+  const saved = await storage.save(req);
+  const cur = (await getSettings()).pk_assets || {};
+  if (cur[slot]) await storage.remove(cur[slot]);
+  const next = { ...cur, [slot]: saved.url };
+  await require('../services/settings').updateSettings({ pk_assets: next });
+  res.json({ assets: next });
+}));
+router.delete('/pk/assets/:slot', wrap(async (req, res) => {
+  const slot = req.params.slot;
+  const cur = (await getSettings()).pk_assets || {};
+  if (cur[slot]) await storage.remove(cur[slot]);
+  const next = { ...cur };
+  delete next[slot];
+  await require('../services/settings').updateSettings({ pk_assets: next });
+  res.json({ assets: next });
 }));
 
 // Bukti siaran (foto tangkapan layar host)

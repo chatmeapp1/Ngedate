@@ -12,6 +12,7 @@ function startLiveJob(intervalMs = 3000) {
     try {
       await live.syncOnce();
       await live.enforceLimits();
+      await require('../services/pk').tick();
     } catch (e) {
       console.error('[live]', e.message);
     } finally {

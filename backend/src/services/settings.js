@@ -101,6 +101,12 @@ const DEFAULTS = {
   // Bukti siaran: app host menanyakan "Kamu masih di sana?" bila sunyi & tanpa aktivitas selama N menit (0 = mati); foto bukti disimpan N hari
   presence_check_minutes: 5,
   snapshot_keep_days: 7,
+  // Battle PK antar host
+  pk_enabled: 1,
+  pk_minutes: 5,            // durasi sekali PK
+  pk_invite_seconds: 30,    // waktu menjawab undangan
+  pk_user_daily_limit: 0,   // batas koin per pengguna per hari untuk gift yang dikirim saat PK (0 = tanpa batas)
+  pk_assets: {},            // gambar tampilan PK yang diunggah admin (slot -> url); kosong = bawaan app
   utask_reward_avatar: 30,
   utask_reward_match: 20,
   utask_reward_follow: 20,

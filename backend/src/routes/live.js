@@ -4,6 +4,7 @@ const config = require('../config');
 const v = require('../lib/validate');
 const live = require('../services/live');
 const liveSnap = require('../services/liveSnap');
+const pk = require('../services/pk');
 const storage = require('../lib/storage');
 const { wrap, forbidden, badRequest } = require('../lib/errors');
 
@@ -19,6 +20,14 @@ router.get('/mine', wrap(async (req, res) => {
   if (req.user.role !== 'host') throw forbidden('Hanya host');
   res.json({ current: await live.hostCurrent(req.user.id), provider: config.liveProvider, agoraAppId: config.liveProvider === 'agora' ? config.agoraAppId : null });
 }));
+
+// Battle PK (sebelum rute '/:id' supaya 'pk' tidak dianggap id)
+const hostOnly = (req) => { if (req.user.role !== 'host') throw forbidden('Hanya host'); };
+router.get('/pk/candidates', wrap(async (req, res) => { hostOnly(req); res.json({ items: await pk.candidates(req.user.id) }); }));
+router.post('/pk/invite', wrap(async (req, res) => { hostOnly(req); res.status(201).json(await pk.invite(req.user.id, v.id(req.body && req.body.hostId, 'hostId'))); }));
+router.post('/pk/:id/respond', wrap(async (req, res) => { hostOnly(req); res.json(await pk.respond(req.user.id, v.id(req.params.id), !!(req.body && req.body.accept))); }));
+router.post('/pk/:id/cancel', wrap(async (req, res) => { hostOnly(req); res.json(await pk.cancel(req.user.id, v.id(req.params.id))); }));
+router.post('/pk/:id/stop', wrap(async (req, res) => { hostOnly(req); res.json(await pk.stop(req.user.id, v.id(req.params.id))); }));
 
 // Riwayat siaran host (sebelum rute '/:id' supaya 'history' tidak dianggap id)
 router.get('/history', wrap(async (req, res) => {

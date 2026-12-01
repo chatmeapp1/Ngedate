@@ -6,6 +6,7 @@ const config = require('../config');
 const realtime = require('../realtime');
 const safety = require('./safety');
 const { getSettings } = require('./settings');
+const pk = require('./pk');
 const { levelOf, vipOf, weekIncomeSql, assertVipForGift } = require('./membership');
 const { containsContact } = require('../lib/contactFilter');
 const jackpot = require('./jackpot');
@@ -203,6 +204,7 @@ async function end(id, reason, note = null, banMinutes = 0) {
   chatBuffers.delete(Number(s.id));
   joinBuffers.delete(Number(s.id));
   peaks.delete(Number(s.id));
+  pk.onStreamEnd(Number(s.id)).catch((e) => console.error('[pk]', e.message));
   kickPublisher(s.public_id);
   if (reason === 'admin') kickAgora(s.public_id, s.host_id, banMinutes || 5);
   return s;
@@ -433,6 +435,7 @@ async function detail(id, viewerId) {
     };
   }
   const agora = config.liveProvider === 'agora' && s.status === 'live' && Number(s.host_id) !== viewerId ? agoraInfo(s, viewerId, false) : null;
+  const live_ = s.status === 'live';
   return {
     provider: config.liveProvider,
     locked: false,
@@ -451,6 +454,7 @@ async function detail(id, viewerId) {
     // Penonton tidak perlu tahu berapa diamond yang diterima host dari tiap gift
     // penonton yang baru bergabung (60 detik terakhir): layar yang baru tersambung ulang menampilkannya
     joins: (joinBuffers.get(Number(s.id)) || []).filter((j) => Date.now() - new Date(j.at).getTime() < 60_000),
+    pk: live_ ? await pk.forStream(Number(s.id), viewerId) : null,
     chat: (chatBuffers.get(Number(s.id)) || []).map((m) => (Number(s.host_id) === viewerId ? m : m.giftInfo ? { ...m, giftInfo: { ...m.giftInfo, hostIncome: undefined } } : m.boxInfo ? { ...m, boxInfo: { ...m.boxInfo, hostIncome: undefined } } : m)),
   };
 }
@@ -603,6 +607,7 @@ async function hostCurrent(hostId) {
     ticket: await ticketInfoOf(s.ticket_gift_id),
     presenceMinutes: Number((await getSettings(db)).presence_check_minutes) || 0,
     snapshotRequested: require('./liveSnap').takePending(s.id),
+    pkInvites: await pk.invitesFor(hostId),
   };
 }
 
@@ -815,6 +820,7 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
   const ticketNeeded = !!s.ticket_gift_id && !(await hasAccess(s, userId));
   if (ticketNeeded && giftId !== Number(s.ticket_gift_id)) throw new ApiError(403, 'TICKET_REQUIRED', 'Beli tiket dulu untuk masuk room ini');
 
+  await pk.checkLimit(Number(id), userId, giftId, count, lucky);
   const result = await db.tx(async (client) => {
     await safety.assertNotBlocked(client, userId, hostId);
     if (lucky) await require('./lucky').consume(client, userId, hostId, 'live', lucky);
@@ -938,6 +944,7 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
   if (result.jackpot) {
     realtime.emitTo(hostId, 'live:luckysum', { id: Number(id), from: { id: userId, displayName: ur[0].display_name }, giftName: g.name, count, win: result.jackpot.winCoins });
   }
+  pk.addScore(Number(id), userId, result.paid).catch((e) => console.error('[pk]', e.message));
   realtime.emitTo(hostId, 'wallet:update', await wallet.balances(db, hostId));
   const b = await wallet.balances(db, userId);
   realtime.emitTo(userId, 'wallet:update', b);
@@ -974,6 +981,7 @@ async function adminList() {
 }
 
 module.exports = {
+  agoraInfo,
   viewerProfile,
   summary,
   history,
