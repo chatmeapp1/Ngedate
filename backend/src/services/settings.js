@@ -102,6 +102,10 @@ const DEFAULTS = {
   presence_check_minutes: 5,
   snapshot_keep_days: 7,
   // Battle PK antar host
+  // Label di kartu host: HOT = N host dengan pengunjung profil terbanyak 24 jam terakhir (min. pengunjung), NEW = bergabung dalam N hari
+  host_hot_count: 6,
+  host_hot_min_views: 3,
+  host_new_days: 7,
   pk_enabled: 1,
   pk_minutes: 5,            // durasi sekali PK
   pk_invite_seconds: 30,    // waktu menjawab undangan

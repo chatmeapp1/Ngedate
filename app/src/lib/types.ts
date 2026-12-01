@@ -95,6 +95,9 @@ export interface Host extends User {
   /** room terkunci: harga tiket (koin) siaran yang sedang berlangsung, null = tidak dikunci */
   liveTicket?: number | null;
   /** 1..N bila host termasuk yang penghasilannya terbesar (tampil di atas dengan kartu berkilau) */
+  /** label kartu: banyak dilihat 24 jam terakhir / baru bergabung */
+  hot?: boolean;
+  isNew?: boolean;
   topRank?: number | null;
   chatPrice: number;
   waAvailable: boolean;

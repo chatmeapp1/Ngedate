@@ -14,8 +14,20 @@ import { compact } from '@/lib/format';
 import { colors, gradients, radius } from '@/lib/theme';
 import type { Host } from '@/lib/types';
 
+/** Label kartu selain TOP HOST: HOT (banyak dilihat) didahulukan, lalu NEW (baru bergabung). */
+function LabelPill({ kind, style }: { kind: 'hot' | 'new'; style?: object }) {
+  const hot = kind === 'hot';
+  return (
+    <LinearGradient colors={hot ? ['#FF7A59', '#FF2D7E'] : ['#34D399', '#10B981']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.labelPill, style]}>
+      <Text style={s.labelIcon}>{hot ? '🔥' : '✨'}</Text>
+      <Text style={s.labelText}>{hot ? 'HOT' : 'NEW'}</Text>
+    </LinearGradient>
+  );
+}
+
 /** liveMode: kartu di tab Live: tanpa tombol pesan, TOP HOST di bawah label negara, dan judul live menggantikan harga pesan */
 function HostCardBase({ host, online, onPress, onMessage, liveMode }: { host: Host; online?: boolean; onPress: () => void; onMessage: () => void; liveMode?: boolean }) {
+  const label: 'hot' | 'new' | null = host.topRank ? null : host.hot ? 'hot' : host.isNew ? 'new' : null;
   return (
     <Pressable onPress={host.liveId ? () => router.push({ pathname: '/live/[id]', params: { id: String(host.liveId), avatar: host.avatarUrl ?? '' } }) : onPress} style={({ pressed }) => [s.card, pressed && { transform: [{ scale: 0.98 }] }]}>
       {host.avatarUrl ? (
@@ -61,8 +73,11 @@ function HostCardBase({ host, online, onPress, onMessage, liveMode }: { host: Ho
         </LinearGradient>
       ) : null}
 
+      {liveMode && label ? <LabelPill kind={label} style={{ position: 'absolute', top: 42, right: 10 }} /> : null}
+
       <View style={s.bottom}>
         <View style={{ flex: 1 }}>
+          {!liveMode && label ? <LabelPill kind={label} style={{ alignSelf: 'flex-start', marginBottom: 5 }} /> : null}
           {!liveMode && host.topRank ? (
             <LinearGradient colors={['#FFE27A', '#FFB300']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.topPill}>
               <Ionicons name="trophy" size={10} color="#7A4A00" />
@@ -156,6 +171,9 @@ const s = StyleSheet.create({
   topPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 5 },
   topPillRight: { position: 'absolute', top: 42, right: 10, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
   liveTitleText: { color: 'rgba(255,255,255,0.92)', fontSize: 12.5, fontWeight: '500', marginTop: 4 },
+  labelPill: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
+  labelIcon: { fontSize: 10 },
+  labelText: { color: '#fff', fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
   topText: { color: '#7A4A00', fontSize: 10, fontWeight: '600', letterSpacing: 0.4 },
   titlePill: { alignSelf: 'flex-start', maxWidth: '100%', backgroundColor: 'rgba(37,99,235,0.6)', borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3, marginBottom: 5 },
   titleText: { color: '#fff', fontSize: 11.5, fontWeight: '500' },

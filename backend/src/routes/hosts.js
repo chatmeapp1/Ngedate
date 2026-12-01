@@ -32,6 +32,26 @@ async function topHostIds() {
   return ids;
 }
 
+// Host "HOT": paling banyak dilihat profilnya (pengunjung berbeda) dalam 24 jam terakhir. Cache sebentar.
+let hotCache = { at: 0, key: '', ids: [] };
+async function hotHostIds() {
+  const st = await getSettings();
+  const n = Math.max(0, Math.round(Number(st.host_hot_count) || 0));
+  const min = Math.max(1, Math.round(Number(st.host_hot_min_views) || 1));
+  if (!n) return [];
+  const key = `${n}:${min}`;
+  if (hotCache.key === key && Date.now() - hotCache.at < 60000) return hotCache.ids;
+  const { rows } = await db.query(
+    `SELECT pv.host_id AS id, COUNT(*)::int AS viewers FROM profile_views pv JOIN users u ON u.id = pv.host_id
+     WHERE pv.last_at >= now() - interval '24 hours' AND u.role = 'host' AND u.status = 'active' AND u.host_status = 'approved'
+     GROUP BY pv.host_id HAVING COUNT(*) >= $2 ORDER BY viewers DESC, pv.host_id LIMIT $1`,
+    [n, min]
+  );
+  const ids = rows.map((r) => Number(r.id));
+  hotCache = { at: Date.now(), key, ids };
+  return ids;
+}
+
 /**
  * Daftar host.
  *   q        cari nama / username / ID
@@ -107,9 +127,15 @@ router.get('/', wrap(async (req, res) => {
   const { host_level_thresholds: th } = await getSettings();
   const cards = rows.map((r) => hostCard(r, th));
   const lives = await require('../services/live').liveInfoMap(cards.map((c) => c.id));
+  // Label kartu: HOT (banyak dilihat 24 jam terakhir) dan NEW (baru bergabung dalam N hari)
+  const hots = await hotHostIds();
+  const newDays = Math.max(0, Math.round(Number((await getSettings()).host_new_days) || 0));
+  const createdAt = new Map(rows.map((r) => [Number(r.id), r.created_at ? new Date(r.created_at).getTime() : 0]));
   res.json(
     cards.map((c) => ({
       ...c,
+      hot: hots.includes(c.id),
+      isNew: newDays > 0 && Date.now() - (createdAt.get(c.id) || 0) < newDays * 86400000,
       liveId: lives.get(c.id)?.id || null,
       liveTitle: lives.get(c.id)?.title || null,
       liveTicket: lives.get(c.id)?.ticketPrice || null,

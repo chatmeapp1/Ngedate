@@ -108,3 +108,38 @@ test('tab Live: hanya host yang sedang siaran, hilang saat siaran berakhir', asy
   const after = await list(fan.token, 'live');
   assert.deepEqual(after.map((h) => h.id), [aId]);
 });
+
+test('label HOT (banyak dilihat 24 jam) dan NEW (baru bergabung); bisa diatur admin', async () => {
+  const fan = await register('fan_label');
+  const [x, y, z] = [await makeHost('host_x'), await makeHost('host_y'), await makeHost('host_z')];
+  await db.query(`UPDATE users SET created_at = now() - interval '30 days' WHERE id IN ($1, $2)`, [x.id, y.id]); // lama; z baru
+  // y dilihat 4 orang berbeda hari ini; x dilihat 2 orang; z 1 orang
+  const viewers = [];
+  for (let i = 0; i < 4; i++) viewers.push(await register(`viewer_l${i}`));
+  const view = (host, v, ago = '1 hour') => db.query(`INSERT INTO profile_views (host_id, viewer_id, last_at) VALUES ($1, $2, now() - $3::interval)`, [host, v.id, ago]);
+  for (const v of viewers) await view(y.id, v);
+  for (const v of viewers.slice(0, 2)) await view(x.id, v);
+  await view(z.id, viewers[0]);
+  await view(x.id, fan, '3 days'); // kunjungan lama tidak dihitung
+  await api('PATCH', '/api/admin/settings', { token: admin, body: { host_hot_count: 2, host_hot_min_views: 3, host_new_days: 7 } });
+  const all = await list(fan.token, 'all');
+  const by = (id) => all.find((h) => h.id === id);
+  assert.equal(by(y.id).hot, true); // 4 pengunjung
+  assert.equal(by(x.id).hot, false); // hanya 2 pengunjung (< minimal 3)
+  assert.equal(by(z.id).hot, false);
+  assert.equal(by(z.id).isNew, true);
+  assert.equal(by(y.id).isNew, false);
+  // minimal diturunkan: x ikut HOT; hitungan dibatasi 1: hanya y
+  await api('PATCH', '/api/admin/settings', { token: admin, body: { host_hot_min_views: 2 } });
+  assert.equal(by_(await list(fan.token, 'all'), x.id).hot, true);
+  await api('PATCH', '/api/admin/settings', { token: admin, body: { host_hot_count: 1 } });
+  const one = await list(fan.token, 'all');
+  assert.equal(one.filter((h) => h.hot).length, 1);
+  assert.equal(by_(one, y.id).hot, true);
+  // dimatikan
+  await api('PATCH', '/api/admin/settings', { token: admin, body: { host_hot_count: 0, host_new_days: 0 } });
+  const off = await list(fan.token, 'all');
+  assert.ok(off.every((h) => !h.hot && !h.isNew));
+  assert.equal((await api('PATCH', '/api/admin/settings', { token: admin, body: { host_new_days: 999 } })).status, 400);
+});
+function by_(arr, id) { return arr.find((h) => h.id === id); }

@@ -452,6 +452,10 @@ router.patch('/settings', wrap(async (req, res) => {
   if (b.top_host_count !== undefined) b.top_host_count = Math.round(Number(b.top_host_count));
   whole('live_max_minutes', 'Batas durasi sekali siaran (menit)', 0, 1440);
   if (b.live_max_minutes !== undefined) b.live_max_minutes = Math.round(Number(b.live_max_minutes));
+  whole('host_hot_count', 'Jumlah host berlabel HOT', 0, 30);
+  whole('host_hot_min_views', 'Minimal pengunjung untuk label HOT', 1, 1000);
+  whole('host_new_days', 'Lama label NEW (hari)', 0, 90);
+  for (const k of ['host_hot_count', 'host_hot_min_views', 'host_new_days']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('pk_minutes', 'Durasi PK (menit)', 1, 30);
   whole('pk_invite_seconds', 'Waktu menjawab undangan PK (detik)', 10, 120);
   whole('pk_reward_hours', 'Lama bingkai Juara PK (jam)', 0, 720);
