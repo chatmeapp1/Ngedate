@@ -24,6 +24,8 @@ export type GiftFx =
       soundUrl: string | null;
       /** video berlatar hitam: diputar dengan mode screen supaya tampak transparan */
       blend: boolean;
+      /** layar terang (obrolan): beri latar gelap di belakang efek bermode blend supaya tidak memutih */
+      dim?: boolean;
       count: number;
       price: number; // harga satuan
       luxury: boolean;
@@ -61,6 +63,7 @@ export function playGift(args: {
   soundUrl?: string | null;
   hostIncome?: number | null;
   blend?: boolean;
+  dim?: boolean;
   count: number;
   price?: number | null;
   category?: string | null;
@@ -80,6 +83,7 @@ export function playGift(args: {
     soundUrl: args.soundUrl ?? null,
     hostIncome: args.hostIncome ?? null,
     blend: !!args.blend,
+    dim: !!args.dim,
     count: args.count,
     price: unit,
     bannerOnly: !!args.bannerOnly,
@@ -106,6 +110,7 @@ export function playGiftMessage(m: Message, isHost: boolean, peerName?: string) 
     soundUrl: g.soundUrl,
     hostIncome: isHost ? m.hostIncome ?? null : null,
     blend: g.animationBlend,
+    dim: true,
     count: g.count,
     price: g.price,
     category: g.category,

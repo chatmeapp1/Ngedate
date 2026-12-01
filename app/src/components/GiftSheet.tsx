@@ -290,6 +290,7 @@ export function GiftSheet({
         videoUrl: selected.animationUrl,
         soundUrl: selected.soundUrl,
         blend: selected.animationBlend,
+        dim: true, // obrolan berlatar terang
         count,
         price: selected.price,
         category: selected.category,

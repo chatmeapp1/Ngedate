@@ -363,6 +363,7 @@ export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {fx.blend && fx.dim ? <Animated.View style={[StyleSheet.absoluteFill, { opacity, backgroundColor: 'rgba(8,4,20,0.82)' }]} /> : null}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity }, fx.blend ? { mixBlendMode: 'screen' } : null]}>
         <VideoView
           player={player}
