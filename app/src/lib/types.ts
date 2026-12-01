@@ -1,3 +1,5 @@
+import type { PkInvites, PkState } from '@/lib/pk';
+
 export type Role = 'user' | 'host' | 'admin';
 
 export interface User {
@@ -487,6 +489,8 @@ export interface AgoraJoinInfo {
 }
 
 export interface LiveDetail extends LiveItem {
+  /** Battle PK yang sedang berjalan di room ini (atau baru selesai) */
+  pk?: PkState | null;
   /** penonton yang baru bergabung (60 detik terakhir), untuk layar yang tersambung ulang */
   joins?: { key: string; at: string; user: { id: number; displayName: string; avatarUrl: string | null; vip: number; level?: number } }[];
   provider?: 'mediamtx' | 'agora';
@@ -528,6 +532,7 @@ export interface LiveCurrent {
   ticket?: { giftId: number; name: string; icon: string | null; imageUrl: string | null; price: number } | null;
   /** menit sunyi + tanpa sentuhan sebelum app menanyakan kehadiran host (0 = mati) */
   presenceMinutes?: number;
+  pkInvites?: PkInvites;
   /** admin meminta foto bukti sekarang */
   snapshotRequested?: boolean;
 }

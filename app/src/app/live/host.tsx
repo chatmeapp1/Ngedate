@@ -16,13 +16,16 @@ import { LiveSummary } from '@/components/LiveSummary';
 import { LiveJoinBanner } from '@/components/LiveJoinBanner';
 import { LiveAnnounce } from '@/components/LiveAnnounce';
 import { LiveHostMenu } from '@/components/LiveHostMenu';
+import { PkInviteSheet, PkIncoming } from '@/components/PkInvite';
+import { PkOverlay } from '@/components/PkStage';
+import { pkLayout } from '@/lib/pk';
 import { LiveNotePill } from '@/components/LiveNotePill';
 import { LiveViewers } from '@/components/LiveViewers';
 import { Avatar, GradientButton, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
-import { hasAgora, NO_BEAUTY, useAgoraHost, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
+import { AgoraOpponentView, hasAgora, NO_BEAUTY, useAgoraHost, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
 import { storage } from '@/lib/storage';
 import { hasNativePublisher, NativeLive, useLivePublisher } from '@/lib/livePublisher';
 import { onRealtime } from '@/lib/realtime';
@@ -104,6 +107,7 @@ export default function LiveHost() {
   const [, setTick] = useState(0);
   const [kbShown, setKbShown] = useState(false);
   const [snapTick, setSnapTick] = useState(0);
+  const [pkSheet, setPkSheet] = useState(false);
   const camOk = !!perm?.granted && (!nativeAvail || micOk);
   const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null);
   const useAgora = agoraWanted && agora.available;
@@ -173,6 +177,12 @@ export default function LiveHost() {
     const t = setInterval(load, 3000);
     const off = [
       onRealtime('live:started', load),
+      onRealtime('pk:invite', load),
+      onRealtime('pk:cancelled', load),
+      onRealtime<{ name?: string }>('pk:declined', (e) => {
+        load();
+        Alert.alert('PK ditolak', `${e?.name ?? 'Host'} tidak menerima ajakan PK.`);
+      }),
       onRealtime<{ reason?: string; note?: string | null }>('live:ended', (e) => {
         load();
         if (e?.reason === 'admin') Alert.alert('Siaran dihentikan admin', e.note ? e.note : 'Siaranmu dihentikan karena melanggar aturan. Hubungi admin bila ada pertanyaan.');
@@ -244,6 +254,18 @@ export default function LiveHost() {
     onAbsent: endAbsent,
     requestTick: snapTick,
   });
+
+  const { width: winW } = useWindowDimensions();
+  const pk = room.detail?.pk && room.detail.pk.status !== 'invited' && useAgora ? room.detail.pk : null;
+  const pkL = pk ? pkLayout(winW, insets.top + 52) : null;
+  useEffect(() => {
+    if (pk) setPkSheet(false);
+  }, [pk]);
+  const stopPk = () =>
+    Alert.alert('Akhiri PK?', 'Pemenang ditentukan dari skor saat ini.', [
+      { text: 'Batal', style: 'cancel' },
+      { text: 'Akhiri PK', style: 'destructive', onPress: () => pk && api.post(`/api/live/pk/${pk.id}/stop`).catch((e) => Alert.alert('Gagal', errorMessage(e))) },
+    ]);
 
   const localOnly = ingest?.rtmpUrl ? /127\.0\.0\.1|localhost/.test(ingest.rtmpUrl) : false;
 
@@ -324,7 +346,17 @@ export default function LiveHost() {
     const remaining = timerBase.current.remaining === null ? null : Math.max(0, Math.floor(timerBase.current.remaining - passed));
     return (
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={false} onTouchStart={presence.touch}>
-        {camOk ? cameraBg : null}
+        <View pointerEvents="none" style={pkL ? { position: 'absolute', overflow: 'hidden', ...pkL.left } : StyleSheet.absoluteFill}>
+          {camOk ? cameraBg : null}
+        </View>
+        {pkL && pk?.status === 'active' && pk.right.agora ? (
+          <View pointerEvents="none" style={{ position: 'absolute', overflow: 'hidden', ...pkL.right }}>
+            <AgoraOpponentView join={pk.right.agora} hostUid={pk.right.hostId} audio={false} />
+          </View>
+        ) : null}
+        {pkL && pk ? <PkOverlay pk={pk} width={winW} top={pkL.top} onStop={stopPk} /> : null}
+        <PkIncoming invites={cur?.pkInvites} onChanged={load} />
+        <PkInviteSheet visible={pkSheet} onClose={() => setPkSheet(false)} invites={cur?.pkInvites} onChanged={load} />
         <Modal visible={presence.asking} transparent animationType="fade" onRequestClose={presence.answer}>
           <View style={s.modalBack}>
             <View style={s.modalCard}>
@@ -392,6 +424,7 @@ export default function LiveHost() {
             setFront((f) => !f);
           }}
           agoraTools={useAgora}
+          onPk={useAgora && cur?.status === 'live' && !pk ? () => setPkSheet(true) : undefined}
           beauty={agora.beauty}
           beautyOk={agora.beautyOk}
           onBeauty={(b) => {

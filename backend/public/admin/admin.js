@@ -1032,6 +1032,27 @@ async function pageLive() {
       h('div', { class: 'dim', style: 'font-size:11px' }, ago(n.createdAt)),
       h('button', { class: 'btn danger sm', style: 'margin-top:6px', onclick: async () => { if (await act(() => del('/api/admin/live/snapshots/' + n.id), 'Foto dihapus')) render(); } }, 'Hapus')))));
 
+  // Battle PK: gambar tampilan (kosong = bawaan app)
+  const pkSettings = await get('/api/admin/settings');
+  const pkAssets = pkSettings.pk_assets || {};
+  const slots = [['frame', 'Bingkai besar (1024×1536)'], ['vs', 'Lencana VS'], ['win', 'Banner MENANG'], ['lose', 'Banner KALAH'], ['draw', 'Banner SERI'], ['start', 'Banner PK DIMULAI'], ['crown', 'Mahkota pemimpin'], ['bar', 'Bingkai bar skor'], ['mvp', 'Lencana MVP'], ['n3', 'Hitung mundur 3'], ['n2', 'Hitung mundur 2'], ['n1', 'Hitung mundur 1']];
+  root.append(h('h3', { style: 'margin-top:22px' }, 'Battle PK: gambar tampilan'));
+  root.append(h('div', { class: 'dim', style: 'margin-bottom:8px' }, 'Gambar PNG/WEBP transparan (maks 5 MB). Kosong = memakai gambar bawaan app. Durasi, batas gift, dan nyala/mati PK ada di Pengaturan.'));
+  root.append(h('div', { class: 'grid', style: 'grid-template-columns:repeat(auto-fill,minmax(150px,1fr))' }, slots.map(([k, label]) => {
+    const inp = h('input', { type: 'file', accept: 'image/png,image/webp,image/jpeg', style: 'display:none', onchange: async () => {
+      const f = inp.files[0];
+      if (!f) return;
+      try { await xhrUpload('/api/admin/pk/assets/' + k, f, () => {}); toast('Gambar diganti'); render(); } catch (e) { toast(e.message, true); }
+    } });
+    return h('div', { class: 'card', style: 'padding:8px;text-align:center' },
+      h('div', { style: 'height:90px;display:flex;align-items:center;justify-content:center;background:#222;border-radius:10px;margin-bottom:6px' },
+        pkAssets[k] ? h('img', { src: pkAssets[k], alt: '', style: 'max-width:100%;max-height:86px', onclick: () => lightbox(pkAssets[k]) }) : h('span', { class: 'dim' }, 'Bawaan')),
+      h('div', { style: 'font-size:12px;margin-bottom:6px' }, label),
+      inp,
+      h('button', { class: 'btn sm', onclick: () => inp.click() }, 'Ganti'),
+      pkAssets[k] ? h('button', { class: 'btn danger sm', style: 'margin-left:4px', onclick: async () => { if (await act(() => del('/api/admin/pk/assets/' + k), 'Kembali ke bawaan')) render(); } }, 'Bawaan') : null);
+  })));
+
   async function snapNow(x) {
     if (await act(() => post('/api/admin/live/' + x.id + '/snapshot-request', {}), 'Permintaan terkirim, foto muncul sebentar lagi')) setTimeout(() => { if (current() === 'live') render(); }, 4000);
   }
@@ -1476,6 +1497,10 @@ async function pageSettings() {
     { k: 'salary_require_live', label: 'Gaji pokok: waktu dihitung dari siaran live (1) atau online di app (0)', hint: '1 = menit harian hanya bertambah saat host sedang siaran live. 0 = cukup membuka app. Berlaku untuk semua host program gaji pokok.', min: 0, max: 1 },
     { k: 'top_host_count', label: 'Beranda: jumlah host teratas (kartu berkilau di urutan atas)', hint: 'Host dengan penghasilan diamond 7 hari terbesar tampil paling atas dengan label TOP HOST dan bingkai berkilau. 0 = dimatikan.', min: 0, max: 10 },
     { k: 'live_max_minutes', label: 'Live: batas durasi sekali siaran (menit)', hint: 'Siaran diputus otomatis saat durasinya mencapai batas ini. Host boleh langsung mulai siaran baru. 0 = tanpa batas. Bawaan 120 menit.', min: 0, max: 1440 },
+    { k: 'pk_enabled', label: 'Battle PK: nyala (1) atau mati (0)', hint: 'Bila mati, host tidak bisa mengajak PK. PK yang sedang berjalan tetap selesai.', min: 0, max: 1 },
+    { k: 'pk_minutes', label: 'Battle PK: durasi sekali PK (menit)', hint: 'Bawaan 5 menit. Selama PK penonton menonton dua video sekaligus, jadi biaya menit Agora kira-kira dua kali lipat.', min: 1, max: 30 },
+    { k: 'pk_invite_seconds', label: 'Battle PK: waktu menjawab undangan (detik)', hint: 'Undangan hangus bila tidak dijawab. Bawaan 30 detik.', min: 10, max: 120 },
+    { k: 'pk_user_daily_limit', label: 'Battle PK: batas gift per pengguna per hari (koin)', hint: 'Batas koin yang bisa dikirim satu pengguna ke host yang sedang PK dalam sehari, untuk mencegah belanja berlebihan. 0 = tanpa batas.', min: 0, max: 100000000 },
     { k: 'presence_check_minutes', label: 'Live: cek kehadiran host (menit)', hint: 'Bila host sunyi dan tidak menyentuh layar selama N menit, app host mengambil foto bukti dan menanyakan "Kamu masih di sana?". Tidak dijawab dalam 30 detik, siaran diakhiri. 0 = mati. Bawaan 5 menit.', min: 0, max: 60 },
     { k: 'snapshot_keep_days', label: 'Live: lama simpan foto bukti siaran (hari)', hint: 'Foto bukti dihapus otomatis setelah N hari. Bawaan 7 hari.', min: 1, max: 90 },
     { k: 'lucky_box_price', label: 'Lucky Box: harga satu kotak (koin)', min: 1, max: 1000000 },

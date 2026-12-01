@@ -21,7 +21,9 @@ import { LiveViewers } from '@/components/LiveViewers';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
 import { LiveHostBar } from '@/components/LiveHostBar';
 import { useAuth } from '@/context/auth';
-import { AgoraRemoteView, hasAgora } from '@/lib/agoraLive';
+import { AgoraOpponentView, AgoraRemoteView, hasAgora } from '@/lib/agoraLive';
+import { PkOverlay } from '@/components/PkStage';
+import { pkLayout } from '@/lib/pk';
 import { api, getServerUrl } from '@/lib/api';
 import type { Gift, LiveItem } from '@/lib/types';
 import { useLiveRoom } from '@/lib/useLiveRoom';
@@ -31,7 +33,7 @@ export default function LiveRoom() {
   const { id, avatar } = useLocalSearchParams<{ id: string; avatar?: string }>();
   const liveId = Number(id);
   const insets = useSafeAreaInsets();
-  const { height: winH } = useWindowDimensions();
+  const { height: winH, width: winW } = useWindowDimensions();
   const { user } = useAuth();
   const { detail: d, failed, ended, viewers, viewerList, viewerUnit, chat, giftNotes, joinQueue, doneJoin, rejoin } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
   const [kbShown, setKbShown] = useState(false);
@@ -97,6 +99,10 @@ export default function LiveRoom() {
     };
   }, []);
 
+  // Battle PK: tampil bila PK sedang berjalan (atau baru selesai, untuk menampilkan hasil)
+  const pk = d?.pk && d.pk.status !== 'invited' && hasAgora() ? d.pk : null;
+  const pkL = pk ? pkLayout(winW, insets.top + 52) : null;
+
   if (failed) {
     return (
       <View style={[s.center, { backgroundColor: '#000' }]}>
@@ -110,7 +116,18 @@ export default function LiveRoom() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#000' }} behavior="padding" enabled={false}>
-      {d?.agora && hasAgora() && !ended ? <AgoraRemoteView join={d.agora} hostUid={d.host.id} onVideo={setAgoraVideo} /> : null}
+      {d?.agora && hasAgora() && !ended ? (
+        <View pointerEvents="none" style={pkL ? { position: 'absolute', overflow: 'hidden', ...pkL.left } : StyleSheet.absoluteFill}>
+          <AgoraRemoteView join={d.agora} hostUid={d.host.id} onVideo={setAgoraVideo} />
+        </View>
+      ) : null}
+      {/* Battle PK: video host lawan di sebelah kanan */}
+      {pkL && pk?.status === 'active' && pk.right.agora && !ended ? (
+        <View pointerEvents="none" style={{ position: 'absolute', overflow: 'hidden', ...pkL.right }}>
+          <AgoraOpponentView join={pk.right.agora} hostUid={pk.right.hostId} audio />
+        </View>
+      ) : null}
+      {pkL && pk && !ended ? <PkOverlay pk={pk} width={winW} top={pkL.top} /> : null}
       {url && !ended ? <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} /> : null}
       {!ended && !(d?.agora && hasAgora() ? agoraVideo : url ? hlsReady : false) ? <LiveLoading avatar={d?.host.avatarUrl || avatar} /> : null}
 

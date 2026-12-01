@@ -68,6 +68,8 @@ interface Props {
   /** room tiket: tiket yang sedang dipasang (null = tidak dikunci) dan fungsi mengunci dengan gift / membuka kunci (null) */
   ticket: { name: string; price: number } | null;
   onSetTicket: (giftId: number | null) => Promise<void>;
+  /** Battle PK: buka daftar host untuk diajak (hanya siaran Agora) */
+  onPk?: () => void;
 }
 
 /** Menu host saat live: balik kamera, mikropon, kecantikan, resolusi, dan edit judul ruang. */
@@ -169,6 +171,7 @@ export function LiveHostMenu(p: Props) {
             {p.agoraTools ? <Item icon="sparkles-outline" label="Kecantikan" onPress={() => setView('beauty')} /> : null}
             {p.agoraTools ? <Item icon="contrast-outline" label="Resolusi" onPress={() => setView('res')} /> : null}
             <Item icon={p.ticket ? 'lock-closed' : 'lock-open-outline'} label={p.ticket ? 'Room terkunci' : 'Kunci room'} onPress={openLock} />
+            {p.onPk ? <Item icon="flash-outline" label="Battle PK" onPress={() => { p.onClose(); p.onPk?.(); }} /> : null}
             <Item icon="megaphone-outline" label="Pengumuman" onPress={() => setView('note')} />
             <Item icon="create-outline" label="Edit ruang" onPress={() => setView('edit')} />
           </View>

@@ -319,3 +319,52 @@ export function AgoraRemoteView({ join, hostUid, onVideo }: { join: AgoraJoin; h
   if (!a || remote == null) return null;
   return <a.RtcSurfaceView style={StyleSheet.absoluteFill} canvas={{ uid: remote, renderMode: a.RenderModeType.RenderModeHidden }} />;
 }
+
+/**
+ * Battle PK: menonton video host lawan di channel kedua (koneksi tambahan, tanpa memutus channel utama).
+ * Dipakai penonton dan host. Penonton ikut mendengar suara lawan; host tidak (supaya tidak bergema di mikrofon).
+ */
+export function AgoraOpponentView({ join, hostUid, audio }: { join: AgoraJoin; hostUid: number; audio: boolean }) {
+  const [remote, setRemote] = useState<number | null>(null);
+  const a = agoraLib();
+
+  useEffect(() => {
+    if (!a) return;
+    const base = getEngine(join.appId);
+    if (!base) return;
+    // Di runtime mesin ini juga punya metode Ex (koneksi tambahan); tipenya hanya ada di IRtcEngineEx
+    const e = base as typeof base & { joinChannelEx: (t: string, c: { channelId: string; localUid: number }, o: object) => number; leaveChannelEx: (c: { channelId: string; localUid: number }) => number };
+    const conn = { channelId: join.channel, localUid: join.uid };
+    const h = {
+      onUserJoined: (c: { channelId?: string }, uid: number) => c?.channelId === join.channel && uid === hostUid && setRemote(uid),
+      onUserOffline: (c: { channelId?: string }, uid: number) => c?.channelId === join.channel && uid === hostUid && setRemote(null),
+    };
+    e.registerEventHandler(h);
+    try {
+      e.joinChannelEx(join.token ?? '', conn, {
+        channelProfile: a.ChannelProfileType.ChannelProfileLiveBroadcasting,
+        clientRoleType: a.ClientRoleType.ClientRoleAudience,
+        audienceLatencyLevel: a.AudienceLatencyLevelType.AudienceLatencyLevelLowLatency,
+        autoSubscribeAudio: audio,
+        autoSubscribeVideo: true,
+        publishCameraTrack: false,
+        publishMicrophoneTrack: false,
+      });
+    } catch {
+      /* abaikan: sisi lawan tetap kosong */
+    }
+    return () => {
+      try {
+        e.unregisterEventHandler(h);
+        e.leaveChannelEx(conn);
+      } catch {
+        /* abaikan */
+      }
+      setRemote(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [join.appId, join.channel, join.uid, join.token, hostUid, audio]);
+
+  if (!a || remote == null) return null;
+  return <a.RtcSurfaceView style={StyleSheet.absoluteFill} canvas={{ uid: remote, renderMode: a.RenderModeType.RenderModeHidden }} connection={{ channelId: join.channel, localUid: join.uid }} />;
+}

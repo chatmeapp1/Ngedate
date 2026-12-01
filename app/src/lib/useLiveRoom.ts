@@ -3,6 +3,7 @@ import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
 import { playGift } from '@/lib/giftFx';
 import { emitRealtime, isRealtimeConnected, onRealtime, onRealtimeConnect } from '@/lib/realtime';
+import type { PkState } from '@/lib/pk';
 import type { LiveChatMessage, LiveDetail, LiveJoinEvent, LiveViewer } from '@/lib/types';
 
 /** Pemberitahuan gift singkat di layar live. value: diamond (host) atau koin (penonton). */
@@ -64,6 +65,9 @@ export function useLiveRoom(liveId: number | null) {
   const seenJoins = useRef(new Set<string>());
   const seenGifts = useRef(new Set<string>()); // id gift yang sudah ditampilkan (cegah ulang)
   const firstLoad = useRef(true);
+  const detailRef = useRef<LiveDetail | null>(null);
+  detailRef.current = detail;
+  const pkClear = useRef<ReturnType<typeof setTimeout>>(undefined);
   const gotCount = useRef(false); // hitungan dari event socket lebih baru daripada hasil load()
 
   // Tampilkan sebuah gift: pil pemberitahuan di layar live + animasi global (kecuali gift milik sendiri; pengirim sudah memutarnya)
@@ -207,6 +211,17 @@ export function useLiveRoom(liveId: number | null) {
       onRealtime<{ id: number; message: LiveChatMessage }>('live:chat', (e) => {
         if (e.id !== liveId) return;
         setChat((cur) => [...cur.slice(-79), e.message]);
+      }),
+      // Battle PK: status/skor berubah. Saat PK baru mulai, muat ulang detail untuk mendapat token channel lawan.
+      onRealtime<{ id: number; pk: PkState }>('live:pk', (e) => {
+        if (e.id !== liveId) return;
+        const hadToken = !!detailRef.current?.pk?.right.agora;
+        setDetail((d) => (d ? { ...d, pk: { ...e.pk, right: { ...e.pk.right, agora: e.pk.right.agora ?? d.pk?.right.agora } } } : d));
+        if (e.pk.status === 'active' && !hadToken) load();
+        if (e.pk.status === 'ended') {
+          clearTimeout(pkClear.current);
+          pkClear.current = setTimeout(() => setDetail((d) => (d ? { ...d, pk: null } : d)), 8000);
+        }
       }),
       onRealtime<{ id: number; reason: string }>('live:ended', (e) => e.id === liveId && setEnded(ENDED_TEXT[e.reason] ?? ENDED_TEXT.host)),
     ];
