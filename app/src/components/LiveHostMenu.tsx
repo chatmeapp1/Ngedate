@@ -1,10 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image, type ImageSource } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/I18nText';
 import { NO_BEAUTY, RESOLUTIONS, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
 import { api } from '@/lib/api';
 import type { Gift } from '@/lib/types';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const PK_ICON = require('../../assets/pk/pk-icon.webp');
 
 type View_ = 'main' | 'beauty' | 'res' | 'edit' | 'note' | 'lock';
 const NOTE_PRESETS = ['🚻 Ke toilet sebentar', '☕ Istirahat sebentar', '⏳ Segera kembali', '🥤 Minum dulu ya', '📶 Sinyal kurang bagus', '🙏 Terima kasih sudah mampir'];
@@ -90,10 +94,10 @@ export function LiveHostMenu(p: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.visible]);
 
-  const Item = ({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) => (
+  const Item = ({ icon, label, onPress, image }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; image?: ImageSource }) => (
     <Pressable style={s.item} onPress={onPress}>
       <View style={s.icon}>
-        <Ionicons name={icon} size={26} color="#fff" />
+        {image ? <Image source={image} style={{ width: 50, height: 50 }} contentFit="contain" /> : <Ionicons name={icon} size={26} color="#fff" />}
       </View>
       <Text style={s.label} numberOfLines={2}>
         {label}
@@ -171,7 +175,7 @@ export function LiveHostMenu(p: Props) {
             {p.agoraTools ? <Item icon="sparkles-outline" label="Kecantikan" onPress={() => setView('beauty')} /> : null}
             {p.agoraTools ? <Item icon="contrast-outline" label="Resolusi" onPress={() => setView('res')} /> : null}
             <Item icon={p.ticket ? 'lock-closed' : 'lock-open-outline'} label={p.ticket ? 'Room terkunci' : 'Kunci room'} onPress={openLock} />
-            {p.onPk ? <Item icon="flash-outline" label="Battle PK" onPress={() => { p.onClose(); p.onPk?.(); }} /> : null}
+            {p.onPk ? <Item icon="flash-outline" image={PK_ICON} label="Battle PK" onPress={() => { p.onClose(); p.onPk?.(); }} /> : null}
             <Item icon="megaphone-outline" label="Pengumuman" onPress={() => setView('note')} />
             <Item icon="create-outline" label="Edit ruang" onPress={() => setView('edit')} />
           </View>
