@@ -24,6 +24,16 @@ export function agoraLib(): AgoraLib | null {
 }
 export const hasAgora = () => !!agoraLib();
 
+/**
+ * Tampilan video Agora. Dipakai TextureView (bukan SurfaceView) supaya piksel videonya ikut digambar di hierarki view:
+ * efek gift bermode transparan (blend) baru bisa "tembus" ke video live bila video bukan SurfaceView
+ * (SurfaceView dirender terpisah, jadi blend hanya melihat lubang hitam).
+ */
+function RenderView({ a, ...props }: { a: AgoraLib } & Record<string, unknown>) {
+  const Cmp = (a.RtcTextureView ?? a.RtcSurfaceView) as unknown as React.ComponentType<Record<string, unknown>>;
+  return <Cmp {...props} />;
+}
+
 /** Pilihan resolusi siaran. Semuanya <= 409.600 piksel (kelas SD Agora, lebih murah daripada HD). */
 export const RESOLUTIONS = {
   hemat: { label: 'Hemat (360p)', note: 'Paling hemat kuota, gambar lebih lembut', width: 360, height: 640 },
@@ -270,7 +280,7 @@ export function useAgoraHost(appId: string | null) {
   const Preview = useCallback(() => {
     const a = agoraLib();
     if (!a || !ready) return null;
-    return <a.RtcSurfaceView style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
+    return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
   }, [ready]);
 
   return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk };
@@ -317,7 +327,7 @@ export function AgoraRemoteView({ join, hostUid, onVideo }: { join: AgoraJoin; h
   }, [join.appId, join.channel, join.uid, join.token, hostUid]);
 
   if (!a || remote == null) return null;
-  return <a.RtcSurfaceView style={StyleSheet.absoluteFill} canvas={{ uid: remote, renderMode: a.RenderModeType.RenderModeHidden }} />;
+  return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: remote, renderMode: a.RenderModeType.RenderModeHidden }} />;
 }
 
 /**
@@ -366,5 +376,5 @@ export function AgoraOpponentView({ join, hostUid, audio }: { join: AgoraJoin; h
   }, [join.appId, join.channel, join.uid, join.token, hostUid, audio]);
 
   if (!a || remote == null) return null;
-  return <a.RtcSurfaceView style={StyleSheet.absoluteFill} canvas={{ uid: remote, renderMode: a.RenderModeType.RenderModeHidden }} connection={{ channelId: join.channel, localUid: join.uid }} />;
+  return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: remote, renderMode: a.RenderModeType.RenderModeHidden }} connection={{ channelId: join.channel, localUid: join.uid }} />;
 }
