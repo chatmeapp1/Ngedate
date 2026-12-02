@@ -7,10 +7,11 @@ const { badRequest } = require('./errors');
  * bagian hitam menjadi transparan. Butuh ffmpeg di server (Termux: pkg install ffmpeg).
  *
  * Tata letak:
- *   half = warna di separuh kiri, mask hitam-putih di separuh kanan (sama besar)
+ *   half   = warna di separuh kiri, mask hitam-putih di separuh kanan (sama besar)
+ *   half-r = kebalikannya: mask hitam-putih di separuh KIRI, warna di separuh kanan
  *   vap  = warna di 2/3 kiri, mask berukuran setengah di kanan atas (format VAP / Baobab; sisa kanan bawah diabaikan)
  */
-const LAYOUTS = ['half', 'vap'];
+const LAYOUTS = ['half', 'half-r', 'vap'];
 const even = (n) => Math.max(2, Math.floor(n / 2) * 2);
 
 function run(cmd, args, { capture = false, timeout = 90_000 } = {}) {
@@ -55,9 +56,11 @@ function filterFor(layout, w, h) {
   }
   const cw = even(w / 2);
   const ch = even(h);
+  const colorX = layout === 'half-r' ? cw : 0;
+  const maskX = layout === 'half-r' ? 0 : cw;
   return (
-    `[0:v]crop=${cw}:${ch}:0:0,format=gbrp[c];` +
-    `[0:v]crop=${cw}:${ch}:${cw}:0,format=gray,format=gbrp[m];` +
+    `[0:v]crop=${cw}:${ch}:${colorX}:0,format=gbrp[c];` +
+    `[0:v]crop=${cw}:${ch}:${maskX}:0,format=gray,format=gbrp[m];` +
     '[c][m]blend=all_mode=multiply,format=yuv420p[v]'
   );
 }

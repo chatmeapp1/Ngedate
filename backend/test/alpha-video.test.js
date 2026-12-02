@@ -137,3 +137,19 @@ test('video bermask format VAP: mask kecil diperbesar lalu dikalikan warna', { s
   }
   assert.equal((await upload(makeVap('white'), '?layout=aneh')).status, 400);
 });
+
+// mask di KIRI, warna di kanan (half-r)
+test('video bermask half-r: mask kiri, warna kanan', { skip: !hasFfmpeg }, async () => {
+  for (const [mask, expectBright] of [['white', true], ['black', false]]) {
+    const f = path.join(os.tmpdir(), `halfr-${mask}-${Date.now()}.mp4`);
+    const r = spawnSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', `color=c=${mask}:s=64x64:d=1:r=10`, '-f', 'lavfi', '-i', 'color=c=red:s=64x64:d=1:r=10', '-filter_complex', '[0][1]hstack,format=yuv420p', '-c:v', 'libx264', f]);
+    assert.equal(r.status, 0);
+    const up = await upload(f, '?layout=half-r');
+    assert.equal(up.status, 201, JSON.stringify(up.body));
+    const out = fs.readFileSync(path.join(require('../src/lib/storage').UPLOAD_DIR, up.body.url.split('/uploads/')[1]));
+    const px = centerPixel(out);
+    assert.equal(px.size, '64,64');
+    if (expectBright) assert.ok(px.rgb[0] > 150 && px.rgb[1] < 80, `merah: ${px.rgb}`);
+    else assert.ok(px.rgb.every((c) => c < 30), `hitam: ${px.rgb}`);
+  }
+});
