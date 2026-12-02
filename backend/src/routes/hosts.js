@@ -106,7 +106,7 @@ router.get('/', wrap(async (req, res) => {
   }
   let order = `${topFirst}(u.id = ANY($1::bigint[])) DESC, u.last_seen_at DESC NULLS LAST, u.id DESC`;
   let popularJoin = '';
-  if (tab === 'new') order = `u.created_at DESC, u.id DESC`;
+  if (tab === 'new') order = `u.created_at DESC, u.id DESC, (u.id = ANY($1::bigint[])) DESC`; // $1 harus dipakai di query
   if (tab === 'popular') {
     // Host dengan nilai gift terbesar 30 hari terakhir
     popularJoin = `LEFT JOIN LATERAL (

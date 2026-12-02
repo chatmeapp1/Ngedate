@@ -54,7 +54,7 @@ router.get('/', wrap(async (req, res) => {
   where.push(safety.notBlockedSql('u', params.length));
   const order =
     tab === 'new'
-      ? `u.created_at DESC, u.id DESC`
+      ? `u.created_at DESC, u.id DESC, (u.id = ANY($1::bigint[])) DESC` // $1 harus dipakai di query (tab 'new' tidak memakainya untuk urutan)
       : `(u.id = ANY($1::bigint[])) DESC, u.last_seen_at DESC NULLS LAST, u.id DESC`;
 
   params.push((page - 1) * PAGE_SIZE);

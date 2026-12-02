@@ -143,3 +143,17 @@ test('label HOT (banyak dilihat 24 jam) dan NEW (baru bergabung); bisa diatur ad
   assert.equal((await api('PATCH', '/api/admin/settings', { token: admin, body: { host_new_days: 999 } })).status, 400);
 });
 function by_(arr, id) { return arr.find((h) => h.id === id); }
+
+test('tab Baru: daftar host (pengguna) dan daftar pengguna (host) tidak error', async () => {
+  const fan = await register('fan_new');
+  const hostA = await makeHost('host_newtab');
+  await db.query(`UPDATE users SET gender = 'male', profile_completed = true WHERE id = $1`, [fan.id]);
+  const hostLogin = (await api('POST', '/api/auth/login', { body: { login: 'host_newtab', password: 'rahasia123' } })).body.accessToken;
+  const hosts = await api('GET', '/api/hosts?tab=new', { token: fan.token });
+  assert.equal(hosts.status, 200, JSON.stringify(hosts.body));
+  assert.ok(Array.isArray(hosts.body) && hosts.body.length > 0);
+  const members = await api('GET', '/api/members?tab=new', { token: hostLogin });
+  assert.equal(members.status, 200, JSON.stringify(members.body));
+  assert.ok(members.body.some((m) => m.id === fan.id));
+  assert.ok(hostA.id);
+});
