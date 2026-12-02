@@ -324,6 +324,36 @@ router.post('/gifts', wrap(async (req, res) => {
   res.status(201).json(adminGift(rows[0]));
 }));
 
+// Hapus gift. Gift yang belum pernah dipakai dihapus penuh (beserta file gambar/video/suaranya);
+// yang sudah punya riwayat (pesan, kirim live, tiket, Lucky) tidak bisa dihapus tanpa merusak riwayat, jadi dinonaktifkan saja.
+router.delete('/gifts/:id', wrap(async (req, res) => {
+  const id = v.id(req.params.id);
+  let mode = 'deleted';
+  let gift = null;
+  await db.tx(async (client) => {
+    await economy.guard(client, {}, async () => {
+      const { rows } = await client.query(`SELECT * FROM gifts WHERE id = $1 FOR UPDATE`, [id]);
+      if (!rows.length) throw notFound('Gift tidak ditemukan');
+      gift = rows[0];
+      await client.query('SAVEPOINT del');
+      try {
+        await client.query(`DELETE FROM gifts WHERE id = $1`, [id]);
+      } catch (e) {
+        if (e.code !== '23503') throw e; // masih dipakai tabel lain
+        await client.query('ROLLBACK TO SAVEPOINT del');
+        await client.query(`UPDATE gifts SET active = false WHERE id = $1`, [id]);
+        mode = 'deactivated';
+      }
+      // Pengaman Lucky Box / Lucky Gift: gift yang hilang dari undian tidak boleh membuat pembagian host melebihi batas
+      const st = await require('../services/lucky').stats(client);
+      if (st.status === 'blocked') throw badRequest(`Ditolak: rata-rata diamond host ${st.hostPercent}% dari harga kotak, melebihi batas ${st.maxPercent}%`);
+      await jackpotSvc.assertSafe(client, await getSettings(client));
+    });
+  });
+  if (mode === 'deleted') for (const u of [gift.image_url, gift.animation_url, gift.sound_url]) if (u) await storage.remove(u);
+  res.json({ ok: true, mode });
+}));
+
 router.patch('/gifts/:id', wrap(async (req, res) => {
   const f = giftFields(req.body || {}, true);
   const sets = [];

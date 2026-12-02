@@ -1339,6 +1339,14 @@ async function pageGifts() {
         }
       } }, 'Ubah'),
       g.animationUrl ? h('button', { class: 'btn sm', onclick: () => lightboxVideo(g.animationUrl) }, '▶ Putar efek MP4') : null,
+      h('button', { class: 'btn danger sm', onclick: async () => {
+        if (!(await confirmModal('Hapus gift "' + g.name + '"', 'Gift yang belum pernah dipakai dihapus permanen. Gift yang sudah punya riwayat (pernah dikirim, jadi tiket, atau ikut Lucky) tidak bisa dihapus, jadi hanya dinonaktifkan dan hilang dari panel gift.', 'Hapus'))) return;
+        const r = await act(() => del('/api/admin/gifts/' + g.id));
+        if (r) {
+          toast(r.mode === 'deleted' ? 'Gift dihapus' : 'Gift sudah punya riwayat, jadi dinonaktifkan');
+          render();
+        }
+      } }, 'Hapus'),
       g.animationUrl && !g.imageUrl ? h('button', { class: 'btn sm pri', onclick: async (e) => {
         const btn = e.currentTarget;
         btn.disabled = true;
