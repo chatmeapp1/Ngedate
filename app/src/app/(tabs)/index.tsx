@@ -140,7 +140,7 @@ export default function Home() {
             </View>
           ))}
         </View>
-        {isHost ? null : <HomeBanner />}
+        {isHost ? null : <HomeBanner heightRatio={dark ? 0.22 : 0.3} />}
       </LinearGradient>
 
       <ScrollView ref={chipsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs}>

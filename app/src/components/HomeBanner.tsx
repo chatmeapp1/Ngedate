@@ -11,14 +11,14 @@ const INTERVAL_MS = 4500;
  * Banner beranda: gambar dari panel admin, berganti otomatis (geser manual juga bisa).
  * Ketuk banner: buka WhatsApp, halaman di app, atau tautan web sesuai pengaturan admin.
  */
-export function HomeBanner({ horizontalPadding = 16 }: { horizontalPadding?: number }) {
+export function HomeBanner({ horizontalPadding = 16, heightRatio = 0.3 }: { horizontalPadding?: number; heightRatio?: number }) {
   const { width: screenW } = useWindowDimensions();
   const [banners, setBanners] = useState<Banner[]>([]);
   const [idx, setIdx] = useState(0);
   const listRef = useRef<FlatList<Banner>>(null);
   const idxRef = useRef(0);
   const w = screenW - horizontalPadding * 2;
-  const h = Math.round(w * 0.3);
+  const h = Math.round(w * heightRatio);
 
   useEffect(() => {
     api

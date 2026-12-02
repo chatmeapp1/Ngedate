@@ -26,10 +26,10 @@ function LabelPill({ kind, style }: { kind: 'hot' | 'new'; style?: object }) {
 }
 
 /** liveMode: kartu di tab Live: tanpa tombol pesan, TOP HOST di bawah label negara, dan judul live menggantikan harga pesan */
-function HostCardBase({ host, online, onPress, onMessage, liveMode }: { host: Host; online?: boolean; onPress: () => void; onMessage: () => void; liveMode?: boolean }) {
+function HostCardBase({ host, online, onPress, onMessage, liveMode, small }: { host: Host; online?: boolean; onPress: () => void; onMessage: () => void; liveMode?: boolean; small?: boolean }) {
   const label: 'hot' | 'new' | null = host.topRank ? null : host.hot ? 'hot' : host.isNew ? 'new' : null;
   return (
-    <Pressable onPress={host.liveId ? () => router.push({ pathname: '/live/[id]', params: { id: String(host.liveId), avatar: host.avatarUrl ?? '' } }) : onPress} style={({ pressed }) => [s.card, pressed && { transform: [{ scale: 0.98 }] }]}>
+    <Pressable onPress={host.liveId ? () => router.push({ pathname: '/live/[id]', params: { id: String(host.liveId), avatar: host.avatarUrl ?? '' } }) : onPress} style={({ pressed }) => [s.card, small && { aspectRatio: 0.9 }, pressed && { transform: [{ scale: 0.98 }] }]}>
       {host.avatarUrl ? (
         <Image source={{ uri: host.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
       ) : (
@@ -92,7 +92,7 @@ function HostCardBase({ host, online, onPress, onMessage, liveMode }: { host: Ho
             </View>
           ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Text style={[s.name, { flexShrink: 1 }]} numberOfLines={1}>
+            <Text style={[s.name, { flexShrink: 1 }, small && { fontSize: 15 }]} numberOfLines={1}>
               {host.displayName}
               {host.age ? <Text style={s.age}>  {host.age}</Text> : null}
             </Text>
@@ -117,8 +117,8 @@ function HostCardBase({ host, online, onPress, onMessage, liveMode }: { host: Ho
         </View>
         {liveMode ? null : (
           <Pressable onPress={onMessage} hitSlop={8}>
-            <LinearGradient colors={gradients.brand} style={s.msgBtn}>
-              <Ionicons name="chatbubble-ellipses" size={22} color="#fff" />
+            <LinearGradient colors={gradients.brand} style={[s.msgBtn, small && { width: 38, height: 38, borderRadius: 19 }]}>
+              <Ionicons name="chatbubble-ellipses" size={small ? 19 : 22} color="#fff" />
             </LinearGradient>
           </Pressable>
         )}

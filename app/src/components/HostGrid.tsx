@@ -61,6 +61,7 @@ export function HostGrid({
         <HostCard
           host={item}
           liveMode={liveMode}
+          small={dark}
           online={presence[item.id]}
           onPress={() => router.push({ pathname: '/host/[id]', params: { id: String(item.id) } })}
           onMessage={() => openChat(item.id)}
