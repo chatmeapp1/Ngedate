@@ -132,7 +132,7 @@ export const HostCard = memo(HostCardBase);
 const s = StyleSheet.create({
   card: {
     flex: 1,
-    aspectRatio: 0.72,
+    aspectRatio: 0.62,
     borderRadius: radius.lg,
     overflow: 'hidden',
     backgroundColor: colors.surfaceAlt,

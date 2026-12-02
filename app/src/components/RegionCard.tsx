@@ -25,7 +25,7 @@ export function RegionCard({ region, onPress }: { region: RegionCount; onPress: 
       ) : (
         // Belum ada host di wilayah ini: siluet ilustrasi
         <View style={s.silhouette}>
-          <Ionicons name="woman" size={46} color="rgba(255,255,255,0.55)" />
+          <Ionicons name="woman" size={34} color="rgba(255,255,255,0.55)" />
         </View>
       )}
 
@@ -43,18 +43,18 @@ export function RegionCard({ region, onPress }: { region: RegionCount; onPress: 
 }
 
 const s = StyleSheet.create({
-  card: { height: 62, borderRadius: radius.md, overflow: 'hidden', flexDirection: 'row' },
+  card: { height: 46, borderRadius: radius.md, overflow: 'hidden', flexDirection: 'row' },
   photoWrap: { position: 'absolute', top: 0, right: 0, bottom: 0, width: '38%' },
-  silhouette: { position: 'absolute', right: 8, bottom: -2 },
-  text: { flex: 1, paddingHorizontal: 12, paddingVertical: 9, justifyContent: 'space-between' },
+  silhouette: { position: 'absolute', right: 8, bottom: -3 },
+  text: { flex: 1, paddingHorizontal: 12, paddingVertical: 5, justifyContent: 'space-between' },
   title: {
     color: '#fff',
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     textShadowColor: 'rgba(0,0,0,0.12)',
     textShadowRadius: 3,
     textShadowOffset: { width: 0, height: 1 },
   },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  countText: { color: 'rgba(255,255,255,0.9)', fontWeight: '600', fontSize: 12.5 },
+  countText: { color: 'rgba(255,255,255,0.9)', fontWeight: '600', fontSize: 11.5 },
 });
