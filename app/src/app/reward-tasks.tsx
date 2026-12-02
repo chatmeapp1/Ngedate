@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +10,8 @@ import { Coin, Loading } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
 import { number } from '@/lib/format';
-import { colors } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette, type Palette } from '@/lib/palette';
 import type { HostTask } from '@/lib/types';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -34,6 +35,8 @@ const clock = (sec: number) => `${pad(Math.floor(sec / 3600))}:${pad(Math.floor(
 
 /** Imbalan tugas pengguna: tugas pemula (sekali) dan harian (reset 00:00 WIB). Hadiah berupa koin. */
 export default function RewardTasks() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const { refreshMe } = useAuth();
   const insets = useSafeAreaInsets();
   const [data, setData] = useState<{ tasks: HostTask[]; resetIn: number } | null>(null);
@@ -106,12 +109,12 @@ export default function RewardTasks() {
     return (
       <View key={t.key} style={[s.row, !last && s.rowLine]}>
         <LinearGradient colors={ic.bg} style={s.icon}>
-          <Ionicons name={ic.name} size={26} color="#fff" />
+          <Ionicons name={ic.name} size={19} color="#fff" />
         </LinearGradient>
         <View style={{ flex: 1, gap: 6 }}>
           <Text style={s.title}>{t.title}</Text>
           <View style={s.reward}>
-            <Coin size={15} />
+            <Coin size={13} />
             <Text style={s.rewardText}>+{number(t.reward)}</Text>
           </View>
         </View>
@@ -120,7 +123,7 @@ export default function RewardTasks() {
           onPress={() => (claimable ? claim(t) : start(t))}
           style={[s.btn, claimable && { backgroundColor: '#22C55E' }, done && s.btnDone, t.go === 'none' && !claimable && !done && { opacity: 0.45 }]}
         >
-          {busy === t.key ? <ActivityIndicator color="#fff" size="small" /> : <Text style={[s.btnText, done && { color: '#9CA3AF' }]}>{done ? 'Selesai' : claimable ? 'Klaim' : 'Mulai'}</Text>}
+          {busy === t.key ? <ActivityIndicator color="#fff" size="small" /> : <Text style={[s.btnText, done && { color: colors.dark ? '#9B8BC9' : '#9CA3AF' }]}>{done ? 'Selesai' : claimable ? 'Klaim' : 'Mulai'}</Text>}
         </Pressable>
       </View>
     );
@@ -133,9 +136,10 @@ export default function RewardTasks() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <LinearGradient colors={['#C4A4F5', '#F3E8FF', colors.bg]} style={[s.header, { paddingTop: insets.top + 8 }]}>
+      <DarkStatus />
+      <LinearGradient colors={colors.dark ? ['#3A1478', '#24104F', colors.bg] : ['#C4A4F5', '#F3E8FF', colors.bg]} style={[s.header, { paddingTop: insets.top + 8 }]}>
         <Pressable hitSlop={12} onPress={() => router.back()} style={s.back}>
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
         <Text style={s.headerTitle}>Imbalan tugas</Text>
         <View style={s.back} />
@@ -152,7 +156,7 @@ export default function RewardTasks() {
             <View style={s.dailyHead}>
               <Text style={s.section}>Tugas harian</Text>
               <View style={s.timer}>
-                <Ionicons name="time" size={14} color="#F43F5E" />
+                <Ionicons name="time" size={12} color={colors.dark ? '#FB7185' : '#F43F5E'} />
                 <Text style={s.timerText}>Reset dalam {clock(left)}</Text>
               </View>
             </View>
@@ -164,22 +168,22 @@ export default function RewardTasks() {
   );
 }
 
-const s = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 14 },
+const makeStyles = (colors: Palette) => StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 10 },
   back: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { flex: 1, textAlign: 'center', fontSize: 20, fontWeight: '800', color: colors.text },
-  panel: { backgroundColor: '#F5EFFE', borderRadius: 26, padding: 18 },
-  section: { fontSize: 18, fontWeight: '800', color: colors.text, marginBottom: 6 },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '500', color: colors.text },
+  panel: { backgroundColor: colors.dark ? 'rgba(255,255,255,0.06)' : '#F5EFFE', borderRadius: 20, padding: 14 },
+  section: { fontSize: 14, fontWeight: '500', color: colors.text, marginBottom: 4 },
   dailyHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6, gap: 8 },
-  timer: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#FFE4E8', paddingHorizontal: 10, height: 26, borderRadius: 8 },
-  timerText: { color: '#F43F5E', fontSize: 11.5, fontWeight: '700' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
-  rowLine: { borderBottomWidth: 1, borderBottomColor: 'rgba(124,58,237,0.12)' },
-  icon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 15, fontWeight: '600', color: colors.text, lineHeight: 21 },
-  reward: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  rewardText: { color: '#7C4DFF', fontSize: 15, fontWeight: '700' },
-  btn: { minWidth: 84, height: 40, borderRadius: 14, backgroundColor: '#8B5CF6', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
-  btnDone: { backgroundColor: '#E5E7EB' },
-  btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  timer: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.dark ? 'rgba(244,63,94,0.16)' : '#FFE4E8', paddingHorizontal: 8, height: 22, borderRadius: 7 },
+  timerText: { color: colors.dark ? '#FB7185' : '#F43F5E', fontSize: 10.5, fontWeight: '500' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  rowLine: { borderBottomWidth: 1, borderBottomColor: colors.dark ? 'rgba(255,255,255,0.08)' : 'rgba(124,58,237,0.12)' },
+  icon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 13, fontWeight: '400', color: colors.text, lineHeight: 18 },
+  reward: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  rewardText: { color: colors.dark ? '#C4B5FD' : '#7C4DFF', fontSize: 12.5, fontWeight: '500' },
+  btn: { minWidth: 66, height: 32, borderRadius: 11, backgroundColor: '#8B5CF6', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  btnDone: { backgroundColor: colors.dark ? 'rgba(255,255,255,0.10)' : '#E5E7EB' },
+  btnText: { color: '#fff', fontSize: 12.5, fontWeight: '500' },
 });
