@@ -124,6 +124,53 @@ router.post('/quick', limiter, wrap(async (req, res) => {
   res.status(isNew ? 201 : 200).json({ ...(await issueSession(user)), isNew });
 }));
 
+// Login Google: app mengirim ID token; server memverifikasinya lalu masuk ke akun yang tertaut
+// (atau membuat akun baru). Akun lama bisa menautkan Google lewat POST /api/account/google/link.
+router.get('/google/config', (req, res) => {
+  res.json({ enabled: require('../services/googleAuth').isConfigured() });
+});
+
+router.post('/google', limiter, wrap(async (req, res) => {
+  const google = require('../services/googleAuth');
+  const idToken = v.str(req.body.idToken, 'Token Google', { min: 20, max: 4000 });
+  const country = v.str(req.body.countryCode, 'Negara', { optional: true, pattern: /^[A-Za-z]{2}$/ });
+  const g = await google.verifyIdToken(idToken);
+
+  const { user, isNew } = await db.tx(async (client) => {
+    const { rows: found } = await client.query(`SELECT * FROM users WHERE google_sub = $1`, [g.sub]);
+    if (found.length) return { user: found[0], isNew: false };
+
+    const hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
+    const displayName = (g.name || '').replace(/\s+/g, ' ').trim().slice(0, 50);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const digits = String(crypto.randomInt(10000000, 99999999));
+      await client.query('SAVEPOINT pick_username');
+      try {
+        // Email hanya disimpan bila terverifikasi dan belum dipakai akun lain (email unik)
+        const email = g.email && g.emailVerified ? g.email : null;
+        const { rows } = await client.query(
+          `INSERT INTO users (username, email, password_hash, display_name, country_code, password_set, google_sub, google_email)
+           VALUES ($1, (SELECT $2::text WHERE NOT EXISTS (SELECT 1 FROM users WHERE email = $2::text)), $3, $4, $5, false, $6, $7) RETURNING *`,
+          [`amora${digits}`, email, hash, displayName || `Amora ${digits.slice(-4)}`, country ? country.toUpperCase() : null, g.sub, g.email]
+        );
+        return { user: rows[0], isNew: true };
+      } catch (e) {
+        await client.query('ROLLBACK TO SAVEPOINT pick_username');
+        if (e.code !== '23505') throw e;
+        // Login Google yang sama berjalan bersamaan: pakai akun yang baru dibuat
+        if (/google_sub/.test(e.constraint || '')) {
+          const { rows } = await client.query(`SELECT * FROM users WHERE google_sub = $1`, [g.sub]);
+          if (rows.length) return { user: rows[0], isNew: false };
+        }
+      }
+    }
+    throw new Error('Gagal membuat akun, coba lagi');
+  });
+
+  if (user.status !== 'active') throw forbidden('Akun ditangguhkan', 'SUSPENDED');
+  res.status(isNew ? 201 : 200).json({ ...(await issueSession(user)), isNew });
+}));
+
 router.post('/refresh', wrap(async (req, res) => {
   const token = v.str(req.body.refreshToken, 'refreshToken', { max: 200 });
   const rotated = await tokens.rotateRefreshToken(token);

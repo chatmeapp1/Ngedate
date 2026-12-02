@@ -10,6 +10,27 @@ const router = express.Router();
 // Batasi percobaan (mis. menebak password lama)
 router.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 40, standardHeaders: true, legacyHeaders: false }));
 
+// Tautkan akun Google ke akun yang sedang login (agar bisa masuk lagi lewat Google)
+router.post('/google/link', wrap(async (req, res) => {
+  const google = require('../services/googleAuth');
+  const db = require('../db');
+  const v = require('../lib/validate');
+  const { conflict } = require('../lib/errors');
+  const idToken = v.str((req.body || {}).idToken, 'Token Google', { min: 20, max: 4000 });
+  const g = await google.verifyIdToken(idToken);
+  try {
+    const { rowCount } = await db.query(
+      `UPDATE users SET google_sub = $2, google_email = $3 WHERE id = $1 AND (google_sub IS NULL OR google_sub = $2)`,
+      [req.user.id, g.sub, g.email]
+    );
+    if (!rowCount) throw conflict('Akun ini sudah tertaut ke akun Google lain', 'GOOGLE_ALREADY_LINKED');
+  } catch (e) {
+    if (e.code === '23505') throw conflict('Akun Google ini sudah dipakai akun Amora lain', 'GOOGLE_IN_USE');
+    throw e;
+  }
+  res.json({ ok: true, email: g.email });
+}));
+
 router.post('/password', wrap(async (req, res) => {
   const session = await account.changePassword(req.user.id, req.body || {});
   res.json({ ok: true, ...session });
