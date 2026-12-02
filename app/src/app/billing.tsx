@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { Coin, Empty, ScreenHeader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { number } from '@/lib/format';
-import { colors } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette, type Palette } from '@/lib/palette';
 import type { LedgerEntry } from '@/lib/types';
 
 type Kind = '' | 'spend' | 'topup' | 'reward' | 'refund';
@@ -46,6 +47,8 @@ const lastMonths = (n: number) => {
 
 /** Detail penagihan: riwayat koin per bulan, dengan tab Semua / Konsumsi / Top up / Imbalan / Pengembalian. */
 export default function Billing() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const [kind, setKind] = useState<Kind>('');
   const [month, setMonth] = useState(monthKey(new Date()));
   const [items, setItems] = useState<LedgerEntry[]>([]);
@@ -98,7 +101,9 @@ export default function Billing() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <DarkStatus />
       <ScreenHeader
+        dark={colors.dark}
         title="Detail penagihan"
         right={
           <Pressable onPress={() => setPicker(true)} style={s.month} hitSlop={8}>
@@ -126,7 +131,7 @@ export default function Billing() {
           contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 40 }}
           onEndReached={loadMore}
           onEndReachedThreshold={0.4}
-          ListEmptyComponent={<Empty icon="receipt-outline" title="Belum ada transaksi" subtitle="Tidak ada catatan untuk bulan dan kategori ini." />}
+          ListEmptyComponent={<Empty dark={colors.dark} icon="receipt-outline" title="Belum ada transaksi" subtitle="Tidak ada catatan untuk bulan dan kategori ini." />}
           renderItem={({ item }) => (
             <View style={s.card}>
               <Text style={s.title}>{REASONS[item.reason] ?? item.reason}</Text>
@@ -168,20 +173,20 @@ export default function Billing() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   month: { flexDirection: 'row', alignItems: 'center', gap: 4, width: 90, marginLeft: -50, justifyContent: 'flex-end' },
   monthText: { fontSize: 14, fontWeight: '600', color: colors.text },
   tabs: { paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
   tab: { paddingHorizontal: 18, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   tabOn: { backgroundColor: '#7C3AED' },
-  tabText: { fontSize: 15, fontWeight: '600', color: colors.textDim },
+  tabText: { fontSize: 15, fontWeight: '600', color: colors.dark ? '#B9ABDD' : colors.textDim },
   tabTextOn: { color: '#fff', fontWeight: '700' },
   card: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
   title: { fontSize: 16, fontWeight: '700', color: colors.text },
   bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   date: { fontSize: 13.5, color: colors.textSub },
   amount: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  amountText: { fontSize: 18, fontWeight: '800', color: '#7C3AED' },
+  amountText: { fontSize: 18, fontWeight: '800', color: colors.dark ? '#C4B5FD' : '#7C3AED' },
   backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: 40 },
   sheet: { backgroundColor: colors.surface, borderRadius: 20, paddingVertical: 8 },
   opt: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 },
