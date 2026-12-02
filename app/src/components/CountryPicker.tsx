@@ -4,7 +4,8 @@ import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { countryList, countryName, flag } from '@/lib/countries';
-import { colors, radius } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
+import { radius } from '@/lib/theme';
 
 export function CountryPicker({
   value,
@@ -18,6 +19,8 @@ export function CountryPicker({
   /** Ganti tampilan pemicu bawaan (mis. baris di halaman edit profil) */
   children?: (open: () => void) => ReactNode;
 }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const insets = useSafeAreaInsets();
@@ -82,10 +85,10 @@ export function CountryPicker({
   );
 }
 
-const s = StyleSheet.create({
-  label: { color: colors.textSub, fontSize: 13, fontWeight: '700' },
+const makeStyles = (colors: Palette) => StyleSheet.create({
+  label: { color: colors.textSub, fontSize: 12, fontWeight: '500' },
   field: {
-    height: 50,
+    height: 44,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -95,12 +98,12 @@ const s = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  value: { flex: 1, color: colors.text, fontSize: 15 },
+  value: { flex: 1, color: colors.text, fontSize: 13.5 },
   sheet: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 16 },
   sheetHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 },
-  sheetTitle: { fontSize: 20, fontWeight: '800', color: colors.text },
+  sheetTitle: { fontSize: 16, fontWeight: '500', color: colors.text },
   search: {
-    height: 46,
+    height: 42,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -110,5 +113,5 @@ const s = StyleSheet.create({
     color: colors.text,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 6, borderRadius: 12 },
-  rowText: { flex: 1, color: colors.text, fontSize: 15 },
+  rowText: { flex: 1, color: colors.text, fontSize: 13.5 },
 });

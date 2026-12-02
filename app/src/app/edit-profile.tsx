@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, ToastAndroid, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +14,9 @@ import { useAuth } from '@/context/auth';
 import { api, errorMessage, imageForm } from '@/lib/api';
 import { countryName, flag } from '@/lib/countries';
 import { pickImage } from '@/lib/pickImage';
-import { colors, radius } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette, type Palette } from '@/lib/palette';
+import { radius } from '@/lib/theme';
 import type { Photo, User } from '@/lib/types';
 
 const GENDER_LABEL: Record<string, string> = { male: 'Laki-laki', female: 'Perempuan', other: 'Lainnya' };
@@ -22,6 +24,7 @@ const GENDER_LABEL: Record<string, string> = { male: 'Laki-laki', female: 'Perem
 type Editor = 'nickname' | 'bio' | 'tags' | 'language' | null;
 
 export default function EditProfile() {
+  const colors = usePalette();
   const { user, setUser } = useAuth();
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [uploading, setUploading] = useState<'avatar' | 'photo' | null>(null);
@@ -148,21 +151,24 @@ interface LayoutProps {
 // Versi pria / user biasa (model daftar)
 // ---------------------------------------------------------------------------
 function UserLayout({ user, photos, uploading, changeAvatar, addPhoto, photoMenu, copyId, setEditor, save }: LayoutProps) {
+  const colors = usePalette();
+  const u = useMemo(() => makeU(colors), [colors]);
   const insets = useSafeAreaInsets();
   return (
     <>
-      <ScreenHeader title="Edit Informasi" />
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title="Edit Informasi" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 32 }}>
         <Pressable style={u.avatar} onPress={changeAvatar}>
-          <Avatar uri={user.avatarUrl} name={user.displayName} size={110} />
+          <Avatar uri={user.avatarUrl} name={user.displayName} size={92} />
           <View style={u.camera}>
-            {uploading === 'avatar' ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="camera" size={18} color="#fff" />}
+            {uploading === 'avatar' ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="camera" size={16} color="#fff" />}
           </View>
         </Pressable>
 
         <Text style={u.section}>Album</Text>
         <View style={u.albumBox}>
-          <AlbumStrip photos={photos} size={78} uploading={uploading === 'photo'} onAdd={addPhoto} onPress={photoMenu} />
+          <AlbumStrip photos={photos} size={66} uploading={uploading === 'photo'} onAdd={addPhoto} onPress={photoMenu} />
         </View>
 
         <Text style={u.section}>Biografi</Text>
@@ -193,11 +199,14 @@ function UserLayout({ user, photos, uploading, changeAvatar, addPhoto, photoMenu
 // Versi host / wanita (model kartu, Edit & Pratinjau)
 // ---------------------------------------------------------------------------
 function HostLayout({ user, photos, uploading, changeAvatar, addPhoto, photoMenu, copyId, setEditor, save }: LayoutProps) {
+  const colors = usePalette();
+  const h = useMemo(() => makeH(colors), [colors]);
   const insets = useSafeAreaInsets();
   const avatar = user.pendingAvatarUrl ?? user.avatarUrl;
   return (
     <>
-      <ScreenHeader title="Lengkapi informasi" />
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title="Lengkapi informasi" />
       <View style={h.tabs}>
         <View style={h.tab}>
           <Text style={[h.tabText, h.tabOn]}>Edit</Text>
@@ -287,18 +296,20 @@ function HostLayout({ user, photos, uploading, changeAvatar, addPhoto, photoMenu
 }
 
 function VerificationBanner({ user }: { user: User }) {
+  const colors = usePalette();
+  const h = useMemo(() => makeH(colors), [colors]);
   const st = user.verified ? 'approved' : user.verificationStatus ?? 'none';
   const cfg = {
-    approved: { bg: '#E8F7EE', fg: '#15803D', icon: <Verified size={22} outline={false} />, text: 'Verifikasi orang nyata selesai' },
-    pending: { bg: '#FFF7E0', fg: '#A16207', icon: <Ionicons name="hourglass" size={20} color="#A16207" />, text: 'Verifikasi wajah sedang ditinjau' },
-    rejected: { bg: '#FEE2E2', fg: colors.danger, icon: <Ionicons name="alert-circle" size={20} color={colors.danger} />, text: 'Verifikasi ditolak, ketuk untuk ulangi' },
-    none: { bg: '#EEF2FF', fg: colors.primary, icon: <Ionicons name="scan" size={20} color={colors.primary} />, text: 'Belum verifikasi wajah, ketuk untuk mulai' },
+    approved: { bg: colors.dark ? 'rgba(34,197,94,0.16)' : '#E8F7EE', fg: colors.dark ? '#86EFAC' : '#15803D', icon: <Verified size={22} outline={false} />, text: 'Verifikasi orang nyata selesai' },
+    pending: { bg: colors.dark ? 'rgba(245,158,11,0.16)' : '#FFF7E0', fg: colors.dark ? '#FCD34D' : '#A16207', icon: <Ionicons name="hourglass" size={18} color={colors.dark ? '#FCD34D' : '#A16207'} />, text: 'Verifikasi wajah sedang ditinjau' },
+    rejected: { bg: colors.dark ? 'rgba(239,68,68,0.16)' : '#FEE2E2', fg: colors.danger, icon: <Ionicons name="alert-circle" size={18} color={colors.danger} />, text: 'Verifikasi ditolak, ketuk untuk ulangi' },
+    none: { bg: colors.dark ? 'rgba(167,139,250,0.16)' : '#EEF2FF', fg: colors.primary, icon: <Ionicons name="scan" size={18} color={colors.primary} />, text: 'Belum verifikasi wajah, ketuk untuk mulai' },
   }[st];
   const tappable = st === 'rejected' || st === 'none';
   return (
     <Pressable disabled={!tappable} onPress={() => router.push('/verification')} style={[h.banner, { backgroundColor: cfg.bg }]}>
       {cfg.icon}
-      <Text style={{ flex: 1, color: cfg.fg, fontWeight: '700', fontSize: 15 }}>{cfg.text}</Text>
+      <Text style={{ flex: 1, color: cfg.fg, fontWeight: '500', fontSize: 13 }}>{cfg.text}</Text>
       {tappable ? <Ionicons name="chevron-forward" size={18} color={cfg.fg} /> : null}
     </Pressable>
   );
@@ -322,6 +333,8 @@ function AlbumStrip({
   onPress: (p: Photo) => void;
   showStatus?: boolean;
 }) {
+  const colors = usePalette();
+  const sh = useMemo(() => makeSh(colors), [colors]);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
       <Pressable onPress={onAdd} style={[sh.addTile, { width: size, height: size }]}>
@@ -338,6 +351,8 @@ function AlbumStrip({
 }
 
 function StatusBadge({ status }: { status: 'pending' | 'rejected' }) {
+  const colors = usePalette();
+  const sh = useMemo(() => makeSh(colors), [colors]);
   const rejected = status === 'rejected';
   return (
     <View style={[sh.badge, { backgroundColor: rejected ? colors.danger : 'rgba(0,0,0,0.6)' }]}>
@@ -364,6 +379,8 @@ function Row({
   arrow?: boolean;
   multiline?: boolean;
 }) {
+  const colors = usePalette();
+  const sh = useMemo(() => makeSh(colors), [colors]);
   return (
     <Pressable disabled={!onPress} onPress={onPress} style={({ pressed }) => [sh.row, pressed && { opacity: 0.6 }]}>
       {label ? <Text style={sh.rowLabel}>{label}</Text> : null}
@@ -371,17 +388,19 @@ function Row({
         {value}
       </Text>
       {locked ? (
-        <Ionicons name="lock-closed" size={14} color={colors.textDim} />
+        <Ionicons name="lock-closed" size={13} color={colors.textDim} />
       ) : icon ? (
-        <Ionicons name={icon} size={18} color={colors.textDim} />
+        <Ionicons name={icon} size={16} color={colors.textDim} />
       ) : onPress ? (
-        <Ionicons name={arrow ? 'arrow-forward' : 'chevron-forward'} size={arrow ? 20 : 18} color={colors.textDim} />
+        <Ionicons name={arrow ? 'arrow-forward' : 'chevron-forward'} size={arrow ? 18 : 16} color={colors.textDim} />
       ) : null}
     </Pressable>
   );
 }
 
 function Card({ children, onPress }: { children: ReactNode; onPress?: () => void }) {
+  const colors = usePalette();
+  const h = useMemo(() => makeH(colors), [colors]);
   return (
     <Pressable disabled={!onPress} onPress={onPress} style={h.card}>
       {children}
@@ -389,8 +408,8 @@ function Card({ children, onPress }: { children: ReactNode; onPress?: () => void
   );
 }
 
-const sh = StyleSheet.create({
-  addTile: { borderRadius: 16, backgroundColor: '#EDEAF2', alignItems: 'center', justifyContent: 'center' },
+const makeSh = (colors: Palette) => StyleSheet.create({
+  addTile: { borderRadius: 14, backgroundColor: colors.dark ? 'rgba(255,255,255,0.08)' : '#EDEAF2', alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute',
     top: 6,
@@ -402,46 +421,47 @@ const sh = StyleSheet.create({
     height: 22,
     borderRadius: 11,
   },
-  badgeText: { color: '#fff', fontSize: 11, fontWeight: '800' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 15, paddingHorizontal: 2 },
-  rowLabel: { color: colors.text, fontSize: 16 },
-  rowValue: { flex: 1, textAlign: 'right', color: colors.textDim, fontSize: 15 },
+  badgeText: { color: '#fff', fontSize: 10.5, fontWeight: '500' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingHorizontal: 2 },
+  rowLabel: { color: colors.text, fontSize: 13.5 },
+  rowValue: { flex: 1, textAlign: 'right', color: colors.textDim, fontSize: 13 },
 });
 
-const u = StyleSheet.create({
+const makeU = (colors: Palette) => StyleSheet.create({
   avatar: { alignSelf: 'center', marginVertical: 16 },
   camera: {
     position: 'absolute',
     right: 2,
     bottom: 2,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     backgroundColor: 'rgba(31,20,48,0.8)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  section: { fontSize: 20, fontWeight: '800', color: colors.text, marginTop: 18, marginBottom: 6 },
+  section: { fontSize: 15, fontWeight: '500', color: colors.text, marginTop: 14, marginBottom: 4 },
   albumBox: { padding: 10, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   divider: { height: 1, backgroundColor: colors.border, marginTop: 8 },
 });
 
-const h = StyleSheet.create({
+const makeH = (colors: Palette) => StyleSheet.create({
   tabs: { flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.border },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 12 },
-  tabText: { fontSize: 17, fontWeight: '700', color: colors.textDim },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 10 },
+  tabText: { fontSize: 14, fontWeight: '500', color: colors.textDim },
   tabOn: { color: colors.primary },
   tabLine: { position: 'absolute', left: 0, right: 0, bottom: -1, height: 3, backgroundColor: colors.primary },
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 16 },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 14 },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  cardTitle: { flex: 1, fontSize: 18, fontWeight: '800', color: colors.text },
-  count: { color: colors.textDim, fontWeight: '700' },
+  cardTitle: { flex: 1, fontSize: 14.5, fontWeight: '500', color: colors.text },
+  count: { color: colors.textDim, fontWeight: '400', fontSize: 12 },
   avatarRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  avatarImg: { width: 96, height: 96, borderRadius: 20 },
+  avatarImg: { width: 84, height: 84, borderRadius: 18 },
   dim: { borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.md },
-  muted: { color: colors.textSub, fontSize: 14, lineHeight: 20 },
+  muted: { color: colors.textSub, fontSize: 12.5, lineHeight: 18 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tag: { paddingHorizontal: 12, height: 30, borderRadius: radius.pill, backgroundColor: '#F3E8FF', justifyContent: 'center' },
-  tagText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
+  tag: { paddingHorizontal: 11, height: 27, borderRadius: radius.pill, backgroundColor: colors.dark ? 'rgba(167,139,250,0.2)' : '#F3E8FF', justifyContent: 'center' },
+  tagText: { color: colors.primary, fontWeight: '500', fontSize: 12 },
 });
+

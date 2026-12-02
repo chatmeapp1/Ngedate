@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GradientButton } from '@/components/ui';
-import { colors, radius } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
+import { radius } from '@/lib/theme';
 
 // ---------- Tanggal ----------
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -36,6 +37,8 @@ export function BirthDatePicker({ value, onChange, children }: { value: string |
 
 // ---------- Bottom sheet dasar ----------
 function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -45,7 +48,7 @@ function Sheet({ visible, title, onClose, children }: { visible: boolean; title:
           <View style={s.sheetHead}>
             <Text style={s.sheetTitle}>{title}</Text>
             <Pressable hitSlop={10} onPress={onClose}>
-              <Ionicons name="close" size={24} color={colors.text} />
+              <Ionicons name="close" size={22} color={colors.text} />
             </Pressable>
           </View>
           {children}
@@ -75,6 +78,8 @@ export function TextEditor({
   onClose: () => void;
   onSave: (v: string) => Promise<void>;
 }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const [text, setText] = useState(initial);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
@@ -120,6 +125,8 @@ export const LANGUAGES: Record<string, string> = {
 };
 
 export function LanguagePicker({ visible, value, onClose, onPick }: { visible: boolean; value: string; onClose: () => void; onPick: (code: string) => void }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   return (
     <Sheet visible={visible} title="Bahasa" onClose={onClose}>
       <FlatList
@@ -147,6 +154,8 @@ export function LanguagePicker({ visible, value, onClose, onPick }: { visible: b
 export const SUGGESTED_TAGS = ['musik', 'film', 'kuliner', 'travel', 'olahraga', 'game', 'kopi', 'kucing', 'anime', 'k-pop', 'fotografi', 'baca buku'];
 
 export function TagEditor({ visible, initial, onClose, onSave }: { visible: boolean; initial: string[]; onClose: () => void; onSave: (tags: string[]) => Promise<void> }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const [tags, setTags] = useState<string[]>(initial);
   const [text, setText] = useState('');
   const [saving, setSaving] = useState(false);
@@ -204,11 +213,11 @@ export function TagEditor({ visible, initial, onClose, onSave }: { visible: bool
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 8 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  sheetTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+  sheetTitle: { fontSize: 15, fontWeight: '500', color: colors.text },
   input: {
     height: 50,
     borderRadius: radius.md,
@@ -217,14 +226,14 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
     paddingHorizontal: 14,
     color: colors.text,
-    fontSize: 15,
+    fontSize: 14,
   },
   counter: { alignSelf: 'flex-end', color: colors.textDim, fontSize: 12, marginBottom: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 6, borderRadius: 10 },
-  rowText: { color: colors.text, fontSize: 15 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 11, paddingHorizontal: 6, borderRadius: 10 },
+  rowText: { color: colors.text, fontSize: 13.5 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   tag: { paddingHorizontal: 12, height: 34, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, justifyContent: 'center' },
   tagOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  tagText: { color: colors.textSub, fontWeight: '700', fontSize: 13 },
+  tagText: { color: colors.textSub, fontWeight: '500', fontSize: 12 },
   addBtn: { width: 50, height: 50, borderRadius: radius.md, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
 });
