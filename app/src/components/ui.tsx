@@ -72,16 +72,16 @@ export function Avatar({ uri, name, size = 44 }: { uri?: string | null; name?: s
 }
 
 // ---------- Input ----------
-export function Field({ label, error, ...props }: TextInputProps & { label: string; error?: string | null }) {
+export function Field({ label, error, dark, ...props }: TextInputProps & { label: string; error?: string | null; dark?: boolean }) {
   return (
     <View style={{ gap: 6 }}>
-      <Text style={s.label}>{label}</Text>
+      <Text style={[s.label, dark && { color: '#CFC3F0' }]}>{label}</Text>
       <TextInput
-        placeholderTextColor={colors.textDim}
+        placeholderTextColor={dark ? '#9B8BC9' : colors.textDim}
         selectionColor={colors.primary}
         autoCorrect={false}
         {...props}
-        style={[s.input, error ? { borderColor: colors.danger } : null, props.style]}
+        style={[s.input, dark && { backgroundColor: '#1C1238', borderColor: 'rgba(255,255,255,0.12)', color: '#fff' }, error ? { borderColor: colors.danger } : null, props.style]}
       />
       {error ? <Text style={s.error}>{error}</Text> : null}
     </View>

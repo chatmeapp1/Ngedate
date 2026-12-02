@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
@@ -7,11 +8,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
-import { colors } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette, type Palette } from '@/lib/palette';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
 function Row({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.row, pressed && { opacity: 0.7 }]}>
       <Ionicons name={icon} size={22} color={colors.text} />
@@ -23,6 +27,8 @@ function Row({ icon, label, onPress }: { icon: IconName; label: string; onPress:
 
 /** Pengaturan sistem: daftar menu, tiap menu membuka halamannya sendiri. */
 export default function SystemSettings() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const { logout } = useAuth();
   const insets = useSafeAreaInsets();
 
@@ -44,7 +50,8 @@ export default function SystemSettings() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScreenHeader title="Pengaturan sistem" />
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title="Pengaturan sistem" />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 24 }}>
         <Row icon="globe-outline" label="Bahasa app" onPress={() => router.push('/language')} />
         <Row icon="shield-outline" label="Pengaturan akun" onPress={() => router.push('/account-settings')} />
@@ -61,7 +68,7 @@ export default function SystemSettings() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.surface, borderRadius: 22, paddingHorizontal: 18, paddingVertical: 18 },
   label: { flex: 1, fontSize: 16, fontWeight: '600', color: colors.text },
   logout: { backgroundColor: colors.surface, borderRadius: 999, paddingVertical: 16, alignItems: 'center' },

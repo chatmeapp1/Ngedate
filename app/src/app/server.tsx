@@ -4,10 +4,12 @@ import { View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { Field, GradientButton, ScreenHeader } from '@/components/ui';
 import { getServerUrl, setServerUrl } from '@/lib/api';
-import { colors } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette } from '@/lib/palette';
 
 // Alamat backend Amora (mis. https://api.amora.app). Bisa diganti tanpa build ulang.
 export default function Server() {
+  const colors = usePalette();
   const [url, setUrl] = useState(getServerUrl() || 'https://');
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -31,10 +33,12 @@ export default function Server() {
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      <ScreenHeader title="Alamat server" />
+    <View style={{ flex: 1, backgroundColor: colors.dark ? colors.bg : undefined }}>
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title="Alamat server" />
       <View style={{ padding: 20, gap: 14 }}>
         <Field
+          dark={colors.dark}
           label="URL backend"
           value={url}
           onChangeText={setUrl}

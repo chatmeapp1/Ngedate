@@ -1,7 +1,8 @@
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { getLang, setLang, type Lang } from '@/lib/i18n';
-import { colors } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
 
 const OPTIONS: { code: Lang; label: string }[] = [
   { code: 'id', label: 'Indonesia' },
@@ -10,6 +11,8 @@ const OPTIONS: { code: Lang; label: string }[] = [
 
 /** Pilihan bahasa aplikasi. Mengganti bahasa membuat layar dimuat ulang dengan bahasa baru. */
 export function LanguageSwitch({ compact }: { compact?: boolean }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const cur = getLang();
   return (
     <View style={[s.row, compact && { gap: 4 }]}>
@@ -25,7 +28,7 @@ export function LanguageSwitch({ compact }: { compact?: boolean }) {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   row: { flexDirection: 'row', gap: 10 },
   pill: { flex: 1, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border },
   compact: { flex: 0, minWidth: 40, height: 30, paddingHorizontal: 10, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', borderColor: 'rgba(255,255,255,0.4)' },
