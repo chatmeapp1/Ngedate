@@ -2,14 +2,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/I18nText';
 import { Empty, Loading, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
 import { number } from '@/lib/format';
-import { colors, radius } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette, type Palette } from '@/lib/palette';
+import { radius } from '@/lib/theme';
 
 interface Info {
   code: string;
@@ -27,6 +29,8 @@ interface Info {
 
 /** Undang teman: kode undangan milikku (salin / bagikan), statistik, dan kolom memakai kode teman. */
 export default function Invite() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const { refreshMe } = useAuth();
   const [info, setInfo] = useState<Info | null>(null);
   const [failed, setFailed] = useState(false);
@@ -44,7 +48,7 @@ export default function Invite() {
   }, []);
   useFocusEffect(load);
 
-  if (!info) return <View style={{ flex: 1, backgroundColor: colors.bg }}><ScreenHeader title="Undang teman" />{failed ? <Empty icon="cloud-offline-outline" title="Tidak bisa dimuat" subtitle="Periksa koneksi lalu coba lagi" /> : <Loading />}</View>;
+  if (!info) return <View style={{ flex: 1, backgroundColor: colors.bg }}><ScreenHeader dark={colors.dark} title="Undang teman" />{failed ? <Empty dark={colors.dark} icon="cloud-offline-outline" title="Tidak bisa dimuat" subtitle="Periksa koneksi lalu coba lagi" /> : <Loading />}</View>;
 
   const copy = () => {
     Clipboard.setStringAsync(info.code).then(() => Alert.alert('Kode disalin', `Kode ${info.code} sudah disalin.`)).catch(() => {});
@@ -70,7 +74,8 @@ export default function Invite() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScreenHeader title="Undang teman" />
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title="Undang teman" />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
         <LinearGradient colors={['#4C1D95', '#7C3AED', '#C084FC']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
           <Text style={s.heroLabel}>Kode undanganmu</Text>
@@ -135,7 +140,7 @@ export default function Invite() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   hero: { borderRadius: 20, padding: 18, alignItems: 'center', gap: 6 },
   heroLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 12 },
   code: { color: '#fff', fontSize: 28, fontWeight: '500', letterSpacing: 5 },
