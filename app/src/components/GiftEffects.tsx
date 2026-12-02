@@ -312,7 +312,8 @@ export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done
   const opacity = useRef(new Animated.Value(0)).current;
   const player = useVideoPlayer(fx.videoUrl as string, (p) => {
     p.loop = false;
-    p.muted = true; // suara gift menyusul bersama pembaruan APK berikutnya
+    // Suara ikut videonya. Kalau admin mengunggah suara gift terpisah, suara itulah yang dipakai (hindari suara ganda).
+    p.muted = !!fx.soundUrl;
   });
 
   useEffect(() => {

@@ -72,7 +72,7 @@ async function convertAlpha(file, layout = 'half') {
   const out = `${file}.conv.mp4`;
   try {
     const { w, h } = await probe(file);
-    await run('ffmpeg', ['-y', '-i', file, '-filter_complex', filterFor(layout, w, h), '-map', '[v]', '-an', '-threads', '2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-movflags', '+faststart', out]);
+    await run('ffmpeg', ['-y', '-i', file, '-filter_complex', filterFor(layout, w, h), '-map', '[v]', '-map', '0:a:0?', '-c:a', 'aac', '-b:a', '96k', '-threads', '2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-movflags', '+faststart', out]);
     await fs.promises.rename(out, file);
   } catch (e) {
     await fs.promises.unlink(out).catch(() => {});
