@@ -39,6 +39,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: tr('Beranda'), tabBarIcon: icon('home', 'home-outline') }} />
       <Tabs.Screen name="match" options={{ title: tr('Match'), href: isUser ? undefined : null, tabBarIcon: icon('heart', 'heart-outline') }} />
       <Tabs.Screen name="moments" options={{ title: tr('Momen'), tabBarIcon: icon('images', 'images-outline') }} />
+      {/* Akun host: tombol Live besar tepat di tengah bar bawah. href dan tabBarButton tidak boleh dipakai bersamaan: pengguna menyembunyikan tab, host memakai tombol khusus */}
+      <Tabs.Screen name="golive" options={isHost ? { title: tr('Live'), tabBarButton: () => <GoLiveButton label={tr('Live')} /> } : { href: null }} />
       <Tabs.Screen
         name="messages"
         options={{
@@ -48,10 +50,8 @@ export default function TabsLayout() {
           tabBarBadgeStyle: { backgroundColor: colors.pink, fontSize: 10, fontWeight: '800' },
         }}
       />
-      {/* Akun host: tombol Live besar di tengah bar bawah (pengguna tidak punya tombol ini) */}
-      {/* href dan tabBarButton tidak boleh dipakai bersamaan: pengguna menyembunyikan tab, host memakai tombol khusus */}
-      <Tabs.Screen name="golive" options={isHost ? { title: tr('Live'), tabBarButton: () => <GoLiveButton label={tr('Live')} /> } : { href: null }} />
-      <Tabs.Screen name="wallet" options={{ title: tr('Dompet'), href: isUser ? null : undefined, tabBarIcon: icon('wallet', 'wallet-outline') }} />
+      {/* Dompet tidak di bar bawah (dibuka dari Saya), supaya tombol Live host tepat di tengah */}
+      <Tabs.Screen name="wallet" options={{ title: tr('Dompet'), href: null, tabBarIcon: icon('wallet', 'wallet-outline') }} />
       <Tabs.Screen name="me" options={{ title: tr('Saya'), tabBarIcon: icon('person', 'person-outline') }} />
     </Tabs>
   );
