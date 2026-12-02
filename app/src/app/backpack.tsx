@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,7 +11,8 @@ import { FRAMES } from '@/components/FramedAvatar';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
 import { number } from '@/lib/format';
-import { colors } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette, type Palette } from '@/lib/palette';
 
 const FRAME_IMG = [require('../../assets/vip/ci1.png'), require('../../assets/vip/ci2.png')];
 
@@ -29,6 +30,8 @@ function left(iso: string): string {
 }
 
 function Item({ badge, dim, onBadge, busy, children }: { badge?: string; dim?: boolean; onBadge?: () => void; busy?: boolean; children: React.ReactNode }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={[s.item, dim && { opacity: 0.55 }]}>
       {children}
@@ -43,6 +46,8 @@ function Item({ badge, dim, onBadge, busy, children }: { badge?: string; dim?: b
 
 /** Ransel saya: barang dari check-in harian (kartu obrolan & bingkai avatar). */
 export default function Backpack() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const { user, refreshMe } = useAuth();
   const insets = useSafeAreaInsets();
   const [switching, setSwitching] = useState<'vip' | 'checkin' | null>(null);
@@ -73,11 +78,12 @@ export default function Backpack() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScreenHeader title="Ransel saya" />
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title="Ransel saya" />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 24 }}>
         <View style={s.balance}>
           <Text style={s.balanceLabel}>Koin saya</Text>
-          <Coin size={22} />
+          <Coin size={18} />
           <Text style={s.balanceValue}>{number(user.coins ?? 0)}</Text>
           <View style={{ flex: 1 }} />
           <Pressable onPress={() => router.push('/topup')} style={s.topup}>
@@ -95,7 +101,7 @@ export default function Backpack() {
 
         <Item badge={`x${cards}`} dim={cards === 0}>
           <View style={s.iconBox}>
-            <Ionicons name="chatbubble-ellipses" size={34} color="#fff" />
+            <Ionicons name="chatbubble-ellipses" size={28} color="#fff" />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={s.name}>Kartu obrolan</Text>
@@ -106,7 +112,7 @@ export default function Backpack() {
         {vip > 0 ? (
           <Item badge={worn === 'vip' ? 'Dipakai' : 'Pakai'} onBadge={worn === 'vip' ? undefined : () => wear('vip')} busy={switching === 'vip'}>
             <View style={s.frameBox}>
-              <Image source={FRAMES[Math.min(vip, FRAMES.length) - 1].src} contentFit="contain" style={{ width: 76, height: 76 }} />
+              <Image source={FRAMES[Math.min(vip, FRAMES.length) - 1].src} contentFit="contain" style={{ width: 62, height: 62 }} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.name}>Frame VIP {vip}</Text>
@@ -123,7 +129,7 @@ export default function Backpack() {
             busy={switching === 'checkin'}
           >
             <View style={s.frameBox}>
-              <Image source={FRAME_IMG[Math.min(frameNo, FRAME_IMG.length) - 1]} contentFit="contain" style={{ width: 76, height: 76 }} />
+              <Image source={FRAME_IMG[Math.min(frameNo, FRAME_IMG.length) - 1]} contentFit="contain" style={{ width: 62, height: 62 }} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.name}>Frame avatar {frameNo}</Text>
@@ -140,7 +146,7 @@ export default function Backpack() {
         ) : vip === 0 ? (
           <Item dim>
             <View style={s.iconBox}>
-              <Ionicons name="sparkles" size={32} color="#fff" />
+              <Ionicons name="sparkles" size={26} color="#fff" />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={s.name}>Frame avatar</Text>
@@ -155,24 +161,24 @@ export default function Backpack() {
   );
 }
 
-const s = StyleSheet.create({
-  balance: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.surface, borderRadius: 22, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, paddingVertical: 16 },
-  balanceLabel: { fontSize: 14, fontWeight: '600', color: colors.text },
-  balanceValue: { fontSize: 24, fontWeight: '800', color: colors.text },
-  topup: { backgroundColor: '#F59E0B', borderRadius: 999, paddingHorizontal: 20, paddingVertical: 10 },
-  topupText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+const makeStyles = (colors: Palette) => StyleSheet.create({
+  balance: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, paddingVertical: 12 },
+  balanceLabel: { fontSize: 12, fontWeight: '400', color: colors.text },
+  balanceValue: { fontSize: 18, fontWeight: '500', color: colors.text },
+  topup: { backgroundColor: '#F59E0B', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 7 },
+  topupText: { color: '#fff', fontWeight: '500', fontSize: 12.5 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
-  title: { fontSize: 22, fontWeight: '800', color: colors.text },
+  title: { fontSize: 16, fontWeight: '500', color: colors.text },
   free: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  freeText: { fontSize: 13.5, fontWeight: '600', color: colors.textSub },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.surface, borderRadius: 22, borderWidth: 1, borderColor: colors.border, padding: 18, overflow: 'hidden' },
-  iconBox: { width: 76, height: 76, borderRadius: 18, backgroundColor: '#FB923C', alignItems: 'center', justifyContent: 'center' },
-  frameBox: { width: 76, height: 76, borderRadius: 18, backgroundColor: '#F3E8FF', alignItems: 'center', justifyContent: 'center' },
-  name: { fontSize: 17, fontWeight: '800', color: colors.text },
-  desc: { fontSize: 13.5, color: colors.textSub, marginTop: 3, lineHeight: 19 },
-  left: { fontSize: 13, color: colors.primaryDark, fontWeight: '700', marginTop: 2 },
-  badge: { position: 'absolute', top: 0, right: 0, backgroundColor: '#A855F7', borderBottomLeftRadius: 16, paddingHorizontal: 18, paddingVertical: 5 },
-  badgeAction: { backgroundColor: '#F59E0B', minWidth: 74, alignItems: 'center' },
-  note: { fontSize: 12.5, color: colors.textSub, textAlign: 'center', marginTop: 2 },
-  badgeText: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  freeText: { fontSize: 12, fontWeight: '400', color: colors.textSub },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.border, padding: 14, overflow: 'hidden' },
+  iconBox: { width: 62, height: 62, borderRadius: 15, backgroundColor: '#FB923C', alignItems: 'center', justifyContent: 'center' },
+  frameBox: { width: 62, height: 62, borderRadius: 15, backgroundColor: colors.dark ? 'rgba(167,139,250,0.16)' : '#F3E8FF', alignItems: 'center', justifyContent: 'center' },
+  name: { fontSize: 14, fontWeight: '500', color: colors.text },
+  desc: { fontSize: 12, color: colors.textSub, marginTop: 2, lineHeight: 17 },
+  left: { fontSize: 11.5, color: colors.dark ? '#C4B5FD' : colors.primaryDark, fontWeight: '500', marginTop: 2 },
+  badge: { position: 'absolute', top: 0, right: 0, backgroundColor: '#A855F7', borderBottomLeftRadius: 14, paddingHorizontal: 14, paddingVertical: 4 },
+  badgeAction: { backgroundColor: '#F59E0B', minWidth: 62, alignItems: 'center' },
+  note: { fontSize: 11.5, color: colors.textSub, textAlign: 'center', marginTop: 2 },
+  badgeText: { color: '#fff', fontWeight: '500', fontSize: 12 },
 });
