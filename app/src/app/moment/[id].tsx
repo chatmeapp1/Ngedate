@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { RawText, Text, TextInput } from '@/components/I18nText';
 import { TranslateLink } from '@/components/TranslateLink';
@@ -14,7 +14,8 @@ import { Verified } from '@/components/Verified';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
 import { compact } from '@/lib/format';
-import { colors, gradients } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette, type Palette } from '@/lib/palette';
 import type { Moment, MomentComment } from '@/lib/types';
 
 function stamp(iso: string) {
@@ -24,6 +25,8 @@ function stamp(iso: string) {
 }
 
 export default function MomentDetail() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const insets = useSafeAreaInsets();
@@ -108,13 +111,13 @@ export default function MomentDetail() {
 
   if (missing) return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScreenHeader title="Momen" />
+      <ScreenHeader dark={colors.dark} title="Momen" />
       <Text style={{ textAlign: 'center', color: colors.textSub, marginTop: 40 }}>Momen tidak ditemukan</Text>
     </View>
   );
   if (!m) return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScreenHeader title="Momen" />
+      <ScreenHeader dark={colors.dark} title="Momen" />
       <Loading />
     </View>
   );
@@ -124,7 +127,7 @@ export default function MomentDetail() {
 
   const header = (
     <View>
-      <LinearGradient colors={gradients.header} style={s.top}>
+      <LinearGradient colors={colors.header} style={s.top}>
         <Pressable onPress={() => router.push({ pathname: '/host/[id]', params: { id: String(m.host.id) } })} style={s.hostRow}>
           <Avatar uri={m.host.avatarUrl} name={m.host.displayName} size={48} />
           <View style={{ flex: 1 }}>
@@ -183,7 +186,9 @@ export default function MomentDetail() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <DarkStatus />
       <ScreenHeader
+        dark={colors.dark}
         title="Momen"
         right={
           mine ? (
@@ -191,7 +196,7 @@ export default function MomentDetail() {
               <Ionicons name="trash-outline" size={21} color={colors.textSub} />
             </Pressable>
           ) : (
-            <SafetyMenu userId={m.host.id} name={m.host.displayName} momentId={m.id} onBlocked={() => router.back()} />
+            <SafetyMenu light={colors.dark} userId={m.host.id} name={m.host.displayName} momentId={m.id} onBlocked={() => router.back()} />
           )
         }
       />
@@ -242,7 +247,7 @@ export default function MomentDetail() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   notice: { marginHorizontal: 16, marginTop: 8, padding: 10, borderRadius: 12, backgroundColor: '#FEF3C7' },
   noticeText: { color: '#92400E', fontSize: 12.5, fontWeight: '500' },
   top: { paddingHorizontal: 16, paddingVertical: 10 },

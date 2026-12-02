@@ -1,16 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/I18nText';
 import { ScreenHeader } from '@/components/ui';
 import { api, errorMessage, imageForm } from '@/lib/api';
 import { pickImage } from '@/lib/pickImage';
-import { colors } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette, type Palette } from '@/lib/palette';
 
 /** Host: posting momen (foto dan/atau teks). */
 export default function NewMoment() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const [text, setText] = useState('');
   const [photo, setPhoto] = useState<{ uri: string; mimeType?: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,7 +42,9 @@ export default function NewMoment() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <DarkStatus />
       <ScreenHeader
+        dark={colors.dark}
         title="Posting momen"
         right={
           <Pressable onPress={post} disabled={!can} hitSlop={10}>
@@ -78,11 +83,11 @@ export default function NewMoment() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   send: { color: colors.primary, fontWeight: '700', fontSize: 15 },
   input: { minHeight: 110, fontSize: 16, color: colors.text, textAlignVertical: 'top', backgroundColor: colors.surface, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: colors.border },
   count: { alignSelf: 'flex-end', color: colors.textDim, fontSize: 12, marginTop: -8 },
-  add: { height: 120, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#D9C9F5', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#FAF6FF' },
+  add: { height: 120, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.dark ? 'rgba(167,139,250,0.5)' : '#D9C9F5', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#FAF6FF' },
   addText: { color: colors.primary, fontWeight: '600', fontSize: 14 },
   preview: { height: 300, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.surfaceAlt },
   remove: { position: 'absolute', top: 10, right: 10, width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
