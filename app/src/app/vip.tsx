@@ -9,6 +9,7 @@ import { VipBadge, vipColors } from '@/components/Badges';
 import { Loading } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { number } from '@/lib/format';
+import { DarkStatus } from '@/components/DarkStatus';
 import { radius } from '@/lib/theme';
 
 const GOLD = '#FFD98A';
@@ -32,7 +33,8 @@ export default function VipScreen() {
   ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#17121F' }}>
+    <View style={{ flex: 1, backgroundColor: '#140B2A' }}>
+      <DarkStatus />
       <View style={[s.header, { paddingTop: insets.top + 8 }]}>
         <Pressable onPress={() => router.back()} hitSlop={12} style={s.back}>
           <Ionicons name="chevron-back" size={26} color="#fff" />

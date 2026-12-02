@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,9 @@ import { Coin, Empty, Loading, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
 import { number } from '@/lib/format';
-import { colors, gradients, radius } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette, type Palette } from '@/lib/palette';
+import { gradients, radius } from '@/lib/theme';
 import type { CoinPackage, TopupInfo } from '@/lib/types';
 
 const bonusOf = (coins: number, fb?: { percent: number; max: number; eligible: boolean }) => (fb && fb.eligible && fb.percent > 0 ? Math.min(fb.max, Math.floor((coins * fb.percent) / 100)) : 0);
@@ -19,6 +21,8 @@ const priceText = (p: CoinPackage, currency: 'IDR' | 'USD') =>
 
 // Layar Top up: pilih paket, lalu pesan lewat WhatsApp admin (pesan sudah terisi paket & ID akun)
 export default function Topup() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [info, setInfo] = useState<TopupInfo | null>(null);
@@ -53,9 +57,10 @@ export default function Topup() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScreenHeader title="Top up koin" />
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title="Top up koin" />
       {!info ? (
-        error ? <Empty icon="cloud-offline-outline" title={error} subtitle="Periksa koneksi lalu buka lagi" /> : <Loading />
+        error ? <Empty dark={colors.dark} icon="cloud-offline-outline" title={error} subtitle="Periksa koneksi lalu buka lagi" /> : <Loading />
       ) : (
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 8 }}>
           <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.balance}>
@@ -83,9 +88,9 @@ export default function Topup() {
             </View>
           ) : null}
           {!info.contact ? (
-            <View style={[s.note, { backgroundColor: '#FEF3C7' }]}>
+            <View style={[s.note, { backgroundColor: colors.dark ? 'rgba(245,158,11,0.16)' : '#FEF3C7' }]}>
               <Ionicons name="alert-circle-outline" size={20} color="#B45309" />
-              <Text style={[s.noteText, { color: '#92400E' }]}>Pemesanan belum dibuka. Kontak admin belum diatur.</Text>
+              <Text style={[s.noteText, { color: colors.dark ? '#FCD34D' : '#92400E' }]}>Pemesanan belum dibuka. Kontak admin belum diatur.</Text>
             </View>
           ) : null}
 
@@ -123,7 +128,7 @@ export default function Topup() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   balance: { borderRadius: radius.lg, paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
   balanceLabel: { color: 'rgba(255,255,255,0.85)', fontWeight: '400', fontSize: 12 },
   balanceRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -131,8 +136,8 @@ const s = StyleSheet.create({
   promo: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 9 },
   promoTitle: { color: '#fff', fontSize: 13, fontWeight: '500' },
   promoSub: { color: 'rgba(255,255,255,0.92)', fontSize: 11, marginTop: 1 },
-  bonusText: { fontSize: 11, color: '#D97706', fontWeight: '500', marginTop: 1 },
-  note: { flexDirection: 'row', gap: 10, backgroundColor: '#F3E8FF', borderRadius: radius.md, padding: 12, alignItems: 'flex-start' },
+  bonusText: { fontSize: 11, color: colors.dark ? '#FBBF24' : '#D97706', fontWeight: '500', marginTop: 1 },
+  note: { flexDirection: 'row', gap: 10, backgroundColor: colors.dark ? 'rgba(167,139,250,0.16)' : '#F3E8FF', borderRadius: radius.md, padding: 12, alignItems: 'flex-start' },
   noteText: { flex: 1, color: colors.textSub, fontSize: 12, lineHeight: 17, fontWeight: '400' },
   pack: {
     flexDirection: 'row',
@@ -146,7 +151,7 @@ const s = StyleSheet.create({
     borderColor: colors.border,
     overflow: 'hidden',
   },
-  coinCircle: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFF7E0', alignItems: 'center', justifyContent: 'center' },
+  coinCircle: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.dark ? 'rgba(245,179,1,0.16)' : '#FFF7E0', alignItems: 'center', justifyContent: 'center' },
   coins: { fontSize: 15, fontWeight: '500', color: colors.text },
   coinsLabel: { fontSize: 11, color: colors.textDim, fontWeight: '400', marginTop: -1 },
   price: { paddingHorizontal: 13, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
