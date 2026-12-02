@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Amora Live — Ngobrol, Live, dan Berbagi Gift</title>
+<meta name="description" content="Amora: aplikasi live streaming dan chat dengan host pilihan. Kirim gift, bergabung di ruang live, dan terhubung secara real-time." />
+<meta name="theme-color" content="#0f0a1f" />
+<link rel="icon" href="/favicon.png" />
+<meta property="og:title" content="Amora Live" />
+<meta property="og:description" content="Ngobrol, live, dan berbagi gift dengan host pilihan." />
+<meta property="og:image" content="/icon.png" />
+<style>
+:root{
+  --bg:#0f0a1f; --bg2:#171030; --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.1);
+  --text:#f6f2ff; --dim:#b3a8cf; --violet:#8b5cf6; --pink:#ec4899; --gold:#fbbf24;
+  --grad:linear-gradient(135deg,#8b5cf6,#ec4899);
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.glow{position:absolute;border-radius:50%;filter:blur(110px);opacity:.45;pointer-events:none}
+/* nav */
+nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:rgba(15,10,31,.7);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:.2px}
+.logo img{width:34px;height:34px;border-radius:10px}
+.links{display:flex;gap:26px;color:var(--dim);font-size:15px}
+.links a:hover{color:#fff}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:999px;font-weight:700;font-size:15px;border:0;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn.primary{background:var(--grad);color:#fff;box-shadow:0 10px 30px rgba(236,72,153,.35)}
+.btn.ghost{background:var(--card);border:1px solid var(--line);color:#fff}
+/* hero */
+.hero{position:relative;padding:90px 0 70px;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:13px;color:var(--dim)}
+.dot{width:8px;height:8px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 0 rgba(239,68,68,.7);animation:pulse 1.6s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 10px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+h1{font-size:clamp(38px,6vw,64px);line-height:1.08;margin:18px 0;font-weight:800;letter-spacing:-1px}
+.grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--dim);font-size:18px;max-width:520px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}
+.note{margin-top:14px;font-size:13px;color:var(--dim)}
+/* phone */
+.stage{position:relative;display:flex;justify-content:center}
+.phone{position:relative;width:290px;aspect-ratio:9/18.5;border-radius:42px;padding:10px;background:linear-gradient(160deg,#2a1d52,#150f2b);border:1px solid var(--line);box-shadow:0 40px 90px rgba(139,92,246,.35);animation:float 6s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-12px)}}
+.screen{height:100%;border-radius:32px;overflow:hidden;position:relative;background:radial-gradient(120% 80% at 30% 10%,#6d3fe0 0%,#2a1450 45%,#12091f 100%);display:flex;flex-direction:column;justify-content:space-between;padding:16px}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.badge{padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.35);display:flex;gap:6px;align-items:center}
+.host{display:flex;align-items:center;gap:8px}
+.ava{width:34px;height:34px;border-radius:50%;background:var(--grad);display:grid;place-items:center;font-weight:800}
+.chat{display:flex;flex-direction:column;gap:7px;font-size:12px}
+.msg{align-self:flex-start;padding:7px 12px;border-radius:14px;background:rgba(255,255,255,.12);max-width:85%}
+.msg b{color:#f9a8d4}
+.msg.g{background:linear-gradient(135deg,rgba(251,191,36,.3),rgba(236,72,153,.3));border:1px solid rgba(251,191,36,.4)}
+.bar{display:flex;gap:8px;align-items:center}
+.input{flex:1;padding:9px 14px;border-radius:999px;background:rgba(255,255,255,.12);font-size:12px;color:var(--dim)}
+.giftbtn{width:38px;height:38px;border-radius:50%;background:var(--grad);display:grid;place-items:center;font-size:18px}
+.hearts{position:absolute;right:14px;bottom:80px;pointer-events:none}
+.hearts span{position:absolute;font-size:20px;opacity:0;animation:up 3.2s infinite}
+.hearts span:nth-child(2){animation-delay:1s;right:14px}.hearts span:nth-child(3){animation-delay:2s;right:-6px}
+@keyframes up{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-190px) scale(1.2);opacity:0}}
+/* sections */
+section{padding:80px 0;position:relative}
+.kicker{color:var(--pink);font-weight:700;font-size:13px;letter-spacing:2px;text-transform:uppercase}
+h2{font-size:clamp(28px,4vw,42px);line-height:1.15;margin:10px 0 14px;letter-spacing:-.5px}
+.sub{color:var(--dim);max-width:560px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px;transition:transform .2s,border-color .2s}
+.card:hover{transform:translateY(-6px);border-color:rgba(236,72,153,.5)}
+.ico{width:50px;height:50px;border-radius:15px;background:var(--grad);display:grid;place-items:center;font-size:24px;margin-bottom:16px}
+.card h3{font-size:19px;margin-bottom:6px}
+.card p{color:var(--dim);font-size:15px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:40px;counter-reset:s}
+.step{position:relative;padding:24px;border-radius:22px;background:var(--bg2);border:1px solid var(--line)}
+.step:before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--grad);font-weight:800;margin-bottom:14px}
+.step h4{margin-bottom:4px}.step p{color:var(--dim);font-size:14px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+.panel{border-radius:28px;padding:34px;background:linear-gradient(135deg,rgba(139,92,246,.25),rgba(236,72,153,.2));border:1px solid var(--line)}
+.list{list-style:none;padding:0;margin-top:20px;display:grid;gap:12px}
+.list li{display:flex;gap:12px;color:var(--dim)}
+.list li:before{content:"✓";color:#fff;background:var(--grad);width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;flex:none;margin-top:2px}
+.list b{color:#fff}
+.frameimg{display:flex;justify-content:center}
+.frameimg img{width:240px;filter:drop-shadow(0 20px 40px rgba(251,191,36,.35));animation:float 5s ease-in-out infinite}
+.final{text-align:center;padding:90px 20px;border-radius:32px;background:var(--grad);position:relative;overflow:hidden}
+.final h2{margin-top:0}.final p{opacity:.9;max-width:480px;margin:0 auto 26px}
+.final .btn{background:#fff;color:#6d28d9}
+footer{padding:40px 0;color:var(--dim);font-size:14px;border-top:1px solid var(--line);margin-top:80px}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px}
+footer a:hover{color:#fff}.fl{display:flex;gap:20px}
+.reveal{opacity:0;transform:translateY(24px);transition:.7s}.reveal.in{opacity:1;transform:none}
+@media(max-width:860px){
+  .hero .wrap,.split{grid-template-columns:1fr}.stage{order:-1}
+  .grid{grid-template-columns:1fr}.steps{grid-template-columns:1fr 1fr}.links{display:none}
+  .hero{padding-top:40px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="#"><img src="/icon.png" alt="" />Amora</a>
+  <div class="links"><a href="#fitur">Fitur</a><a href="#cara">Cara kerja</a><a href="#host">Untuk host</a><a href="#aman">Keamanan</a></div>
+  <a class="btn primary" href="#unduh">Unduh app</a>
+</div></nav>
+
+<header class="hero">
+  <div class="glow" style="width:420px;height:420px;background:#8b5cf6;top:-120px;left:-120px"></div>
+  <div class="glow" style="width:380px;height:380px;background:#ec4899;bottom:-140px;right:-100px"></div>
+  <div class="wrap">
+    <div>
+      <span class="pill"><i class="dot"></i> Live & chat real-time</span>
+      <h1>Ngobrol, live, dan <span class="grad">berbagi gift</span> bersama host pilihanmu</h1>
+      <p class="lead">Amora mempertemukanmu dengan host dari berbagai negara lewat chat pribadi dan siaran live. Kirim gift, ikut battle PK, dan rasakan serunya terhubung secara langsung.</p>
+      <div class="cta">
+        <a class="btn primary" href="#unduh">Mulai sekarang</a>
+        <a class="btn ghost" href="#cara">Lihat cara kerja</a>
+      </div>
+      <p class="note">Tersedia untuk Android.</p>
+    </div>
+    <div class="stage">
+      <div class="phone"><div class="screen">
+        <div class="top">
+          <div class="host"><div class="ava">A</div><div><b>Host Amora</b><br><small style="opacity:.7">1,2 rb penonton</small></div></div>
+          <div class="badge"><i class="dot"></i> LIVE</div>
+        </div>
+        <div class="hearts"><span>💜</span><span>💖</span><span>💎</span></div>
+        <div>
+          <div class="chat">
+            <div class="msg"><b>Rani</b> halo kak, semangat live-nya! 👋</div>
+            <div class="msg g"><b>Dimas</b> mengirim 🌹 Mawar x5</div>
+            <div class="msg"><b>Sinta</b> suaranya jernih banget</div>
+          </div>
+          <div class="bar" style="margin-top:12px"><div class="input">Tulis pesan…</div><div class="giftbtn">🎁</div></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</header>
+
+<section id="fitur"><div class="wrap">
+  <div class="reveal"><span class="kicker">Fitur</span><h2>Semua yang kamu butuhkan dalam satu app</h2>
+  <p class="sub">Dirancang ringan, cepat, dan nyaman dipakai setiap hari.</p></div>
+  <div class="grid">
+    <div class="card reveal"><div class="ico">🎥</div><h3>Live streaming</h3><p>Tonton siaran host secara langsung dengan video dan suara jernih, lengkap dengan ruang obrolan.</p></div>
+    <div class="card reveal"><div class="ico">💬</div><h3>Chat pribadi</h3><p>Kirim pesan langsung ke host, bagikan foto dan video, dan dapatkan pembaruan secara real-time.</p></div>
+    <div class="card reveal"><div class="ico">🎁</div><h3>Gift & animasi</h3><p>Kirim gift dengan efek animasi dan suara yang menyenangkan untuk mendukung host favoritmu.</p></div>
+    <div class="card reveal"><div class="ico">⚔️</div><h3>Battle PK</h3><p>Dua host beradu skor dari dukungan penonton. Seru, kompetitif, dan penuh kejutan.</p></div>
+    <div class="card reveal"><div class="ico">👑</div><h3>Level & VIP</h3><p>Naik level, buka bingkai avatar eksklusif, dan nikmati keistimewaan khusus anggota VIP.</p></div>
+    <div class="card reveal"><div class="ico">🌏</div><h3>Host dari berbagai negara</h3><p>Temukan host berdasarkan negara, yang sedang ramai, atau yang baru bergabung.</p></div>
+  </div>
+</div></section>
+
+<section id="cara"><div class="wrap">
+  <div class="reveal"><span class="kicker">Cara kerja</span><h2>Mulai dalam hitungan menit</h2></div>
+  <div class="steps">
+    <div class="step reveal"><h4>Unduh & masuk</h4><p>Pasang aplikasi lalu masuk dengan cepat dari perangkatmu.</p></div>
+    <div class="step reveal"><h4>Lengkapi profil</h4><p>Isi nama, foto, dan tanggal lahir agar profilmu siap.</p></div>
+    <div class="step reveal"><h4>Isi koin</h4><p>Pilih paket koin untuk chat dan mengirim gift.</p></div>
+    <div class="step reveal"><h4>Terhubung</h4><p>Pilih host, mulai ngobrol, atau masuk ke ruang live.</p></div>
+  </div>
+</div></section>
+
+<section id="host"><div class="wrap split">
+  <div class="reveal">
+    <span class="kicker">Untuk host</span>
+    <h2>Jadikan live-mu sumber penghasilan</h2>
+    <p class="sub">Bergabunglah sebagai host, bangun komunitasmu, dan dapatkan diamond dari setiap gift yang diterima.</p>
+    <ul class="list">
+      <li><span><b>Penarikan mudah.</b> Ajukan penarikan diamond langsung dari aplikasi.</span></li>
+      <li><span><b>Bergabung lewat agency.</b> Dapatkan pendampingan dari agency resmi.</span></li>
+      <li><span><b>Alat siaran lengkap.</b> Kecantikan kamera, battle PK, dan pengumuman otomatis.</span></li>
+    </ul>
+  </div>
+  <div class="panel reveal"><div class="frameimg"><img src="/frame.png" alt="Bingkai avatar eksklusif" /></div>
+    <p style="text-align:center;margin-top:14px;color:var(--dim)">Bingkai eksklusif untuk juara PK dan anggota VIP</p></div>
+</div></section>
+
+<section id="aman"><div class="wrap">
+  <div class="reveal"><span class="kicker">Keamanan</span><h2>Nyaman dan terkendali</h2>
+  <p class="sub">Kamu yang pegang kendali atas akun dan interaksimu.</p></div>
+  <div class="grid">
+    <div class="card reveal"><div class="ico">🛡️</div><h3>Blokir & laporan</h3><p>Blokir pengguna atau laporkan perilaku yang melanggar langsung dari chat dan profil.</p></div>
+    <div class="card reveal"><div class="ico">✅</div><h3>Host terverifikasi</h3><p>Host melalui verifikasi wajah dan mendapat centang biru.</p></div>
+    <div class="card reveal"><div class="ico">🗑️</div><h3>Hapus akun kapan saja</h3><p>Kamu bisa menghapus akun dari pengaturan. <a href="/hapus-akun" style="text-decoration:underline">Pelajari caranya</a>.</p></div>
+  </div>
+</div></section>
+
+<section id="unduh"><div class="wrap">
+  <div class="final reveal">
+    <h2>Siap bergabung di Amora?</h2>
+    <p>Unduh aplikasinya dan temukan host favoritmu hari ini.</p>
+    <a class="btn" href="#" id="dl">Unduh untuk Android</a>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <div>© <span id="y"></span> Amora Live. Hak cipta dilindungi.</div>
+  <div class="fl"><a href="/hapus-akun">Hapus akun</a><a href="#fitur">Fitur</a><a href="#host">Untuk host</a></div>
+</div></footer>
+
+<script>
+document.getElementById('y').textContent=new Date().getFullYear();
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.15});
+document.querySelectorAll('.reveal').forEach(function(el){io.observe(el)});
+</script>
+</body>
+</html>

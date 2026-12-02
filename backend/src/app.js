@@ -14,6 +14,9 @@ function createApp() {
   app.get('/health', (req, res) => res.json({ ok: true }));
   app.use('/uploads', express.static(storage.UPLOAD_DIR, { maxAge: '30d', immutable: true }));
 
+  // Situs publik Amora (halaman depan)
+  app.use(express.static(require('path').join(__dirname, '..', 'public', 'site'), { maxAge: '1h' }));
+
   // Halaman publik cara menghapus akun (dibutuhkan formulir Data Safety Google Play)
   const deletePage = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'hapus-akun.html'), 'utf8');
   app.get(['/hapus-akun', '/delete-account'], (req, res) => {
