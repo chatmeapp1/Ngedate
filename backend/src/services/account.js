@@ -225,7 +225,7 @@ async function deleteAccount(userId, { confirm, password }) {
          username = $2, email = NULL, display_name = 'Akun dihapus',
          avatar_url = NULL, pending_avatar_url = NULL, bio = NULL, birth_date = NULL,
          gender = NULL, country_code = NULL, tags = '{}', verified = false,
-         password_hash = $3, password_set = false, updated_at = now()
+         password_hash = $3, password_set = false, google_sub = NULL, google_email = NULL, updated_at = now()
        WHERE id = $1`,
       [userId, `deleted_${userId}`, randomHash]
     );

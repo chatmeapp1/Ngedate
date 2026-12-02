@@ -185,3 +185,14 @@ test('tautkan butuh login; tanpa Client ID di server -> 503', async () => {
   assert.equal(r.body.error.code ?? r.body.code, 'GOOGLE_NOT_CONFIGURED');
   process.env.GOOGLE_CLIENT_IDS = saved;
 });
+
+test('hapus akun melepas tautan Google, sehingga Google itu bisa daftar lagi', async () => {
+  const a = await api('POST', '/api/auth/google', { body: { idToken: makeToken({ sub: 'sub-hapus', email: 'h@example.com' }) } });
+  assert.equal(a.status, 201);
+  assert.equal(a.body.user.googleLinked, true);
+  const del = await api('POST', '/api/account/delete', { token: a.body.accessToken, body: { confirm: 'HAPUS' } });
+  assert.equal(del.status, 200);
+  const b = await api('POST', '/api/auth/google', { body: { idToken: makeToken({ sub: 'sub-hapus', email: 'h@example.com' }) } });
+  assert.equal(b.status, 201);
+  assert.notEqual(b.body.user.id, a.body.user.id);
+});

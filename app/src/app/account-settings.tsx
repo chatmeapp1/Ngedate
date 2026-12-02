@@ -10,6 +10,7 @@ import { Field, GradientButton, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage, setSession } from '@/lib/api';
 import { number } from '@/lib/format';
+import { getGoogleIdToken, googleAvailable } from '@/lib/google';
 import { DarkStatus } from '@/components/DarkStatus';
 import { usePalette, type Palette } from '@/lib/palette';
 import { radius } from '@/lib/theme';
@@ -41,6 +42,7 @@ export default function AccountSettings() {
   const insets = useSafeAreaInsets();
   const [copied, setCopied] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const { refreshMe } = useAuth();
   if (!user) return null;
   const passwordSet = user.passwordSet !== false;
 
@@ -48,6 +50,18 @@ export default function AccountSettings() {
     await Clipboard.setStringAsync(String(user.id));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const linkGoogle = async () => {
+    try {
+      const idToken = await getGoogleIdToken();
+      if (!idToken) return;
+      const r = await api.post<{ email: string | null }>('/api/account/google/link', { idToken });
+      await refreshMe();
+      Alert.alert('Google tertaut', r.email ? `Sekarang kamu bisa masuk dengan ${r.email}.` : 'Sekarang kamu bisa masuk dengan Google.');
+    } catch (e) {
+      Alert.alert('Gagal menautkan Google', errorMessage(e));
+    }
   };
 
   const logoutAll = () => {
@@ -75,6 +89,9 @@ export default function AccountSettings() {
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 24 }}>
         <Row label="ID pengguna" value={copied ? 'Tersalin ✓' : String(user.id)} valueColor={colors.primaryDark} onPress={copyId} />
         <Row label={passwordSet ? 'Ganti kata sandi' : 'Atur kata sandi'} onPress={() => router.push('/account-password')} />
+        {googleAvailable() ? (
+          <Row label="Akun Google" value={user.googleLinked ? 'Tertaut ✓' : undefined} onPress={user.googleLinked ? undefined : linkGoogle} />
+        ) : null}
         <Row label="Keluar dari semua perangkat" onPress={logoutAll} />
         <Row label="Hapus akun" danger onPress={() => setDeleting(true)} />
       </ScrollView>

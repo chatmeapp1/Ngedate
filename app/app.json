@@ -33,6 +33,7 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "@react-native-google-signin/google-signin",
       [
         "expo-image-picker",
         {
@@ -80,6 +81,7 @@
     },
     "extra": {
       "apiUrl": "https://api.amoralive.net",
+      "googleWebClientId": "",
       "eas": {
         "projectId": "143ecaba-6bd8-45ad-9168-7a90f771884e"
       }

@@ -30,6 +30,8 @@ export interface User {
   verificationStatus?: 'none' | 'pending' | 'approved' | 'rejected';
   /** false = akun Login cepat yang belum pernah mengatur password */
   passwordSet?: boolean;
+  /** akun Google sudah tertaut */
+  googleLinked?: boolean;
   /** punya kode pemulihan untuk lupa password */
   hasRecoveryCode?: boolean;
   /** password sementara dari admin: wajib diganti */

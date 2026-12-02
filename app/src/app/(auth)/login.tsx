@@ -10,11 +10,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VideoBackground } from '@/components/VideoBackground';
 import { useAuth } from '@/context/auth';
 import { errorMessage } from '@/lib/api';
+import { getGoogleIdToken, googleAvailable } from '@/lib/google';
 import { radius } from '@/lib/theme';
 
 export default function Welcome() {
   const insets = useSafeAreaInsets();
-  const { quickLogin } = useAuth();
+  const { quickLogin, googleLogin } = useAuth();
   const [agreed, setAgreed] = useState(false);
   const [loading, setLoading] = useState(false);
   const shake = useRef(new Animated.Value(0)).current;
@@ -36,6 +37,19 @@ export default function Welcome() {
       await quickLogin();
     } catch (e) {
       Alert.alert('Gagal masuk', errorMessage(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onGoogle = async () => {
+    if (!requireConsent()) return;
+    setLoading(true);
+    try {
+      const idToken = await getGoogleIdToken();
+      if (idToken) await googleLogin(idToken);
+    } catch (e) {
+      Alert.alert('Gagal masuk dengan Google', errorMessage(e));
     } finally {
       setLoading(false);
     }
@@ -85,6 +99,15 @@ export default function Welcome() {
           <Text style={s.btnText}>Login via Akun</Text>
         </Pressable>
 
+        {googleAvailable() ? (
+          <Pressable onPress={onGoogle} disabled={loading} style={({ pressed }) => [s.btn, s.btnGoogle, pressed && { opacity: 0.85 }]}>
+            <View style={s.btnIcon}>
+              <Ionicons name="logo-google" size={22} color="#1F1F1F" />
+            </View>
+            <Text style={[s.btnText, { color: '#1F1F1F' }]}>Masuk dengan Google</Text>
+          </Pressable>
+        ) : null}
+
         <Animated.View style={[s.consent, { transform: [{ translateX: shake }] }]}>
           <Pressable onPress={() => setAgreed((v) => !v)} hitSlop={10} style={[s.check, agreed && s.checkOn]}>
             {agreed ? <Ionicons name="checkmark" size={14} color="#fff" /> : null}
@@ -128,6 +151,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  btnGoogle: { backgroundColor: '#FFFFFF' },
   btnDark: { backgroundColor: 'rgba(10,6,20,0.85)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   btnIcon: { position: 'absolute', left: 20 },
   btnText: { color: '#fff', fontSize: 19, fontWeight: '800' },

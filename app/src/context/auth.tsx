@@ -26,6 +26,8 @@ interface AuthState {
   user: User | null;
   login: (login: string, password: string) => Promise<void>;
   quickLogin: () => Promise<void>;
+  /** Masuk dengan ID token Google; mengembalikan true bila akun baru dibuat */
+  googleLogin: (idToken: string) => Promise<boolean>;
   logout: () => Promise<void>;
   refreshMe: () => Promise<User | null>;
   setUser: Dispatch<SetStateAction<User | null>>;
@@ -86,6 +88,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       quickLogin: async () => {
         await startSession(await api.post<SessionResponse>('/api/auth/quick', { deviceKey: await deviceKey() }));
+      },
+      googleLogin: async (idToken) => {
+        const r = await api.post<SessionResponse & { isNew?: boolean }>('/api/auth/google', { idToken });
+        await startSession(r);
+        return !!r.isNew;
       },
       logout: async () => {
         await unregisterPush();
