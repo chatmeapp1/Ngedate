@@ -1,17 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Link, router } from 'expo-router';
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getServerUrl } from '@/lib/api';
 import { colors, gradients } from '@/lib/theme';
 
-// Kerangka halaman masuk & daftar: logo, judul, isi form, dan tautan server
+// Kerangka halaman masuk & daftar: logo, judul, dan isi form
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  const server = getServerUrl();
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <LinearGradient colors={gradients.header} style={StyleSheet.absoluteFill} />
@@ -33,12 +31,6 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
         <Text style={s.title}>{title}</Text>
         <Text style={s.subtitle}>{subtitle}</Text>
         <View style={{ gap: 14, marginTop: 24 }}>{children}</View>
-
-        <Link href="/server" style={s.server}>
-          <Ionicons name="server-outline" size={13} color={colors.textDim} />
-          {'  '}
-          {server ? `Server: ${server.replace(/^https?:\/\//, '')}` : 'Atur alamat server'}
-        </Link>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -51,5 +43,4 @@ const s = StyleSheet.create({
   appName: { fontSize: 30, fontWeight: '900', color: colors.text, letterSpacing: -0.5 },
   title: { fontSize: 24, fontWeight: '800', color: colors.text },
   subtitle: { fontSize: 14, color: colors.textSub, marginTop: 4 },
-  server: { textAlign: 'center', color: colors.textDim, fontSize: 12, marginTop: 28 },
 });

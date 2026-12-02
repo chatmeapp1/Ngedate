@@ -79,7 +79,7 @@
       "typedRoutes": false
     },
     "extra": {
-      "apiUrl": "",
+      "apiUrl": "https://api.amoralive.net",
       "eas": {
         "projectId": "143ecaba-6bd8-45ad-9168-7a90f771884e"
       }

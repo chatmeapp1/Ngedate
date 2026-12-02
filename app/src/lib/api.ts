@@ -21,22 +21,15 @@ let refreshing: Promise<boolean> | null = null;
 const logoutListeners = new Set<() => void>();
 
 export async function loadStoredState() {
-  const [server, stored] = await Promise.all([
-    storage.get(KEY_SERVER),
-    storage.get(KEY_SESSION),
-  ]);
-  if (server) serverUrl = server;
+  const stored = await storage.get(KEY_SESSION);
+  // Alamat server kini tertanam di build. Hapus sisa alamat manual dari versi lama supaya tidak menimpanya.
+  storage.remove(KEY_SERVER).catch(() => {});
   session = stored ? (JSON.parse(stored) as Session) : null;
   return { hasSession: !!session };
 }
 
 export function getServerUrl() {
   return serverUrl;
-}
-
-export async function setServerUrl(url: string) {
-  serverUrl = url.trim().replace(/\/+$/, '');
-  await storage.set(KEY_SERVER, serverUrl);
 }
 
 export function getAccessToken() {

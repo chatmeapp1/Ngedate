@@ -24,7 +24,7 @@ function AuthGate() {
     const first = segments[0] ?? '';
     const inAuth = first === '(auth)';
     // Halaman yang boleh dibuka kapan saja
-    const isPublic = ['server', 'privacy', 'terms'].includes(first);
+    const isPublic = ['privacy', 'terms'].includes(first);
     if (!user) {
       if (!inAuth && !isPublic) router.replace('/login');
       return;

@@ -9,7 +9,7 @@ import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VideoBackground } from '@/components/VideoBackground';
 import { useAuth } from '@/context/auth';
-import { errorMessage, getServerUrl } from '@/lib/api';
+import { errorMessage } from '@/lib/api';
 import { radius } from '@/lib/theme';
 
 export default function Welcome() {
@@ -31,10 +31,6 @@ export default function Welcome() {
 
   const onQuick = async () => {
     if (!requireConsent()) return;
-    if (!getServerUrl()) {
-      router.push('/server');
-      return;
-    }
     setLoading(true);
     try {
       await quickLogin();
@@ -56,10 +52,6 @@ export default function Welcome() {
       <View style={{ position: 'absolute', left: 16, top: insets.top + 8, zIndex: 5 }}>
         <LanguageSwitch compact />
       </View>
-
-      <Pressable style={[s.serverBtn, { top: insets.top + 10 }]} onPress={() => router.push('/server')} hitSlop={10}>
-        <Ionicons name="settings-outline" size={22} color="rgba(255,255,255,0.9)" />
-      </Pressable>
 
       <View style={s.brand}>
         <LinearGradient colors={['#A855F7', '#EC4899']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.logo}>
@@ -114,17 +106,6 @@ export default function Welcome() {
 }
 
 const s = StyleSheet.create({
-  serverBtn: {
-    position: 'absolute',
-    right: 16,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(0,0,0,0.25)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 2,
-  },
   brand: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingTop: 40 },
   logo: {
     width: 112,
