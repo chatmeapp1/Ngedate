@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { RawText, Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,10 +18,13 @@ import { api, errorMessage } from '@/lib/api';
 import { countryName, flag } from '@/lib/countries';
 import { compact, lastSeen, number, replyTime } from '@/lib/format';
 import { openChat } from '@/lib/openChat';
-import { colors, gradients, radius } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
+import { gradients, radius } from '@/lib/theme';
 import type { GiftWall, HostProfile } from '@/lib/types';
 
 export default function HostProfileScreen() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -43,7 +46,7 @@ export default function HostProfileScreen() {
   if (!host) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-        {error ? <Empty icon="alert-circle-outline" title={error} /> : <Loading />}
+        {error ? <Empty dark={colors.dark} icon="alert-circle-outline" title={error} /> : <Loading />}
       </View>
     );
   }
@@ -179,7 +182,7 @@ export default function HostProfileScreen() {
         {host.tags.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 16, paddingTop: 10 }}>
             {host.tags.map((t) => (
-              <View key={t} style={{ paddingHorizontal: 10, height: 26, borderRadius: 13, backgroundColor: '#F3E8FF', justifyContent: 'center' }}>
+              <View key={t} style={{ paddingHorizontal: 10, height: 26, borderRadius: 13, backgroundColor: colors.dark ? 'rgba(167,139,250,0.2)' : '#F3E8FF', justifyContent: 'center' }}>
                 <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 12 }}>#{t}</Text>
               </View>
             ))}
@@ -197,7 +200,7 @@ export default function HostProfileScreen() {
 
         {/* Buka WhatsApp */}
         {host.waAvailable && !isSelf ? (
-          <LinearGradient colors={['#ECFDF5', '#F0FDF4']} style={s.waCard}>
+          <LinearGradient colors={colors.dark ? ['rgba(34,197,94,0.18)', 'rgba(34,197,94,0.10)'] : ['#ECFDF5', '#F0FDF4']} style={s.waCard}>
             <View style={s.waIcon}>
               <Ionicons name={waUnlocked ? 'logo-whatsapp' : 'lock-closed'} size={15} color="#fff" />
             </View>
@@ -247,7 +250,7 @@ export default function HostProfileScreen() {
               ))}
             </View>
           ) : (
-            <Empty icon="images-outline" title="Belum ada foto" />
+            <Empty dark={colors.dark} icon="images-outline" title="Belum ada foto" />
           )
         ) : wall && (wall.gifts.length || wall.topSenders.length) ? (
           <View style={{ paddingHorizontal: 16, gap: 16 }}>
@@ -280,14 +283,14 @@ export default function HostProfileScreen() {
             ) : null}
           </View>
         ) : (
-          <Empty icon="gift-outline" title="Belum ada hadiah" subtitle="Jadilah yang pertama mengirim gift" />
+          <Empty dark={colors.dark} icon="gift-outline" title="Belum ada hadiah" subtitle="Jadilah yang pertama mengirim gift" />
         )}
       </ScrollView>
 
       {/* Tombol aksi bawah */}
       {!isSelf ? (
         <View style={[s.actions, { paddingBottom: insets.bottom + 12 }]}>
-          <Pressable onPress={() => toggle('like')} style={[s.circle, { backgroundColor: host.isLiked ? colors.pink : '#FFE4EF' }]}>
+          <Pressable onPress={() => toggle('like')} style={[s.circle, { backgroundColor: host.isLiked ? colors.pink : colors.dark ? 'rgba(244,114,182,0.2)' : '#FFE4EF' }]}>
             <Ionicons name={host.isLiked ? 'heart' : 'heart-outline'} size={26} color={host.isLiked ? '#fff' : colors.pink} />
           </Pressable>
           <Pressable style={{ flex: 1 }} onPress={() => openChat(host.id)}>
@@ -323,6 +326,8 @@ export default function HostProfileScreen() {
 }
 
 function Stat({ value, label }: { value: number; label: string }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
       <Text style={s.statValue}>{compact(value)}</Text>
@@ -331,7 +336,7 @@ function Stat({ value, label }: { value: number; label: string }) {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   coverFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%' },
   topBar: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' },
   roundBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
@@ -358,11 +363,11 @@ const s = StyleSheet.create({
   statValue: { fontSize: 16, fontWeight: '600', color: colors.text },
   statLabel: { fontSize: 11, color: colors.textSub, marginTop: 1 },
   divider: { width: 1, height: 28, backgroundColor: colors.border },
-  waCard: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 10, marginBottom: 2, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.sm + 2, borderWidth: 1, borderColor: '#BBF7D0' },
+  waCard: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 10, marginBottom: 2, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.sm + 2, borderWidth: 1, borderColor: colors.dark ? 'rgba(34,197,94,0.35)' : '#BBF7D0' },
   waIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#22C55E', alignItems: 'center', justifyContent: 'center' },
-  waTitle: { fontWeight: '600', color: '#14532D', fontSize: 13 },
-  waSub: { color: '#166534', fontSize: 11, fontWeight: '500' },
-  track: { height: 5, borderRadius: 3, backgroundColor: '#DCFCE7', overflow: 'hidden' },
+  waTitle: { fontWeight: '600', color: colors.dark ? '#BBF7D0' : '#14532D', fontSize: 13 },
+  waSub: { color: colors.dark ? '#86EFAC' : '#166534', fontSize: 11, fontWeight: '500' },
+  track: { height: 5, borderRadius: 3, backgroundColor: colors.dark ? 'rgba(34,197,94,0.25)' : '#DCFCE7', overflow: 'hidden' },
   fill: { height: 5, borderRadius: 3 },
   pager: { position: 'absolute', left: 64, right: 64, flexDirection: 'row', gap: 4, justifyContent: 'center' },
   pagerBar: { flex: 1, maxWidth: 34, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.4)' },
@@ -394,7 +399,7 @@ const s = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 16,
     paddingTop: 12,
-    backgroundColor: 'rgba(255,247,251,0.96)',
+    backgroundColor: colors.dark ? 'rgba(20,11,42,0.96)' : 'rgba(255,247,251,0.96)',
   },
   circle: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   msgBtn: { height: 58, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
