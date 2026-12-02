@@ -22,7 +22,9 @@ import { ApiError, api, errorMessage } from '@/lib/api';
 import { compact, lastSeen, number } from '@/lib/format';
 import { playGift, playWaUnlocked } from '@/lib/giftFx';
 import { emitRealtime, onRealtime, onRealtimeConnect } from '@/lib/realtime';
-import { colors, gradients, radius } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette, type Palette } from '@/lib/palette';
+import { gradients, radius } from '@/lib/theme';
 import type { Conversation, Host, Message, SendGiftResult, WhatsappStatus } from '@/lib/types';
 
 const PAGE = 30;
@@ -33,6 +35,8 @@ const time = (iso: string) => {
 };
 
 export default function ChatRoom() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const convId = Number(id);
   const insets = useSafeAreaInsets();
@@ -448,6 +452,7 @@ export default function ChatRoom() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior="padding" enabled={kbShown}>
+      <DarkStatus />
       {/* Header */}
       <View style={[s.header, { paddingTop: insets.top + 6 }]}>
         <Pressable hitSlop={10} onPress={() => router.back()} style={s.headerBtn}>
@@ -474,7 +479,7 @@ export default function ChatRoom() {
             </Text>
           </View>
         </Pressable>
-        {peer ? <SafetyMenu userId={peer.id} name={peer.displayName} conversationId={convId} onBlocked={() => router.back()} /> : null}
+        {peer ? <SafetyMenu light={colors.dark} userId={peer.id} name={peer.displayName} conversationId={convId} onBlocked={() => router.back()} /> : null}
       </View>
 
       {/* Bar WhatsApp (user) */}
@@ -619,11 +624,13 @@ export default function ChatRoom() {
 // ---------------------------------------------------------------------------
 
 function WaBar({ wa, onGift }: { wa: WhatsappStatus; onGift: () => void }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   if (wa.unlocked && wa.link) {
     return (
-      <View style={[s.wa, { backgroundColor: '#ECFDF5', borderColor: '#BBF7D0' }]}>
+      <View style={[s.wa, { backgroundColor: colors.dark ? 'rgba(34,197,94,0.16)' : '#ECFDF5', borderColor: colors.dark ? 'rgba(34,197,94,0.35)' : '#BBF7D0' }]}>
         <Ionicons name="logo-whatsapp" size={22} color="#16A34A" />
-        <Text style={[s.waText, { color: '#14532D' }]}>WhatsApp sudah terbuka 🎉</Text>
+        <Text style={[s.waText, { color: colors.dark ? '#86EFAC' : '#14532D' }]}>WhatsApp sudah terbuka 🎉</Text>
         <Pressable onPress={() => Linking.openURL(wa.link!).catch(() => Alert.alert('WhatsApp', wa.number ?? ''))} style={s.waBtn}>
           <Text style={s.waBtnText}>Chat WA</Text>
         </Pressable>
@@ -649,6 +656,8 @@ function WaBar({ wa, onGift }: { wa: WhatsappStatus; onGift: () => void }) {
 }
 
 function DateLabel({ iso }: { iso: string }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const d = new Date(iso);
   const today = new Date();
   const yesterday = new Date();
@@ -679,6 +688,8 @@ function Bubble({
   onUnlock: (m: Message) => void;
   onFulfill: (m: Message) => void;
 }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   if (m.type === 'system') {
     return (
       <View style={s.system}>
@@ -720,7 +731,7 @@ function Bubble({
   if (m.type === 'gift') {
     return (
       <View style={[s.row, mine ? s.rowMine : s.rowTheirs]}>
-        <LinearGradient colors={['#FFF1DB', '#FFE4F1']} style={s.giftCard}>
+        <LinearGradient colors={colors.dark ? ['#4A2A6E', '#6B2C6B'] : ['#FFF1DB', '#FFE4F1']} style={s.giftCard}>
           <GiftIcon icon={m.gift?.icon} imageUrl={m.gift?.imageUrl} size={42} />
           <View>
             <Text style={s.giftName}>
@@ -805,7 +816,7 @@ function Bubble({
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -838,14 +849,14 @@ const s = StyleSheet.create({
     marginBottom: 0,
     padding: 10,
     borderRadius: radius.md,
-    backgroundColor: '#F0FDF4',
+    backgroundColor: colors.dark ? 'rgba(34,197,94,0.14)' : '#F0FDF4',
     borderWidth: 1,
-    borderColor: '#DCFCE7',
+    borderColor: colors.dark ? 'rgba(34,197,94,0.35)' : '#DCFCE7',
   },
-  waText: { flex: 1, color: '#166534', fontWeight: '700', fontSize: 13 },
+  waText: { flex: 1, color: colors.dark ? '#86EFAC' : '#166534', fontWeight: '700', fontSize: 13 },
   waBtn: { backgroundColor: '#16A34A', paddingHorizontal: 14, height: 32, borderRadius: radius.pill, justifyContent: 'center' },
   waBtnText: { color: '#fff', fontWeight: '800' },
-  track: { height: 6, borderRadius: 3, backgroundColor: '#DCFCE7', overflow: 'hidden' },
+  track: { height: 6, borderRadius: 3, backgroundColor: colors.dark ? 'rgba(34,197,94,0.25)' : '#DCFCE7', overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3, backgroundColor: '#22C55E' },
   hostHint: {
     flexDirection: 'row',
@@ -862,8 +873,8 @@ const s = StyleSheet.create({
   empty: { alignItems: 'center', paddingVertical: 40, ...(Platform.OS === 'web' ? { transform: [{ scaleY: -1 }] } : null) },
   emptyText: { color: colors.textSub, fontSize: 15, fontWeight: '600' },
   date: { alignSelf: 'center', color: colors.textDim, fontSize: 12, fontWeight: '700', marginVertical: 10 },
-  system: { alignSelf: 'center', backgroundColor: '#ECFDF5', paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, marginVertical: 8 },
-  systemText: { color: '#15803D', fontWeight: '700', fontSize: 13, textAlign: 'center' },
+  system: { alignSelf: 'center', backgroundColor: colors.dark ? 'rgba(34,197,94,0.16)' : '#ECFDF5', paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, marginVertical: 8 },
+  systemText: { color: colors.dark ? '#86EFAC' : '#15803D', fontWeight: '700', fontSize: 13, textAlign: 'center' },
   row: { marginVertical: 3, maxWidth: '80%' },
   rowMine: { alignSelf: 'flex-end' },
   rowTheirs: { alignSelf: 'flex-start' },
@@ -895,7 +906,7 @@ const s = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: colors.border,
   },
-  giftBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#FFF1DB', alignItems: 'center', justifyContent: 'center' },
+  giftBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.dark ? 'rgba(245,158,11,0.18)' : '#FFF1DB', alignItems: 'center', justifyContent: 'center' },
   input: {
     flex: 1,
     minHeight: 42,

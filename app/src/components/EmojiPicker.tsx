@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
-import { colors } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
 
 // Pisahkan per emoji: variation selector (FE0F), penyambung ZWJ dan warna kulit ikut ke emoji sebelumnya
 const split = (str: string) => {
@@ -44,6 +44,8 @@ const CATEGORIES: { icon: string; items: string[] }[] = [
 
 /** Panel emoji sederhana (tanpa pustaka luar). onPick dipanggil dengan emoji yang diketuk. */
 export function EmojiPicker({ onPick, height = 250 }: { onPick: (emoji: string) => void; height?: number }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const [cat, setCat] = useState(0);
   return (
     <View style={[s.wrap, { height }]}>
@@ -71,7 +73,7 @@ export function EmojiPicker({ onPick, height = 250 }: { onPick: (emoji: string) 
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   wrap: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
   tabs: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   tab: { width: 40, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
