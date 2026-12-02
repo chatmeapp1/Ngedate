@@ -17,6 +17,15 @@ function createApp() {
   // Situs publik Amora (halaman depan)
   app.use(express.static(require('path').join(__dirname, '..', 'public', 'site'), { maxAge: '1h' }));
 
+  // Halaman hukum publik (privasi, ketentuan, keselamatan anak): dibutuhkan Google Play
+  for (const [slug, paths] of [['privacy', ['/privacy', '/kebijakan-privasi']], ['terms', ['/terms', '/ketentuan']], ['child-safety', ['/child-safety', '/keselamatan-anak']]]) {
+    const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'site', 'pages', slug + '.html'), 'utf8');
+    app.get(paths, (req, res) => {
+      const support = (process.env.SUPPORT_CONTACT || 'tim dukungan Amora').replace(/[<>&"]/g, '');
+      res.type('html').send(html.replace(/\{\{SUPPORT\}\}/g, support));
+    });
+  }
+
   // Halaman publik cara menghapus akun (dibutuhkan formulir Data Safety Google Play)
   const deletePage = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'hapus-akun.html'), 'utf8');
   app.get(['/hapus-akun', '/delete-account'], (req, res) => {
