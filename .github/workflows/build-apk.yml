@@ -5,6 +5,11 @@ on:
     branches: [main, 'claude/**']
     paths: ['app/**', '.github/workflows/build-apk.yml']
   workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'Alamat server yang ditanam di APK (kosong = ikut pengaturan app.json)'
+        required: false
+        default: ''
 
 jobs:
   build:
@@ -41,6 +46,15 @@ jobs:
           else
             echo "::notice::GOOGLE_SERVICES_JSON tidak diisi / file sudah ada: lanjut tanpa mengganti"
           fi
+      # APK staging: tanam alamat server hanya di build ini (tidak di-commit, OTA produksi tidak terpengaruh).
+      - name: Tanam alamat server (staging)
+        env:
+          API_URL: ${{ inputs.api_url || (github.ref_name == 'claude/staging-apk' && 'https://api.amoralive.net') || '' }}
+        run: |
+          if [ -n "$API_URL" ]; then
+            node -e "const f='app.json';const j=require('./'+f);j.expo.extra.apiUrl=process.env.API_URL;require('fs').writeFileSync(f,JSON.stringify(j,null,2));"
+            echo "apiUrl = $API_URL"
+          fi
       - run: npx expo prebuild -p android --clean --no-install
       - run: ./gradlew assembleRelease --no-daemon --stacktrace
         working-directory: app/android
@@ -50,7 +64,7 @@ jobs:
           unzip -l android/app/build/outputs/apk/release/*.apk | sort -k1 -n -r | head -26
       - uses: actions/upload-artifact@v4
         with:
-          name: amora-apk
+          name: amora-apk${{ (inputs.api_url != '' || github.ref_name == 'claude/staging-apk') && '-staging' || '' }}
           path: app/android/app/build/outputs/apk/release/*.apk
           # APK sudah terkompresi: jangan dikompres lagi supaya ukuran artifact = ukuran APK sebenarnya
           compression-level: 0
