@@ -12,9 +12,11 @@ const { badRequest } = require('./errors');
  *   vap  = warna di 2/3 kiri, mask berukuran setengah di kanan atas (format VAP / Baobab; sisa kanan bawah diabaikan)
  */
 const LAYOUTS = ['half', 'half-r', 'vap'];
+// Batasi lebar hasil agar ringan di server kecil dan di HP (mis. t3.micro)
+const CAP = "scale='min(720,iw)':-2";
 const even = (n) => Math.max(2, Math.floor(n / 2) * 2);
 
-function run(cmd, args, { capture = false, timeout = 90_000 } = {}) {
+function run(cmd, args, { capture = false, timeout = 180_000 } = {}) {
   return new Promise((resolve, reject) => {
     const p = spawn(cmd, args, { stdio: ['ignore', capture ? 'pipe' : 'ignore', 'pipe'] });
     let out = '';
@@ -51,7 +53,7 @@ function filterFor(layout, w, h) {
     return (
       `[0:v]crop=${cw}:${ch}:0:0,format=gbrp[c];` +
       `[0:v]crop=${mw}:${mh}:${cw}:0,scale=${cw}:${ch}:flags=bicubic,format=gray,format=gbrp[m];` +
-      '[c][m]blend=all_mode=multiply,format=yuv420p[v]'
+      `[c][m]blend=all_mode=multiply,${CAP},format=yuv420p[v]`
     );
   }
   const cw = even(w / 2);
@@ -61,7 +63,7 @@ function filterFor(layout, w, h) {
   return (
     `[0:v]crop=${cw}:${ch}:${colorX}:0,format=gbrp[c];` +
     `[0:v]crop=${cw}:${ch}:${maskX}:0,format=gray,format=gbrp[m];` +
-    '[c][m]blend=all_mode=multiply,format=yuv420p[v]'
+    `[c][m]blend=all_mode=multiply,${CAP},format=yuv420p[v]`
   );
 }
 
@@ -70,11 +72,12 @@ async function convertAlpha(file, layout = 'half') {
   const out = `${file}.conv.mp4`;
   try {
     const { w, h } = await probe(file);
-    await run('ffmpeg', ['-y', '-i', file, '-filter_complex', filterFor(layout, w, h), '-map', '[v]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-movflags', '+faststart', out]);
+    await run('ffmpeg', ['-y', '-i', file, '-filter_complex', filterFor(layout, w, h), '-map', '[v]', '-an', '-threads', '2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-movflags', '+faststart', out]);
     await fs.promises.rename(out, file);
   } catch (e) {
     await fs.promises.unlink(out).catch(() => {});
     if (e.code === 'NO_FFMPEG' || e.status === 400) throw e;
+    console.error('[alphaVideo] konversi gagal:', layout, e.exitCode ?? e.signal ?? '', String(e.message).slice(-400));
     throw badRequest('Video bermask tidak bisa diproses. Pastikan MP4 H.264 dan tata letaknya sesuai pilihan.', 'CONVERT_FAILED');
   }
 }
