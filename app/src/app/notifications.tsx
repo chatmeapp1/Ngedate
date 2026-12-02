@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { Empty, Loading, ScreenHeader } from '@/components/ui';
 import { useRealtime } from '@/context/realtime';
 import { api } from '@/lib/api';
 import { onRealtime } from '@/lib/realtime';
-import { colors } from '@/lib/theme';
+import { DarkStatus } from '@/components/DarkStatus';
+import { usePalette, type Palette } from '@/lib/palette';
 import type { AppNotification } from '@/lib/types';
 
 const META: Record<string, { icon: React.ComponentProps<typeof Ionicons>['name']; color: string }> = {
@@ -33,6 +34,8 @@ function when(iso: string) {
 
 /** Notifikasi sistem: top up, foto disetujui, bergabung agency, penarikan terkirim. */
 export default function Notifications() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const { refreshNotifUnread } = useRealtime();
   const [items, setItems] = useState<AppNotification[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -55,7 +58,8 @@ export default function Notifications() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScreenHeader title="Notifikasi" />
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title="Notifikasi" />
       {items === null ? (
         <Loading />
       ) : (
@@ -73,7 +77,7 @@ export default function Notifications() {
               colors={[colors.primary]}
             />
           }
-          ListEmptyComponent={<Empty icon="notifications-outline" title="Belum ada notifikasi" subtitle="Top up, persetujuan foto, dan penarikan akan muncul di sini" />}
+          ListEmptyComponent={<Empty dark={colors.dark} icon="notifications-outline" title="Belum ada notifikasi" subtitle="Top up, persetujuan foto, dan penarikan akan muncul di sini" />}
           contentContainerStyle={{ paddingVertical: 6 }}
           renderItem={({ item }) => {
             const m = META[item.type] ?? { icon: 'notifications' as const, color: colors.primary };
@@ -105,7 +109,7 @@ export default function Notifications() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   row: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
