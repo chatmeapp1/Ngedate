@@ -126,6 +126,8 @@ const DEFAULTS = {
   utask_reward_daily_all: 1000,
   // Foto & video di chat untuk VIP: batas kiriman per hari (cegah penyalahgunaan penyimpanan)
   vip_media_per_day: 30,
+  // Efek masuk room per tingkat VIP (video MP4 transparan): 5 isian untuk VIP 1-5, tiap isian null atau { url, blend }
+  vip_entry_fx: [null, null, null, null, null],
   // Top up koin: pemesanan lewat WhatsApp admin (sampai Google Play Billing dipasang)
   topup_contact: '', // nomor WhatsApp admin, hanya angka dengan kode negara (mis. 6281234567890)
   topup_note: 'Pilih paket, lalu pesan lewat WhatsApp admin. Koin ditambahkan setelah pembayaran dikonfirmasi.',

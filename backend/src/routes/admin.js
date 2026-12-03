@@ -217,6 +217,24 @@ router.post('/upload-video', storage.singleVideo, wrap(async (req, res) => {
   res.status(201).json({ url });
 }));
 
+// Efek masuk room per tingkat VIP (1-5): video MP4 transparan yang diputar saat pengguna VIP masuk room
+const fxList = (st) => Array.from({ length: 5 }, (_, i) => (st.vip_entry_fx && st.vip_entry_fx[i] && st.vip_entry_fx[i].url ? { url: st.vip_entry_fx[i].url, blend: !!st.vip_entry_fx[i].blend } : null));
+router.get('/vip-effects', wrap(async (req, res) => {
+  res.json(fxList(await getSettings()));
+}));
+router.put('/vip-effects/:vip', wrap(async (req, res) => {
+  const vip = v.int(req.params.vip, 'VIP', { min: 1, max: 5 });
+  const b = req.body || {};
+  const url = b.url === '' || b.url === null ? null : v.str(b.url, 'Video', { max: 500 });
+  if (url && !url.startsWith('/uploads/')) throw badRequest('Video harus diunggah lewat panel');
+  const list = fxList(await getSettings());
+  const old = list[vip - 1];
+  list[vip - 1] = url ? { url, blend: b.blend !== false } : null;
+  await updateSettings({ vip_entry_fx: list });
+  if (old && old.url && old.url !== url) await storage.remove(old.url).catch(() => {});
+  res.json(list);
+}));
+
 // Unggah suara gift (maks 2 MB) -> URL
 router.post('/upload-audio', storage.singleAudio, wrap(async (req, res) => {
   const { url } = await storage.saveAudio(req);

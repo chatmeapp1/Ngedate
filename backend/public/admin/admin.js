@@ -1251,6 +1251,40 @@ async function pagePackages() {
   return root;
 }
 
+// ----- Efek masuk VIP (video MP4 transparan per tingkat VIP) -----
+async function pageVipFx() {
+  const list = await get('/api/admin/vip-effects');
+  const root = h('div', {}, pageHead('Efek masuk VIP', 'Video yang diputar di room live saat pengguna VIP 1-5 masuk. Kosong = memakai papan nama bawaan. Gunakan video berlatar hitam (mode transparan) atau video bermask; maksimal 15 MB.'));
+  const fields = (cur) => [
+    { name: 'video', label: 'Video MP4', type: 'file', accept: 'video/mp4', maxMB: 15, preview: 'video', current: cur && cur.url, hint: 'Disarankan portrait (mis. 720x1280), H.264, durasi 2–5 detik. Diputar penuh lalu memudar.' },
+    { name: 'layout', label: 'Video bermask (alpha dikemas)', type: 'select', value: '', options: [{ value: '', label: 'Bukan — video biasa berlatar hitam' }, { value: 'half', label: 'Warna kiri, mask hitam-putih kanan (50/50)' }, { value: 'half-r', label: 'Mask hitam-putih kiri, warna kanan (50/50)' }, { value: 'vap', label: 'Warna 2/3 kiri, mask kecil di kanan atas (VAP)' }], hint: 'Pilih bila videomu dibuat dengan mask. Server mengubahnya jadi berlatar hitam bersih. Perlu ffmpeg.' },
+    { name: 'blend', label: 'Latar hitam dijadikan transparan', type: 'checkbox', value: cur ? cur.blend : true },
+  ];
+  const grid = h('div', { class: 'grid g2' });
+  list.forEach((fx, i) => {
+    const vip = i + 1;
+    const card = h('div', { class: 'card' }, h('b', {}, 'VIP ' + vip));
+    if (fx) card.append(h('video', { src: fx.url, controls: true, muted: true, loop: true, style: 'width:100%;max-height:260px;background:#000;border-radius:10px;margin-top:10px' }));
+    else card.append(h('div', { class: 'dim', style: 'margin:10px 0' }, 'Belum ada — memakai papan nama bawaan.'));
+    card.append(h('div', { class: 'row wrap', style: 'margin-top:12px;gap:6px' },
+      h('button', { class: 'btn sm pri', onclick: async () => {
+        const r = await formModal({ title: 'Efek masuk VIP ' + vip, fields: fields(fx), submit: 'Simpan' });
+        if (!r || !r.video) return;
+        if (await act(async () => {
+          const up = await xhrUpload('/api/admin/upload-video' + (r.layout ? '?layout=' + r.layout : ''), r.video, () => {});
+          await put('/api/admin/vip-effects/' + vip, { url: up.url, blend: r.layout ? true : !!r.blend });
+        }, 'Efek VIP ' + vip + ' disimpan')) render();
+      } }, fx ? 'Ganti video' : 'Unggah video'),
+      fx ? h('button', { class: 'btn sm bad', onclick: async () => {
+        if (await confirmModal('Hapus efek', 'Efek masuk VIP ' + vip + ' dihapus; kembali ke papan nama bawaan.', 'Hapus')
+          && await act(() => put('/api/admin/vip-effects/' + vip, { url: '' }), 'Efek dihapus')) render();
+      } }, 'Hapus') : null));
+    grid.append(card);
+  });
+  root.append(grid);
+  return root;
+}
+
 // ----- Gift -----
 function giftIcon(g) {
   return h('div', { class: 'gift-ic' }, g.imageUrl ? h('img', { src: g.imageUrl, alt: '' }) : (g.icon || '🎁'));
@@ -1602,6 +1636,7 @@ const pages = {
   laporan: { title: 'Laporan', icon: '🚩', fn: pageReports, badge: () => stats && stats.pending.reports },
   agency: { title: 'Agency', icon: '🏢', fn: pageAgency },
   gift: { title: 'Gift', icon: '🎁', fn: pageGifts },
+  vipfx: { title: 'Efek masuk VIP', icon: '👑', fn: pageVipFx },
   banner: { title: 'Banner', icon: '🖼️', fn: pageBanners },
   pengaturan: { title: 'Pengaturan', icon: '⚙️', fn: pageSettings },
 };

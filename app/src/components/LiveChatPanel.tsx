@@ -18,6 +18,14 @@ import type { LiveChatMessage } from '@/lib/types';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const GIFT_ICON = require('../../assets/gift-icon.webp');
 
+// Warna bubble & garis tepi mengikuti tingkat VIP (sama dengan papan nama masuk): 1 hijau, 2 biru, 3 ungu, 4 emas, 5 merah
+const VIP_BUBBLE = ['#16A34A', '#2563EB', '#9333EA', '#D97706', '#DC2626'];
+function vipBubble(vip?: number) {
+  if (!vip || vip < 1) return null;
+  const c = VIP_BUBBLE[Math.min(5, vip) - 1];
+  return { backgroundColor: c + '73', borderWidth: 1.5, borderColor: c } as const;
+}
+
 export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore, onGift, footer, kbListMax, listMax }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void; onGift?: () => void; footer?: ReactNode; kbListMax?: number; listMax?: number }) {
   const listRef = useRef<FlatList<LiveChatMessage>>(null);
   const [text, setText] = useState('');
@@ -117,7 +125,7 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
           }
           if (item.gift) {
             return (
-              <View style={s.bubble}>
+              <View style={[s.bubble, vipBubble(u.vip)]}>
                 {badges}
                 <Text style={s.bubbleText}>
                   <Text style={s.bName}>{u.displayName}: </Text>
@@ -129,7 +137,7 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
             );
           }
           return (
-            <View style={s.bubble}>
+            <View style={[s.bubble, vipBubble(u.vip)]}>
               {badges}
               <Text style={s.bubbleText}>
                 <Text style={[s.bName, u.isHost && { color: '#FDE047' }]}>

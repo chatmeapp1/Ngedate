@@ -465,7 +465,7 @@ export interface LiveViewer {
 /** Penonton baru masuk room; vip 0 = bukan VIP (tanpa efek masuk), 1-5 = tingkat VIP */
 export interface LiveJoinEvent {
   key: string;
-  user: { id: number; displayName: string; avatarUrl: string | null; vip: number; level?: number };
+  user: { id: number; displayName: string; avatarUrl: string | null; vip: number; level?: number; /** efek masuk (video MP4) yang diatur admin untuk tingkat VIP ini */ fx?: { url: string; blend: boolean } | null };
 }
 
 export interface LiveChatMessage {

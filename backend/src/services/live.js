@@ -660,7 +660,7 @@ async function announceJoin(id, userId) {
     id: Number(id),
     key: crypto.randomBytes(6).toString('hex'),
     at: new Date().toISOString(),
-    user: { id: Number(rows[0].id), displayName: rows[0].display_name, avatarUrl: rows[0].avatar_url, vip, level: levelOf(Number(rows[0].topup_total || 0), settings.level_thresholds) },
+    user: { id: Number(rows[0].id), displayName: rows[0].display_name, avatarUrl: rows[0].avatar_url, vip, level: levelOf(Number(rows[0].topup_total || 0), settings.level_thresholds), fx: vip > 0 && settings.vip_entry_fx && settings.vip_entry_fx[vip - 1] && settings.vip_entry_fx[vip - 1].url ? { url: settings.vip_entry_fx[vip - 1].url, blend: !!settings.vip_entry_fx[vip - 1].blend } : null },
   };
   await db.query(`INSERT INTO live_viewers (stream_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [id, userId]).catch(() => {});
   const jb = joinBuffers.get(Number(id)) || [];
