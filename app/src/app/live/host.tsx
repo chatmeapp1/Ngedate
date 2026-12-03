@@ -367,11 +367,11 @@ export default function LiveHost() {
     return (
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={false} onTouchStart={presence.touch}>
         {pkL ? <LinearGradient pointerEvents="none" colors={['#3B1A78', '#7A2A9E', '#C2307A']} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={StyleSheet.absoluteFill} /> : null}
-      <View pointerEvents="none" style={pkL ? { position: 'absolute', overflow: 'hidden', ...pkL.left } : StyleSheet.absoluteFill}>
+      <View pointerEvents="none" style={pkL ? { position: 'absolute', overflow: 'hidden', ...pkL.vLeft } : StyleSheet.absoluteFill}>
           {camOk ? cameraBg : null}
         </View>
         {pkL && pk?.status === 'active' && pk.right.agora ? (
-          <View pointerEvents="none" style={{ position: 'absolute', overflow: 'hidden', ...pkL.right }}>
+          <View pointerEvents="none" style={{ position: 'absolute', overflow: 'hidden', ...pkL.vRight }}>
             <AgoraOpponentView join={pk.right.agora} hostUid={pk.right.hostId} audio />
           </View>
         ) : null}
@@ -432,7 +432,7 @@ export default function LiveHost() {
         <LiveAnnounce top={insets.top + 110} />
         <LuckyTicker liveId={cur.id} bottom={insets.bottom + 290} />
         <LiveJoinBanner events={room.joinQueue} onDone={room.doneJoin} bottom={insets.bottom + 300} />
-        <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} onMore={() => setMenu(true)} onGift={() => setGiftList(true)} footer={<LuckySummaryHost liveId={cur.id} />} />
+        <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} onMore={() => setMenu(true)} onGift={() => setGiftList(true)} footer={<LuckySummaryHost liveId={cur.id} />} />
         <GiftSheet visible={giftList} onClose={() => setGiftList(false)} asHost viewOnly />
         <LiveHostMenu
           visible={menu}

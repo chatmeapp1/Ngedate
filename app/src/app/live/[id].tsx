@@ -121,13 +121,13 @@ export default function LiveRoom() {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#000' }} behavior="padding" enabled={false}>
       {pkL ? <LinearGradient pointerEvents="none" colors={['#3B1A78', '#7A2A9E', '#C2307A']} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={StyleSheet.absoluteFill} /> : null}
       {d?.agora && hasAgora() && !ended ? (
-        <View pointerEvents="none" style={pkL ? { position: 'absolute', overflow: 'hidden', ...pkL.left } : StyleSheet.absoluteFill}>
+        <View pointerEvents="none" style={pkL ? { position: 'absolute', overflow: 'hidden', ...pkL.vLeft } : StyleSheet.absoluteFill}>
           <AgoraRemoteView join={d.agora} hostUid={d.host.id} onVideo={setAgoraVideo} />
         </View>
       ) : null}
       {/* Battle PK: video host lawan di sebelah kanan */}
       {pkL && pk?.status === 'active' && pk.right.agora && !ended ? (
-        <View pointerEvents="none" style={{ position: 'absolute', overflow: 'hidden', ...pkL.right }}>
+        <View pointerEvents="none" style={{ position: 'absolute', overflow: 'hidden', ...pkL.vRight }}>
           <AgoraOpponentView join={pk.right.agora} hostUid={pk.right.hostId} audio />
         </View>
       ) : null}
@@ -171,7 +171,7 @@ export default function LiveRoom() {
       {!ended ? <LiveNotePill note={d?.note} top={insets.top + 140} /> : null}
       {!ended ? <LiveAnnounce top={insets.top + 110} /> : null}
       {!ended ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
-      {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
+      {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
       {!ended ? <LuckyWinFx /> : null}
       {!ended ? <LuckyBoxReveal /> : null}
       {!ended ? <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} /> : null}

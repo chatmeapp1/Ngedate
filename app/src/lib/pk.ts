@@ -86,6 +86,9 @@ export function pkLayout(width: number, clipTop: number) {
     clip: { left: 0, top: clipTop, width, height: (1480 - PK_CUT) * k },
     left: { left: holeX, top: holeY, width: holeW / 2, height: holeH },
     right: { left: holeX + holeW / 2, top: holeY, width: holeW / 2, height: holeH },
+    /** area video (sedikit lebih tinggi dari lubang; sisanya tertutup bingkai) supaya tidak ada celah di sudut bawah */
+    vLeft: { left: holeX, top: top + 505 * k, width: holeW / 2, height: 865 * k },
+    vRight: { left: holeX + holeW / 2, top: top + 505 * k, width: holeW / 2, height: 865 * k },
     hole: { left: holeX, top: holeY, width: holeW, height: holeH },
     /** tinggi yang tampak dari bingkai (di bawahnya bebas) */
     bottom: top + 1480 * k,
