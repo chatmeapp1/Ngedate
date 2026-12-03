@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Link, router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -69,10 +69,11 @@ export default function Welcome() {
 
       <View style={s.brand}>
         <LinearGradient colors={['#A855F7', '#EC4899']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.logo}>
-          <Ionicons name="chatbubble" size={58} color="#fff" style={{ position: 'absolute' }} />
-          <Ionicons name="heart" size={26} color="#EC4899" style={{ marginBottom: 6 }} />
+          <Ionicons name="chatbubble" size={44} color="#fff" style={{ position: 'absolute' }} />
+          <Ionicons name="heart" size={20} color="#EC4899" style={{ marginBottom: 4 }} />
         </LinearGradient>
-        <Text style={s.appName}>Amora</Text>
+        <Text style={s.welcome}>Welcome</Text>
+        <Text style={s.appName}>Amora Live</Text>
         <Text style={s.tagline}>Ngobrol seru dengan teman baru</Text>
       </View>
 
@@ -84,7 +85,7 @@ export default function Welcome() {
             ) : (
               <>
                 <View style={s.btnIcon}>
-                  <Ionicons name="flash" size={22} color="#fff" />
+                  <Ionicons name="flash" size={19} color="#fff" />
                 </View>
                 <Text style={s.btnText}>Login cepat</Text>
               </>
@@ -94,7 +95,7 @@ export default function Welcome() {
 
         <Pressable onPress={onAccount} style={({ pressed }) => [s.btn, s.btnDark, pressed && { opacity: 0.85 }]}>
           <View style={s.btnIcon}>
-            <Ionicons name="person-circle-outline" size={26} color="#fff" />
+            <Ionicons name="person-circle-outline" size={22} color="#fff" />
           </View>
           <Text style={s.btnText}>Login via Akun</Text>
         </Pressable>
@@ -102,9 +103,9 @@ export default function Welcome() {
         {googleAvailable() ? (
           <Pressable onPress={onGoogle} disabled={loading} style={({ pressed }) => [s.btn, s.btnGoogle, pressed && { opacity: 0.85 }]}>
             <View style={s.btnIcon}>
-              <Ionicons name="logo-google" size={22} color="#1F1F1F" />
+              <Image source={require('../../../assets/google-g.png')} style={{ width: 20, height: 20 }} />
             </View>
-            <Text style={[s.btnText, { color: '#1F1F1F' }]}>Masuk dengan Google</Text>
+            <Text style={[s.btnText, { color: '#1F1F1F' }]}>Login via Google</Text>
           </Pressable>
         ) : null}
 
@@ -131,9 +132,9 @@ export default function Welcome() {
 const s = StyleSheet.create({
   brand: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, paddingTop: 40 },
   logo: {
-    width: 112,
-    height: 112,
-    borderRadius: 32,
+    width: 84,
+    height: 84,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#EC4899',
@@ -141,11 +142,12 @@ const s = StyleSheet.create({
     shadowRadius: 20,
     elevation: 12,
   },
-  appName: { color: '#fff', fontSize: 46, fontWeight: '900', marginTop: 18, letterSpacing: -1 },
-  tagline: { color: 'rgba(255,255,255,0.85)', fontSize: 15, textAlign: 'center', marginTop: 6 },
-  actions: { paddingHorizontal: 28, gap: 14 },
+  appName: { color: '#fff', fontSize: 26, fontWeight: '800', marginTop: 2, letterSpacing: -0.3 },
+  welcome: { color: 'rgba(255,255,255,0.8)', fontSize: 14, marginTop: 14 },
+  tagline: { color: 'rgba(255,255,255,0.85)', fontSize: 13, textAlign: 'center', marginTop: 4 },
+  actions: { paddingHorizontal: 40, gap: 10 },
   btn: {
-    height: 60,
+    height: 48,
     borderRadius: radius.pill,
     flexDirection: 'row',
     alignItems: 'center',
@@ -153,8 +155,8 @@ const s = StyleSheet.create({
   },
   btnGoogle: { backgroundColor: '#FFFFFF' },
   btnDark: { backgroundColor: 'rgba(10,6,20,0.85)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
-  btnIcon: { position: 'absolute', left: 20 },
-  btnText: { color: '#fff', fontSize: 19, fontWeight: '800' },
+  btnIcon: { position: 'absolute', left: 18 },
+  btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   consent: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 6, paddingHorizontal: 4 },
   check: {
     width: 20,

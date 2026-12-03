@@ -70,6 +70,8 @@ export const EN: Record<string, string> = {
  "Pengguna diblokir": "Blocked users",
  "Alamat server": "Server address",
  "Masuk dengan Google": "Sign in with Google",
+ "Login via Google": "Sign in with Google",
+ "Welcome": "Welcome",
  "Gagal masuk dengan Google": "Google sign-in failed",
  "Akun Google": "Google account",
  "Tertaut ✓": "Linked ✓",
