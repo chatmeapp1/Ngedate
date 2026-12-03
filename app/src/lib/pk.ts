@@ -64,28 +64,25 @@ export const pkImage = (assets: Record<string, string> | undefined, k: PkSlot): 
 
 const FW = 1024; // lebar acuan untuk skala (k)
 
-/** Posisi bingkai sederhana (digambar di kode) dan dua video (kiri/kanan) untuk lebar layar tertentu. */
-export const PK_M = 12; // jarak ke tepi layar
-export const PK_HEAD = 36; // tinggi baris skor
-export const PK_BORDER = 3;
+/** Tata letak gaya TikTok: bar skor tipis di atas, dua video berdampingan penuh lebar, pendukung teratas di bawahnya. */
+export const PK_BAR = 22; // tinggi bar skor
+export const PK_SUP = 40; // tinggi baris pendukung di bawah video
 export function pkLayout(width: number, clipTop: number) {
   const k = width / FW;
-  const holeX = PK_M + PK_BORDER;
-  const holeY = clipTop + PK_HEAD + 8 + PK_BORDER;
-  const holeW = width - 2 * PK_M - 2 * PK_BORDER;
-  const holeH = Math.round(holeW * 0.98);
-  const bottom = holeY + holeH + PK_BORDER + 6;
-  const half = { top: holeY, width: holeW / 2, height: holeH };
+  const holeY = clipTop + PK_BAR;
+  const holeH = Math.round(width * 0.95);
+  const bottom = holeY + holeH + PK_SUP;
+  const half = { top: holeY, width: width / 2, height: holeH };
   return {
     k,
     top: clipTop,
     clip: { left: 0, top: clipTop, width, height: bottom - clipTop },
-    left: { left: holeX, ...half },
-    right: { left: holeX + holeW / 2, ...half },
-    vLeft: { left: holeX, ...half },
-    vRight: { left: holeX + holeW / 2, ...half },
-    hole: { left: holeX, top: holeY, width: holeW, height: holeH },
-    /** bawah area PK; di bawahnya bebas */
+    left: { left: 0, ...half },
+    right: { left: width / 2, ...half },
+    vLeft: { left: 0, ...half },
+    vRight: { left: width / 2, ...half },
+    hole: { left: 0, top: holeY, width, height: holeH },
+    /** bawah baris pendukung; di bawahnya bebas */
     bottom,
   };
 }
