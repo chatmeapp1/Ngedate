@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Easing, Pressable, Share, StyleSheet, View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
@@ -168,12 +169,23 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
       Alert.alert('Gagal', errorMessage(e));
     }
   };
-  const followChip = (sd: typeof left, x: object) =>
-    sd.hostId === user?.id || fol[sd.hostId] ? null : (
-      <Pressable onPress={() => follow(sd.hostId)} hitSlop={6} style={[s.follow, x, { top: L.hole.top + L.hole.height - 34 }]}>
-        <Text style={s.followTxt}>+ Follow</Text>
+  // Avatar host di bawah video: ketuk = buka profil (penonton), tanda "+" = ikuti
+  const hostChip = (sd: typeof left, x: object) => (
+    <View style={[s.hostChip, x, { top: L.hole.top + L.hole.height - 52 }]}>
+      <Pressable
+        disabled={!!onStop}
+        onPress={() => router.push({ pathname: '/host/[id]', params: { id: String(sd.hostId) } })}
+        style={s.hostAv}
+      >
+        {sd.avatarUrl ? <Image source={{ uri: sd.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Text style={s.supTxt}>{sd.name.slice(0, 1)}</Text>}
       </Pressable>
-    );
+      {sd.hostId !== user?.id && !fol[sd.hostId] ? (
+        <Pressable onPress={() => follow(sd.hostId)} hitSlop={8} style={s.plus}>
+          <Text style={s.plusTxt}>+</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
   const supRow = (sd: typeof left, align: 'flex-start' | 'flex-end') => (
     <View pointerEvents="none" style={{ position: 'absolute', top: L.hole.top + L.hole.height + 5, left: align === 'flex-start' ? 8 : width / 2, width: width / 2 - 8, flexDirection: 'row', justifyContent: align, gap: 4 }}>
       {sd.top.slice(0, 3).map((u, i) => (
@@ -219,8 +231,8 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
       </View>
 
       {/* tombol ikuti di tiap video */}
-      {followChip(left, { left: 8 })}
-      {followChip(right, { right: 8 })}
+      {hostChip(left, { left: 10 })}
+      {hostChip(right, { right: 10 })}
 
       {/* pendukung teratas di bawah video */}
       {supRow(left, 'flex-start')}
@@ -263,6 +275,10 @@ const s = StyleSheet.create({
   gifterCoins: { color: '#F5C451', fontSize: 11.5, fontWeight: '800' },
   act: { flex: 1, height: 34, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderWidth: 1.5, backgroundColor: 'rgba(15,8,35,0.55)' },
   actTxt: { color: '#fff', fontSize: 12, fontWeight: '800' },
+  hostChip: { position: 'absolute', width: 44, height: 50, alignItems: 'center' },
+  hostAv: { width: 42, height: 42, borderRadius: 21, overflow: 'hidden', borderWidth: 2, borderColor: '#fff', backgroundColor: '#3a2d63', alignItems: 'center', justifyContent: 'center' },
+  plus: { position: 'absolute', bottom: 0, width: 20, height: 20, borderRadius: 10, backgroundColor: '#EF2D6B', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#fff' },
+  plusTxt: { color: '#fff', fontSize: 14, fontWeight: '900', lineHeight: 16 },
   follow: { position: 'absolute', backgroundColor: '#EF2D6B', borderRadius: 13, paddingHorizontal: 10, height: 26, alignItems: 'center', justifyContent: 'center' },
   followTxt: { color: '#fff', fontSize: 12, fontWeight: '800' },
   pill: { flex: 1, alignItems: 'center', justifyContent: 'center' },

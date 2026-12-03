@@ -127,9 +127,20 @@ export default function HostProfileScreen() {
 
           <View style={s.identity}>
             <View style={{ flex: 1 }}>
-              <View style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
-                <FramedAvatar uri={host.avatarUrl} name={host.displayName} size={40} />
-              </View>
+              <Pressable
+                disabled={!host.liveId || isSelf}
+                onPress={() => router.push({ pathname: '/live/[id]', params: { id: String(host.liveId), avatar: host.avatarUrl ?? '' } })}
+                style={{ alignSelf: 'flex-start', marginBottom: host.liveId ? 14 : 8 }}
+              >
+                <View style={host.liveId && !isSelf ? { borderRadius: 30, borderWidth: 2.5, borderColor: '#EF2D6B', padding: 2 } : null}>
+                  <FramedAvatar uri={host.avatarUrl} name={host.displayName} size={host.liveId && !isSelf ? 44 : 40} />
+                </View>
+                {host.liveId && !isSelf ? (
+                  <View style={{ position: 'absolute', bottom: -9, alignSelf: 'center', backgroundColor: '#EF2D6B', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 1, borderWidth: 1.5, borderColor: '#fff' }}>
+                    <Text style={{ color: '#fff', fontSize: 9.5, fontWeight: '900' }}>LIVE</Text>
+                  </View>
+                ) : null}
+              </Pressable>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Text style={[s.name, { flexShrink: 1 }]} numberOfLines={1}>
                   {host.displayName}
