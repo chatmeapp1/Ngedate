@@ -375,7 +375,7 @@ export default function LiveHost() {
             <AgoraOpponentView join={pk.right.agora} hostUid={pk.right.hostId} audio />
           </View>
         ) : null}
-        {pkL && pk ? <PkOverlay pk={pk} width={winW} top={pkL.top} onStop={stopPk} /> : null}
+        {pkL && pk ? <PkOverlay pk={pk} width={winW} top={pkL.clip.top} onStop={stopPk} /> : null}
         <PkIncoming invites={cur?.pkInvites} onChanged={load} />
         <PkInviteSheet visible={pkSheet} onClose={() => setPkSheet(false)} invites={cur?.pkInvites} onChanged={load} />
         <Modal visible={presence.asking} transparent animationType="fade" onRequestClose={presence.answer}>

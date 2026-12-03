@@ -131,7 +131,7 @@ export default function LiveRoom() {
           <AgoraOpponentView join={pk.right.agora} hostUid={pk.right.hostId} audio />
         </View>
       ) : null}
-      {pkL && pk && !ended ? <PkOverlay pk={pk} width={winW} top={pkL.top} /> : null}
+      {pkL && pk && !ended ? <PkOverlay pk={pk} width={winW} top={pkL.clip.top} /> : null}
       {url && !ended ? <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} /> : null}
       {!ended && !(d?.agora && hasAgora() ? agoraVideo : url ? hlsReady : false) ? <LiveLoading avatar={d?.host.avatarUrl || avatar} /> : null}
 
