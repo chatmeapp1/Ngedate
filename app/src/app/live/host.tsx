@@ -277,7 +277,7 @@ export default function LiveHost() {
 
   const { width: winW } = useWindowDimensions();
   const pk = room.detail?.pk && room.detail.pk.status !== 'invited' && useAgora ? room.detail.pk : null;
-  const pkL = pk ? pkLayout(winW, insets.top + 52) : null;
+  const pkL = pk ? pkLayout(winW, insets.top + 104) : null;
   useEffect(() => {
     if (pk) setPkSheet(false);
   }, [pk]);

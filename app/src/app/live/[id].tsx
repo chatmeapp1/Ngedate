@@ -104,7 +104,7 @@ export default function LiveRoom() {
 
   // Battle PK: tampil bila PK sedang berjalan (atau baru selesai, untuk menampilkan hasil)
   const pk = d?.pk && d.pk.status !== 'invited' && hasAgora() ? d.pk : null;
-  const pkL = pk ? pkLayout(winW, insets.top + 52) : null;
+  const pkL = pk ? pkLayout(winW, insets.top + 66) : null;
 
   if (failed) {
     return (
