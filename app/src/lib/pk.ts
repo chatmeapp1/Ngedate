@@ -62,36 +62,31 @@ const BUNDLED: Record<PkSlot, ImageSource> = {
 /** Gambar PK: yang diunggah admin bila ada, selain itu bawaan app. */
 export const pkImage = (assets: Record<string, string> | undefined, k: PkSlot): ImageSource => (assets?.[k] ? { uri: assets[k] } : BUNDLED[k]);
 
-// Ukuran bingkai bawaan 1024x1536; lubang video x 60..963, y 551..1331 (dalam piksel bingkai)
-const FW = 1024;
-const FH = 1536;
-/** tinggi (px desain) bagian atas bingkai yang dipotong */
-export const PK_CUT = 336;
-const HOLE = { x: 60, y: 551, w: 903, h: 780 };
+const FW = 1024; // lebar acuan untuk skala (k)
 
-/** Posisi bingkai dan dua video (kiri/kanan) untuk lebar layar tertentu. */
+/** Posisi bingkai sederhana (digambar di kode) dan dua video (kiri/kanan) untuk lebar layar tertentu. */
+export const PK_M = 12; // jarak ke tepi layar
+export const PK_HEAD = 36; // tinggi baris skor
+export const PK_BORDER = 3;
 export function pkLayout(width: number, clipTop: number) {
   const k = width / FW;
-  // Bagian atas bingkai (logo PK + sayap) dipotong; yang tampil mulai dari kotak skor
-  const top = clipTop - PK_CUT * k;
-  const holeX = HOLE.x * k;
-  const holeY = top + HOLE.y * k;
-  const holeW = HOLE.w * k;
-  const holeH = HOLE.h * k;
+  const holeX = PK_M + PK_BORDER;
+  const holeY = clipTop + PK_HEAD + 8 + PK_BORDER;
+  const holeW = width - 2 * PK_M - 2 * PK_BORDER;
+  const holeH = Math.round(holeW * 0.86);
+  const bottom = holeY + holeH + PK_BORDER + 6;
+  const half = { top: holeY, width: holeW / 2, height: holeH };
   return {
     k,
-    top,
-    frame: { left: 0, top, width, height: FH * k },
-    /** area tampil bingkai setelah bagian atas dipotong */
-    clip: { left: 0, top: clipTop, width, height: (1480 - PK_CUT) * k },
-    left: { left: holeX, top: holeY, width: holeW / 2, height: holeH },
-    right: { left: holeX + holeW / 2, top: holeY, width: holeW / 2, height: holeH },
-    /** area video (sedikit lebih tinggi dari lubang; sisanya tertutup bingkai) supaya tidak ada celah di sudut bawah */
-    vLeft: { left: holeX, top: top + 505 * k, width: holeW / 2, height: 865 * k },
-    vRight: { left: holeX + holeW / 2, top: top + 505 * k, width: holeW / 2, height: 865 * k },
+    top: clipTop,
+    clip: { left: 0, top: clipTop, width, height: bottom - clipTop },
+    left: { left: holeX, ...half },
+    right: { left: holeX + holeW / 2, ...half },
+    vLeft: { left: holeX, ...half },
+    vRight: { left: holeX + holeW / 2, ...half },
     hole: { left: holeX, top: holeY, width: holeW, height: holeH },
-    /** tinggi yang tampak dari bingkai (di bawahnya bebas) */
-    bottom: top + 1480 * k,
+    /** bawah area PK; di bawahnya bebas */
+    bottom,
   };
 }
 

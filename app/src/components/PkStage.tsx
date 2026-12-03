@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import type { ImageSource } from 'expo-image';
 import { Text } from '@/components/I18nText';
-import { pkClock, pkImage, pkLayout, type PkState } from '@/lib/pk';
+import { PK_BORDER, PK_HEAD, PK_M, pkClock, pkImage, pkLayout, type PkState } from '@/lib/pk';
 
 const fmt = (n: number) => n.toLocaleString('id-ID');
 
@@ -141,8 +141,7 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
   const elapsed = pk.seconds - secs;
   const ended = pk.status === 'ended';
   const lead = left.score === right.score ? null : left.score > right.score ? 'left' : 'right';
-  const pillH = 84 * L.k;
-  const pillY = top + 395 * L.k;
+  const pillW = (width - 2 * PK_M) / 2 - 20;
 
   const supporters = (side: typeof left, align: 'flex-start' | 'flex-end') => (
     <View style={{ position: 'absolute', bottom: 8, left: 6, right: 6, flexDirection: 'row', justifyContent: align, gap: 4 }}>
@@ -175,22 +174,30 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
       {/* sisi yang kalah diredupkan saat hasil keluar */}
       {ended && pk.result && pk.result !== 'draw' ? <FadeDim style={pk.result === 'win' ? L.right : L.left} /> : null}
 
-      {/* bingkai */}
-      <View pointerEvents="none" style={{ position: 'absolute', overflow: 'hidden', ...L.clip }}>
-        <Image source={img('frame')} style={{ position: 'absolute', left: 0, width: L.frame.width, height: L.frame.height, top: L.frame.top - L.clip.top }} contentFit="fill" />
+      {/* bingkai sederhana: dua kotak skor, VS, dan garis tepi biru | pink */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: PK_M, top: top, width: pillW, height: PK_HEAD, borderRadius: PK_HEAD / 2, overflow: 'hidden' }}>
+        <LinearGradient colors={['#2D5BE0', '#3B8CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.pill}>
+          <Score value={left.score} size={17} />
+        </LinearGradient>
       </View>
-
-      {/* skor di dua kotak berwarna */}
-      <View pointerEvents="none" style={{ position: 'absolute', left: 60 * L.k, top: pillY, width: 320 * L.k, height: pillH, alignItems: 'center', justifyContent: 'center' }}>
-        <Score value={left.score} size={Math.max(11, 30 * L.k)} />
+      <View pointerEvents="none" style={{ position: 'absolute', right: PK_M, top: top, width: pillW, height: PK_HEAD, borderRadius: PK_HEAD / 2, overflow: 'hidden' }}>
+        <LinearGradient colors={['#FF7AB0', '#FF3D8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.pill}>
+          <Score value={right.score} size={17} />
+        </LinearGradient>
       </View>
-      <View pointerEvents="none" style={{ position: 'absolute', left: 644 * L.k, top: pillY, width: 320 * L.k, height: pillH, alignItems: 'center', justifyContent: 'center' }}>
-        <Score value={right.score} size={Math.max(11, 30 * L.k)} />
+      <View pointerEvents="none" style={[s.vs, { left: width / 2 - 20, top: top - 2 }]}>
+        <Text style={s.vsTxt}>VS</Text>
+      </View>
+      <View pointerEvents="none" style={{ position: 'absolute', left: PK_M, top: L.hole.top - PK_BORDER, width: (width - 2 * PK_M) / 2, height: L.hole.height + 2 * PK_BORDER, overflow: 'hidden' }}>
+        <View style={{ width: width - 2 * PK_M, height: '100%', borderRadius: 14, borderWidth: PK_BORDER, borderColor: '#3B8CFF' }} />
+      </View>
+      <View pointerEvents="none" style={{ position: 'absolute', left: width / 2, top: L.hole.top - PK_BORDER, width: (width - 2 * PK_M) / 2, height: L.hole.height + 2 * PK_BORDER, overflow: 'hidden' }}>
+        <View style={{ position: 'absolute', right: 0, width: width - 2 * PK_M, height: '100%', borderRadius: 14, borderWidth: PK_BORDER, borderColor: '#FF3D8B' }} />
       </View>
 
       {/* timer */}
       {active ? (
-        <View pointerEvents="none" style={[s.timer, { top: L.hole.top - 22, left: width / 2 - 38 }]}>
+        <View pointerEvents="none" style={[s.timer, { top: L.hole.top - 14, left: width / 2 - 38 }]}>
           <Text style={s.timerTxt}>{pkClock(secs)}</Text>
         </View>
       ) : null}
@@ -231,6 +238,9 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
 }
 
 const s = StyleSheet.create({
+  pill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  vs: { position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: '#1B0E3A', borderWidth: 2, borderColor: '#F5C451', alignItems: 'center', justifyContent: 'center' },
+  vsTxt: { color: '#F5C451', fontWeight: '900', fontSize: 14 },
   nameL: { position: 'absolute', maxWidth: 140, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
   nameR: { position: 'absolute', maxWidth: 140, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
   name: { color: '#fff', fontSize: 11, fontWeight: '600' },
