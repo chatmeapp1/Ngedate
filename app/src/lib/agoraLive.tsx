@@ -47,9 +47,13 @@ export interface Beauty {
   smooth: number; // mulus
   bright: number; // cerah
   red: number; // merona
-  sharp: number; // tajam
+  sharp: number; // tajam (hanya Agora)
+  // Khusus GPUPixel
+  thin?: number; // wajah tirus
+  eye?: number; // mata besar
+  lip?: number; // lipstik
 }
-export const NO_BEAUTY: Beauty = { smooth: 0, bright: 0, red: 0, sharp: 0 };
+export const NO_BEAUTY: Beauty = { smooth: 0, bright: 0, red: 0, sharp: 0, thin: 0, eye: 0, lip: 0 };
 
 /** Paket kecantikan siap pakai. Nilai awal untuk host baru: Natural. */
 export const BEAUTY_PRESETS: { key: string; label: string; icon: 'sparkles-outline' | 'leaf-outline' | 'sunny-outline' | 'diamond-outline' | 'water-outline'; values: Beauty }[] = [
@@ -59,8 +63,9 @@ export const BEAUTY_PRESETS: { key: string; label: string; icon: 'sparkles-outli
   { key: 'mulus', label: 'Mulus', icon: 'water-outline', values: { smooth: 0.9, bright: 0.5, red: 0.15, sharp: 0.3 } },
 ];
 export const NATURAL_BEAUTY = BEAUTY_PRESETS[0].values;
-export const hasBeauty = (b: Beauty) => b.smooth > 0 || b.bright > 0 || b.red > 0 || b.sharp > 0;
-export const sameBeauty = (a: Beauty, b: Beauty) => a.smooth === b.smooth && a.bright === b.bright && a.red === b.red && a.sharp === b.sharp;
+export const hasBeauty = (b: Beauty) => b.smooth > 0 || b.bright > 0 || b.red > 0 || b.sharp > 0 || (b.thin ?? 0) > 0 || (b.eye ?? 0) > 0 || (b.lip ?? 0) > 0;
+export const sameBeauty = (a: Beauty, b: Beauty) =>
+  a.smooth === b.smooth && a.bright === b.bright && a.red === b.red && a.sharp === b.sharp && (a.thin ?? 0) === (b.thin ?? 0) && (a.eye ?? 0) === (b.eye ?? 0) && (a.lip ?? 0) === (b.lip ?? 0);
 
 export interface AgoraJoin {
   appId: string;
@@ -195,7 +200,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
     setBeautyState(b);
     if (gpRef.current) {
       // GPUPixel: mulus, cerah, merona. Parameter "tajam" tidak ada di GPUPixel
-      gpuBeauty()?.setBeauty(b.smooth, b.bright, b.red, 0, 0, 0);
+      gpuBeauty()?.setBeauty(b.smooth, b.bright, b.red, b.lip ?? 0, b.thin ?? 0, b.eye ?? 0);
       setBeautyOk(true);
       return;
     }
@@ -352,7 +357,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
     return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
   }, [ready, gp, front]);
 
-  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp };
+  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine === 'gpupixel', gpuStatus: () => gpuBeauty()?.status?.() ?? '' };
 }
 
 /** Penonton: masuk channel sebagai audience dan menampilkan video host. */

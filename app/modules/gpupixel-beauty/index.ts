@@ -5,6 +5,7 @@ interface GpuBeautyNative {
   isAvailable(): boolean;
   start(front: boolean, width: number, height: number): boolean;
   stop(): void;
+  status(): string;
   switchCamera(): void;
   toggleTorch(): boolean;
   setBeauty(smooth: number, white: number, blush: number, lip: number, thin: number, bigEye: number): void;
