@@ -3,7 +3,7 @@ name: Build APK (Amora)
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['app/**', '.github/workflows/build-apk.yml']
+    paths: ['app/**', '.github/workflows/build-apk.yml', '.github/scripts/build-gpupixel-aar.sh']
   workflow_dispatch:
 
 jobs:
@@ -23,6 +23,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - name: Cache AAR GPUPixel
+        id: gpcache
+        uses: actions/cache@v4
+        with:
+          path: app/modules/gpupixel-beauty/android/libs/gpupixel-release.aar
+          key: gpupixel-aar-${{ hashFiles('.github/scripts/build-gpupixel-aar.sh') }}
+      - name: Build AAR GPUPixel (beauty kamera native)
+        if: steps.gpcache.outputs.cache-hit != 'true'
+        working-directory: .
+        run: .github/scripts/build-gpupixel-aar.sh app/modules/gpupixel-beauty/android/libs/gpupixel-release.aar
       - run: npm ci
       - run: npx tsc --noEmit
       # Notifikasi push: isi secret GOOGLE_SERVICES_JSON (isi file google-services.json dari Firebase,

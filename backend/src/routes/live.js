@@ -5,6 +5,7 @@ const v = require('../lib/validate');
 const live = require('../services/live');
 const liveSnap = require('../services/liveSnap');
 const pk = require('../services/pk');
+const settings = require('../services/settings');
 const storage = require('../lib/storage');
 const { wrap, forbidden, badRequest } = require('../lib/errors');
 
@@ -18,7 +19,8 @@ router.get('/', wrap(async (req, res) => {
 // Host: siaran saya yang masih aktif (menunggu / live)
 router.get('/mine', wrap(async (req, res) => {
   if (req.user.role !== 'host') throw forbidden('Hanya host');
-  res.json({ current: await live.hostCurrent(req.user.id), provider: config.liveProvider, agoraAppId: config.liveProvider === 'agora' ? config.agoraAppId : null });
+  const gs = await settings.getSettings();
+  res.json({ current: await live.hostCurrent(req.user.id), provider: config.liveProvider, agoraAppId: config.liveProvider === 'agora' ? config.agoraAppId : null, beautyEngine: Number(gs.beauty_gpupixel) === 1 ? 'gpupixel' : 'agora' });
 }));
 
 // Battle PK (sebelum rute '/:id' supaya 'pk' tidak dianggap id)

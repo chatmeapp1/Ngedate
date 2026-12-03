@@ -484,6 +484,7 @@ router.patch('/settings', wrap(async (req, res) => {
   for (const k of ['live_notify_max', 'live_notify_cooldown_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('announce_gift_min', 'Pengumuman gift besar (koin)', 0, 1e10);
   whole('announce_lucky_min', 'Pengumuman menang Lucky (koin)', 0, 1e10);
+  whole('beauty_gpupixel', 'Mesin beauty kamera host', 0, 1);
   whole('lucky_chat_min', 'Kemenangan Lucky di obrolan (koin)', 0, 1e10);
   whole('lucky_ticker_min', 'Kemenangan Lucky di pil sementara (koin)', 0, 1e10);
   for (const k of ['announce_gift_min', 'announce_lucky_min', 'lucky_chat_min', 'lucky_ticker_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));

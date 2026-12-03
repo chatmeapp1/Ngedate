@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet } from 'react-native';
+import { gpuBeauty } from '../../modules/gpupixel-beauty';
 
 /**
  * Live lewat Agora (react-native-agora). Modul native baru ada di APK terbaru, jadi semuanya dimuat malas
@@ -96,7 +97,11 @@ const SNAP_DIR = '/data/user/0/app.amora.chat/cache';
  * Pemancar host. Resolusi 480x848 (<= 409.600 piksel) supaya masuk kelas SD yang lebih murah.
  * appId null = belum dipakai (provider lain / belum diketahui).
  */
-export function useAgoraHost(appId: string | null) {
+export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpupixel' = 'agora') {
+  const [gp, setGp] = useState(false); // true = kamera & beauty dipegang GPUPixel (frame didorong ke Agora)
+  const [front, setFront] = useState(true);
+  const gpRef = useRef(false);
+  const wantGp = beautyEngine === 'gpupixel' && !!gpuBeauty()?.isAvailable();
   const lastVoiceAt = useRef(Date.now());
   const snapWait = useRef<((p: string | null) => void) | null>(null);
   const [ready, setReady] = useState(false);
@@ -123,13 +128,41 @@ export function useAgoraHost(appId: string | null) {
         frameRate: 24,
         orientationMode: a.OrientationMode.OrientationModeFixedPortrait,
       });
-      e.startPreview();
+      let usedGp = false;
+      const g = gpuBeauty();
+      if (wantGp && g) {
+        // Kamera dipegang GPUPixel; Agora hanya menerima frame lewat sumber video eksternal
+        try {
+          const media = e.getMediaEngine();
+          if (media.setExternalVideoSource(true, false, a.ExternalVideoSourceType.VideoFrame) >= 0) {
+            e.startPreview(a.VideoSourceType.VideoSourceCustom);
+            usedGp = !!g.start(true, 960, 540);
+            if (!usedGp) media.setExternalVideoSource(false, false, a.ExternalVideoSourceType.VideoFrame);
+          }
+        } catch {
+          usedGp = false;
+          try {
+            e.getMediaEngine().setExternalVideoSource(false, false, a.ExternalVideoSourceType.VideoFrame);
+          } catch {
+            /* abaikan */
+          }
+        }
+      }
+      gpRef.current = usedGp;
+      setGp(usedGp);
+      setFront(true);
+      if (!usedGp) e.startPreview();
       setReady(true);
     } catch {
       setReady(false);
     }
     return () => {
       try {
+        if (gpRef.current) {
+          gpuBeauty()?.stop();
+          e.getMediaEngine().setExternalVideoSource(false, false, a.ExternalVideoSourceType.VideoFrame);
+          gpRef.current = false;
+        }
         e.leaveChannel();
         e.stopPreview();
         if (handler.current) e.unregisterEventHandler(handler.current);
@@ -139,7 +172,7 @@ export function useAgoraHost(appId: string | null) {
       setReady(false);
       setStreaming(false);
     };
-  }, [available, appId]);
+  }, [available, appId, wantGp]);
 
   // Ganti resolusi (berlaku langsung, juga saat siaran berjalan)
   const setResolution = useCallback((k: ResolutionKey) => {
@@ -160,6 +193,12 @@ export function useAgoraHost(appId: string | null) {
   const setBeauty = useCallback((b: Beauty) => {
     const a = agoraLib();
     setBeautyState(b);
+    if (gpRef.current) {
+      // GPUPixel: mulus, cerah, merona. Parameter "tajam" tidak ada di GPUPixel
+      gpuBeauty()?.setBeauty(b.smooth, b.bright, b.red, 0, 0, 0);
+      setBeautyOk(true);
+      return;
+    }
     if (!a || !engine) return;
     try {
       const on = b.smooth + b.bright + b.red + b.sharp > 0;
@@ -228,7 +267,8 @@ export function useAgoraHost(appId: string | null) {
       e.joinChannel(j.token ?? '', j.channel, j.uid, {
         channelProfile: a.ChannelProfileType.ChannelProfileLiveBroadcasting,
         clientRoleType: a.ClientRoleType.ClientRoleBroadcaster,
-        publishCameraTrack: true,
+        publishCameraTrack: !gpRef.current,
+        publishCustomVideoTrack: gpRef.current,
         publishMicrophoneTrack: true,
         autoSubscribeAudio: false,
         autoSubscribeVideo: false,
@@ -251,6 +291,11 @@ export function useAgoraHost(appId: string | null) {
 
   const switchCamera = useCallback(() => {
     try {
+      if (gpRef.current) {
+        gpuBeauty()?.switchCamera();
+        setFront((f) => !f);
+        return;
+      }
       engine?.switchCamera();
     } catch {
       /* abaikan */
@@ -295,10 +340,19 @@ export function useAgoraHost(appId: string | null) {
   const Preview = useCallback(() => {
     const a = agoraLib();
     if (!a || !ready) return null;
+    if (gp) {
+      return (
+        <RenderView
+          a={a}
+          style={StyleSheet.absoluteFill}
+          canvas={{ uid: 0, sourceType: a.VideoSourceType.VideoSourceCustom, renderMode: a.RenderModeType.RenderModeHidden, mirrorMode: front ? a.VideoMirrorModeType.VideoMirrorModeEnabled : a.VideoMirrorModeType.VideoMirrorModeDisabled }}
+        />
+      );
+    }
     return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
-  }, [ready]);
+  }, [ready, gp, front]);
 
-  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk };
+  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp };
 }
 
 /** Penonton: masuk channel sebagai audience dan menampilkan video host. */

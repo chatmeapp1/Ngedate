@@ -101,6 +101,7 @@ export default function LiveHost() {
   // Penyedia live dari server: 'agora' (SDK Agora) atau 'mediamtx' (RTMP). Diketahui dari /api/live/mine.
   const [provider, setProvider] = useState<'mediamtx' | 'agora' | null>(null);
   const [agoraAppId, setAgoraAppId] = useState<string | null>(null);
+  const [beautyEngine, setBeautyEngine] = useState<'agora' | 'gpupixel'>('agora');
   const agoraWanted = provider === 'agora' && hasAgora();
   const nativeAvail = agoraWanted || (provider !== 'agora' && hasNativePublisher);
   const [micOk, setMicOk] = useState(false);
@@ -117,7 +118,7 @@ export default function LiveHost() {
   const [snapTick, setSnapTick] = useState(0);
   const [pkSheet, setPkSheet] = useState(false);
   const camOk = !!perm?.granted && (!nativeAvail || micOk);
-  const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null);
+  const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, beautyEngine);
   const useAgora = agoraWanted && agora.available;
   const room = useLiveRoom(nativeAvail ? cur?.id ?? null : null);
 
@@ -181,8 +182,9 @@ export default function LiveHost() {
 
   const load = useCallback(async () => {
     try {
-      const r = await api.get<{ current: LiveCurrent | null; provider?: 'mediamtx' | 'agora'; agoraAppId?: string | null }>('/api/live/mine');
+      const r = await api.get<{ current: LiveCurrent | null; provider?: 'mediamtx' | 'agora'; agoraAppId?: string | null; beautyEngine?: 'agora' | 'gpupixel' }>('/api/live/mine');
       setProvider(r.provider ?? 'mediamtx');
+      setBeautyEngine(r.beautyEngine === 'gpupixel' ? 'gpupixel' : 'agora');
       setAgoraAppId(r.agoraAppId ?? null);
       setCur(r.current);
       if (r.current?.snapshotRequested) setSnapTick((n) => n + 1);
