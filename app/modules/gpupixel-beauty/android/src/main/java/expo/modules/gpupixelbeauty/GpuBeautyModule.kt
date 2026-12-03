@@ -102,10 +102,11 @@ class GpuBeautyModule : Module() {
       params = floatArrayOf(smooth.toFloat(), white.toFloat(), blush.toFloat(), lip.toFloat(), thin.toFloat(), bigEye.toFloat())
       pipeline?.setParams(params[0], params[1], params[2], params[3], params[4], params[5])
     }
+
+    OnDestroy {
+      camera?.stop()
+      pipeline?.release()
+    }
   }
 
-  override fun onDestroy() {
-    camera?.stop()
-    pipeline?.release()
-  }
 }

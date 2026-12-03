@@ -19,5 +19,6 @@ dependencies {
   implementation files('libs/gpupixel-release.aar')
   // Modul Agora milik react-native-agora: dipakai untuk mendorong frame ke mesin Agora yang sama
   compileOnly project(':react-native-agora')
+  implementation 'com.facebook.react:react-android'
   implementation 'androidx.core:core-ktx:1.13.1'
 }
