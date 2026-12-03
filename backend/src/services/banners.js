@@ -20,6 +20,7 @@ async function seedDefaults() {
     if (!fs.existsSync(src)) continue;
     const name = `seed-banner-${p.file}`;
     await fs.promises.copyFile(src, path.join(storage.UPLOAD_DIR, name));
+    await require('../lib/s3media').putFile('uploads', name, storage.UPLOAD_DIR);
     await db.query(`INSERT INTO banners (title, image_url, link_type, link_value, sort_order) VALUES ($1, $2, $3, $4, $5)`, [p.title, `/uploads/${name}`, p.link_type, p.link_value, p.sort_order]);
     n++;
   }

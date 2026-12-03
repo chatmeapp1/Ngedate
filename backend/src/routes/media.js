@@ -29,6 +29,7 @@ router.get('/:id', wrap(async (req, res) => {
     throw new ApiError(402, 'MEDIA_LOCKED', 'Buka dulu dengan koin untuk melihat media ini');
   }
   res.set('Cache-Control', 'private, max-age=3600');
+  await storage.ensurePrivate(m.media_file);
   res.sendFile(path.join(storage.PRIVATE_DIR, path.basename(m.media_file)), (err) => {
     if (err && !res.headersSent) res.status(404).json({ error: { code: 'NOT_FOUND', message: 'File tidak ditemukan' } });
   });

@@ -63,7 +63,10 @@ async function reject(idRaw, reasonRaw) {
   );
   if (!r.rows.length) throw notFound('Media tidak ditemukan atau sudah ditolak');
   const row = r.rows[0];
-  if (row.old_file) await fs.promises.unlink(path.join(storage.PRIVATE_DIR, path.basename(row.old_file))).catch(() => {});
+  if (row.old_file) {
+    await fs.promises.unlink(path.join(storage.PRIVATE_DIR, path.basename(row.old_file))).catch(() => {});
+    await require('../lib/s3media').del('private', path.basename(row.old_file));
+  }
   const { rows: c } = await db.query(`SELECT user_id, host_id FROM conversations WHERE id = $1`, [row.conversation_id]);
   const evt = { conversationId: Number(row.conversation_id), messageId: id, status: 'rejected', reason };
   realtime.emitTo([Number(c[0].host_id), Number(c[0].user_id)], 'media:review', evt);

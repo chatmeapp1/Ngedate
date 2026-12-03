@@ -447,7 +447,10 @@ async function maybeUnlockWa(client, conv, giftTotal) {
 async function sendPrivateMedia(senderId, convIdRaw, req) {
   const file = req.file;
   if (!file) throw badRequest('File wajib diisi', 'FILE_REQUIRED');
-  const remove = () => require('fs').promises.unlink(file.path).catch(() => {});
+  const remove = async () => {
+    await require('fs').promises.unlink(file.path).catch(() => {});
+    await require('../lib/s3media').del('private', require('path').basename(file.path)); // salinan di S3 (bila sudah terunggah)
+  };
   try {
     const convId = v.id(convIdRaw, 'conversationId');
     const settings = await getSettings();

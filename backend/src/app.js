@@ -13,6 +13,16 @@ function createApp() {
 
   app.get('/health', (req, res) => res.json({ ok: true }));
   app.use('/uploads', express.static(storage.UPLOAD_DIR, { maxAge: '30d', immutable: true }));
+  // File yang tidak ada di disk (mis. disk dibersihkan) diambil dari S3 bila diaktifkan
+  app.get('/uploads/:name', async (req, res, next) => {
+    try {
+      if (!(await storage.ensureUpload(req.params.name))) return next();
+      res.set('Cache-Control', 'public, max-age=2592000, immutable');
+      res.sendFile(require('path').join(storage.UPLOAD_DIR, require('path').basename(req.params.name)));
+    } catch (e) {
+      next(e);
+    }
+  });
 
   // Situs publik Amora (halaman depan)
   app.use(express.static(require('path').join(__dirname, '..', 'public', 'site'), { maxAge: '1h' }));

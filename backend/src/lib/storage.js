@@ -3,6 +3,7 @@ const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
 const { badRequest } = require('./errors');
+const s3 = require('./s3media');
 
 /**
  * Penyimpanan foto di disk server (folder UPLOAD_DIR, default ./uploads),
@@ -62,6 +63,7 @@ function publicBase(req) {
 async function saveFile(req, file) {
   const name = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}${TYPES[file.mimetype]}`;
   await fs.promises.writeFile(path.join(UPLOAD_DIR, name), file.buffer);
+  await s3.putFile('uploads', name, UPLOAD_DIR);
   return { name, url: `${publicBase(req)}/uploads/${name}` };
 }
 
@@ -92,6 +94,7 @@ async function saveVideo(req) {
   }
   const name = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}.mp4`;
   await fs.promises.writeFile(path.join(UPLOAD_DIR, name), file.buffer);
+  await s3.putFile('uploads', name, UPLOAD_DIR);
   return { name, url: `${publicBase(req)}/uploads/${name}` };
 }
 
@@ -129,6 +132,7 @@ async function saveChatMedia(req) {
   if (!isVideo && b.length > 5 * 1024 * 1024) throw badRequest('Ukuran foto maksimal 5 MB', 'FILE_TOO_LARGE');
   const name = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}${CHAT_MIME[file.mimetype]}`;
   await fs.promises.writeFile(path.join(UPLOAD_DIR, name), b);
+  await s3.putFile('uploads', name, UPLOAD_DIR);
   return { name, url: `${publicBase(req)}/uploads/${name}`, kind: isVideo ? 'video' : 'image' };
 }
 
@@ -165,6 +169,7 @@ async function saveAudio(req) {
   if (!ok) throw badRequest('File bukan audio yang valid', 'INVALID_FILE');
   const name = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}${AUDIO[file.mimetype]}`;
   await fs.promises.writeFile(path.join(UPLOAD_DIR, name), b);
+  await s3.putFile('uploads', name, UPLOAD_DIR);
   return { name, url: `${publicBase(req)}/uploads/${name}` };
 }
 
@@ -251,6 +256,7 @@ async function checkPrivateMedia(file, { maxVideoSeconds }) {
         throw badRequest(`Video terlalu panjang (${Math.ceil(seconds / 60)} menit). Maksimal ${Math.floor(maxVideoSeconds / 60)} menit.`, 'VIDEO_TOO_LONG');
       }
     }
+    await s3.putFile('private', path.basename(file.path), PRIVATE_DIR);
     return { kind: isVideo ? 'video' : 'image', seconds };
   } catch (e) {
     await remove();
@@ -267,6 +273,11 @@ async function remove(url) {
   const name = String(url || '').split('/uploads/')[1];
   if (!name || name.includes('/') || name.includes('..')) return;
   await fs.promises.unlink(path.join(UPLOAD_DIR, name)).catch(() => {});
+  await s3.del('uploads', name);
 }
 
-module.exports = { PRIVATE_DIR, privateMedia, checkPrivateMedia, singleAudio, saveAudio, UPLOAD_DIR, chatMedia, saveChatMedia, single, many, save, saveFile, remove, singleVideo, saveVideo };
+// Pastikan file media privat ada di disk (ambil dari S3 bila perlu)
+const ensurePrivate = (name) => s3.ensureLocal('private', path.basename(String(name)), PRIVATE_DIR);
+const ensureUpload = (name) => s3.ensureLocal('uploads', path.basename(String(name)), UPLOAD_DIR);
+
+module.exports = { ensurePrivate, ensureUpload, PRIVATE_DIR, privateMedia, checkPrivateMedia, singleAudio, saveAudio, UPLOAD_DIR, chatMedia, saveChatMedia, single, many, save, saveFile, remove, singleVideo, saveVideo };

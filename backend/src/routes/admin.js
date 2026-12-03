@@ -208,6 +208,7 @@ router.post('/upload-video', storage.singleVideo, wrap(async (req, res) => {
     const file = require('path').join(storage.UPLOAD_DIR, name);
     try {
       await require('../lib/alphaVideo').convertAlpha(file, layout);
+      await require('../lib/s3media').putFile('uploads', name, storage.UPLOAD_DIR); // versi hasil konversi menggantikan yang asli
     } catch (e) {
       await storage.remove(url);
       throw e;
@@ -786,6 +787,7 @@ router.get('/private-media', wrap(async (req, res) => {
 router.get('/private-media/:id/file', wrap(async (req, res) => {
   const { file } = await require('../services/mediaReview').filePath(req.params.id);
   res.set('Cache-Control', 'private, no-store');
+  await storage.ensurePrivate(file);
   res.sendFile(file, (err) => {
     if (err && !res.headersSent) res.status(404).json({ error: { code: 'NOT_FOUND', message: 'File tidak ditemukan' } });
   });
