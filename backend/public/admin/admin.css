@@ -40,6 +40,7 @@ a { color: var(--primary-dark); }
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 10px 12px; border-radius: 12px; color: var(--sub); text-decoration: none; font-weight: 600;
 }
+.navhead { margin: 14px 12px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, #8b8b9a); }
 .nav a:hover { background: var(--alt); }
 .nav a.on { background: #f3e8ff; color: var(--primary-dark); }
 .badge { background: var(--pink); color: #fff; border-radius: 999px; font-size: 11px; font-weight: 800; padding: 1px 7px; min-width: 20px; text-align: center; }

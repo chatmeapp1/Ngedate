@@ -1497,11 +1497,26 @@ function jackpotCard(jp) {
 }
 
 // ----- Pengaturan -----
-async function pageSettings() {
-  const [s, margin] = await Promise.all([get('/api/admin/settings'), get('/api/admin/margin')]);
-  const root = h('div', {}, pageHead('Pengaturan', 'Berlaku langsung untuk semua pengguna.'));
-  root.append(marginCard(margin));
-  const defs = [
+const SETTING_GROUPS = {
+  keuangan: { title: 'Keuangan & bagi hasil', keys: ['gift_host_share', 'host_share', 'chat_price_min', 'chat_price_max', 'wa_threshold_min', 'wa_threshold_max', 'reply_window_hours', 'coin_price_idr', 'first_topup_bonus_percent', 'first_topup_bonus_max'] },
+  penarikan: { title: 'Penarikan', keys: ['withdraw_diamonds_per_usd', 'withdraw_usd_idr', 'withdraw_min_diamonds', 'withdraw_fee_percent', 'withdraw_usdt_fee_usd'] },
+  level: { title: 'Level, VIP & check-in', keys: ['level_thresholds', 'checkin_rewards', 'host_level_thresholds', 'vip_thresholds', 'free_cards_per_day', 'vip_media_per_day', 'free_card_host_diamonds'] },
+  host: { title: 'Host & Beranda', keys: ['host_media_price_max', 'host_media_per_day', 'host_video_max_seconds', 'salary_require_live', 'top_host_count', 'host_hot_count', 'host_hot_min_views', 'host_new_days', 'task_reward_moment', 'task_reward_photos', 'task_reward_checkin', 'task_reward_like', 'task_like_target'] },
+  tugas: { title: 'Tugas pengguna', keys: ['utask_reward_avatar', 'utask_reward_match', 'utask_reward_follow', 'utask_reward_topup', 'utask_reward_vip', 'utask_reward_beginner_all', 'utask_reward_checkin', 'utask_reward_match_day', 'utask_reward_chat', 'utask_reward_gift', 'utask_reward_momlike', 'utask_reward_daily_all'] },
+  rank: { title: 'Peringkat mingguan', keys: ['weekly_rank_enabled', 'weekly_rank_senders_1', 'weekly_rank_senders_2', 'weekly_rank_senders_3', 'weekly_rank_hosts_1', 'weekly_rank_hosts_2', 'weekly_rank_hosts_3', 'weekly_rank_min_senders', 'weekly_rank_min_hosts'] },
+  undangan: { title: 'Undangan & bonus', keys: ['referral_reward_referee', 'referral_reward_referrer', 'referral_min_topup', 'referral_max_rewards', 'referral_redeem_days'] },
+  live: { title: 'Live', keys: ['live_max_minutes', 'presence_check_minutes', 'snapshot_keep_days', 'live_note_minutes', 'live_notify_max', 'live_notify_cooldown_min', 'ticket_min_price', 'ticket_max_price', 'announce_gift_min', 'announce_lucky_min', 'lucky_ticker_min', 'lucky_chat_min', 'beauty_gpupixel'] },
+  pk: { title: 'Battle PK', keys: ['pk_enabled', 'pk_minutes', 'pk_invite_seconds', 'pk_reward_hours', 'pk_user_daily_limit'] },
+  lucky: { title: 'Lucky Box & Lucky Gift', keys: ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent', 'jackpot_host_share', 'jackpot_table', 'jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit'] },
+};
+
+/** Satu halaman pengaturan per kelompok (menu terpisah di sidebar). */
+async function settingsGroup(gk) {
+  const grp = SETTING_GROUPS[gk];
+  const [s, margin] = await Promise.all([get('/api/admin/settings'), gk === 'keuangan' || gk === 'penarikan' || gk === 'lucky' ? get('/api/admin/margin') : null]);
+  const root = h('div', {}, pageHead('Pengaturan: ' + grp.title, 'Berlaku langsung untuk semua pengguna.'));
+  if (margin) root.append(marginCard(margin));
+  const allDefs = [
     { k: 'gift_host_share', label: 'Bagian host dari gift (%)', hint: 'Host menerima persen ini dari harga gift (gift bertanda x2 = dua kalinya, diatur di halaman Gift). 10 = harga 1 juta koin → 100 ribu koin ke host.', conv: (v) => v * 100, back: (v) => v / 100, min: 0, max: 100 },
     { k: 'host_share', label: 'Bagian host dari pesan chat (%)', hint: 'Host menerima persen ini dari tiap koin pesan berbayar. Komisi agency (per agency) dibayar dari bagian app, bukan dari host.', conv: (v) => v * 100, back: (v) => v / 100, min: 0, max: 100 },
     { k: 'chat_price_min', label: 'Harga pesan minimum (koin)', min: 0 },
@@ -1593,6 +1608,7 @@ async function pageSettings() {
     { k: 'withdraw_fee_percent', label: 'Penarikan: biaya (%)', hint: 'Dipotong dari jumlah penarikan. 0 = tanpa biaya.', min: 0, max: 50 },
     { k: 'withdraw_usdt_fee_usd', label: 'Penarikan USDT: biaya jaringan TRC20 (USD)', hint: 'Dipotong dari tiap penarikan USDT untuk menutup biaya kirim di jaringan Tron.', min: 0, max: 50 },
   ];
+  const defs = allDefs.filter((d) => grp.keys.includes(d.k));
   const inputs = {};
   const form = h('form', { class: 'card', style: 'max-width:520px', onsubmit: async (e) => {
     e.preventDefault();
@@ -1639,7 +1655,16 @@ const pages = {
   gift: { title: 'Gift', icon: '🎁', fn: pageGifts },
   vipfx: { title: 'Efek masuk VIP', icon: '👑', fn: pageVipFx },
   banner: { title: 'Banner', icon: '🖼️', fn: pageBanners },
-  pengaturan: { title: 'Pengaturan', icon: '⚙️', fn: pageSettings },
+  set_keuangan: { title: SETTING_GROUPS.keuangan.title, icon: '💵', fn: () => settingsGroup('keuangan'), head: 'Pengaturan' },
+  set_penarikan: { title: SETTING_GROUPS.penarikan.title, icon: '💸', fn: () => settingsGroup('penarikan') },
+  set_level: { title: SETTING_GROUPS.level.title, icon: '🏅', fn: () => settingsGroup('level') },
+  set_host: { title: SETTING_GROUPS.host.title, icon: '🎤', fn: () => settingsGroup('host') },
+  set_tugas: { title: SETTING_GROUPS.tugas.title, icon: '✅', fn: () => settingsGroup('tugas') },
+  set_rank: { title: SETTING_GROUPS.rank.title, icon: '🏆', fn: () => settingsGroup('rank') },
+  set_undangan: { title: SETTING_GROUPS.undangan.title, icon: '🎟️', fn: () => settingsGroup('undangan') },
+  set_live: { title: SETTING_GROUPS.live.title, icon: '📡', fn: () => settingsGroup('live') },
+  set_pk: { title: SETTING_GROUPS.pk.title, icon: '⚔️', fn: () => settingsGroup('pk') },
+  set_lucky: { title: SETTING_GROUPS.lucky.title, icon: '🍀', fn: () => settingsGroup('lucky') },
 };
 
 async function refreshStats() {
@@ -1650,6 +1675,7 @@ async function refreshStats() {
 
 function current() {
   const k = location.hash.replace('#', '').split('/')[0];
+  if (k === 'pengaturan') return 'set_keuangan'; // tautan lama
   return pages[k] ? k : 'dashboard';
 }
 const hashParam = () => location.hash.replace('#', '').split('/')[1] || '';
@@ -1658,9 +1684,9 @@ function drawNav() {
   const nav = document.getElementById('nav');
   if (!nav) return;
   const cur = current();
-  nav.replaceChildren(...Object.entries(pages).map(([k, p]) => {
+  nav.replaceChildren(...Object.entries(pages).flatMap(([k, p]) => {
     const b = p.badge && p.badge();
-    return h('a', { href: '#' + k, class: k === cur ? 'on' : '' }, h('span', {}, p.icon + '  ' + p.title), b ? h('span', { class: 'badge' }, b) : null);
+    return [p.head ? h('div', { class: 'navhead' }, p.head) : null, h('a', { href: '#' + k, class: k === cur ? 'on' : '' }, h('span', {}, p.icon + '  ' + p.title), b ? h('span', { class: 'badge' }, b) : null)].filter(Boolean);
   }));
 }
 
