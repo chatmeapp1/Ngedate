@@ -17,9 +17,9 @@ const DOTS = 28;
 const RING = SIZE + 16;
 
 /** Tombol bulat untuk tap cepat Lucky Gift: angka combo di atas, cincin titik yang berkurang (sisa waktu), total kemenangan beruntun di bawah. */
-export function LiveQuickGift({ liveId, gift, bottom, onGone }: { liveId: number; gift: Gift; bottom: number; onGone: () => void }) {
+export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { liveId: number; gift: Gift; /** jumlah per tap = jumlah yang dikirim dari panel (x1, x10, ...) */ step?: number; bottom: number; onGone: () => void }) {
   const [busy, setBusy] = useState(false);
-  const [taps, setTaps] = useState(0);
+  const [taps, setTaps] = useState(step); // combo dimulai dari jumlah yang baru dikirim dari panel
   const [won, setWon] = useState(0);
   const [left, setLeft] = useState(1); // sisa waktu 0..1
   const lastTap = useRef(Date.now());
@@ -47,14 +47,14 @@ export function LiveQuickGift({ liveId, gift, bottom, onGone }: { liveId: number
     setBusy(true);
     Haptics.selectionAsync().catch(() => {});
     try {
-      const lr = await api.post<{ key: string; jackpot?: JackpotResult | null }>(`/api/live/${liveId}/gift`, { giftId: gift.id, count: 1 });
+      const lr = await api.post<{ key: string; jackpot?: JackpotResult | null }>(`/api/live/${liveId}/gift`, { giftId: gift.id, count: step });
       lastTap.current = Date.now();
-      setTaps((n) => n + 1);
+      setTaps((n) => n + step);
       pop.setValue(1.7);
       Animated.spring(pop, { toValue: 1, friction: 4, tension: 220, useNativeDriver: true }).start();
       if (lr.jackpot) {
         setWon((w) => w + lr.jackpot!.winCoins);
-        emitLuckyResult({ giftName: gift.name, price: gift.price, count: 1, win: lr.jackpot.winCoins, hits: lr.jackpot.hits, best: lr.jackpot.bestMult });
+        emitLuckyResult({ giftName: gift.name, price: gift.price, count: step, win: lr.jackpot.winCoins, hits: lr.jackpot.hits, best: lr.jackpot.bestMult });
       }
       playGift({
         messageId: `live${lr.key}`,
@@ -67,7 +67,7 @@ export function LiveQuickGift({ liveId, gift, bottom, onGone }: { liveId: number
         blend: gift.animationBlend,
         dim: true,
         dimAlpha: 0.6,
-        count: 1,
+        count: step,
         price: gift.price,
         category: gift.category,
         bannerOnly: true,

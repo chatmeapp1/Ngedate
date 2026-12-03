@@ -53,10 +53,10 @@ after(async () => {
   await db.pool.end();
 });
 
-test('tap beruntun: baris kemenangan muncul saat total beruntun mencapai batas, walau tiap tap di bawah batas', async () => {
+test('baris kemenangan di obrolan memakai nilai tiap kemenangan (sama dengan pil), tidak dijumlah beruntun', async () => {
   const setting = (k, v) => db.query(`INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [k, JSON.stringify(v)]);
   await api('POST', '/api/admin/jackpot/seed', { token: admin });
-  // tabel 100% x2: tiap tap pada gift 1000 menang 2.000 (di bawah 5.000)
+  // tabel 100% x2: tiap tap pada gift 1000 menang 2.000
   await setting('jackpot_table', [[2, 100]]);
   await setting('jackpot_pity', 0);
   await setting('lucky_chat_min', 5000);
@@ -71,26 +71,15 @@ test('tap beruntun: baris kemenangan muncul saat total beruntun mencapai batas, 
   await db.query(`UPDATE live_streams SET status = 'live', started_at = now() WHERE id = $1`, [a.body.id]);
   const lines = async () => (await api('GET', `/api/live/${a.body.id}`, { token: fan.token })).body.chat.filter((m) => m.winInfo);
 
-  // tap 1 dan 2: total 2.000 dan 4.000 -> belum ada baris
-  for (let i = 0; i < 2; i++) assert.equal((await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gid, count: 1 } })).status, 201);
+  // tiap tap menang 2.000 (< 5.000): tidak ada baris obrolan, berapa pun jumlah tap
+  for (let i = 0; i < 4; i++) assert.equal((await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gid, count: 1 } })).status, 201);
   assert.equal((await lines()).length, 0);
-  // tap 3: total 6.000 >= 5.000 -> satu baris berisi total beruntun
-  await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gid, count: 1 } });
-  let l = await lines();
-  assert.equal(l.length, 1);
-  assert.equal(l[0].winInfo.coins, 6000);
-  assert.match(l[0].body, /^Selamat fanrun mendapatkan 6000 dari Lucky 1000 x2$/);
-  // tap 4: total 8.000 (masih kelipatan ke-1) -> tidak ada baris baru; tap 5: 10.000 (kelipatan ke-2) -> baris baru
-  await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gid, count: 1 } });
-  assert.equal((await lines()).length, 1);
-  await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gid, count: 1 } });
-  l = await lines();
-  assert.equal(l.length, 2);
-  assert.equal(l[1].winInfo.coins, 10000);
-
-  // combo dari panel (x10): satu kiriman langsung 20.000 -> baris muncul
+  // combo dari panel (x10): satu kemenangan 20.000 (>= 5.000) -> satu baris berisi nilai itu sendiri
   await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gid, count: 10 } });
-  assert.ok((await lines()).length >= 3);
+  const l = await lines();
+  assert.equal(l.length, 1);
+  assert.equal(l[0].winInfo.coins, 20000);
+  assert.match(l[0].body, /^Selamat fanrun mendapatkan 20000 dari Lucky 1000 x2$/);
 });
 
 test('kemenangan kecil tampil sebagai pil sementara (event) untuk semua orang di room, bukan baris obrolan', async () => {

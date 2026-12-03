@@ -920,9 +920,10 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
     realtime.emitLiveExcept(Number(id), 'live:chat', { id: Number(id), message: { ...boxMsg, boxInfo: { ...boxMsg.boxInfo, hostIncome: undefined } } }, hostId);
     realtime.emitTo(hostId, 'live:chat', { id: Number(id), message: boxMsg });
   }
-  // Lucky Gift menang besar: satu baris di obrolan live untuk semua orang. Yang dihitung total BERUNTUN (tap bertubi-tubi
-  // dari pengguna dan gift yang sama, jeda maks 20 detik): baris muncul saat total mencapai lucky_chat_min, lalu lagi tiap kelipatannya.
-  const winRun = result.jackpot && result.jackpot.winCoins > 0 ? bumpWinRun(Number(id), userId, Number(g.id), result.jackpot, Number(gs.lucky_chat_min || 0)) : null;
+  // Lucky Gift menang besar (>= lucky_chat_min): satu baris di obrolan live untuk semua orang.
+  // Nilai di obrolan = nilai kemenangan yang sama dengan pil (tiap kemenangan berdiri sendiri, tidak dijumlah beruntun)
+  const chatMin = Number(gs.lucky_chat_min || 0);
+  const winRun = result.jackpot && result.jackpot.winCoins > 0 && (chatMin <= 0 || result.jackpot.winCoins >= chatMin) ? { total: result.jackpot.winCoins, best: result.jackpot.bestMult } : null;
   // Kemenangan kecil: pil sementara di layar semua orang di room (tidak masuk obrolan)
   if (result.jackpot && result.jackpot.winCoins > 0 && result.jackpot.winCoins < Number(gs.lucky_chat_min || 0) && result.jackpot.winCoins >= Number(gs.lucky_ticker_min || 0)) {
     realtime.emitLive(Number(id), 'live:luckywin', { id: Number(id), from: { id: userId, displayName: ur[0].display_name }, giftName: g.name, win: result.jackpot.winCoins, best: result.jackpot.bestMult });

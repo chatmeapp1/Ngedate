@@ -85,7 +85,7 @@ export function GiftSheet({
   /** host: memilih gift untuk DIMINTA dari pengguna (gratis, tanpa potongan saldo) */
   asHost?: boolean;
   /** live: setelah mengirim gift Lucky, tampilkan tombol tap cepat untuk gift ini */
-  onQuickGift?: (gift: Gift) => void;
+  onQuickGift?: (gift: Gift, count: number) => void;
   /** pengguna menanggapi permintaan host: gift ini langsung terpilih & tercatat sebagai pemenuhan permintaan */
   preselect?: { giftId: number; requestId: number } | null;
 }) {
@@ -260,7 +260,7 @@ export function GiftSheet({
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         onClose();
         if (selected.jackpot) {
-          onQuickGift?.(selected);
+          onQuickGift?.(selected, count);
           if (lr.jackpot) emitLuckyResult({ giftName: selected.name, price: selected.price, count, win: lr.jackpot.winCoins, hits: lr.jackpot.hits, best: lr.jackpot.bestMult });
         }
         playGift({

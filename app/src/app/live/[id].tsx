@@ -42,7 +42,7 @@ export default function LiveRoom() {
   const [kbShown, setKbShown] = useState(false);
   const [agoraVideo, setAgoraVideo] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
-  const [quick, setQuick] = useState<Gift | null>(null);
+  const [quick, setQuick] = useState<{ gift: Gift; count: number; at: number } | null>(null);
 
   // Geser ke atas/bawah: pindah ke siaran live lain (daftar live yang sedang berlangsung)
   const [lives, setLives] = useState<LiveItem[]>([]);
@@ -175,8 +175,8 @@ export default function LiveRoom() {
       {!ended ? <LuckyWinFx /> : null}
       {!ended ? <LuckyBoxReveal /> : null}
       {!ended ? <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} /> : null}
-      {!ended && quick && !giftOpen ? <LiveQuickGift liveId={liveId} gift={quick} bottom={insets.bottom + 235} onGone={() => setQuick(null)} /> : null}
-      <GiftSheet visible={giftOpen} onClose={() => setGiftOpen(false)} liveId={liveId} hostName={d?.host.displayName} onQuickGift={setQuick} />
+      {!ended && quick && !giftOpen ? <LiveQuickGift key={quick.at} liveId={liveId} gift={quick.gift} step={quick.count} bottom={insets.bottom + 235} onGone={() => setQuick(null)} /> : null}
+      <GiftSheet visible={giftOpen} onClose={() => setGiftOpen(false)} liveId={liveId} hostName={d?.host.displayName} onQuickGift={(gift, count) => setQuick({ gift, count, at: Date.now() })} />
     </KeyboardAvoidingView>
   );
 }
