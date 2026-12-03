@@ -357,7 +357,19 @@ export function AgoraOpponentView({ join, hostUid, audio }: { join: AgoraJoin; h
     const e = base as typeof base & { joinChannelEx: (t: string, c: { channelId: string; localUid: number }, o: object) => number; leaveChannelEx: (c: { channelId: string; localUid: number }) => number };
     const conn = { channelId: join.channel, localUid: join.uid };
     const h = {
-      onUserJoined: (c: { channelId?: string }, uid: number) => c?.channelId === join.channel && uid === hostUid && setRemote(uid),
+      onUserJoined: (c: { channelId?: string }, uid: number) => {
+        if (c?.channelId !== join.channel || uid !== hostUid) return;
+        setRemote(uid);
+        // Pastikan suara lawan tidak dibisukan dan volumenya penuh (koneksi tambahan tidak otomatis ikut pengaturan utama)
+        if (audio) {
+          try {
+            (e as any).muteRemoteAudioStreamEx?.(uid, false, conn);
+            (e as any).adjustUserPlaybackSignalVolumeEx?.(uid, 100, conn);
+          } catch {
+            /* abaikan */
+          }
+        }
+      },
       onUserOffline: (c: { channelId?: string }, uid: number) => c?.channelId === join.channel && uid === hostUid && setRemote(null),
     };
     e.registerEventHandler(h);
@@ -368,6 +380,7 @@ export function AgoraOpponentView({ join, hostUid, audio }: { join: AgoraJoin; h
         audienceLatencyLevel: a.AudienceLatencyLevelType.AudienceLatencyLevelLowLatency,
         autoSubscribeAudio: audio,
         autoSubscribeVideo: true,
+        enableAudioRecordingOrPlayout: true,
         publishCameraTrack: false,
         publishMicrophoneTrack: false,
       });
