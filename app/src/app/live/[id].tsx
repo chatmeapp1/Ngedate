@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Keyboard, KeyboardAvoidingView, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftSheet } from '@/components/GiftSheet';
@@ -20,6 +20,7 @@ import { LuckyWinFx } from '@/components/LuckyWinFx';
 import { LiveJoinBanner } from '@/components/LiveJoinBanner';
 import { LiveLoading } from '@/components/LiveLoading';
 import { LiveViewers } from '@/components/LiveViewers';
+import { LiveStatsRow } from '@/components/LiveStatsRow';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
 import { LiveHostBar } from '@/components/LiveHostBar';
 import { useAuth } from '@/context/auth';
@@ -38,7 +39,7 @@ export default function LiveRoom() {
   const insets = useSafeAreaInsets();
   const { height: winH, width: winW } = useWindowDimensions();
   const { user } = useAuth();
-  const { detail: d, failed, ended, viewers, viewerList, viewerUnit, chat, giftNotes, joinQueue, doneJoin, rejoin } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
+  const { detail: d, failed, ended, viewers, viewerList, viewerUnit, stats, chat, giftNotes, joinQueue, doneJoin, rejoin } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
   const [kbShown, setKbShown] = useState(false);
   const [agoraVideo, setAgoraVideo] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
@@ -79,6 +80,27 @@ export default function LiveRoom() {
       },
     })
   ).current;
+  // Layar bersih: geser ke kiri menyembunyikan semua UI kecuali video; geser ke kanan menampilkannya lagi
+  const [clean, setClean] = useState(false);
+  const ui = useRef(new Animated.Value(1)).current;
+  const setCleanTo = useRef((v: boolean) => {
+    setClean(v);
+    Animated.timing(ui, { toValue: v ? 0 : 1, duration: 180, useNativeDriver: true }).start();
+  }).current;
+  const cleanRef = useRef(false);
+  cleanRef.current = clean;
+  const hSwipe = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      onPanResponderRelease: (_e, g) => {
+        if (g.dx < -50 && !cleanRef.current) setCleanTo(true);
+        else if (g.dx > 50 && cleanRef.current) setCleanTo(false);
+      },
+    })
+  ).current;
+  useEffect(() => {
+    if (ended) setCleanTo(false);
+  }, [ended, setCleanTo]);
   const [hlsReady, setHlsReady] = useState(false);
 
   const url = d?.playbackUrl ? `${getServerUrl() ?? ''}${d.playbackUrl}` : null;
@@ -104,7 +126,7 @@ export default function LiveRoom() {
 
   // Battle PK: tampil bila PK sedang berjalan (atau baru selesai, untuk menampilkan hasil)
   const pk = d?.pk && d.pk.status !== 'invited' && hasAgora() ? d.pk : null;
-  const pkL = pk ? pkLayout(winW, insets.top + 66) : null;
+  const pkL = pk ? pkLayout(winW, insets.top + 86) : null;
 
   if (failed) {
     return (
@@ -118,7 +140,7 @@ export default function LiveRoom() {
   }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#000' }} behavior="padding" enabled={false}>
+    <KeyboardAvoidingView {...hSwipe.panHandlers} style={{ flex: 1, backgroundColor: '#000' }} behavior="padding" enabled={false}>
       {pkL ? <LinearGradient pointerEvents="none" colors={['#0B0716', '#120A22', '#0B0716']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} /> : null}
       {d?.agora && hasAgora() && !ended ? (
         <View pointerEvents="none" style={pkL ? { position: 'absolute', overflow: 'hidden', ...pkL.vLeft } : StyleSheet.absoluteFill}>
@@ -137,16 +159,19 @@ export default function LiveRoom() {
 
       {d?.locked && !ended ? <LiveTicketGate detail={d} avatar={avatar} onPaid={rejoin} /> : null}
 
+      {/* Lapisan UI: bisa disembunyikan dengan geser ke kiri (layar bersih) */}
+      <Animated.View pointerEvents={clean ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, { opacity: ui }]}>
       {/* Atas: host, jumlah penonton, tutup */}
       <View style={[s.top, { paddingTop: insets.top + 8 }]}>
         <LiveHostBar host={d?.host} title={d?.title} />
-        <LiveViewers liveId={liveId} count={viewers} list={viewerList} unit={viewerUnit} />
         <View style={{ flex: 1 }} />
+        <LiveViewers liveId={liveId} count={viewers} list={viewerList} unit={viewerUnit} />
         <Pressable onPress={() => router.back()} hitSlop={10} style={s.close}>
           <Ionicons name="close" size={22} color="#fff" />
         </Pressable>
       </View>
 
+      <LiveStatsRow stats={stats} top={insets.top + 54} />
       {/* Saat tidak ada video: area geser di tengah layar (tidak menutupi obrolan) */}
       {!ended ? <View {...swipe.panHandlers} style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 120, bottom: insets.bottom + 340 }} /> : null}
 
@@ -169,13 +194,14 @@ export default function LiveRoom() {
       ) : null}
 
       {!ended ? <LiveNotePill note={d?.note} top={insets.top + 140} /> : null}
-      {!ended ? <LiveAnnounce top={insets.top + 110} /> : null}
+      {!ended ? <LiveAnnounce top={insets.top + 84} /> : null}
       {!ended ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
       {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
-      {!ended ? <LuckyWinFx /> : null}
-      {!ended ? <LuckyBoxReveal /> : null}
       {!ended ? <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} /> : null}
       {!ended && quick && !giftOpen ? <LiveQuickGift key={quick.at} liveId={liveId} gift={quick.gift} step={quick.count} bottom={insets.bottom + 235} onGone={() => setQuick(null)} /> : null}
+      </Animated.View>
+      {!ended ? <LuckyWinFx /> : null}
+      {!ended ? <LuckyBoxReveal /> : null}
       <GiftSheet visible={giftOpen} onClose={() => setGiftOpen(false)} liveId={liveId} hostName={d?.host.displayName} onQuickGift={(gift, count) => setQuick({ gift, count, at: Date.now() })} />
     </KeyboardAvoidingView>
   );

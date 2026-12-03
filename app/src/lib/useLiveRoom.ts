@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { playGift } from '@/lib/giftFx';
 import { emitRealtime, isRealtimeConnected, onRealtime, onRealtimeConnect } from '@/lib/realtime';
 import type { PkState } from '@/lib/pk';
-import type { LiveChatMessage, LiveDetail, LiveJoinEvent, LiveViewer } from '@/lib/types';
+import type { LiveChatMessage, LiveDetail, LiveJoinEvent, LiveStats, LiveViewer } from '@/lib/types';
 
 /** Pemberitahuan gift singkat di layar live. value: diamond (host) atau koin (penonton). */
 export interface GiftNote {
@@ -58,6 +58,7 @@ export function useLiveRoom(liveId: number | null) {
   const [tick, setTick] = useState(0);
   const [viewerList, setViewerList] = useState<LiveViewer[]>([]);
   const [viewerUnit, setViewerUnit] = useState<'coin' | 'diamond'>('coin');
+  const [stats, setStats] = useState<LiveStats | null>(null);
   const [giftNotes, setGiftNotes] = useState<GiftNote[]>([]);
   const [joinQueue, setJoinQueue] = useState<LiveJoinEvent[]>([]);
   const myIsHost = useRef(false);
@@ -168,6 +169,29 @@ export function useLiveRoom(liveId: number | null) {
       clearTimeout(t);
     };
   }, [liveId, viewers, ended, tick]);
+  // Peringkat jam & total diamond host: diperbarui tiap 20 detik dan tiap ada gift (dibatasi 4 detik sekali)
+  useEffect(() => {
+    if (liveId == null || !Number.isFinite(liveId) || ended) return;
+    let alive = true;
+    let last = 0;
+    const pull = () => {
+      if (Date.now() - last < 4000) return;
+      last = Date.now();
+      api
+        .get<LiveStats>(`/api/live/${liveId}/stats`)
+        .then((r) => alive && setStats(r))
+        .catch(() => {});
+    };
+    pull();
+    const i = setInterval(pull, 20000);
+    const off = onRealtime<{ id: number }>('live:gift', (e) => e.id === liveId && setTimeout(pull, 1500));
+    return () => {
+      alive = false;
+      clearInterval(i);
+      off();
+    };
+  }, [liveId, ended]);
+
   useEffect(() => {
     if (liveId == null) return;
     const i = setInterval(() => setTick((n) => n + 1), 10000);
@@ -240,5 +264,5 @@ export function useLiveRoom(liveId: number | null) {
     emitRealtime('live:join', { id: liveId, fresh: true });
     await load();
   }, [liveId, load]);
-  return { detail, failed, ended, viewers, viewerList, viewerUnit, chat, giftNotes, joinQueue, doneJoin, reload: load, rejoin };
+  return { detail, failed, ended, viewers, viewerList, viewerUnit, stats, chat, giftNotes, joinQueue, doneJoin, reload: load, rejoin };
 }

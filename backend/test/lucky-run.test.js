@@ -131,3 +131,14 @@ test('kemenangan kecil tampil sebagai pil sementara (event) untuk semua orang di
   sv.close();
   sh.close();
 });
+
+test('stats room: total diamond siaran dan peringkat host jam ini', async () => {
+  const s = (await db.query(`SELECT id, gift_diamonds FROM live_streams WHERE status = 'live' ORDER BY id LIMIT 1`)).rows[0];
+  assert.ok(Number(s.gift_diamonds) > 0);
+  const fan = await register('statfan');
+  const r = await api('GET', `/api/live/${s.id}/stats`, { token: fan.token });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.giftDiamonds, Number(s.gift_diamonds));
+  assert.equal(r.body.hourRank, 1);
+  assert.ok(r.body.hourDiamonds > 0);
+});

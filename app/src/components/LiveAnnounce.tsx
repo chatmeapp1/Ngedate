@@ -42,8 +42,8 @@ export function LiveAnnounce({ top }: { top: number }) {
 
   const cur = queue[0];
   if (!cur) return null;
-  const w = Math.min(winW - 24, 340);
-  const h = Math.round(w / 3);
+  const w = Math.min(winW - 8, 372);
+  const h = Math.round(w / 3.8);
   return (
     <View pointerEvents="none" style={[s.wrap, { top }]}>
       <Pill key={cur.key} a={cur} w={w} h={h} onDone={done} />

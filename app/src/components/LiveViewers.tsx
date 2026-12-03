@@ -1,4 +1,3 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { LevelBadge, VipBadge } from '@/components/Badges';
@@ -23,12 +22,13 @@ export function LiveViewers({ liveId, count, list, unit = 'coin' }: { liveId: nu
     <>
       <Pressable onPress={() => setOpen(true)} style={s.pill} hitSlop={6}>
         {top.map((v, i) => (
-          <View key={v.id} style={[s.av, i > 0 && { marginLeft: -9 }]}>
+          <View key={v.id} style={[s.av, i > 0 && { marginLeft: -8 }]}>
             <Avatar uri={v.avatarUrl} name={v.displayName} size={24} />
           </View>
         ))}
-        <Ionicons name="eye" size={13} color="#fff" style={{ marginLeft: top.length ? 8 : 0 }} />
-        <Text style={s.count}>{count}</Text>
+        <View style={[s.cnt, top.length > 0 && { marginLeft: -6 }]}>
+          <Text style={s.count}>{compact(count)}</Text>
+        </View>
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={s.backdrop} onPress={() => setOpen(false)} />
@@ -70,9 +70,10 @@ export function LiveViewers({ liveId, count, list, unit = 'coin' }: { liveId: nu
 }
 
 const s = StyleSheet.create({
-  pill: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.4)', paddingHorizontal: 6, height: 32, borderRadius: 16 },
+  pill: { flexDirection: 'row', alignItems: 'center' },
+  cnt: { minWidth: 24, height: 24, paddingHorizontal: 5, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.5)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)', alignItems: 'center', justifyContent: 'center' },
   av: { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)', borderRadius: 14 },
-  count: { color: '#fff', fontSize: 12, fontWeight: '400', marginLeft: 4, marginRight: 4 },
+  count: { color: '#fff', fontSize: 10, fontWeight: '500' },
   backdrop: { flex: 1 },
   sheet: { backgroundColor: '#1A1230', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 16, maxHeight: '65%', minHeight: 220 },
   title: { color: '#fff', fontSize: 14, fontWeight: '500', marginBottom: 6 },

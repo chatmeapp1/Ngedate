@@ -22,6 +22,7 @@ import { PkOverlay } from '@/components/PkStage';
 import { pkLayout } from '@/lib/pk';
 import { LiveNotePill } from '@/components/LiveNotePill';
 import { LiveViewers } from '@/components/LiveViewers';
+import { LiveStatsRow } from '@/components/LiveStatsRow';
 import { Avatar, GradientButton, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
@@ -277,7 +278,7 @@ export default function LiveHost() {
 
   const { width: winW } = useWindowDimensions();
   const pk = room.detail?.pk && room.detail.pk.status !== 'invited' && useAgora ? room.detail.pk : null;
-  const pkL = pk ? pkLayout(winW, insets.top + 104) : null;
+  const pkL = pk ? pkLayout(winW, insets.top + 114) : null;
   useEffect(() => {
     if (pk) setPkSheet(false);
   }, [pk]);
@@ -405,8 +406,9 @@ export default function LiveHost() {
             <Ionicons name="close" size={22} color="#fff" />
           </Pressable>
         </View>
+        <LiveStatsRow stats={room.stats} top={insets.top + 56} left={14} />
         {cur.status === 'live' ? (
-          <View style={[s.timerRow, { top: insets.top + 60 }]} pointerEvents="none">
+          <View style={[s.timerRow, { top: insets.top + 82 }]} pointerEvents="none">
             <View style={s.timerPill}>
               <Ionicons name="time-outline" size={13} color="#fff" />
               <Text style={s.timerText}>{clock(elapsed)}</Text>
@@ -421,7 +423,7 @@ export default function LiveHost() {
           </View>
         ) : null}
         {!connected && cur.status === 'live' ? (
-          <Text style={[s.hintCam, { top: insets.top + 100 }]}>Siaran lama masih berjalan di server. Tekan Akhiri lalu mulai lagi, atau tunggu 30 detik.</Text>
+          <Text style={[s.hintCam, { top: insets.top + 114 }]}>Siaran lama masih berjalan di server. Tekan Akhiri lalu mulai lagi, atau tunggu 30 detik.</Text>
         ) : null}
         <LiveNotePill note={room.detail?.note} top={insets.top + 140} />
         {useAgora && agora.beautyOk && !pk ? (
@@ -429,7 +431,7 @@ export default function LiveHost() {
             <Ionicons name="sparkles" size={20} color={hasBeauty(agora.beauty) ? '#F9A8D4' : '#fff'} />
           </Pressable>
         ) : null}
-        <LiveAnnounce top={insets.top + 110} />
+        <LiveAnnounce top={insets.top + 92} />
         <LuckyTicker liveId={cur.id} bottom={insets.bottom + 290} />
         <LiveJoinBanner events={room.joinQueue} onDone={room.doneJoin} bottom={insets.bottom + 300} />
         <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setMenu(true)} onGift={() => setGiftList(true)} footer={<LuckySummaryHost liveId={cur.id} />} />

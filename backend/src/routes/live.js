@@ -95,6 +95,10 @@ router.get('/:id/viewers', wrap(async (req, res) => {
   res.json(await live.viewerList(req.user.id, v.id(req.params.id)));
 }));
 
+router.get('/:id/stats', wrap(async (req, res) => {
+  res.json(await live.stats(req.user.id, v.id(req.params.id)));
+}));
+
 router.get('/:id', wrap(async (req, res) => {
   res.json(await live.detail(v.id(req.params.id), req.user.id));
 }));

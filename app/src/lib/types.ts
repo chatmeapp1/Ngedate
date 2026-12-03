@@ -565,3 +565,10 @@ export type LuckyConfig = {
   remainingToday: number | null;
   gifts: { id: number; name: string; icon: string; imageUrl: string | null; price: number; chancePercent: number }[];
 };
+
+/** Angka ringkas di atas room live: total diamond gift siaran dan peringkat host jam ini */
+export interface LiveStats {
+  giftDiamonds: number;
+  hourDiamonds: number;
+  hourRank: number | null;
+}

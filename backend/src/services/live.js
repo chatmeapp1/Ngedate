@@ -461,6 +461,23 @@ async function detail(id, viewerId) {
 }
 
 /** Dipakai socket (live:join): siaran yang boleh ditonton oleh pengguna ini, atau null. */
+/** Angka ringkas di atas room: total diamond gift siaran ini dan peringkat host jam ini (berdasarkan diamond yang diterima sejak awal jam). */
+async function stats(userId, id) {
+  const s = await watchable(userId, id);
+  if (!s) throw notFound('Siaran tidak ditemukan');
+  const { rows } = await db.query(
+    `WITH h AS (
+       SELECT st.host_id, SUM(l.host_diamonds)::bigint AS d
+       FROM live_gift_log l JOIN live_streams st ON st.id = l.stream_id
+       WHERE l.created_at >= date_trunc('hour', now())
+       GROUP BY st.host_id
+     )
+     SELECT d, (SELECT COUNT(*)::int + 1 FROM h x WHERE x.d > h.d) AS rank FROM h WHERE host_id = $1`,
+    [s.host_id]
+  );
+  return { giftDiamonds: Number(s.gift_diamonds), hourDiamonds: rows[0] ? Number(rows[0].d) : 0, hourRank: rows[0] ? Number(rows[0].rank) : null };
+}
+
 async function watchable(userId, id) {
   try {
     const s = await load(id, userId);
@@ -983,6 +1000,7 @@ async function adminList() {
 }
 
 module.exports = {
+  stats,
   agoraInfo,
   viewerProfile,
   summary,
