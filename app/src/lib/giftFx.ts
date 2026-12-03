@@ -26,6 +26,8 @@ export type GiftFx =
       blend: boolean;
       /** layar terang (obrolan): beri latar gelap di belakang efek bermode blend supaya tidak memutih */
       dim?: boolean;
+      /** kepekatan lapisan gelap (0-1); bawaan 0.82 */
+      dimAlpha?: number;
       count: number;
       price: number; // harga satuan
       luxury: boolean;
@@ -64,6 +66,7 @@ export function playGift(args: {
   hostIncome?: number | null;
   blend?: boolean;
   dim?: boolean;
+  dimAlpha?: number;
   count: number;
   price?: number | null;
   category?: string | null;
@@ -84,6 +87,7 @@ export function playGift(args: {
     hostIncome: args.hostIncome ?? null,
     blend: !!args.blend,
     dim: !!args.dim,
+    dimAlpha: args.dimAlpha,
     count: args.count,
     price: unit,
     bannerOnly: !!args.bannerOnly,

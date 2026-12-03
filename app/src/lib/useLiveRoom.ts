@@ -88,6 +88,8 @@ export function useLiveRoom(liveId: number | null) {
       videoUrl: g.animationUrl,
       soundUrl: g.soundUrl,
       blend: g.animationBlend,
+      dim: true,
+      dimAlpha: 0.6,
       count: g.count,
       price: g.price,
       category: g.category,
