@@ -366,12 +366,13 @@ export default function LiveHost() {
     const remaining = timerBase.current.remaining === null ? null : Math.max(0, Math.floor(timerBase.current.remaining - passed));
     return (
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={false} onTouchStart={presence.touch}>
-        <View pointerEvents="none" style={pkL ? { position: 'absolute', overflow: 'hidden', ...pkL.left } : StyleSheet.absoluteFill}>
+        {pkL ? <LinearGradient pointerEvents="none" colors={['#3B1A78', '#7A2A9E', '#C2307A']} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={StyleSheet.absoluteFill} /> : null}
+      <View pointerEvents="none" style={pkL ? { position: 'absolute', overflow: 'hidden', ...pkL.left } : StyleSheet.absoluteFill}>
           {camOk ? cameraBg : null}
         </View>
         {pkL && pk?.status === 'active' && pk.right.agora ? (
           <View pointerEvents="none" style={{ position: 'absolute', overflow: 'hidden', ...pkL.right }}>
-            <AgoraOpponentView join={pk.right.agora} hostUid={pk.right.hostId} audio={false} />
+            <AgoraOpponentView join={pk.right.agora} hostUid={pk.right.hostId} audio />
           </View>
         ) : null}
         {pkL && pk ? <PkOverlay pk={pk} width={winW} top={pkL.top} onStop={stopPk} /> : null}

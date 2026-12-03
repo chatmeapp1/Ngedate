@@ -176,7 +176,9 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
       {ended && pk.result && pk.result !== 'draw' ? <FadeDim style={pk.result === 'win' ? L.right : L.left} /> : null}
 
       {/* bingkai */}
-      <Image pointerEvents="none" source={img('frame')} style={{ position: 'absolute', ...L.frame }} contentFit="fill" />
+      <View pointerEvents="none" style={{ position: 'absolute', overflow: 'hidden', ...L.clip }}>
+        <Image source={img('frame')} style={{ position: 'absolute', left: 0, width: L.frame.width, height: L.frame.height, top: L.frame.top - L.clip.top }} contentFit="fill" />
+      </View>
 
       {/* skor di dua kotak berwarna */}
       <View pointerEvents="none" style={{ position: 'absolute', left: 60 * L.k, top: pillY, width: 320 * L.k, height: pillH, alignItems: 'center', justifyContent: 'center' }}>

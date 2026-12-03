@@ -65,11 +65,15 @@ export const pkImage = (assets: Record<string, string> | undefined, k: PkSlot): 
 // Ukuran bingkai bawaan 1024x1536; lubang video x 60..963, y 551..1331 (dalam piksel bingkai)
 const FW = 1024;
 const FH = 1536;
+/** tinggi (px desain) bagian atas bingkai yang dipotong */
+export const PK_CUT = 336;
 const HOLE = { x: 60, y: 551, w: 903, h: 780 };
 
 /** Posisi bingkai dan dua video (kiri/kanan) untuk lebar layar tertentu. */
-export function pkLayout(width: number, top: number) {
+export function pkLayout(width: number, clipTop: number) {
   const k = width / FW;
+  // Bagian atas bingkai (logo PK + sayap) dipotong; yang tampil mulai dari kotak skor
+  const top = clipTop - PK_CUT * k;
   const holeX = HOLE.x * k;
   const holeY = top + HOLE.y * k;
   const holeW = HOLE.w * k;
@@ -78,6 +82,8 @@ export function pkLayout(width: number, top: number) {
     k,
     top,
     frame: { left: 0, top, width, height: FH * k },
+    /** area tampil bingkai setelah bagian atas dipotong */
+    clip: { left: 0, top: clipTop, width, height: (1480 - PK_CUT) * k },
     left: { left: holeX, top: holeY, width: holeW / 2, height: holeH },
     right: { left: holeX + holeW / 2, top: holeY, width: holeW / 2, height: holeH },
     hole: { left: holeX, top: holeY, width: holeW, height: holeH },
