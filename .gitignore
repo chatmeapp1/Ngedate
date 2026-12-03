@@ -3,6 +3,8 @@ node_modules/
 *.log
 android/
 ios/
+# Modul native lokal app (kode Kotlin di folder android-nya harus ikut di-commit)
+!app/modules/**/android/
 .expo/
 backend/uploads/
 backend/private-media/

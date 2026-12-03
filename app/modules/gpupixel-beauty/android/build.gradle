@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.amora.gpupixelbeauty'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.gpupixelbeauty"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+// AAR GPUPixel dibuild oleh CI (lihat .github/workflows/build-apk.yml) dan ditaruh di android/libs.
+dependencies {
+  implementation files('libs/gpupixel-release.aar')
+  // Modul Agora milik react-native-agora: dipakai untuk mendorong frame ke mesin Agora yang sama
+  compileOnly project(':react-native-agora')
+  implementation 'androidx.core:core-ktx:1.13.1'
+}
