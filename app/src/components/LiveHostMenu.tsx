@@ -67,6 +67,7 @@ interface Props {
   /** true = kamera & beauty memakai GPUPixel (ada efek tambahan); gpuWanted = admin menyalakannya; gpuStatus = diagnosa */
   gpu?: boolean;
   gpuWanted?: boolean;
+  gpuWhy?: string;
   gpuStatus?: () => string;
   onBeauty: (b: Beauty) => void;
   res: ResolutionKey;
@@ -206,7 +207,7 @@ export function LiveHostMenu(p: Props) {
             {view === 'beauty' ? (
               <>
                 <Text style={s.engine}>
-                  {p.gpu ? 'Mesin beauty: GPUPixel' : p.gpuWanted ? 'Mesin beauty: Agora (GPUPixel diminta tapi tidak bisa dimulai di HP/APK ini)' : 'Mesin beauty: Agora'}
+                  {p.gpu ? 'Mesin beauty: GPUPixel' : p.gpuWanted ? 'Mesin beauty: Agora (GPUPixel diminta tapi tidak jalan: ' + (p.gpuWhy || 'sebab tidak diketahui') + ')' : 'Mesin beauty: Agora'}
                   {p.gpu && diag ? '\n' + diag : ''}
                 </Text>
                 {!p.beautyOk ? <Text style={s.warn}>Efek kecantikan belum didukung di HP atau versi app ini.</Text> : null}

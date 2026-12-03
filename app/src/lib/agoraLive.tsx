@@ -106,6 +106,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
   const [gp, setGp] = useState(false); // true = kamera & beauty dipegang GPUPixel (frame didorong ke Agora)
   const [front, setFront] = useState(true);
   const gpRef = useRef(false);
+  const [gpWhy, setGpWhy] = useState(''); // alasan GPUPixel tidak jalan (untuk diagnosa di menu)
   const wantGp = beautyEngine === 'gpupixel' && !!gpuBeauty()?.isAvailable();
   const lastVoiceAt = useRef(Date.now());
   const snapWait = useRef<((p: string | null) => void) | null>(null);
@@ -134,18 +135,29 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
         orientationMode: a.OrientationMode.OrientationModeFixedPortrait,
       });
       let usedGp = false;
+      let why = '';
       const g = gpuBeauty();
+      if (beautyEngine === 'gpupixel' && !g) why = 'modul GPUPixel tidak ada di APK ini (pasang APK terbaru)';
+      else if (beautyEngine === 'gpupixel' && g && !g.isAvailable()) why = 'modul GPUPixel menyatakan tidak tersedia';
       if (wantGp && g) {
         // Kamera dipegang GPUPixel; Agora hanya menerima frame lewat sumber video eksternal
         try {
           const media = e.getMediaEngine();
-          if (media.setExternalVideoSource(true, false, a.ExternalVideoSourceType.VideoFrame) >= 0) {
+          const r = media.setExternalVideoSource(true, false, a.ExternalVideoSourceType.VideoFrame);
+          if (r < 0) {
+            why = 'Agora menolak sumber video eksternal (kode ' + r + ')';
+          } else {
             e.startPreview(a.VideoSourceType.VideoSourceCustom);
-            usedGp = !!g.start(true, 960, 540);
-            if (!usedGp) media.setExternalVideoSource(false, false, a.ExternalVideoSourceType.VideoFrame);
+            const res = g.start(true, 960, 540);
+            usedGp = res === '' || res === true;
+            if (!usedGp) {
+              why = 'start gagal: ' + String(res);
+              media.setExternalVideoSource(false, false, a.ExternalVideoSourceType.VideoFrame);
+            }
           }
-        } catch {
+        } catch (err) {
           usedGp = false;
+          why = 'kesalahan: ' + (err instanceof Error ? err.message : String(err));
           try {
             e.getMediaEngine().setExternalVideoSource(false, false, a.ExternalVideoSourceType.VideoFrame);
           } catch {
@@ -153,6 +165,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
           }
         }
       }
+      setGpWhy(why);
       gpRef.current = usedGp;
       setGp(usedGp);
       setFront(true);
@@ -357,7 +370,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
     return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
   }, [ready, gp, front]);
 
-  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine === 'gpupixel', gpuStatus: () => gpuBeauty()?.status?.() ?? '' };
+  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine === 'gpupixel', gpuWhy: gpWhy, gpuStatus: () => gpuBeauty()?.status?.() ?? '' };
 }
 
 /** Penonton: masuk channel sebagai audience dan menampilkan video host. */

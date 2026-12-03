@@ -3,7 +3,8 @@ import { Platform } from 'react-native';
 /** Beauty GPUPixel (native). Null di APK lama / selain Android. */
 interface GpuBeautyNative {
   isAvailable(): boolean;
-  start(front: boolean, width: number, height: number): boolean;
+  /** '' = berhasil; selain itu pesan kesalahan (APK lama mengembalikan boolean) */
+  start(front: boolean, width: number, height: number): string | boolean;
   stop(): void;
   status(): string;
   switchCamera(): void;

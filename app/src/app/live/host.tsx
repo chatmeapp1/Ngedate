@@ -459,6 +459,7 @@ export default function LiveHost() {
           beautyOk={agora.beautyOk}
           gpu={agora.gpuActive}
           gpuWanted={agora.gpuWanted}
+          gpuWhy={agora.gpuWhy}
           gpuStatus={agora.gpuStatus}
           onBeauty={(b) => {
             agora.setBeauty(b);
@@ -652,6 +653,7 @@ export default function LiveHost() {
               beautyOk={agora.beautyOk}
               gpu={agora.gpuActive}
               gpuWanted={agora.gpuWanted}
+          gpuWhy={agora.gpuWhy}
               gpuStatus={agora.gpuStatus}
               onBeauty={(b) => {
                 agora.setBeauty(b);
