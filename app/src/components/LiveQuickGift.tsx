@@ -65,6 +65,8 @@ export function LiveQuickGift({ liveId, gift, bottom, onGone }: { liveId: number
         videoUrl: gift.animationUrl,
         soundUrl: gift.soundUrl,
         blend: gift.animationBlend,
+        dim: true,
+        dimAlpha: 0.6,
         count: 1,
         price: gift.price,
         category: gift.category,
