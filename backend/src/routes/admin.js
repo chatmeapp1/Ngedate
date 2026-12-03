@@ -226,7 +226,8 @@ router.put('/vip-effects/:vip', wrap(async (req, res) => {
   const vip = v.int(req.params.vip, 'VIP', { min: 1, max: 5 });
   const b = req.body || {};
   const url = b.url === '' || b.url === null ? null : v.str(b.url, 'Video', { max: 500 });
-  if (url && !url.startsWith('/uploads/')) throw badRequest('Video harus diunggah lewat panel');
+  // Alamat hasil unggahan panel: bisa absolut (https://domain/uploads/...) atau relatif (/uploads/...)
+  if (url && !/^(https?:\/\/[^\s/]+)?\/uploads\/[\w.-]+$/.test(url)) throw badRequest('Video harus diunggah lewat panel');
   const list = fxList(await getSettings());
   const old = list[vip - 1];
   list[vip - 1] = url ? { url, blend: b.blend !== false } : null;
