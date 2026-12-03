@@ -29,7 +29,7 @@ function LabelPill({ kind, style }: { kind: 'hot' | 'new'; style?: object }) {
 function HostCardBase({ host, online, onPress, onMessage, liveMode, small }: { host: Host; online?: boolean; onPress: () => void; onMessage: () => void; liveMode?: boolean; small?: boolean }) {
   const label: 'hot' | 'new' | null = host.topRank ? null : host.hot ? 'hot' : host.isNew ? 'new' : null;
   return (
-    <Pressable onPress={host.liveId ? () => router.push({ pathname: '/live/[id]', params: { id: String(host.liveId), avatar: host.avatarUrl ?? '' } }) : onPress} style={({ pressed }) => [s.card, small && { aspectRatio: 0.9 }, pressed && { transform: [{ scale: 0.98 }] }]}>
+    <Pressable onPress={host.liveId ? () => router.push({ pathname: '/live/[id]', params: { id: String(host.liveId), avatar: host.avatarUrl ?? '' } }) : onPress} style={({ pressed }) => [s.card, pressed && { transform: [{ scale: 0.98 }] }]}>
       {host.avatarUrl ? (
         <Image source={{ uri: host.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
       ) : (
