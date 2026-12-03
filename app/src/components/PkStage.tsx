@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Animated, Dimensions, Easing, Pressable, Share, StyleSheet, View } from 'react-native';
+import { api, errorMessage } from '@/lib/api';
 import type { ImageSource } from 'expo-image';
 import { Text } from '@/components/I18nText';
 import { PK_BORDER, PK_HEAD, PK_M, pkClock, pkImage, pkLayout, type PkState } from '@/lib/pk';
@@ -202,11 +203,32 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
         </View>
       ) : null}
 
-      {/* bar perbandingan skor + mahkota di pemimpin */}
-      <View pointerEvents="none" style={{ position: 'absolute', left: L.hole.left, width: L.hole.width, top: L.hole.top + L.hole.height - 14, height: 8, borderRadius: 4, overflow: 'hidden', flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.35)' }}>
-        <LinearGradient colors={['#2D5BE0', '#3B8CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: `${ratio * 100}%` }} />
+      {/* progres PK di bawah video: bar, selisih poin, dan Top Gifter */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: PK_M, width: width - 2 * PK_M, top: L.bottom + 2, height: 12, borderRadius: 6, overflow: 'hidden', flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.35)' }}>
+        <LinearGradient colors={['#2D5BE0', '#3B8CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: `${Math.min(92, Math.max(8, ratio * 100))}%` }} />
         <LinearGradient colors={['#FF7AB0', '#FF3D8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
       </View>
+      {active ? (
+        <View pointerEvents="none" style={{ position: 'absolute', left: PK_M, right: PK_M, top: L.bottom + 20, alignItems: 'center' }}>
+          <Text style={s.diff} numberOfLines={1}>
+            {lead ? `${(lead === 'left' ? right : left).name} butuh ${fmt(Math.abs(left.score - right.score) + 1)} poin lagi buat menang!` : 'Skor seri! Kirim gift untuk unggul'}
+          </Text>
+        </View>
+      ) : null}
+      <View pointerEvents="none" style={{ position: 'absolute', left: PK_M, right: PK_M, top: L.bottom + 42, flexDirection: 'row', gap: 8 }}>
+        {[left, right].map((sd, i) => {
+          const g = sd.top[0];
+          return (
+            <View key={i} style={[s.gifter, { borderColor: i === 0 ? '#3B8CFF' : '#FF3D8B' }]}>
+              <Text style={s.gifterCrown}>👑</Text>
+              {g?.avatarUrl ? <Image source={{ uri: g.avatarUrl }} style={s.gifterAv} contentFit="cover" /> : null}
+              <Text style={s.gifterName} numberOfLines={1}>{g ? g.name : 'Top gifter'}</Text>
+              {g ? <Text style={s.gifterCoins}>{fmt(g.coins)}</Text> : null}
+            </View>
+          );
+        })}
+      </View>
+
       {lead && active ? <PulseCrown key={lead} source={img('crown')} style={{ position: 'absolute', width: 34 * L.k * 1.6, height: 34 * L.k * 1.4, top: L.hole.top - 26 * L.k * 0.4 + 6, [lead === 'left' ? 'left' : 'right']: lead === 'left' ? L.hole.left + 4 : width - L.hole.left - L.hole.width + 4 }} /> : null}
 
       {/* PK dimulai (3 detik pertama) */}
@@ -223,13 +245,13 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
       ) : null}
 
       {ended && pk.result === 'win' && (pk.rewardHours ?? 0) > 0 ? (
-        <View pointerEvents="none" style={[s.reward, { top: L.bottom - 4 }]}>
+        <View pointerEvents="none" style={[s.reward, { top: L.bottom + 76 }]}>
           <Text style={s.rewardTxt}>🏆 Hadiah: bingkai Juara PK {pk.rewardHours} jam</Text>
         </View>
       ) : null}
 
       {active && onStop ? (
-        <Pressable onPress={onStop} hitSlop={8} style={[s.stop, { top: L.bottom - 4, right: 14 }]}>
+        <Pressable onPress={onStop} hitSlop={8} style={[s.stop, { top: L.bottom + 76, right: 14 }]}>
           <Text style={s.stopTxt}>Akhiri PK</Text>
         </Pressable>
       ) : null}
@@ -238,6 +260,14 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
 }
 
 const s = StyleSheet.create({
+  diff: { color: '#fff', fontSize: 12.5, fontWeight: '800', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 3 },
+  gifter: { flex: 1, height: 28, borderRadius: 14, borderWidth: 1.5, backgroundColor: 'rgba(15,8,35,0.6)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, gap: 5 },
+  gifterCrown: { fontSize: 12 },
+  gifterAv: { width: 18, height: 18, borderRadius: 9 },
+  gifterName: { flex: 1, color: '#fff', fontSize: 11.5, fontWeight: '700' },
+  gifterCoins: { color: '#F5C451', fontSize: 11.5, fontWeight: '800' },
+  act: { flex: 1, height: 34, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderWidth: 1.5, backgroundColor: 'rgba(15,8,35,0.55)' },
+  actTxt: { color: '#fff', fontSize: 12, fontWeight: '800' },
   pill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   vs: { position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: '#1B0E3A', borderWidth: 2, borderColor: '#F5C451', alignItems: 'center', justifyContent: 'center' },
   vsTxt: { color: '#F5C451', fontWeight: '900', fontSize: 14 },
@@ -256,3 +286,44 @@ const s = StyleSheet.create({
   stop: { position: 'absolute', backgroundColor: 'rgba(239,68,68,0.9)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 5 },
   stopTxt: { color: '#fff', fontSize: 11, fontWeight: '700' },
 });
+
+/** Tombol penonton di bawah info PK: ikuti kedua host + bagikan. */
+export function PkViewerActions({ pk, top }: { pk: PkState; top: number }) {
+  const L = pkLayout(Dimensions.get('window').width, top);
+  const [fol, setFol] = useState<Record<number, boolean>>({});
+  useEffect(() => {
+    [pk.left.hostId, pk.right.hostId].forEach((id) =>
+      api
+        .get<{ isFollowing?: boolean }>(`/api/hosts/${id}`)
+        .then((h) => setFol((f) => ({ ...f, [id]: !!h.isFollowing })))
+        .catch(() => {})
+    );
+  }, [pk.left.hostId, pk.right.hostId]);
+  const follow = async (id: number) => {
+    if (fol[id]) return;
+    setFol((f) => ({ ...f, [id]: true }));
+    try {
+      await api.post(`/api/users/${id}/follow`);
+    } catch (e) {
+      setFol((f) => ({ ...f, [id]: false }));
+      Alert.alert('Gagal', errorMessage(e));
+    }
+  };
+  const btn = (sd: typeof pk.left, color: string) => (
+    <Pressable key={sd.hostId} onPress={() => follow(sd.hostId)} style={[s.act, { borderColor: color }]}>
+      <Text style={s.actTxt} numberOfLines={1}>{fol[sd.hostId] ? `✓ ${sd.name}` : `+ Follow ${sd.name}`}</Text>
+    </Pressable>
+  );
+  return (
+    <View style={{ position: 'absolute', left: PK_M, right: PK_M, top: L.bottom + 76, flexDirection: 'row', gap: 8 }}>
+      {btn(pk.left, '#3B8CFF')}
+      {btn(pk.right, '#FF3D8B')}
+      <Pressable
+        onPress={() => Share.share({ message: `Nonton PK seru ${pk.left.name} vs ${pk.right.name} di Amora Live! https://api.amoralive.net` }).catch(() => {})}
+        style={[s.act, { flex: 0, width: 78, borderColor: '#F5C451' }]}
+      >
+        <Text style={s.actTxt}>↗ Share</Text>
+      </Pressable>
+    </View>
+  );
+}

@@ -18,7 +18,7 @@ import type { LiveChatMessage } from '@/lib/types';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const GIFT_ICON = require('../../assets/gift-icon.webp');
 
-export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore, onGift, footer, kbListMax }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void; onGift?: () => void; footer?: ReactNode; kbListMax?: number }) {
+export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore, onGift, footer, kbListMax, listMax }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void; onGift?: () => void; footer?: ReactNode; kbListMax?: number; listMax?: number }) {
   const listRef = useRef<FlatList<LiveChatMessage>>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -60,7 +60,7 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
         ref={listRef}
         data={chat.filter((m) => !m.quiet)}
         keyExtractor={(m) => m.id}
-        style={[s.chatList, kbH > 0 && kbListMax ? { maxHeight: kbListMax } : null]}
+        style={[s.chatList, kbH > 0 && kbListMax ? { maxHeight: kbListMax } : listMax ? { maxHeight: listMax } : null]}
         showsVerticalScrollIndicator={false}
         ListFooterComponent={footer ? <>{footer}</> : null}
         ListHeaderComponent={

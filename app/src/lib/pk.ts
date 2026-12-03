@@ -73,7 +73,7 @@ export function pkLayout(width: number, clipTop: number) {
   const holeX = PK_M + PK_BORDER;
   const holeY = clipTop + PK_HEAD + 8 + PK_BORDER;
   const holeW = width - 2 * PK_M - 2 * PK_BORDER;
-  const holeH = Math.round(holeW * 0.86);
+  const holeH = Math.round(holeW * 0.98);
   const bottom = holeY + holeH + PK_BORDER + 6;
   const half = { top: holeY, width: holeW / 2, height: holeH };
   return {
