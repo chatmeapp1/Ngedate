@@ -182,15 +182,18 @@ export function useAgoraHost(appId: string | null) {
       const e = a && getEngine(j.appId);
       if (!a || !e) return;
       if (handler.current) e.unregisterEventHandler(handler.current);
+      // Koneksi tambahan (channel lawan saat PK) ikut memicu event yang sama; hanya channel utama yang menentukan status siaran
+      const isMain = (c?: { channelId?: string }) => !c?.channelId || c.channelId === j.channel;
       handler.current = {
-        onJoinChannelSuccess: () => {
+        onJoinChannelSuccess: (c?: { channelId?: string }) => {
+          if (!isMain(c)) return;
           setConnecting(false);
           setReconnecting(false);
           setStreaming(true);
         },
         // uid 0 = kualitas sambungan host sendiri (kirim)
-        onNetworkQuality: (_c: unknown, uid: number, tx: number) => {
-          if (uid === 0) setNetQuality(tx);
+        onNetworkQuality: (c: { channelId?: string }, uid: number, tx: number) => {
+          if (isMain(c) && uid === 0) setNetQuality(tx);
         },
         // Volume suara host sendiri (uid 0): dipakai untuk mendeteksi host yang sunyi
         onAudioVolumeIndication: (_c: unknown, speakers: { uid?: number; volume?: number }[], _n: number, total: number) => {
@@ -202,7 +205,8 @@ export function useAgoraHost(appId: string | null) {
           snapWait.current = null;
           done?.(err === 0 ? filePath : null);
         },
-        onConnectionStateChanged: (_c: unknown, state: number) => {
+        onConnectionStateChanged: (c: { channelId?: string }, state: number) => {
+          if (!isMain(c)) return;
           if (state === a.ConnectionStateType.ConnectionStateConnected) {
             setStreaming(true);
             setReconnecting(false);
