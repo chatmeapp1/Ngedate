@@ -171,7 +171,7 @@ export default function LiveRoom() {
       {!ended ? <LiveNotePill note={d?.note} top={insets.top + 140} /> : null}
       {!ended ? <LiveAnnounce top={insets.top + 110} /> : null}
       {!ended ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
-      {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
+      {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
       {!ended ? <LuckyWinFx /> : null}
       {!ended ? <LuckyBoxReveal /> : null}
       {!ended ? <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} /> : null}

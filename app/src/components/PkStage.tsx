@@ -1,10 +1,12 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Animated, Easing, Pressable, Share, StyleSheet, View } from 'react-native';
+import { api, errorMessage } from '@/lib/api';
+import { useAuth } from '@/context/auth';
 import type { ImageSource } from 'expo-image';
 import { Text } from '@/components/I18nText';
-import { PK_BORDER, PK_HEAD, PK_M, pkClock, pkImage, pkLayout, type PkState } from '@/lib/pk';
+import { PK_BAR, pkClock, pkImage, pkLayout, type PkState } from '@/lib/pk';
 
 const fmt = (n: number) => n.toLocaleString('id-ID');
 
@@ -141,11 +143,40 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
   const elapsed = pk.seconds - secs;
   const ended = pk.status === 'ended';
   const lead = left.score === right.score ? null : left.score > right.score ? 'left' : 'right';
-  const pillW = (width - 2 * PK_M) / 2 - 20;
 
-  const supporters = (side: typeof left, align: 'flex-start' | 'flex-end') => (
-    <View style={{ position: 'absolute', bottom: 8, left: 6, right: 6, flexDirection: 'row', justifyContent: align, gap: 4 }}>
-      {side.top.map((u, i) => (
+  const half = width / 2;
+  const bannerStyle = { position: 'absolute' as const, top: L.hole.top + L.hole.height * 0.32, width: half * 0.96, height: half * 0.5 };
+
+  const { user } = useAuth();
+  const [fol, setFol] = useState<Record<number, boolean>>({});
+  useEffect(() => {
+    [left.hostId, right.hostId].forEach((id) => {
+      if (id === user?.id) return;
+      api
+        .get<{ isFollowing?: boolean }>(`/api/hosts/${id}`)
+        .then((h) => setFol((f) => ({ ...f, [id]: !!h.isFollowing })))
+        .catch(() => {});
+    });
+  }, [left.hostId, right.hostId, user?.id]);
+  const follow = async (id: number) => {
+    if (fol[id]) return;
+    setFol((f) => ({ ...f, [id]: true }));
+    try {
+      await api.post(`/api/users/${id}/follow`);
+    } catch (e) {
+      setFol((f) => ({ ...f, [id]: false }));
+      Alert.alert('Gagal', errorMessage(e));
+    }
+  };
+  const followChip = (sd: typeof left, x: object) =>
+    sd.hostId === user?.id || fol[sd.hostId] ? null : (
+      <Pressable onPress={() => follow(sd.hostId)} hitSlop={6} style={[s.follow, x, { top: L.hole.top + L.hole.height - 34 }]}>
+        <Text style={s.followTxt}>+ Follow</Text>
+      </Pressable>
+    );
+  const supRow = (sd: typeof left, align: 'flex-start' | 'flex-end') => (
+    <View pointerEvents="none" style={{ position: 'absolute', top: L.hole.top + L.hole.height + 5, left: align === 'flex-start' ? 8 : width / 2, width: width / 2 - 8, flexDirection: 'row', justifyContent: align, gap: 4 }}>
+      {sd.top.slice(0, 3).map((u, i) => (
         <View key={u.id} style={s.sup}>
           {u.avatarUrl ? <Image source={{ uri: u.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Text style={s.supTxt}>{u.name.slice(0, 1)}</Text>}
           {i === 0 ? <Image source={img('crown')} style={s.supCrown} contentFit="contain" /> : null}
@@ -154,60 +185,46 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
     </View>
   );
 
-  const half = L.hole.width / 2;
-  const bannerStyle = { position: 'absolute' as const, top: L.hole.top + L.hole.height * 0.32, width: half * 0.96, height: half * 0.5 };
-
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      {/* nama host di sudut atas video */}
-      <View pointerEvents="none" style={[s.nameL, { left: L.left.left + 6, top: L.left.top + 6 }]}>
-        <Text style={s.name} numberOfLines={1}>{left.name}</Text>
-      </View>
-      <View pointerEvents="none" style={[s.nameR, { right: width - (L.right.left + L.right.width) + 6, top: L.right.top + 6 }]}>
-        <Text style={s.name} numberOfLines={1}>{right.name}</Text>
-      </View>
-      {/* pendukung teratas tiap sisi */}
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill]}>
-        <View style={{ position: 'absolute', ...L.left }}>{supporters(left, 'flex-start')}</View>
-        <View style={{ position: 'absolute', ...L.right }}>{supporters(right, 'flex-end')}</View>
-      </View>
       {/* sisi yang kalah diredupkan saat hasil keluar */}
       {ended && pk.result && pk.result !== 'draw' ? <FadeDim style={pk.result === 'win' ? L.right : L.left} /> : null}
 
-      {/* bingkai sederhana: dua kotak skor, VS, dan garis tepi biru | pink */}
-      <View pointerEvents="none" style={{ position: 'absolute', left: PK_M, top: top, width: pillW, height: PK_HEAD, borderRadius: PK_HEAD / 2, overflow: 'hidden' }}>
-        <LinearGradient colors={['#2D5BE0', '#3B8CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.pill}>
-          <Score value={left.score} size={17} />
-        </LinearGradient>
+      {/* bar skor tipis di atas video: biru (kiri) | pink (kanan), angka di ujung */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, top, width, height: PK_BAR, flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.35)' }}>
+        <LinearGradient colors={['#2D5BE0', '#3B8CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: `${Math.min(92, Math.max(8, ratio * 100))}%` }} />
+        <LinearGradient colors={['#FF7AB0', '#FF3D8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
       </View>
-      <View pointerEvents="none" style={{ position: 'absolute', right: PK_M, top: top, width: pillW, height: PK_HEAD, borderRadius: PK_HEAD / 2, overflow: 'hidden' }}>
-        <LinearGradient colors={['#FF7AB0', '#FF3D8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.pill}>
-          <Score value={right.score} size={17} />
-        </LinearGradient>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 8, top, height: PK_BAR, justifyContent: 'center' }}>
+        <Score value={left.score} size={12} />
       </View>
-      <View pointerEvents="none" style={[s.vs, { left: width / 2 - 20, top: top - 2 }]}>
-        <Text style={s.vsTxt}>VS</Text>
+      <View pointerEvents="none" style={{ position: 'absolute', right: 8, top, height: PK_BAR, justifyContent: 'center' }}>
+        <Score value={right.score} size={12} />
       </View>
-      <View pointerEvents="none" style={{ position: 'absolute', left: PK_M, top: L.hole.top - PK_BORDER, width: (width - 2 * PK_M) / 2, height: L.hole.height + 2 * PK_BORDER, overflow: 'hidden' }}>
-        <View style={{ width: width - 2 * PK_M, height: '100%', borderRadius: 14, borderWidth: PK_BORDER, borderColor: '#3B8CFF' }} />
-      </View>
-      <View pointerEvents="none" style={{ position: 'absolute', left: width / 2, top: L.hole.top - PK_BORDER, width: (width - 2 * PK_M) / 2, height: L.hole.height + 2 * PK_BORDER, overflow: 'hidden' }}>
-        <View style={{ position: 'absolute', right: 0, width: width - 2 * PK_M, height: '100%', borderRadius: 14, borderWidth: PK_BORDER, borderColor: '#FF3D8B' }} />
-      </View>
+      {lead && active ? <PulseCrown key={lead} source={img('crown')} style={{ position: 'absolute', width: 26, height: 20, top: top - 3, left: Math.min(width - 30, Math.max(4, (Math.min(92, Math.max(8, ratio * 100)) / 100) * width - 13)) }} /> : null}
 
       {/* timer */}
       {active ? (
-        <View pointerEvents="none" style={[s.timer, { top: L.hole.top - 14, left: width / 2 - 38 }]}>
+        <View pointerEvents="none" style={[s.timer, { top: L.hole.top + 4, left: width / 2 - 38 }]}>
           <Text style={s.timerTxt}>{pkClock(secs)}</Text>
         </View>
       ) : null}
 
-      {/* bar perbandingan skor + mahkota di pemimpin */}
-      <View pointerEvents="none" style={{ position: 'absolute', left: L.hole.left, width: L.hole.width, top: L.hole.top + L.hole.height - 14, height: 8, borderRadius: 4, overflow: 'hidden', flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.35)' }}>
-        <LinearGradient colors={['#2D5BE0', '#3B8CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: `${ratio * 100}%` }} />
-        <LinearGradient colors={['#FF7AB0', '#FF3D8B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+      {/* nama host di dalam video */}
+      <View pointerEvents="none" style={[s.nameL, { left: 8, top: L.hole.top + 32 }]}>
+        <Text style={s.name} numberOfLines={1}>{left.name}</Text>
       </View>
-      {lead && active ? <PulseCrown key={lead} source={img('crown')} style={{ position: 'absolute', width: 34 * L.k * 1.6, height: 34 * L.k * 1.4, top: L.hole.top - 26 * L.k * 0.4 + 6, [lead === 'left' ? 'left' : 'right']: lead === 'left' ? L.hole.left + 4 : width - L.hole.left - L.hole.width + 4 }} /> : null}
+      <View pointerEvents="none" style={[s.nameR, { right: 8, top: L.hole.top + 32 }]}>
+        <Text style={s.name} numberOfLines={1}>{right.name}</Text>
+      </View>
+
+      {/* tombol ikuti di tiap video */}
+      {followChip(left, { left: 8 })}
+      {followChip(right, { right: 8 })}
+
+      {/* pendukung teratas di bawah video */}
+      {supRow(left, 'flex-start')}
+      {supRow(right, 'flex-end')}
 
       {/* PK dimulai (3 detik pertama) */}
       {active && elapsed < 3 ? <PopIn key="start" hold={2000} source={img('start')} style={{ position: 'absolute', alignSelf: 'center', top: L.hole.top + L.hole.height * 0.38, width: width * 0.78, height: width * 0.27 }} /> : null}
@@ -217,19 +234,19 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
       {/* hasil */}
       {ended && pk.result ? (
         <>
-          <ResultBanner source={img(pk.result === 'win' ? 'win' : pk.result === 'draw' ? 'draw' : 'lose')} drop={pk.result === 'win'} style={{ ...bannerStyle, left: L.hole.left + 2 }} />
-          <ResultBanner source={img(pk.result === 'lose' ? 'win' : pk.result === 'draw' ? 'draw' : 'lose')} drop={pk.result === 'lose'} style={{ ...bannerStyle, left: L.hole.left + half - 2 }} />
+          <ResultBanner source={img(pk.result === 'win' ? 'win' : pk.result === 'draw' ? 'draw' : 'lose')} drop={pk.result === 'win'} style={{ ...bannerStyle, left: 2 }} />
+          <ResultBanner source={img(pk.result === 'lose' ? 'win' : pk.result === 'draw' ? 'draw' : 'lose')} drop={pk.result === 'lose'} style={{ ...bannerStyle, left: half - 2 }} />
         </>
       ) : null}
 
       {ended && pk.result === 'win' && (pk.rewardHours ?? 0) > 0 ? (
-        <View pointerEvents="none" style={[s.reward, { top: L.bottom - 4 }]}>
+        <View pointerEvents="none" style={[s.reward, { top: L.bottom + 2 }]}>
           <Text style={s.rewardTxt}>🏆 Hadiah: bingkai Juara PK {pk.rewardHours} jam</Text>
         </View>
       ) : null}
 
       {active && onStop ? (
-        <Pressable onPress={onStop} hitSlop={8} style={[s.stop, { top: L.bottom - 4, right: 14 }]}>
+        <Pressable onPress={onStop} hitSlop={8} style={[s.stop, { top: L.bottom + 2, right: 14 }]}>
           <Text style={s.stopTxt}>Akhiri PK</Text>
         </Pressable>
       ) : null}
@@ -238,6 +255,16 @@ export function PkOverlay({ pk, width, top, onStop }: { pk: PkState; width: numb
 }
 
 const s = StyleSheet.create({
+  diff: { color: '#fff', fontSize: 12.5, fontWeight: '800', textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 3 },
+  gifter: { flex: 1, height: 28, borderRadius: 14, borderWidth: 1.5, backgroundColor: 'rgba(15,8,35,0.6)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, gap: 5 },
+  gifterCrown: { fontSize: 12 },
+  gifterAv: { width: 18, height: 18, borderRadius: 9 },
+  gifterName: { flex: 1, color: '#fff', fontSize: 11.5, fontWeight: '700' },
+  gifterCoins: { color: '#F5C451', fontSize: 11.5, fontWeight: '800' },
+  act: { flex: 1, height: 34, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderWidth: 1.5, backgroundColor: 'rgba(15,8,35,0.55)' },
+  actTxt: { color: '#fff', fontSize: 12, fontWeight: '800' },
+  follow: { position: 'absolute', backgroundColor: '#EF2D6B', borderRadius: 13, paddingHorizontal: 10, height: 26, alignItems: 'center', justifyContent: 'center' },
+  followTxt: { color: '#fff', fontSize: 12, fontWeight: '800' },
   pill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   vs: { position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: '#1B0E3A', borderWidth: 2, borderColor: '#F5C451', alignItems: 'center', justifyContent: 'center' },
   vsTxt: { color: '#F5C451', fontWeight: '900', fontSize: 14 },
@@ -256,3 +283,4 @@ const s = StyleSheet.create({
   stop: { position: 'absolute', backgroundColor: 'rgba(239,68,68,0.9)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 5 },
   stopTxt: { color: '#fff', fontSize: 11, fontWeight: '700' },
 });
+
