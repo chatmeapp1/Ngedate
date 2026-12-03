@@ -1,0 +1,40 @@
+name: Build GPUPixel AAR
+
+# Membuild pustaka beauty GPUPixel (Apache 2.0) untuk Android dari commit yang dipatok.
+# Hasil: artifact gpupixel-aar. Dipakai nanti oleh modul native di app.
+on:
+  push:
+    branches: ['claude/gpupixel']
+    paths: ['.github/workflows/build-gpupixel.yml']
+  workflow_dispatch:
+
+env:
+  GPUPIXEL_REF: ef552bf8ce2d0d41fa9b979bfb5c7cf79374ca88
+
+jobs:
+  aar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 11
+      - name: Ambil GPUPixel
+        run: |
+          git clone https://github.com/pixpark/gpupixel gpupixel
+          git -C gpupixel checkout "$GPUPIXEL_REF"
+      - name: Pasang SDK/NDK/CMake yang dibutuhkan
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-31" "ndk;23.2.8568313" "cmake;3.18.1" "build-tools;30.0.3"
+      - name: Build AAR
+        working-directory: gpupixel
+        run: ./script/build_android.sh
+      - run: |
+          find gpupixel/src/android/java/gpupixel/build/outputs/aar -name '*.aar' -exec ls -l {} \;
+          for f in gpupixel/src/android/java/gpupixel/build/outputs/aar/*release.aar; do unzip -l "$f" | grep -E "\.so|classes.jar" ; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gpupixel-aar
+          path: gpupixel/src/android/java/gpupixel/build/outputs/aar/*.aar
+          compression-level: 0
