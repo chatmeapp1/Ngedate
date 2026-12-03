@@ -119,7 +119,7 @@ export default function LiveRoom() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#000' }} behavior="padding" enabled={false}>
-      {pkL ? <LinearGradient pointerEvents="none" colors={['#3B1A78', '#7A2A9E', '#C2307A']} start={{ x: 0, y: 0 }} end={{ x: 0.6, y: 1 }} style={StyleSheet.absoluteFill} /> : null}
+      {pkL ? <LinearGradient pointerEvents="none" colors={['#0B0716', '#120A22', '#0B0716']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} /> : null}
       {d?.agora && hasAgora() && !ended ? (
         <View pointerEvents="none" style={pkL ? { position: 'absolute', overflow: 'hidden', ...pkL.vLeft } : StyleSheet.absoluteFill}>
           <AgoraRemoteView join={d.agora} hostUid={d.host.id} onVideo={setAgoraVideo} />
