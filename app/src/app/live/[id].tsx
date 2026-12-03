@@ -1,3 +1,4 @@
+import { useKeepScreenOn } from '@/lib/keepAwake';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -30,6 +31,7 @@ import { useLiveRoom } from '@/lib/useLiveRoom';
 
 /** Pemutar siaran: video LL-HLS di belakang, obrolan live di depan. */
 export default function LiveRoom() {
+  useKeepScreenOn();
   const { id, avatar } = useLocalSearchParams<{ id: string; avatar?: string }>();
   const liveId = Number(id);
   const insets = useSafeAreaInsets();

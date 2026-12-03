@@ -1,3 +1,4 @@
+import { useKeepScreenOn } from '@/lib/keepAwake';
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Clipboard from 'expo-clipboard';
@@ -76,6 +77,7 @@ function clock(sec: number) {
 }
 
 export default function LiveHost() {
+  useKeepScreenOn();
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
   const { user } = useAuth();
