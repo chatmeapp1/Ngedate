@@ -17,6 +17,7 @@ class GpuBeautyModule : Module() {
   private var camera: BeautyCamera? = null
   private var pipeline: BeautyPipeline? = null
   @Volatile private var pushing = false
+  @Volatile private var lastFrameAt = 0L
   private var pushed = 0L
   @Volatile private var lastResult = "-"
   @Volatile private var processed = 0L
@@ -63,6 +64,9 @@ class GpuBeautyModule : Module() {
         p.setParams(params[0], params[1], params[2], params[3], params[4], params[5])
         val cam = BeautyCamera(ctx) { rgba, w, h, sensor, _ ->
           if (pushing) return@BeautyCamera // jangan menumpuk frame bila pemrosesan belum selesai
+          val now = System.currentTimeMillis()
+          if (now - lastFrameAt < 45) return@BeautyCamera // maksimal ~22 fps: hemat CPU, panas, dan memori
+          lastFrameAt = now
           pushing = true
           try {
             // Aplikasi dikunci portrait: putaran = orientasi sensor (depan maupun belakang)
@@ -83,7 +87,7 @@ class GpuBeautyModule : Module() {
 
     /** Ringkasan kondisi untuk ditampilkan di menu Kecantikan (diagnosa) */
     Function("status") {
-      "kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed hasil=$lastResult"
+      "kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed hasil=$lastResult titikwajah=${pipeline?.lastLandmarks ?: -1}"
     }
 
     Function("stop") {

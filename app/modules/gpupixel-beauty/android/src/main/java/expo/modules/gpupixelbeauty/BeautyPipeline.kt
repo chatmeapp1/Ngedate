@@ -40,15 +40,30 @@ class BeautyPipeline(context: Context) {
     Thread { if (alive) detector = FaceDetector.Create() }.also { it.name = "GpuBeautyFaceInit"; it.start() }
   }
 
+  // Parameter dari thread UI hanya dititipkan di sini; diterapkan di thread kamera (sebelum frame diproses)
+  // supaya filter GL tidak diubah bersamaan dengan proses render.
+  @Volatile private var pending: FloatArray? = null
+
   /** Semua nilai 0..1 */
   fun setParams(smooth: Float, white: Float, blush: Float, lip: Float, thin: Float, bigEye: Float) {
-    beauty.SetProperty("skin_smoothing", smooth)
-    beauty.SetProperty("whiteness", white)
-    blusher.SetProperty("blend_level", blush)
-    lipstick.SetProperty("blend_level", lip)
-    reshape.SetProperty("thin_face", thin / 2f)
-    reshape.SetProperty("big_eye", bigEye / 2f)
+    pending = floatArrayOf(smooth, white, blush, lip, thin, bigEye)
   }
+
+  private fun applyPending() {
+    val p = pending ?: return
+    pending = null
+    beauty.SetProperty("skin_smoothing", p[0].coerceIn(0f, 1f))
+    beauty.SetProperty("whiteness", p[1].coerceIn(0f, 1f))
+    blusher.SetProperty("blend_level", p[2].coerceIn(0f, 1f))
+    lipstick.SetProperty("blend_level", p[3].coerceIn(0f, 1f))
+    reshape.SetProperty("thin_face", (p[4] / 2f).coerceIn(0f, 0.5f))
+    reshape.SetProperty("big_eye", (p[5] / 2f).coerceIn(0f, 0.5f))
+  }
+
+  private val noFace = FloatArray(0)
+  /** Jumlah angka titik wajah dari frame terakhir (0 = tidak ada wajah; 212 = normal), untuk diagnosa */
+  @Volatile var lastLandmarks = 0
+    private set
 
   class Out(val i420: ByteArray, val w: Int, val h: Int)
 
@@ -58,13 +73,26 @@ class BeautyPipeline(context: Context) {
       val rotated = GPUPixel.rotateRgbaImage(rgba, w, h, rotation)
       val ow = if (rotation == 90 || rotation == 270) h else w
       val oh = if (rotation == 90 || rotation == 270) w else h
+      applyPending()
+      var lm: FloatArray? = null
       detector?.let { d ->
-        val lm = d.detect(rotated, ow, oh, ow * 4, FaceDetector.GPUPIXEL_MODE_FMT_VIDEO, FaceDetector.GPUPIXEL_FRAME_TYPE_RGBA)
-        if (lm != null && lm.isNotEmpty()) {
-          reshape.SetProperty("face_landmark", lm)
-          lipstick.SetProperty("face_landmark", lm)
-          blusher.SetProperty("face_landmark", lm)
-        }
+        lm = d.detect(rotated, ow, oh, ow * 4, FaceDetector.GPUPIXEL_MODE_FMT_VIDEO, FaceDetector.GPUPIXEL_FRAME_TYPE_RGBA)
+      }
+      // Titik wajah harus tepat 106 titik (212 angka); selain itu dianggap tidak ada wajah supaya filter tidak memakai data basi/rusak
+      lastLandmarks = lm?.size ?: 0
+      val face = lm?.takeIf { it.size == 212 } ?: noFace
+      reshape.SetProperty("face_landmark", face)
+      lipstick.SetProperty("face_landmark", face)
+      blusher.SetProperty("face_landmark", face)
+      // Pustaka GPUPixel mengubah RGBA -> I420 dengan urutan byte BGRA (libyuv ARGB), sehingga merah/biru tertukar
+      // (kulit tampak kebiruan). Tukar R dan B di masukan supaya hasil akhirnya benar.
+      var i = 0
+      val n = rotated.size
+      while (i < n) {
+        val r = rotated[i]
+        rotated[i] = rotated[i + 2]
+        rotated[i + 2] = r
+        i += 4
       }
       source.ProcessData(rotated, ow, oh, ow * 4, GPUPixelSourceRawData.FRAME_TYPE_RGBA)
       val buf = sink.GetI420Buffer() ?: return null
