@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { GiftIcon } from '@/components/GiftIcon';
+import { holdLowQuality } from '@/lib/agoraLive';
 import { compact, number } from '@/lib/format';
 import type { GiftFx } from '@/lib/giftFx';
 
@@ -319,6 +320,7 @@ export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done
   useEffect(() => {
     let started = false;
     let finished = false;
+    let release: (() => void) | null = null;
     const timers: ReturnType<typeof setTimeout>[] = [];
 
     const finish = () => {
@@ -337,6 +339,7 @@ export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done
     const begin = () => {
       if (started || finished) return;
       started = true;
+      if (!release) release = holdLowQuality();
       player.play();
       Animated.timing(opacity, { toValue: 1, duration: 350, useNativeDriver: ND }).start();
       // Lama tayang = durasi video, paling lama 30 detik; pemudaran selesai tepat di batas itu
@@ -359,6 +362,7 @@ export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done
       sub.remove();
       end.remove();
       timers.forEach(clearTimeout);
+      release?.();
     };
   }, [player, opacity, fx.key, onDone, onFail]);
 

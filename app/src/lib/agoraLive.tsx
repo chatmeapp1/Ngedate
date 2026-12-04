@@ -134,6 +134,12 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
         frameRate: 24,
         orientationMode: a.OrientationMode.OrientationModeFixedPortrait,
       });
+      try {
+        // Stream kedua yang kecil, untuk penonton di HP lemah / saat animasi gift berat
+        (e as any).enableDualStreamMode?.(true, { dimensions: { width: 216, height: 384 }, kBitrate: 140, framerate: 15 });
+      } catch {
+        /* abaikan */
+      }
       let usedGp = false;
       let why = '';
       const g = gpuBeauty();
@@ -373,6 +379,36 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
   return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine === 'gpupixel', gpuWhy: gpWhy, gpuStatus: () => gpuBeauty()?.status?.() ?? '' };
 }
 
+// Penonton: saat animasi gift MP4 diputar, ambil video host kualitas rendah (stream kecil) supaya HP berspek rendah tidak
+// harus mendekode dua video sekaligus. Kembali ke kualitas normal setelah animasi selesai.
+let viewerTarget: { appId: string; uid: number } | null = null;
+let lowHolds = 0;
+
+function applyViewerQuality() {
+  const a = agoraLib();
+  if (!a || !viewerTarget) return;
+  try {
+    const e = getEngine(viewerTarget.appId);
+    const T = (a as any).VideoStreamType;
+    (e as any)?.setRemoteVideoStreamType?.(viewerTarget.uid, lowHolds > 0 ? (T?.VideoStreamLow ?? 1) : (T?.VideoStreamHigh ?? 0));
+  } catch {
+    /* abaikan */
+  }
+}
+
+/** Minta stream kecil selama dipakai; panggil fungsi yang dikembalikan untuk melepas. */
+export function holdLowQuality(): () => void {
+  lowHolds++;
+  applyViewerQuality();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    lowHolds = Math.max(0, lowHolds - 1);
+    applyViewerQuality();
+  };
+}
+
 /** Penonton: masuk channel sebagai audience dan menampilkan video host. */
 export function AgoraRemoteView({ join, hostUid, onVideo }: { join: AgoraJoin; hostUid: number; onVideo?: (on: boolean) => void }) {
   const [remote, setRemote] = useState<number | null>(null);
@@ -388,8 +424,17 @@ export function AgoraRemoteView({ join, hostUid, onVideo }: { join: AgoraJoin; h
     const e = getEngine(join.appId);
     if (!e) return;
     const h = {
-      onUserJoined: (_c: unknown, uid: number) => uid === hostUid && setRemote(uid),
-      onUserOffline: (_c: unknown, uid: number) => uid === hostUid && setRemote(null),
+      onUserJoined: (_c: unknown, uid: number) => {
+        if (uid !== hostUid) return;
+        viewerTarget = { appId: join.appId, uid };
+        applyViewerQuality();
+        setRemote(uid);
+      },
+      onUserOffline: (_c: unknown, uid: number) => {
+        if (uid !== hostUid) return;
+        viewerTarget = null;
+        setRemote(null);
+      },
     };
     e.registerEventHandler(h);
     e.setClientRole(a.ClientRoleType.ClientRoleAudience, { audienceLatencyLevel: a.AudienceLatencyLevelType.AudienceLatencyLevelLowLatency });
@@ -404,6 +449,7 @@ export function AgoraRemoteView({ join, hostUid, onVideo }: { join: AgoraJoin; h
     });
     return () => {
       try {
+        viewerTarget = null;
         e.unregisterEventHandler(h);
         e.leaveChannel();
       } catch {
