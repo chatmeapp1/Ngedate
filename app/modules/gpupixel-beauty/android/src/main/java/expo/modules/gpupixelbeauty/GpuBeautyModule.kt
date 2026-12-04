@@ -82,6 +82,17 @@ class GpuBeautyModule : Module() {
     Function("start") { front: Boolean, width: Int, height: Int ->
       val ctx = appContext.reactContext ?: return@Function "reactContext null"
       if (camera?.running == true) return@Function ""
+      // Pengaman: bila app mati saat GPUPixel baru dimulai (HP yang GPU-nya tidak cocok), jangan dicoba lagi
+      // sampai app diperbarui; siaran memakai beauty Agora.
+      val prefs = ctx.getSharedPreferences("gpubeauty", android.content.Context.MODE_PRIVATE)
+      val stamp = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime } catch (_: Throwable) { 0L }
+      if (prefs.getBoolean("starting", false)) {
+        prefs.edit().putBoolean("starting", false).putLong("blockedAt", stamp).apply()
+      }
+      if (prefs.getLong("blockedAt", -1L) == stamp) {
+        return@Function "GPUPixel dimatikan otomatis: app sempat mati saat memulainya di HP ini. " + exitInfo.take(300)
+      }
+      prefs.edit().putBoolean("starting", true).apply()
       try {
         val p = pipeline ?: BeautyPipeline(ctx).also { pipeline = it }
         p.setParams(params[0], params[1], params[2], params[3], params[4], params[5])
@@ -95,6 +106,7 @@ class GpuBeautyModule : Module() {
             // Aplikasi dikunci portrait: putaran = orientasi sensor (depan maupun belakang)
             val out = p.process(rgba, w, h, sensor)
             if (out != null) { processed++; push(out.i420, out.w, out.h) } else dropped++
+            if (processed == 8L) prefs.edit().putBoolean("starting", false).apply()
           } finally {
             pushing = false
           }
@@ -104,6 +116,7 @@ class GpuBeautyModule : Module() {
         ""
       } catch (e: Throwable) {
         Log.e(tag, "start gagal", e)
+        prefs.edit().putBoolean("starting", false).apply()
         "${e.javaClass.simpleName}: ${e.message}"
       }
     }
