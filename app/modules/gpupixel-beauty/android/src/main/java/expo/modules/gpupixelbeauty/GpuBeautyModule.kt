@@ -20,6 +20,27 @@ class GpuBeautyModule : Module() {
   @Volatile private var lastFrameAt = 0L
   private var pushed = 0L
   @Volatile private var lastResult = "-"
+  private val exitInfo: String by lazy { lastExitInfo() }
+
+  /** Penyebab matinya proses app sebelumnya (Android 11+), termasuk nama pustaka native pada tombstone bila crash native */
+  private fun lastExitInfo(): String {
+    return try {
+      if (android.os.Build.VERSION.SDK_INT < 30) return ""
+      val ctx = appContext.reactContext ?: return ""
+      val am = ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+      val e = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 1).firstOrNull() ?: return ""
+      var s = "reason=${e.reason} ${e.description ?: ""}"
+      if (e.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE) {
+        val bytes = e.traceInputStream?.use { it.readBytes() } ?: ByteArray(0)
+        val txt = String(bytes, Charsets.ISO_8859_1)
+        val found = Regex("[A-Za-z0-9_./:+<>~ -]{6,}").findAll(txt).map { it.value.trim() }
+          .filter { it.contains(".so") || it.contains("gpupixel", true) || it.contains("SIG") || it.contains("::") }
+          .distinct().take(8).toList()
+        s += " " + found.joinToString(" | ")
+      }
+      s.take(600)
+    } catch (_: Throwable) { "" }
+  }
   @Volatile private var processed = 0L
   @Volatile private var dropped = 0L
   private var lastLog = 0L
@@ -87,7 +108,7 @@ class GpuBeautyModule : Module() {
 
     /** Ringkasan kondisi untuk ditampilkan di menu Kecantikan (diagnosa) */
     Function("status") {
-      "kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed hasil=$lastResult titikwajah=${pipeline?.lastLandmarks ?: -1}"
+      "kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed hasil=$lastResult titikwajah=${pipeline?.lastLandmarks ?: -1}" + (if (exitInfo.isNotEmpty()) "\nproses-sebelumnya: $exitInfo" else "")
     }
 
     Function("stop") {

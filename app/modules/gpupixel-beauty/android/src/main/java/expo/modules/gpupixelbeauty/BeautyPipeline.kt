@@ -87,25 +87,48 @@ class BeautyPipeline(context: Context) {
       reshape.SetProperty("face_landmark", face)
       lipstick.SetProperty("face_landmark", full)
       blusher.SetProperty("face_landmark", full)
-      // Pustaka GPUPixel mengubah RGBA -> I420 dengan urutan byte BGRA (libyuv ARGB), sehingga merah/biru tertukar
-      // (kulit tampak kebiruan). Tukar R dan B di masukan supaya hasil akhirnya benar.
-      var i = 0
-      val n = rotated.size
-      while (i < n) {
-        val r = rotated[i]
-        rotated[i] = rotated[i + 2]
-        rotated[i + 2] = r
-        i += 4
-      }
       source.ProcessData(rotated, ow, oh, ow * 4, GPUPixelSourceRawData.FRAME_TYPE_RGBA)
-      val buf = sink.GetI420Buffer() ?: return null
+      val rgbaOut = sink.GetRgbaBuffer() ?: return null
       val sw = sink.GetWidth()
       val sh = sink.GetHeight()
-      if (sw <= 0 || sh <= 0 || buf.size < sw * sh * 3 / 2) null else Out(buf, sw, sh)
+      if (sw <= 0 || sh <= 0 || rgbaOut.size < sw * sh * 4) return null
+      Out(rgbaToI420(rgbaOut, sw, sh), sw, sh)
     } catch (e: Exception) {
       Log.e(tag, "process gagal", e)
       null
     }
+  }
+
+  private var yuv = ByteArray(0)
+
+  /** RGBA (urutan byte R,G,B,A) -> I420, BT.601 rentang TV. Dikerjakan sendiri karena GetI420Buffer menganggap urutan BGRA. */
+  private fun rgbaToI420(src: ByteArray, w: Int, h: Int): ByteArray {
+    val ySize = w * h
+    val total = ySize * 3 / 2
+    if (yuv.size != total) yuv = ByteArray(total)
+    val out = yuv
+    var uIdx = ySize
+    var vIdx = ySize + (w / 2) * (h / 2)
+    var y = 0
+    while (y < h) {
+      var x = 0
+      var p = y * w * 4
+      var yi = y * w
+      val evenRow = (y and 1) == 0
+      while (x < w) {
+        val r = src[p].toInt() and 0xFF
+        val g = src[p + 1].toInt() and 0xFF
+        val b = src[p + 2].toInt() and 0xFF
+        out[yi] = (((66 * r + 129 * g + 25 * b + 128) shr 8) + 16).toByte()
+        if (evenRow && (x and 1) == 0) {
+          out[uIdx++] = (((-38 * r - 74 * g + 112 * b + 128) shr 8) + 128).toByte()
+          out[vIdx++] = (((112 * r - 94 * g - 18 * b + 128) shr 8) + 128).toByte()
+        }
+        x++; p += 4; yi++
+      }
+      y++
+    }
+    return out
   }
 
   fun release() {
