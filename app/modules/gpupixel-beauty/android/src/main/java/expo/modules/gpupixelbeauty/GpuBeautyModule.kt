@@ -22,6 +22,16 @@ class GpuBeautyModule : Module() {
   @Volatile private var lastResult = "-"
   private val exitInfo: String by lazy { lastExitInfo() }
 
+  /** Kode alasan mati proses terakhir (-1 bila tidak diketahui, mis. Android < 11) */
+  private fun lastExitCode(): Int {
+    return try {
+      if (android.os.Build.VERSION.SDK_INT < 30) return -1
+      val ctx = appContext.reactContext ?: return -1
+      val am = ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+      am.getHistoricalProcessExitReasons(ctx.packageName, 0, 1).firstOrNull()?.reason ?: -1
+    } catch (_: Throwable) { -1 }
+  }
+
   /** Penyebab matinya proses app sebelumnya (Android 11+), termasuk nama pustaka native pada tombstone bila crash native */
   private fun lastExitInfo(): String {
     return try {
@@ -87,6 +97,13 @@ class GpuBeautyModule : Module() {
       // sampai app diperbarui; siaran memakai beauty Agora.
       val prefs = ctx.getSharedPreferences("gpubeauty", android.content.Context.MODE_PRIVATE)
       val stamp = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime } catch (_: Throwable) { 0L }
+      // Hanya crash sungguhan yang dihitung: 2=sinyal, 3=memori habis, 4=crash Java, 5=crash native, 6=ANR.
+      // Digeser dari daftar aplikasi (10), ditutup pengguna, atau pembaruan app tidak dihitung.
+      val code = lastExitCode()
+      val realCrash = code == -1 || code in 2..6
+      if (prefs.getBoolean("starting", false) && !realCrash) {
+        prefs.edit().putBoolean("starting", false).apply()
+      }
       if (prefs.getBoolean("starting", false)) {
         // Mati saat memulai: percobaan pertama ulangi dengan resolusi kecil (hemat memori); bila mati lagi, matikan GPUPixel
         if (prefs.getLong("lowresAt", -1L) == stamp) prefs.edit().putLong("blockedAt", stamp).apply()
