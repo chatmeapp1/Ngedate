@@ -457,6 +457,10 @@ export default function LiveHost() {
           onPk={useAgora && cur?.status === 'live' && !pk ? () => setPkSheet(true) : undefined}
           beauty={agora.beauty}
           beautyOk={agora.beautyOk}
+          gpu={agora.gpuActive}
+          gpuWanted={agora.gpuWanted}
+          gpuWhy={agora.gpuWhy}
+          gpuStatus={agora.gpuStatus}
           onBeauty={(b) => {
             agora.setBeauty(b);
             savePrefs({ beauty: b, res: agora.res });
@@ -647,6 +651,10 @@ export default function LiveHost() {
               agoraTools={useAgora}
               beauty={agora.beauty}
               beautyOk={agora.beautyOk}
+              gpu={agora.gpuActive}
+              gpuWanted={agora.gpuWanted}
+          gpuWhy={agora.gpuWhy}
+              gpuStatus={agora.gpuStatus}
               onBeauty={(b) => {
                 agora.setBeauty(b);
                 savePrefs({ beauty: b, res: agora.res });

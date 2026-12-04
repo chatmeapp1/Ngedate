@@ -1,1 +1,4 @@
-android/libs/*.aar
+android/libs/
+android/build/
+android/src/main/jniLibs/
+android/src/main/assets/

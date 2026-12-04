@@ -12,11 +12,14 @@ const PK_ICON = require('../../assets/pk/pk-icon.webp');
 
 type View_ = 'main' | 'beauty' | 'res' | 'edit' | 'note' | 'lock';
 const NOTE_PRESETS = ['🚻 Ke toilet sebentar', '☕ Istirahat sebentar', '⏳ Segera kembali', '🥤 Minum dulu ya', '📶 Sinyal kurang bagus', '🙏 Terima kasih sudah mampir'];
-const BEAUTY_ROWS: { key: keyof Beauty; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+const BEAUTY_ROWS: { key: keyof Beauty; label: string; icon: keyof typeof Ionicons.glyphMap; gpu?: boolean; agora?: boolean }[] = [
   { key: 'smooth', label: 'Mulus', icon: 'water-outline' },
   { key: 'bright', label: 'Cerah', icon: 'sunny-outline' },
   { key: 'red', label: 'Merona', icon: 'heart-outline' },
-  { key: 'sharp', label: 'Tajam', icon: 'triangle-outline' },
+  { key: 'sharp', label: 'Tajam', icon: 'triangle-outline', agora: true },
+  { key: 'thin', label: 'Tirus', icon: 'ellipse-outline', gpu: true },
+  { key: 'eye', label: 'Mata besar', icon: 'eye-outline', gpu: true },
+  { key: 'lip', label: 'Lipstik', icon: 'color-palette-outline', gpu: true },
 ];
 
 /** Slider 0..1: ketuk atau geser. */
@@ -61,6 +64,11 @@ interface Props {
   agoraTools: boolean;
   beauty: Beauty;
   beautyOk: boolean;
+  /** true = kamera & beauty memakai GPUPixel (ada efek tambahan); gpuWanted = admin menyalakannya; gpuStatus = diagnosa */
+  gpu?: boolean;
+  gpuWanted?: boolean;
+  gpuWhy?: string;
+  gpuStatus?: () => string;
   onBeauty: (b: Beauty) => void;
   res: ResolutionKey;
   onRes: (r: ResolutionKey) => void;
@@ -84,6 +92,14 @@ export function LiveHostMenu(p: Props) {
   const [draft, setDraft] = useState(p.title);
   const [saving, setSaving] = useState(false);
   const [sel, setSel] = useState<keyof Beauty>('smooth');
+  const [diag, setDiag] = useState('');
+  useEffect(() => {
+    if (view !== 'beauty' || !p.gpu || !p.gpuStatus) return;
+    const f = () => setDiag(p.gpuStatus?.() ?? '');
+    f();
+    const i = setInterval(f, 1500);
+    return () => clearInterval(i);
+  }, [view, p.gpu, p.gpuStatus]);
   const [noteDraft, setNoteDraft] = useState('');
   const [gifts, setGifts] = useState<Gift[] | null>(null);
 
@@ -190,6 +206,10 @@ export function LiveHostMenu(p: Props) {
 
             {view === 'beauty' ? (
               <>
+                <Text style={s.engine}>
+                  {p.gpu ? 'Mesin beauty: GPUPixel' : p.gpuWanted ? 'Mesin beauty: Agora (GPUPixel diminta tapi tidak jalan: ' + (p.gpuWhy || 'sebab tidak diketahui') + ')' : 'Mesin beauty: Agora'}
+                  {p.gpu && diag ? '\n' + diag : ''}
+                </Text>
                 {!p.beautyOk ? <Text style={s.warn}>Efek kecantikan belum didukung di HP atau versi app ini.</Text> : null}
                 {/* Paket siap pakai */}
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -204,8 +224,8 @@ export function LiveHostMenu(p: Props) {
                   })}
                 </ScrollView>
                 <View style={s.sliderRow}>
-                  <Slider value={p.beauty[sel]} onChange={(v) => p.onBeauty({ ...p.beauty, [sel]: v })} />
-                  <Text style={s.sliderVal}>{Math.round(p.beauty[sel] * 100)}</Text>
+                  <Slider value={p.beauty[sel] ?? 0} onChange={(v) => p.onBeauty({ ...p.beauty, [sel]: v })} />
+                  <Text style={s.sliderVal}>{Math.round((p.beauty[sel] ?? 0) * 100)}</Text>
                 </View>
                 <View style={s.tools}>
                   <Pressable onPress={() => p.onBeauty(NO_BEAUTY)} style={s.toolItem}>
@@ -214,11 +234,11 @@ export function LiveHostMenu(p: Props) {
                     </View>
                     <Text style={s.toolLabel}>Reset</Text>
                   </Pressable>
-                  {BEAUTY_ROWS.map((r) => (
+                  {BEAUTY_ROWS.filter((r) => (r.gpu ? p.gpu : r.agora ? !p.gpu : true)).map((r) => (
                     <Pressable key={r.key} onPress={() => setSel(r.key)} style={s.toolItem}>
                       <View style={[s.toolIcon, sel === r.key && { backgroundColor: 'rgba(139,92,246,0.45)' }]}>
                         <Ionicons name={r.icon} size={22} color={sel === r.key ? '#C4B5FD' : '#fff'} />
-                        {p.beauty[r.key] > 0 ? <View style={s.toolDot} /> : null}
+                        {(p.beauty[r.key] ?? 0) > 0 ? <View style={s.toolDot} /> : null}
                       </View>
                       <Text style={[s.toolLabel, sel === r.key && { color: '#C4B5FD' }]}>{r.label}</Text>
                     </Pressable>
@@ -314,6 +334,7 @@ const s = StyleSheet.create({
   label: { color: '#fff', fontSize: 11, fontWeight: '400', textAlign: 'center' },
   back: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   title: { color: '#fff', fontSize: 14, fontWeight: '500' },
+  engine: { color: 'rgba(255,255,255,0.6)', fontSize: 11, fontWeight: '400', marginBottom: 8 },
   warn: { color: '#FCD34D', fontSize: 12, fontWeight: '400' },
   presetChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.12)' },
   presetChipOn: { backgroundColor: '#8B5CF6' },

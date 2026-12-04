@@ -119,11 +119,6 @@ export default function Home() {
                 <Text style={[s.coinsText, dark && { color: '#fff' }]}>{compact(user?.coins ?? 0)}</Text>
               </Pressable>
             )}
-            {isHost ? (
-              <Pressable style={s.iconBtn} onPress={() => router.push('/live/host')} hitSlop={8}>
-                <Ionicons name="videocam" size={22} color={colors.primary} />
-              </Pressable>
-            ) : null}
             <Pressable style={[s.iconBtn, dark && { backgroundColor: darkHome.glass }]} onPress={() => router.push('/rankings')} hitSlop={8}>
               <MaterialCommunityIcons name="trophy" size={22} color="#E0A82E" />
             </Pressable>

@@ -47,9 +47,13 @@ export interface Beauty {
   smooth: number; // mulus
   bright: number; // cerah
   red: number; // merona
-  sharp: number; // tajam
+  sharp: number; // tajam (hanya Agora)
+  // Khusus GPUPixel
+  thin?: number; // wajah tirus
+  eye?: number; // mata besar
+  lip?: number; // lipstik
 }
-export const NO_BEAUTY: Beauty = { smooth: 0, bright: 0, red: 0, sharp: 0 };
+export const NO_BEAUTY: Beauty = { smooth: 0, bright: 0, red: 0, sharp: 0, thin: 0, eye: 0, lip: 0 };
 
 /** Paket kecantikan siap pakai. Nilai awal untuk host baru: Natural. */
 export const BEAUTY_PRESETS: { key: string; label: string; icon: 'sparkles-outline' | 'leaf-outline' | 'sunny-outline' | 'diamond-outline' | 'water-outline'; values: Beauty }[] = [
@@ -59,8 +63,9 @@ export const BEAUTY_PRESETS: { key: string; label: string; icon: 'sparkles-outli
   { key: 'mulus', label: 'Mulus', icon: 'water-outline', values: { smooth: 0.9, bright: 0.5, red: 0.15, sharp: 0.3 } },
 ];
 export const NATURAL_BEAUTY = BEAUTY_PRESETS[0].values;
-export const hasBeauty = (b: Beauty) => b.smooth > 0 || b.bright > 0 || b.red > 0 || b.sharp > 0;
-export const sameBeauty = (a: Beauty, b: Beauty) => a.smooth === b.smooth && a.bright === b.bright && a.red === b.red && a.sharp === b.sharp;
+export const hasBeauty = (b: Beauty) => b.smooth > 0 || b.bright > 0 || b.red > 0 || b.sharp > 0 || (b.thin ?? 0) > 0 || (b.eye ?? 0) > 0 || (b.lip ?? 0) > 0;
+export const sameBeauty = (a: Beauty, b: Beauty) =>
+  a.smooth === b.smooth && a.bright === b.bright && a.red === b.red && a.sharp === b.sharp && (a.thin ?? 0) === (b.thin ?? 0) && (a.eye ?? 0) === (b.eye ?? 0) && (a.lip ?? 0) === (b.lip ?? 0);
 
 export interface AgoraJoin {
   appId: string;
@@ -101,6 +106,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
   const [gp, setGp] = useState(false); // true = kamera & beauty dipegang GPUPixel (frame didorong ke Agora)
   const [front, setFront] = useState(true);
   const gpRef = useRef(false);
+  const [gpWhy, setGpWhy] = useState(''); // alasan GPUPixel tidak jalan (untuk diagnosa di menu)
   const wantGp = beautyEngine === 'gpupixel' && !!gpuBeauty()?.isAvailable();
   const lastVoiceAt = useRef(Date.now());
   const snapWait = useRef<((p: string | null) => void) | null>(null);
@@ -129,18 +135,29 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
         orientationMode: a.OrientationMode.OrientationModeFixedPortrait,
       });
       let usedGp = false;
+      let why = '';
       const g = gpuBeauty();
+      if (beautyEngine === 'gpupixel' && !g) why = 'modul GPUPixel tidak ada di APK ini (pasang APK terbaru)';
+      else if (beautyEngine === 'gpupixel' && g && !g.isAvailable()) why = 'modul GPUPixel menyatakan tidak tersedia';
       if (wantGp && g) {
         // Kamera dipegang GPUPixel; Agora hanya menerima frame lewat sumber video eksternal
         try {
           const media = e.getMediaEngine();
-          if (media.setExternalVideoSource(true, false, a.ExternalVideoSourceType.VideoFrame) >= 0) {
+          const r = media.setExternalVideoSource(true, false, a.ExternalVideoSourceType.VideoFrame);
+          if (r < 0) {
+            why = 'Agora menolak sumber video eksternal (kode ' + r + ')';
+          } else {
             e.startPreview(a.VideoSourceType.VideoSourceCustom);
-            usedGp = !!g.start(true, 960, 540);
-            if (!usedGp) media.setExternalVideoSource(false, false, a.ExternalVideoSourceType.VideoFrame);
+            const res = g.start(true, 960, 540);
+            usedGp = res === '' || res === true;
+            if (!usedGp) {
+              why = 'start gagal: ' + String(res);
+              media.setExternalVideoSource(false, false, a.ExternalVideoSourceType.VideoFrame);
+            }
           }
-        } catch {
+        } catch (err) {
           usedGp = false;
+          why = 'kesalahan: ' + (err instanceof Error ? err.message : String(err));
           try {
             e.getMediaEngine().setExternalVideoSource(false, false, a.ExternalVideoSourceType.VideoFrame);
           } catch {
@@ -148,6 +165,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
           }
         }
       }
+      setGpWhy(why);
       gpRef.current = usedGp;
       setGp(usedGp);
       setFront(true);
@@ -195,7 +213,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
     setBeautyState(b);
     if (gpRef.current) {
       // GPUPixel: mulus, cerah, merona. Parameter "tajam" tidak ada di GPUPixel
-      gpuBeauty()?.setBeauty(b.smooth, b.bright, b.red, 0, 0, 0);
+      gpuBeauty()?.setBeauty(b.smooth, b.bright, b.red, b.lip ?? 0, b.thin ?? 0, b.eye ?? 0);
       setBeautyOk(true);
       return;
     }
@@ -352,7 +370,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
     return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
   }, [ready, gp, front]);
 
-  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp };
+  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine === 'gpupixel', gpuWhy: gpWhy, gpuStatus: () => gpuBeauty()?.status?.() ?? '' };
 }
 
 /** Penonton: masuk channel sebagai audience dan menampilkan video host. */
