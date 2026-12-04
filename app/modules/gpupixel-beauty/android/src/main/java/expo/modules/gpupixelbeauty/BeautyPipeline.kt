@@ -80,10 +80,13 @@ class BeautyPipeline(context: Context) {
       }
       // Titik wajah harus tepat 106 titik (212 angka); selain itu dianggap tidak ada wajah supaya filter tidak memakai data basi/rusak
       lastLandmarks = lm?.size ?: 0
-      val face = lm?.takeIf { it.size == 212 } ?: noFace
+      // Detektor memberi 222 angka (111 titik). Filter bentuk wajah hanya memuat 212 (106 titik);
+      // filter lipstik/merona butuh semuanya (indeks segitiga sampai titik ke-106).
+      val full = lm?.takeIf { it.size >= 214 } ?: noFace
+      val face = if (full.size >= 212) full.copyOfRange(0, 212) else noFace
       reshape.SetProperty("face_landmark", face)
-      lipstick.SetProperty("face_landmark", face)
-      blusher.SetProperty("face_landmark", face)
+      lipstick.SetProperty("face_landmark", full)
+      blusher.SetProperty("face_landmark", full)
       // Pustaka GPUPixel mengubah RGBA -> I420 dengan urutan byte BGRA (libyuv ARGB), sehingga merah/biru tertukar
       // (kulit tampak kebiruan). Tukar R dan B di masukan supaya hasil akhirnya benar.
       var i = 0
