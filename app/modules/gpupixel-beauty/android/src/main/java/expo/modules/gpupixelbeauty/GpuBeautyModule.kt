@@ -53,7 +53,6 @@ class GpuBeautyModule : Module() {
       s.take(600)
     } catch (_: Throwable) { "" }
   }
-  @Volatile private var lowRes = false
   @Volatile private var processed = 0L
   @Volatile private var dropped = 0L
   private var lastLog = 0L
@@ -105,15 +104,13 @@ class GpuBeautyModule : Module() {
         prefs.edit().putBoolean("starting", false).apply()
       }
       if (prefs.getBoolean("starting", false)) {
-        // Mati saat memulai: percobaan pertama ulangi dengan resolusi kecil (hemat memori); bila mati lagi, matikan GPUPixel
-        if (prefs.getLong("lowresAt", -1L) == stamp) prefs.edit().putLong("blockedAt", stamp).apply()
-        else prefs.edit().putLong("lowresAt", stamp).apply()
+        // Mati saat memulai (crash sungguhan): matikan GPUPixel di HP ini sampai app diperbarui
+        prefs.edit().putLong("blockedAt", stamp).apply()
         prefs.edit().putBoolean("starting", false).apply()
       }
       if (prefs.getLong("blockedAt", -1L) == stamp) {
         return@Function "GPUPixel dimatikan otomatis: app sempat mati saat memulainya di HP ini. " + exitInfo.take(300)
       }
-      lowRes = prefs.getLong("lowresAt", -1L) == stamp
       prefs.edit().putBoolean("starting", true).apply()
       try {
         val p = pipeline ?: BeautyPipeline(ctx).also { pipeline = it }
@@ -134,7 +131,7 @@ class GpuBeautyModule : Module() {
           }
         }
         camera = cam
-        if (lowRes) cam.start(front, 640, 360) else cam.start(front, width, height)
+        cam.start(front, width, height)
         ""
       } catch (e: Throwable) {
         Log.e(tag, "start gagal", e)
@@ -145,7 +142,7 @@ class GpuBeautyModule : Module() {
 
     /** Ringkasan kondisi untuk ditampilkan di menu Kecantikan (diagnosa) */
     Function("status") {
-      "${if (lowRes) "mode-hemat(640x360) " else ""}kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed hasil=$lastResult titikwajah=${pipeline?.lastLandmarks ?: -1}" + (if (exitInfo.isNotEmpty()) "\nproses-sebelumnya: $exitInfo" else "")
+      "kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed hasil=$lastResult titikwajah=${pipeline?.lastLandmarks ?: -1}" + (if (exitInfo.isNotEmpty()) "\nproses-sebelumnya: $exitInfo" else "")
     }
 
     Function("stop") {

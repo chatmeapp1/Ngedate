@@ -35,10 +35,11 @@ function RenderView({ a, ...props }: { a: AgoraLib } & Record<string, unknown>) 
   return <Cmp {...props} />;
 }
 
-/** Pilihan resolusi siaran. Semuanya <= 409.600 piksel (kelas SD Agora, lebih murah daripada HD). */
+/** Pilihan resolusi siaran. 360p dan 480p kelas SD Agora (<= 409.600 piksel); 720p kelas HD (tarif Agora lebih mahal). */
 export const RESOLUTIONS = {
   hemat: { label: 'Hemat (360p)', note: 'Paling hemat kuota, gambar lebih lembut', width: 360, height: 640 },
   standar: { label: 'Standar (480p)', note: 'Seimbang, disarankan', width: 480, height: 848 },
+  hd: { label: 'HD (720p)', note: 'Paling tajam, boros kuota & biaya Agora lebih besar', width: 720, height: 1280 },
 } as const;
 export type ResolutionKey = keyof typeof RESOLUTIONS;
 
@@ -117,6 +118,8 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
   const handler = useRef<any>(null);
   const [netQuality, setNetQuality] = useState(0); // kualitas kirim: 0 belum tahu, 1-2 bagus, 3 kurang, 4+ buruk
   const [res, setResState] = useState<ResolutionKey>('standar');
+  const resRef = useRef<ResolutionKey>('standar');
+  const frontRef = useRef(true);
   const [beauty, setBeautyState] = useState<Beauty>(NO_BEAUTY);
   const [beautyOk, setBeautyOk] = useState(true); // false = HP / APK tidak mendukung efek kecantikan
   const available = !!appId && hasAgora();
@@ -148,10 +151,10 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
             why = 'Agora menolak sumber video eksternal (kode ' + r + ')';
           } else {
             e.startPreview(a.VideoSourceType.VideoSourceCustom);
-            const res = g.start(true, 960, 540);
-            usedGp = res === '' || res === true;
+            const r0 = g.start(true, resRef.current === 'hd' ? 1280 : 960, resRef.current === 'hd' ? 720 : 540);
+            usedGp = r0 === '' || r0 === true;
             if (!usedGp) {
-              why = 'start gagal: ' + String(res);
+              why = 'start gagal: ' + String(r0);
               media.setExternalVideoSource(false, false, a.ExternalVideoSourceType.VideoFrame);
             }
           }
@@ -169,6 +172,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
       gpRef.current = usedGp;
       setGp(usedGp);
       setFront(true);
+      frontRef.current = true;
       if (!usedGp) e.startPreview();
       setReady(true);
     } catch {
@@ -195,7 +199,19 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
   // Ganti resolusi (berlaku langsung, juga saat siaran berjalan)
   const setResolution = useCallback((k: ResolutionKey) => {
     const a = agoraLib();
+    const wasHd = resRef.current === 'hd';
+    resRef.current = k;
     setResState(k);
+    // GPUPixel: ukuran tangkapan kamera mengikuti resolusi (720p butuh kamera 1280x720), jadi kamera dimulai ulang
+    if (gpRef.current && wasHd !== (k === 'hd')) {
+      try {
+        const g = gpuBeauty();
+        g?.stop();
+        g?.start(frontRef.current, k === 'hd' ? 1280 : 960, k === 'hd' ? 720 : 540);
+      } catch {
+        /* abaikan */
+      }
+    }
     try {
       engine?.setVideoEncoderConfiguration({
         dimensions: { width: RESOLUTIONS[k].width, height: RESOLUTIONS[k].height },
@@ -311,7 +327,10 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
     try {
       if (gpRef.current) {
         gpuBeauty()?.switchCamera();
-        setFront((f) => !f);
+        setFront((f) => {
+          frontRef.current = !f;
+          return !f;
+        });
         return;
       }
       engine?.switchCamera();
