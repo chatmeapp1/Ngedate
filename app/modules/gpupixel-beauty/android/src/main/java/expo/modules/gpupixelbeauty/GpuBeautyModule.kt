@@ -34,8 +34,10 @@ class GpuBeautyModule : Module() {
         val bytes = e.traceInputStream?.use { it.readBytes() } ?: ByteArray(0)
         val txt = String(bytes, Charsets.ISO_8859_1)
         val found = Regex("[A-Za-z0-9_./:+<>~ -]{6,}").findAll(txt).map { it.value.trim() }
-          .filter { it.contains(".so") || it.contains("gpupixel", true) || it.contains("SIG") || it.contains("::") }
-          .distinct().take(8).toList()
+          .filter { (it.contains(".so") || it.contains("::") || it.contains("gpupixel", true)) &&
+            !it.contains("/apex/") && !it.contains("art::") && !it.contains("libc.so") && !it.contains("libart") &&
+            !it.contains("libdl") && !it.contains("libbinder") && !it.contains("libandroid_runtime") }
+          .distinct().take(14).toList()
         s += " " + found.joinToString(" | ")
       }
       s.take(600)
