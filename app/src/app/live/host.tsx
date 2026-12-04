@@ -144,7 +144,7 @@ export default function LiveHost() {
           return;
         }
         const p = JSON.parse(raw) as { beauty?: Beauty; res?: ResolutionKey };
-        if (p.res === 'hemat' || p.res === 'standar') agora.setResolution(p.res);
+        if (p.res === 'hemat' || p.res === 'standar' || p.res === 'hd') agora.setResolution(p.res);
         if (p.beauty) agora.setBeauty({ ...NO_BEAUTY, ...p.beauty });
       })
       .catch(() => {});
