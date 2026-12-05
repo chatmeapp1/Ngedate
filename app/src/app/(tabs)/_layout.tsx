@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react';
 import { useAuth } from '@/context/auth';
 import { tr } from '@/lib/i18n';
 import { useRealtime } from '@/context/realtime';
+import { BubbleTab } from '@/components/BubbleTab';
 import { GoLiveButton } from '@/components/GoLiveButton';
 import { colors, darkHome } from '@/lib/theme';
 
@@ -27,12 +28,11 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        // Akun pengguna: bar bawah ungu gelap di semua tab; akun host tetap terang
-        tabBarActiveTintColor: isUser ? darkHome.tabActive : colors.primary,
-        tabBarInactiveTintColor: isUser ? darkHome.tabInactive : colors.textDim,
-        tabBarStyle: isUser
-          ? { backgroundColor: darkHome.surface, borderTopWidth: 0, height: 62 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 4 }
-          : { backgroundColor: colors.surface, borderTopColor: colors.border, height: 62 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 4 },
+        // Bar bawah ungu gelap untuk pengguna dan host, dengan animasi gelembung saat tab diketuk
+        tabBarActiveTintColor: darkHome.tabActive,
+        tabBarInactiveTintColor: darkHome.tabInactive,
+        tabBarButton: (props) => <BubbleTab {...props} />,
+        tabBarStyle: { backgroundColor: darkHome.surface, borderTopWidth: 0, height: 62 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 4 },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
       }}
     >
