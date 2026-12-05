@@ -1,13 +1,14 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import type { ComponentProps } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
+import { poppinsOn, setFontPref } from '@/lib/font';
 import { DarkStatus } from '@/components/DarkStatus';
 import { usePalette, type Palette } from '@/lib/palette';
 
@@ -30,6 +31,7 @@ export default function SystemSettings() {
   const colors = usePalette();
   const s = useMemo(() => makeStyles(colors), [colors]);
   const { logout } = useAuth();
+  const [fontOn, setFontOn] = useState(poppinsOn());
   const insets = useSafeAreaInsets();
 
   const help = async () => {
@@ -54,6 +56,11 @@ export default function SystemSettings() {
       <ScreenHeader dark={colors.dark} title="Pengaturan sistem" />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: insets.bottom + 24 }}>
         <Row icon="globe-outline" label="Bahasa app" onPress={() => router.push('/language')} />
+        <View style={s.row}>
+          <Ionicons name="text-outline" size={22} color={colors.text} />
+          <Text style={s.label}>Font Poppins (uji coba)</Text>
+          <Switch value={fontOn} onValueChange={(v) => { setFontOn(v); setFontPref(v); }} trackColor={{ true: '#8B5CF6', false: '#CBD5E1' }} thumbColor="#fff" />
+        </View>
         <Row icon="shield-outline" label="Pengaturan akun" onPress={() => router.push('/account-settings')} />
         <Row icon="ban-outline" label="Daftar hitam" onPress={() => router.push('/blocked')} />
         <Row icon="help-circle-outline" label="Bantuan & umpan balik" onPress={help} />

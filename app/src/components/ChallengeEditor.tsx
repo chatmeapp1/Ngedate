@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useState } from 'react';
+import { withFont } from '@/lib/font';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftIcon } from '@/components/GiftIcon';
@@ -179,7 +180,7 @@ export function ChallengeEditor({ visible, onClose }: { visible: boolean; onClos
                 onChangeText={setText}
                 placeholder="Contoh: Bernyanyi, Tiup ciuman, Goyang 10 detik"
                 placeholderTextColor="rgba(255,255,255,0.4)"
-                style={s.input}
+                style={withFont(s.input)}
                 maxLength={60}
                 multiline
                 autoFocus

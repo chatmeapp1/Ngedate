@@ -3,6 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { withFont } from '@/lib/font';
 import { ActivityIndicator, Alert, FlatList, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { RawText, Text } from '@/components/I18nText';
 import { TranslateLink } from '@/components/TranslateLink';
@@ -589,7 +590,7 @@ export default function ChatRoom() {
           placeholderTextColor={colors.textDim}
           multiline
           maxLength={1000}
-          style={s.input}
+          style={withFont(s.input)}
           selectionColor={colors.primary}
         />
         <Pressable onPress={send} disabled={!text.trim() || sending}>
