@@ -12,6 +12,16 @@ function createApp() {
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/health', (req, res) => res.json({ ok: true }));
+
+  // Panel admin dan /api/admin hanya boleh dibuka lewat domain yang ada di ADMIN_HOST (mis. api.amoralive.net).
+  // Lewat domain lain (situs utama, www) dijawab 404 seolah tidak ada. Kosong = tidak dibatasi (pengembangan/tes).
+  app.use((req, res, next) => {
+    const allowed = (process.env.ADMIN_HOST || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+    if (!allowed.length || !/^\/(admin|api\/admin)(\/|$)/.test(req.path)) return next();
+    const host = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
+    if (allowed.includes(host)) return next();
+    res.status(404).type('text/plain').send('Not found');
+  });
   app.use('/uploads', express.static(storage.UPLOAD_DIR, { maxAge: '30d', immutable: true }));
   // File yang tidak ada di disk (mis. disk dibersihkan) diambil dari S3 bila diaktifkan
   app.get('/uploads/:name', async (req, res, next) => {
