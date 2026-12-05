@@ -1,15 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useMemo } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Coin, Empty } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
 import { number } from '@/lib/format';
-import { colors, gradients, radius } from '@/lib/theme';
+import { gradients, radius } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
 import type { LedgerEntry, Wallet } from '@/lib/types';
 
 const REASONS: Record<string, string> = {
@@ -28,6 +30,8 @@ const REASONS: Record<string, string> = {
 };
 
 export default function WalletScreen() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [wallet, setWallet] = useState<Wallet | null>(null);
@@ -53,6 +57,7 @@ export default function WalletScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <DarkStatus />
       <FlatList
         data={isHost ? ledger.filter((e) => e.currency !== 'coin') : ledger}
         keyExtractor={(e) => String(e.id)}
@@ -101,14 +106,14 @@ export default function WalletScreen() {
                 </View>
                 <Pressable onPress={() => router.push('/withdraw')} style={({ pressed }) => [s.withdrawBtn, pressed && { opacity: 0.85 }]}>
                   <Text style={s.withdrawText}>Tarik</Text>
-                  <Ionicons name="chevron-forward" size={14} color="#6D28D9" />
+                  <Ionicons name="chevron-forward" size={14} color="#C4B5FD" />
                 </Pressable>
               </LinearGradient>
             ) : null}
             <Text style={s.section}>Riwayat</Text>
           </View>
         }
-        ListEmptyComponent={<Empty icon="receipt-outline" title="Belum ada transaksi" />}
+        ListEmptyComponent={<Empty dark={colors.dark} icon="receipt-outline" title="Belum ada transaksi" />}
         renderItem={({ item }) => (
           <View style={s.row}>
             <View style={{ flex: 1 }}>
@@ -126,9 +131,9 @@ export default function WalletScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   withdrawBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 16, paddingRight: 10, height: 34, borderRadius: radius.pill, backgroundColor: '#fff', justifyContent: 'center' },
-  withdrawText: { color: '#6D28D9', fontWeight: '500', fontSize: 13 },
+  withdrawText: { color: '#C4B5FD', fontWeight: '500', fontSize: 13 },
   title: { fontSize: 18, fontWeight: '500', color: colors.text },
   card: { borderRadius: radius.lg, paddingHorizontal: 16, paddingVertical: 14, gap: 4 },
   cardLabel: { color: 'rgba(255,255,255,0.85)', fontWeight: '400', fontSize: 12 },
