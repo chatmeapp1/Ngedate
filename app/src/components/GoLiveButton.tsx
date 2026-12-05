@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
-import { colors } from '@/lib/theme';
+import { darkHome } from '@/lib/theme';
 
 /** Tombol "Live" besar di tengah bar bawah akun host: langsung ke layar persiapan siaran. */
 export function GoLiveButton({ label }: { label: string }) {
@@ -21,7 +21,7 @@ export function GoLiveButton({ label }: { label: string }) {
 
 const s = StyleSheet.create({
   wrap: { flex: 1, alignItems: 'center', justifyContent: 'flex-start' },
-  shadow: { marginTop: -22, borderRadius: 30, borderWidth: 4, borderColor: colors.surface, shadowColor: '#EC4899', shadowOpacity: 0.5, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 8, backgroundColor: colors.surface },
+  shadow: { marginTop: -22, borderRadius: 30, borderWidth: 4, borderColor: darkHome.surface, shadowColor: '#EC4899', shadowOpacity: 0.5, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 8, backgroundColor: darkHome.surface },
   circle: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 11, fontWeight: '700', color: colors.primary, marginTop: 2 },
+  label: { fontSize: 11, fontWeight: '700', color: darkHome.tabActive, marginTop: 2 },
 });
