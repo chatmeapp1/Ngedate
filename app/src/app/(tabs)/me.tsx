@@ -252,6 +252,7 @@ export default function Me() {
 
       <View style={s.group}>
         <Item icon="person-circle-outline" label="Edit profil" onPress={() => router.push('/edit-profile')} />
+        {isHost ? <Item icon="calendar-outline" label="Tugas harian" onPress={() => router.push('/tasks')} /> : null}
         <Item icon="heart-outline" label="Mengikuti" onPress={() => router.push('/following')} />
         {!isHost ? <Item icon="bag-handle-outline" label="Ransel saya" onPress={() => router.push('/backpack')} /> : null}
         {!isHost ? <Item icon="people-outline" label="Undang teman" onPress={() => router.push('/invite')} /> : null}
@@ -263,7 +264,6 @@ export default function Me() {
             <Item icon="videocam-outline" label="Mulai live" onPress={() => router.push('/live/host')} />
             <Item icon="time-outline" label="Riwayat siaran" onPress={() => router.push('/live-history')} />
             <Item icon="stats-chart-outline" label="Pendapatan" onPress={() => router.push('/earnings')} />
-            <Item icon="calendar-outline" label="Tugas harian" onPress={() => router.push('/tasks')} />
             {salaryOn ? <Item icon="wallet-outline" label="Gaji pokok" onPress={() => router.push('/salary')} /> : null}
             <Item icon="options-outline" label="Pengaturan host (tarif & WhatsApp)" onPress={() => router.push('/host-settings')} />
             {!user.verified ? (
