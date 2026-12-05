@@ -27,14 +27,15 @@ import { LiveViewers } from '@/components/LiveViewers';
 import { LiveStatsRow } from '@/components/LiveStatsRow';
 import { Avatar, GradientButton, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
-import { api, errorMessage, getServerUrl } from '@/lib/api';
+import { api, errorMessage, getServerUrl, imageForm } from '@/lib/api';
+import { pickImage } from '@/lib/pickImage';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
 import { AgoraOpponentView, hasAgora, hasBeauty, NATURAL_BEAUTY, NO_BEAUTY, useAgoraHost, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
 import { storage } from '@/lib/storage';
 import { hasNativePublisher, NativeLive, useLivePublisher } from '@/lib/livePublisher';
 import { onRealtime } from '@/lib/realtime';
 import { colors, radius } from '@/lib/theme';
-import type { LiveCurrent, LiveIngest } from '@/lib/types';
+import type { LiveCurrent, LiveIngest, User } from '@/lib/types';
 import { useLiveRoom } from '@/lib/useLiveRoom';
 import { useHostPresence } from '@/lib/useHostPresence';
 
@@ -83,12 +84,32 @@ export default function LiveHost() {
   useKeepScreenOn();
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   const [perm, requestPerm] = useCameraPermissions();
   const [front, setFront] = useState(true);
   const [policy, setPolicy] = useState(false);
   const [challengeOpen, setChallengeOpen] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [titleToast, setTitleToast] = useState(false);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const changeCover = async () => {
+    const asset = await pickImage([1, 1]);
+    if (!asset) return;
+    setCoverBusy(true);
+    try {
+      setUser(await api.post<User>('/api/me/avatar', imageForm(asset.uri, asset.mimeType)));
+      if (user?.role === 'host') Alert.alert('Foto dikirim', 'Foto baru akan tampil setelah dicek admin.');
+    } catch (e) {
+      Alert.alert('Gagal mengunggah', errorMessage(e));
+    } finally {
+      setCoverBusy(false);
+    }
+  };
+  useEffect(() => {
+    if (!titleToast) return;
+    const id = setTimeout(() => setTitleToast(false), 2000);
+    return () => clearTimeout(id);
+  }, [titleToast]);
   const [setupMenu, setSetupMenu] = useState<null | 'beauty' | 'res'>(null);
   // pratinjau live: tombol-tombolnya berfungsi seperti di siaran sungguhan (tanpa mengirim apa pun)
   const [pvMenu, setPvMenu] = useState(false);
@@ -223,6 +244,10 @@ export default function LiveHost() {
   }, [load]);
 
   const start = async () => {
+    if (!title.trim()) {
+      setTitleToast(true);
+      return;
+    }
     setBusy(true);
     try {
       const r = await api.post<LiveIngest>('/api/live/start', { title: title.trim() });
@@ -535,6 +560,9 @@ export default function LiveHost() {
           <View style={s.cover}>
             {user?.avatarUrl ? <Image source={{ uri: user.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: '#7C3AED' }]} />}
           </View>
+          <Pressable onPress={changeCover} disabled={coverBusy} hitSlop={8} style={s.coverEdit}>
+            {coverBusy ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="pencil" size={12} color="#fff" />}
+          </Pressable>
           <TextInput
             value={title}
             onChangeText={setTitle}
@@ -589,6 +617,11 @@ export default function LiveHost() {
           </Pressable>
         </View>
 
+        {titleToast ? (
+          <View pointerEvents="none" style={s.toast}>
+            <Text style={s.toastText}>Please enter a live title</Text>
+          </View>
+        ) : null}
         <ChallengeEditor visible={challengeOpen} onClose={() => setChallengeOpen(false)} />
         {!preview ? (
           <LiveHostMenu
@@ -852,6 +885,9 @@ const s = StyleSheet.create({
   policy: { backgroundColor: '#8B5CF6', borderRadius: 16, paddingHorizontal: 14, height: 30, alignItems: 'center', justifyContent: 'center' },
   policyText: { color: '#fff', fontWeight: '400', fontSize: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, marginTop: 22 },
+  coverEdit: { position: 'absolute', left: 58, top: 56, width: 24, height: 24, borderRadius: 12, backgroundColor: '#8B5CF6', borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', zIndex: 5 },
+  toast: { position: 'absolute', alignSelf: 'center', bottom: 190, backgroundColor: 'rgba(60,60,60,0.92)', paddingHorizontal: 16, paddingVertical: 9, borderRadius: 10, zIndex: 50 },
+  toastText: { color: '#fff', fontSize: 13 },
   cover: { width: 64, height: 64, borderRadius: 14, overflow: 'hidden', backgroundColor: '#222' },
   titleInput: { flex: 1, color: '#fff', fontSize: 13, fontWeight: '400', minHeight: 44, textAlignVertical: 'center', ...SHADOW },
   permBox: { position: 'absolute', alignSelf: 'center', top: '30%', width: 250, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, gap: 6 },
