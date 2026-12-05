@@ -5,6 +5,7 @@ const db = require('../db');
 const config = require('../config');
 const realtime = require('../realtime');
 const liveBots = require('./liveBots');
+const challenges = require('../routes/challenges');
 const safety = require('./safety');
 const { getSettings } = require('./settings');
 const pk = require('./pk');
@@ -453,6 +454,7 @@ async function detail(id, viewerId) {
     startedAt: s.started_at,
     endedReason: s.ended_reason,
     viewers: realtime.shownCount(Number(s.id)),
+    challenges: live ? await challenges.listFor(s.host_id) : [],
     playbackUrl: live && config.liveProvider !== 'agora' ? `/live-hls/live/${s.public_id}/index.m3u8` : null,
     host: hostBrief(s),
     // Penonton tidak perlu tahu berapa diamond yang diterima host dari tiap gift
