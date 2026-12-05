@@ -107,6 +107,7 @@ function emitAllLive(event, payload, alsoUserIds = []) {
   const rooms = [...io.sockets.adapter.rooms.keys()].filter((r) => r.startsWith('live:'));
   for (const uid of alsoUserIds) rooms.push(`user:${uid}`);
   if (rooms.length) io.to(rooms).emit(event, payload);
+  if (event === 'live:announce') console.log(`[announce] kind=${payload.kind} key=${payload.key} dari=${payload.from && payload.from.id} rooms=${rooms.length} hostUsers=${alsoUserIds.join(',')}`);
 }
 
 // Siaran berakhir: semua penonton keluar dari room dan hitungannya dibersihkan
@@ -202,6 +203,10 @@ function attach(httpServer) {
         }
       }
       if (typeof ack === 'function') ack({ ok: true, count: shownCount(id) });
+    });
+    // Diagnosa: app melaporkan pengumuman global yang diterimanya (muncul di log server)
+    socket.on('announce:seen', (d) => {
+      console.log(`[announce] diterima user=${userId} kind=${d && d.kind} key=${d && d.key}`);
     });
     socket.on('live:leave', (data) => {
       const id = Number(data && data.id);
