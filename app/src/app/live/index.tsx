@@ -2,18 +2,21 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useMemo } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
 import { Avatar, Empty, ScreenHeader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { onRealtime } from '@/lib/realtime';
-import { colors } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
 import { compact } from '@/lib/format';
 import type { LiveItem } from '@/lib/types';
 
 /** Daftar siaran live yang sedang berlangsung. */
 export default function LiveList() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const [items, setItems] = useState<LiveItem[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -36,7 +39,8 @@ export default function LiveList() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScreenHeader title="Live" />
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title="Live" />
       <FlatList
         data={items ?? []}
         numColumns={2}
@@ -54,10 +58,10 @@ export default function LiveList() {
             }}
           />
         }
-        ListEmptyComponent={items ? <Empty icon="videocam-outline" title="Belum ada yang live" subtitle="Siaran host yang sedang berlangsung akan muncul di sini." /> : null}
+        ListEmptyComponent={items ? <Empty dark={colors.dark} icon="videocam-outline" title="Belum ada yang live" subtitle="Siaran host yang sedang berlangsung akan muncul di sini." /> : null}
         renderItem={({ item }) => (
           <Pressable onPress={() => router.push({ pathname: '/live/[id]', params: { id: String(item.id) } })} style={s.card}>
-            {item.host.avatarUrl ? <Image source={{ uri: item.host.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#E9D5FF' }]}><Avatar name={item.host.displayName} size={72} /></View>}
+            {item.host.avatarUrl ? <Image source={{ uri: item.host.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceAlt }]}><Avatar name={item.host.displayName} size={72} /></View>}
             <LinearGradient colors={['transparent', 'rgba(0,0,0,0.72)']} style={s.shade} />
             <View style={s.live}>
               <View style={s.dot} />
@@ -88,8 +92,8 @@ export default function LiveList() {
   );
 }
 
-const s = StyleSheet.create({
-  card: { flex: 1, aspectRatio: 0.78, borderRadius: 20, overflow: 'hidden', backgroundColor: '#EDE9FE' },
+const makeStyles = (colors: Palette) => StyleSheet.create({
+  card: { flex: 1, aspectRatio: 0.78, borderRadius: 20, overflow: 'hidden', backgroundColor: colors.surfaceAlt },
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 110 },
   live: { position: 'absolute', top: 10, left: 10, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#EF4444', paddingHorizontal: 8, height: 22, borderRadius: 11 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff' },

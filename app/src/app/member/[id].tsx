@@ -1,8 +1,9 @@
+import { DarkStatus } from '@/components/DarkStatus';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { RawText, Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,11 +16,14 @@ import { api, errorMessage } from '@/lib/api';
 import { countryName, flag } from '@/lib/countries';
 import { compact, lastSeen } from '@/lib/format';
 import { openChatWithMember } from '@/lib/openChat';
-import { colors, gradients, radius } from '@/lib/theme';
+import { gradients, radius } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
 import type { Member } from '@/lib/types';
 
 // Profil pengguna pria — hanya dilihat oleh akun host. Host boleh menyapa duluan (gratis).
 export default function MemberProfile() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const [member, setMember] = useState<Member | null>(null);
@@ -59,13 +63,14 @@ export default function MemberProfile() {
         <Pressable hitSlop={10} onPress={() => router.back()} style={s.back}>
           <Ionicons name="chevron-back" size={26} color={colors.text} />
         </Pressable>
-        {error ? <Empty icon="alert-circle-outline" title={error} /> : <Loading />}
+        {error ? <Empty dark={colors.dark} icon="alert-circle-outline" title={error} /> : <Loading />}
       </View>
     );
   }
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <DarkStatus />
       <View style={s.cover}>
         {member.avatarUrl ? (
           <Image source={{ uri: member.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
@@ -148,7 +153,7 @@ export default function MemberProfile() {
         </View>
       </View>
       <View style={[s.cta, { paddingBottom: insets.bottom + 12 }]}>
-        <Pressable onPress={() => toggle('like')} style={[s.circle, { backgroundColor: member.isLiked ? colors.pink : '#FFE4EF' }]}>
+        <Pressable onPress={() => toggle('like')} style={[s.circle, { backgroundColor: member.isLiked ? colors.pink : 'rgba(244,114,182,0.18)' }]}>
           <Ionicons name={member.isLiked ? 'heart' : 'heart-outline'} size={26} color={member.isLiked ? '#fff' : colors.pink} />
         </Pressable>
         <View style={{ flex: 1 }}>
@@ -160,6 +165,8 @@ export default function MemberProfile() {
 }
 
 function Stat({ value, label }: { value: number; label: string }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
       <Text style={s.statValue}>{compact(value)}</Text>
@@ -168,7 +175,7 @@ function Stat({ value, label }: { value: number; label: string }) {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   stats: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, marginHorizontal: 16, borderBottomWidth: 1, borderColor: colors.border },
   statValue: { fontSize: 16, fontWeight: '600', color: colors.text },
   statLabel: { fontSize: 11, color: colors.textSub, marginTop: 1 },
@@ -197,6 +204,6 @@ const s = StyleSheet.create({
   tag: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt },
   tagText: { color: colors.primaryDark, fontWeight: '700', fontSize: 13 },
   cta: { position: 'absolute', left: 16, right: 16, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  note: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: radius.md, backgroundColor: '#F3E8FF', alignItems: 'flex-start' },
+  note: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: radius.md, backgroundColor: colors.chipBg, alignItems: 'flex-start' },
   noteText: { flex: 1, color: colors.textSub, fontSize: 13, lineHeight: 18 },
 });

@@ -1,10 +1,11 @@
+import { DarkStatus } from '@/components/DarkStatus';
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
 import { HostGrid } from '@/components/HostGrid';
 import { Chip, ScreenHeader } from '@/components/ui';
 import { REGION_INFO } from '@/lib/regions';
-import { colors } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
 import type { HostTab, RegionKey } from '@/lib/types';
 import { useHosts } from '@/lib/useHosts';
 
@@ -16,6 +17,7 @@ const TABS: { key: HostTab; label: string }[] = [
 ];
 
 export default function RegionHosts() {
+  const colors = usePalette();
   const { key } = useLocalSearchParams<{ key: RegionKey }>();
   const info = REGION_INFO[key] ?? { label: key, emoji: '🌐' };
   const [tab, setTab] = useState<HostTab>('all');
@@ -23,7 +25,8 @@ export default function RegionHosts() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScreenHeader title={`${info.emoji}  ${info.label}`} />
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title={`${info.emoji}  ${info.label}`} />
       <HostGrid
         hosts={list.hosts}
         loading={list.loading}
@@ -35,7 +38,7 @@ export default function RegionHosts() {
         header={
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, padding: 16, paddingTop: 4 }}>
             {TABS.map((t) => (
-              <Chip key={t.key} label={t.label} active={tab === t.key} onPress={() => setTab(t.key)} />
+              <Chip dark={colors.dark} key={t.key} label={t.label} active={tab === t.key} onPress={() => setTab(t.key)} />
             ))}
           </ScrollView>
         }
