@@ -55,7 +55,7 @@ const DEFAULTS = {
   lucky_chat_min: 5000,
   // Mesin beauty kamera host: 0 = bawaan Agora, 1 = GPUPixel (butuh APK dengan modul GPUPixel; APK lama tetap memakai Agora)
   beauty_gpupixel: 0,
-  live_bots: 10,
+  live_bots: process.env.NODE_ENV === 'test' ? 0 : 10, // 10 bot per room; tes lain mengandalkan hitungan penonton asli
   // Kemenangan Lucky kecil (>= lucky_ticker_min dan < lucky_chat_min) tampil sebagai pil sementara di layar, bukan baris obrolan (0 = semua kemenangan)
   lucky_ticker_min: 200,
   // Hadiah peringkat mingguan (Senin-Minggu WIB), dibagikan otomatis setelah minggu berakhir. Hadiah = daftar token dipisah koma:

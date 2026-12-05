@@ -62,6 +62,8 @@ test('10 bot per room, room terkunci tanpa bot, bisa dimatikan, profil bot memak
   await db.query(`UPDATE live_streams SET status = 'live', started_at = now() WHERE id = $1`, [a.body.id]);
   const id = a.body.id;
 
+  await api('PATCH', '/api/admin/settings', { token: admin, body: { live_bots: 10 } });
+
   // jumlah penonton di daftar dan detail = 10 bot (belum ada penonton asli)
   const list = await api('GET', '/api/live', { token: fan.token });
   assert.equal(list.body.find((x) => x.id === id).viewers, 10);
