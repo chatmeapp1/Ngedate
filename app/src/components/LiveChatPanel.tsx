@@ -45,8 +45,13 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
   }, []);
 
   // Ikuti pesan terbaru tanpa animasi (animasi + ukuran daftar yang berubah-ubah saat PK membuat daftar naik turun)
-  const atBottom = useRef(true);
   const data = useMemo(() => chat.filter((m) => !m.quiet), [chat]);
+  // Selalu turun ke pesan terbaru sendiri (daftar dibatasi 80 pesan, jadi panjang tetap sama saat pesan baru masuk)
+  const lastId = data.length ? data[data.length - 1].id : '';
+  useEffect(() => {
+    const id = setTimeout(() => listRef.current?.scrollToEnd({ animated: false }), 30);
+    return () => clearTimeout(id);
+  }, [lastId, data.length]);
 
   const send = async () => {
     const body = text.trim();
@@ -67,14 +72,8 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
       <FlatList
         ref={listRef}
         data={data}
-        onScroll={(e) => {
-          const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-          atBottom.current = contentSize.height - (contentOffset.y + layoutMeasurement.height) < 60;
-        }}
-        scrollEventThrottle={64}
-        onContentSizeChange={() => {
-          if (atBottom.current) listRef.current?.scrollToEnd({ animated: false });
-        }}
+        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+        onLayout={() => listRef.current?.scrollToEnd({ animated: false })}
         removeClippedSubviews={false}
         keyExtractor={(m) => m.id}
         style={[s.chatList, kbH > 0 && kbListMax ? { maxHeight: kbListMax } : listMax ? { maxHeight: listMax } : null]}
