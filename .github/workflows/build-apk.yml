@@ -9,6 +9,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # untuk memasang APK ke GitHub Release
     defaults:
       run:
         working-directory: app
@@ -67,3 +69,12 @@ jobs:
           path: app/android/app/build/outputs/apk/release/*.apk
           # APK sudah terkompresi: jangan dikompres lagi supaya ukuran artifact = ukuran APK sebenarnya
           compression-level: 0
+      # Hanya dari main: APK terbaru dipasang ke Release "latest" supaya bisa diunduh publik lewat tautan tetap
+      - name: Pasang APK ke Release (tautan unduh tetap)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/*.apk /tmp/amora.apk
+          gh release delete latest --cleanup-tag --yes --repo "$GITHUB_REPOSITORY" || true
+          gh release create latest /tmp/amora.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Amora (terbaru)" --notes "APK Amora terbaru dari main (${GITHUB_SHA::7})."
