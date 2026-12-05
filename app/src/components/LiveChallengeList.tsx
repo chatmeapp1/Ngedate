@@ -16,7 +16,7 @@ export function LiveChallengeList({ items, top, left = 12, onPick }: { items: Li
       <ScrollView style={s.panel} showsVerticalScrollIndicator={false} nestedScrollEnabled>
         {items.map((c, i) => (
           <Pressable key={c.id} onPress={() => onPick?.(c)} disabled={!onPick} style={[s.row, i > 0 && s.sep]}>
-            <GiftIcon icon={c.icon} imageUrl={c.imageUrl} size={34} />
+            <GiftIcon icon={c.icon} imageUrl={c.imageUrl} size={22} />
             <Text style={s.text} numberOfLines={2}>
               {c.text}
             </Text>
@@ -28,9 +28,9 @@ export function LiveChallengeList({ items, top, left = 12, onPick }: { items: Li
 }
 
 const s = StyleSheet.create({
-  wrap: { position: 'absolute', width: 250, maxHeight: 280 },
-  panel: { backgroundColor: 'rgba(70,60,110,0.5)', borderRadius: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 12, gap: 12 },
+  wrap: { position: 'absolute', width: 168, maxHeight: 190 },
+  panel: { backgroundColor: 'rgba(20,14,40,0.38)', borderRadius: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 5, paddingHorizontal: 8, gap: 8 },
   sep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.25)' },
-  text: { flex: 1, color: '#fff', fontFamily: F.regular, fontSize: 15, lineHeight: 21 },
+  text: { flex: 1, color: '#fff', fontFamily: F.regular, fontSize: 11.5, lineHeight: 15 },
 });

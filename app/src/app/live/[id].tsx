@@ -177,7 +177,7 @@ export default function LiveRoom() {
       {!ended && d?.challenges?.length ? (
         <LiveChallengeList
           items={d.challenges}
-          top={insets.top + 190}
+          top={insets.top + 88}
           onPick={d && user && d.host.id !== user.id ? (c) => { setPick({ giftId: c.giftId, requestId: 0 }); setGiftOpen(true); } : undefined}
         />
       ) : null}
