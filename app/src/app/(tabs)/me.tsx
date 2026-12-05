@@ -83,7 +83,7 @@ function HostHeader({ top }: { top: number }) {
       </Pressable>
 
       {/* Pendapatan saya */}
-      <LinearGradient colors={['#FDE68A', '#FBBF24']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.earnWrap}>
+      <LinearGradient colors={['#7C3AED', '#C026D3', '#F59E5B']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.earnWrap}>
         <Pressable style={s.earnHead} onPress={() => router.push('/level')}>
           <Text style={{ fontSize: 16 }}>📈</Text>
           <Text style={s.earnTitle}>Pendapatan saya</Text>
@@ -92,7 +92,7 @@ function HostHeader({ top }: { top: number }) {
               <Text style={s.earnPillText}>Level {m.level}</Text>
             </View>
           ) : null}
-          <Ionicons name="arrow-forward" size={16} color={colors.text} />
+          <Ionicons name="arrow-forward" size={16} color="#fff" />
         </Pressable>
         <View style={s.earnBody}>
           <Pressable style={s.earnCard} onPress={() => router.push('/wallet')}>
@@ -299,17 +299,17 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   unverifiedText: { color: '#B45309', fontSize: 11, fontWeight: '800' },
   earnWrap: { marginTop: 14, borderRadius: radius.md, paddingTop: 2, overflow: 'hidden' },
   earnHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, height: 38 },
-  earnTitle: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '600' },
-  earnPill: { backgroundColor: colors.primary, paddingHorizontal: 10, height: 22, borderRadius: radius.pill, justifyContent: 'center' },
+  earnTitle: { flex: 1, color: '#fff', fontSize: 14, fontWeight: '600' },
+  earnPill: { backgroundColor: 'rgba(255,255,255,0.22)', paddingHorizontal: 10, height: 22, borderRadius: radius.pill, justifyContent: 'center' },
   earnPillText: { color: '#fff', fontWeight: '500', fontSize: 11 },
-  earnBody: { backgroundColor: colors.primary, borderRadius: radius.md, padding: 8, gap: 4 },
-  earnCard: { backgroundColor: '#fff', borderRadius: radius.sm + 2, paddingHorizontal: 12, paddingVertical: 10 },
+  earnBody: { backgroundColor: 'rgba(20,11,42,0.30)', borderRadius: radius.md, padding: 8, gap: 4 },
+  earnCard: { backgroundColor: 'rgba(20,11,42,0.78)', borderRadius: radius.sm + 2, paddingHorizontal: 12, paddingVertical: 10 },
   earnCardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  earnCardTitle: { color: colors.text, fontSize: 13, fontWeight: '600' },
-  earnMore: { color: colors.textDim, fontSize: 12, fontWeight: '500' },
-  earnValue: { color: colors.text, fontSize: 21, fontWeight: '600' },
-  earnSub: { color: colors.textDim, fontSize: 11, marginTop: 1 },
-  earnSub7: { color: colors.textSub, fontSize: 11, marginTop: 5 },
+  earnCardTitle: { color: '#fff', fontSize: 13, fontWeight: '600' },
+  earnMore: { color: '#CFC3F0', fontSize: 12, fontWeight: '500' },
+  earnValue: { color: '#fff', fontSize: 21, fontWeight: '600' },
+  earnSub: { color: '#B9ACE0', fontSize: 11, marginTop: 1 },
+  earnSub7: { color: '#CFC3F0', fontSize: 11, marginTop: 5 },
   earnBalance: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 6, height: 36 },
   earnBalanceValue: { color: '#fff', fontSize: 19, fontWeight: '600' },
   earnBalanceLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 11, fontWeight: '500', marginTop: 3 },
