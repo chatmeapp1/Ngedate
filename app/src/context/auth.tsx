@@ -1,3 +1,4 @@
+import { detectCountry } from '@/lib/detectCountry';
 import { unregisterPush } from '@/lib/push';
 import {
   createContext,
@@ -53,15 +54,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
 
+  // Akun yang belum punya negara diisi otomatis dari zona waktu / bahasa perangkat.
+  const fillCountry = useCallback(async (u: User): Promise<User> => {
+    if (u.countryCode) return u;
+    const code = detectCountry();
+    if (!code) return u;
+    try {
+      await api.patch('/api/me', { countryCode: code });
+      return { ...u, countryCode: code };
+    } catch {
+      return u;
+    }
+  }, []);
+
   const refreshMe = useCallback(async () => {
     try {
-      const me = await api.get<User>('/api/me');
+      const me = await fillCountry(await api.get<User>('/api/me'));
       setUser(me);
       return me;
     } catch {
       return null;
     }
-  }, []);
+  }, [fillCountry]);
 
   useEffect(() => {
     (async () => {
@@ -74,8 +88,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const startSession = useCallback(async (r: SessionResponse) => {
     await setSession({ accessToken: r.accessToken, refreshToken: r.refreshToken });
-    setUser(r.user);
-  }, []);
+    setUser(await fillCountry(r.user));
+  }, [fillCountry]);
 
   const value = useMemo<AuthState>(
     () => ({
@@ -87,10 +101,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await startSession(await api.post<SessionResponse>('/api/auth/login', { login, password }));
       },
       quickLogin: async () => {
-        await startSession(await api.post<SessionResponse>('/api/auth/quick', { deviceKey: await deviceKey() }));
+        await startSession(await api.post<SessionResponse>('/api/auth/quick', { deviceKey: await deviceKey(), countryCode: detectCountry() }));
       },
       googleLogin: async (idToken) => {
-        const r = await api.post<SessionResponse & { isNew?: boolean }>('/api/auth/google', { idToken });
+        const r = await api.post<SessionResponse & { isNew?: boolean }>('/api/auth/google', { idToken, countryCode: detectCountry() });
         await startSession(r);
         return !!r.isNew;
       },
