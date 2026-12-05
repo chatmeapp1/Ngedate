@@ -311,7 +311,8 @@ const VIDEO_FADE_OUT_MS = 700;
 
 export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; onFail: (key: string) => void }) {
   const opacity = useRef(new Animated.Value(0)).current;
-  const player = useVideoPlayer(fx.videoUrl as string, (p) => {
+  // useCaching: video gift yang sudah pernah diputar tersimpan di perangkat, jadi tayang cepat dan hemat kuota saat dikirim lagi
+  const player = useVideoPlayer({ uri: fx.videoUrl as string, useCaching: true }, (p) => {
     p.loop = false;
     // Suara ikut videonya. Kalau admin mengunggah suara gift terpisah, suara itulah yang dipakai (hindari suara ganda).
     p.muted = !!fx.soundUrl;
@@ -353,8 +354,8 @@ export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done
     });
     const end = player.addListener('playToEnd', finish);
     if (player.status === 'readyToPlay') begin();
-    // Tidak siap dalam 4 detik: batalkan, pakai efek bawaan
-    timers.push(setTimeout(() => !started && onFail(fx.key), 4000));
+    // Tidak siap dalam 10 detik (unduhan pertama bisa lambat): dilewati saja, tanpa efek pengganti
+    timers.push(setTimeout(() => !started && onFail(fx.key), 10000));
     // Pengaman mutlak
     timers.push(setTimeout(finish, VIDEO_MAX_MS + 4500));
 

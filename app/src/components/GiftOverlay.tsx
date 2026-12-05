@@ -79,8 +79,13 @@ export function GiftOverlay() {
   );
 
   const current = queue[0];
+  // Video gift gagal dimuat: lewati saja (banner gift tetap tampil). Tidak ada efek pengganti yang memenuhi layar.
+  const skipCurrent = !!current && current.kind !== 'wa' && !!current.videoUrl && videoFailed.includes(current.key);
+  useEffect(() => {
+    if (skipCurrent && current) done(current.key);
+  }, [skipCurrent, current, done]);
   let effect = null;
-  if (current) {
+  if (current && !skipCurrent) {
     if (current.kind === 'wa') effect = <WaCelebration key={current.key} fx={current} onDone={done} />;
     else if (current.videoUrl && !videoFailed.includes(current.key)) {
       effect = <VideoEffect key={current.key} fx={current} onDone={done} onFail={failVideo} />;
