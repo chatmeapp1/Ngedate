@@ -77,6 +77,7 @@ function createApp() {
   app.use('/api/blocks', authenticate, require('./routes/safety').blocks);
   app.use('/api/reports', authenticate, require('./routes/safety').reports);
   app.use('/api/users', authenticate, require('./routes/social'));
+  app.use('/api/host/challenges', authenticate, requireRole('host'), require('./routes/challenges'));
   app.use('/api/host/settings', authenticate, requireRole('host'), require('./routes/hostSettings'));
   app.use('/api/wallet', authenticate, require('./routes/wallet'));
   app.use('/api/gifts', authenticate, require('./routes/gifts'));

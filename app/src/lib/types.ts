@@ -493,7 +493,19 @@ export interface AgoraJoinInfo {
   token: string | null;
 }
 
+/** Gift tantangan host: gift + teks, tampil di room live */
+export interface LiveChallenge {
+  id: number;
+  giftId: number;
+  text: string;
+  name: string;
+  icon: string | null;
+  imageUrl: string | null;
+  price: number;
+}
 export interface LiveDetail extends LiveItem {
+  /** daftar gift tantangan host (kosong bila tidak ada) */
+  challenges?: LiveChallenge[];
   /** Battle PK yang sedang berjalan di room ini (atau baru selesai) */
   pk?: PkState | null;
   /** penonton yang baru bergabung (60 detik terakhir), untuk layar yang tersambung ulang */

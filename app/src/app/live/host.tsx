@@ -14,6 +14,8 @@ import { LuckySummaryHost } from '@/components/LuckySummary';
 import { LuckyTicker } from '@/components/LuckyTicker';
 import { GiftSheet } from '@/components/GiftSheet';
 import { LiveSummary } from '@/components/LiveSummary';
+import { ChallengeEditor } from '@/components/ChallengeEditor';
+import { LiveChallengeList } from '@/components/LiveChallengeList';
 import { LiveJoinBanner } from '@/components/LiveJoinBanner';
 import { LiveAnnounce } from '@/components/LiveAnnounce';
 import { LiveHostMenu } from '@/components/LiveHostMenu';
@@ -85,6 +87,7 @@ export default function LiveHost() {
   const [perm, requestPerm] = useCameraPermissions();
   const [front, setFront] = useState(true);
   const [policy, setPolicy] = useState(false);
+  const [challengeOpen, setChallengeOpen] = useState(false);
   const [preview, setPreview] = useState(false);
   // pratinjau live: tombol-tombolnya berfungsi seperti di siaran sungguhan (tanpa mengirim apa pun)
   const [pvMenu, setPvMenu] = useState(false);
@@ -409,6 +412,7 @@ export default function LiveHost() {
           </Pressable>
         </View>
         <LiveStatsRow stats={room.stats} top={insets.top + 56} left={14} />
+        {room.detail?.challenges?.length ? <LiveChallengeList items={room.detail.challenges} top={insets.top + 200} left={14} /> : null}
         {cur.status === 'live' ? (
           <View style={[s.timerRow, { top: insets.top + 82 }]} pointerEvents="none">
             <View style={s.timerPill}>
@@ -560,6 +564,10 @@ export default function LiveHost() {
               <Ionicons name="camera-reverse-outline" size={24} color="#fff" />
               <Text style={s.toolText}>Putar</Text>
             </Pressable>
+            <Pressable onPress={() => setChallengeOpen(true)} style={s.tool} hitSlop={12}>
+              <Ionicons name="gift-outline" size={24} color="#fff" />
+              <Text style={s.toolText}>Hadiah</Text>
+            </Pressable>
             {useAgora && agora.beautyOk ? (
               <Pressable onPress={toggleBeauty} style={s.tool} hitSlop={12}>
                 <Ionicons name="sparkles" size={24} color={hasBeauty(agora.beauty) ? '#F9A8D4' : '#fff'} />
@@ -573,6 +581,8 @@ export default function LiveHost() {
             </LinearGradient>
           </Pressable>
         </View>
+
+        <ChallengeEditor visible={challengeOpen} onClose={() => setChallengeOpen(false)} />
 
         {preview ? (
           <View style={StyleSheet.absoluteFill}>

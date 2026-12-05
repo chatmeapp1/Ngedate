@@ -10,6 +10,7 @@ import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftSheet } from '@/components/GiftSheet';
 import { LiveAnnounce } from '@/components/LiveAnnounce';
+import { LiveChallengeList } from '@/components/LiveChallengeList';
 import { LiveNotePill } from '@/components/LiveNotePill';
 import { LiveTicketGate } from '@/components/LiveTicketGate';
 import { LiveQuickGift } from '@/components/LiveQuickGift';
@@ -43,6 +44,7 @@ export default function LiveRoom() {
   const [kbShown, setKbShown] = useState(false);
   const [agoraVideo, setAgoraVideo] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
+  const [pick, setPick] = useState<{ giftId: number; requestId: number } | null>(null);
   const [quick, setQuick] = useState<{ gift: Gift; count: number; at: number } | null>(null);
 
   // Geser ke atas/bawah: pindah ke siaran live lain (daftar live yang sedang berlangsung)
@@ -172,6 +174,13 @@ export default function LiveRoom() {
       </View>
 
       <LiveStatsRow stats={stats} top={insets.top + 54} />
+      {!ended && d?.challenges?.length ? (
+        <LiveChallengeList
+          items={d.challenges}
+          top={insets.top + 190}
+          onPick={d && user && d.host.id !== user.id ? (c) => { setPick({ giftId: c.giftId, requestId: 0 }); setGiftOpen(true); } : undefined}
+        />
+      ) : null}
       {/* Saat tidak ada video: area geser di tengah layar (tidak menutupi obrolan) */}
       {!ended ? <View {...swipe.panHandlers} style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 120, bottom: insets.bottom + 340 }} /> : null}
 
@@ -202,7 +211,7 @@ export default function LiveRoom() {
       </Animated.View>
       {!ended ? <LuckyWinFx /> : null}
       {!ended ? <LuckyBoxReveal /> : null}
-      <GiftSheet visible={giftOpen} onClose={() => setGiftOpen(false)} liveId={liveId} hostName={d?.host.displayName} onQuickGift={(gift, count) => setQuick({ gift, count, at: Date.now() })} />
+      <GiftSheet visible={giftOpen} onClose={() => { setGiftOpen(false); setPick(null); }} preselect={pick} liveId={liveId} hostName={d?.host.displayName} onQuickGift={(gift, count) => setQuick({ gift, count, at: Date.now() })} />
     </KeyboardAvoidingView>
   );
 }
