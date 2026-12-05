@@ -105,6 +105,7 @@ export default function Billing() {
       <ScreenHeader
         dark={colors.dark}
         title="Detail penagihan"
+        small
         right={
           <Pressable onPress={() => setPicker(true)} style={s.month} hitSlop={8}>
             <Text style={s.monthText}>{month}</Text>
@@ -138,7 +139,7 @@ export default function Billing() {
               <View style={s.bottom}>
                 <Text style={s.date}>{stamp(item.createdAt)}</Text>
                 <View style={s.amount}>
-                  <Coin size={18} />
+                  <Coin size={15} />
                   <Text style={[s.amountText, item.amount < 0 && { color: colors.text }]}>
                     {item.amount > 0 ? '+' : '-'}
                     {number(Math.abs(item.amount))}
@@ -175,20 +176,20 @@ export default function Billing() {
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   month: { flexDirection: 'row', alignItems: 'center', gap: 4, width: 90, marginLeft: -50, justifyContent: 'flex-end' },
-  monthText: { fontSize: 14, fontWeight: '600', color: colors.text },
-  tabs: { paddingHorizontal: 16, paddingVertical: 12, gap: 8 },
-  tab: { paddingHorizontal: 18, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  monthText: { fontSize: 12.5, fontWeight: '500', color: colors.text },
+  tabs: { paddingHorizontal: 16, paddingVertical: 10, gap: 6 },
+  tab: { paddingHorizontal: 14, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   tabOn: { backgroundColor: '#7C3AED' },
-  tabText: { fontSize: 15, fontWeight: '600', color: colors.dark ? '#B9ABDD' : colors.textDim },
-  tabTextOn: { color: '#fff', fontWeight: '700' },
-  card: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
-  title: { fontSize: 16, fontWeight: '700', color: colors.text },
+  tabText: { fontSize: 12.5, fontWeight: '500', color: colors.dark ? '#B9ABDD' : colors.textDim },
+  tabTextOn: { color: '#fff', fontWeight: '600' },
+  card: { backgroundColor: colors.surface, borderRadius: 14, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 14, paddingVertical: 10, gap: 6 },
+  title: { fontSize: 13, fontWeight: '500', color: colors.text },
   bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  date: { fontSize: 13.5, color: colors.textSub },
+  date: { fontSize: 11, color: colors.textSub },
   amount: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  amountText: { fontSize: 18, fontWeight: '800', color: colors.dark ? '#C4B5FD' : '#7C3AED' },
+  amountText: { fontSize: 14, fontWeight: '600', color: colors.dark ? '#C4B5FD' : '#7C3AED' },
   backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'center', padding: 40 },
   sheet: { backgroundColor: colors.surface, borderRadius: 20, paddingVertical: 8 },
   opt: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 },
-  optText: { fontSize: 16, color: colors.text },
+  optText: { fontSize: 14, color: colors.text },
 });

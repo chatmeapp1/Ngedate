@@ -111,14 +111,14 @@ export function Chip({ label, active, onPress, icon, dark }: { label: string; ac
 }
 
 // ---------- Header halaman ----------
-export function ScreenHeader({ title, right, dark }: { title: string; right?: ReactNode; dark?: boolean }) {
+export function ScreenHeader({ title, right, dark, small }: { title: string; right?: ReactNode; dark?: boolean; small?: boolean }) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[s.header, { paddingTop: insets.top + 8 }, dark && { backgroundColor: '#140B2A' }]}>
       <Pressable hitSlop={12} onPress={() => router.back()} style={s.headerBtn}>
         <Ionicons name="chevron-back" size={26} color={dark ? '#fff' : colors.text} />
       </Pressable>
-      <Text style={[s.headerTitle, dark && { color: '#fff' }]} numberOfLines={1}>
+      <Text style={[s.headerTitle, small && { fontSize: 16 }, dark && { color: '#fff' }]} numberOfLines={1}>
         {title}
       </Text>
       <View style={s.headerBtn}>{right}</View>
