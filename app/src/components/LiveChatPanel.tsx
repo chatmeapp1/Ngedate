@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -44,9 +44,9 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
     };
   }, []);
 
-  useEffect(() => {
-    if (chat.length) setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
-  }, [chat.length]);
+  // Ikuti pesan terbaru tanpa animasi (animasi + ukuran daftar yang berubah-ubah saat PK membuat daftar naik turun)
+  const atBottom = useRef(true);
+  const data = useMemo(() => chat.filter((m) => !m.quiet), [chat]);
 
   const send = async () => {
     const body = text.trim();
@@ -66,7 +66,16 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
     <View style={[s.bottom, { paddingBottom: kbH > 0 ? kbH + insets.bottom + 8 : bottomInset }]} pointerEvents="box-none">
       <FlatList
         ref={listRef}
-        data={chat.filter((m) => !m.quiet)}
+        data={data}
+        onScroll={(e) => {
+          const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+          atBottom.current = contentSize.height - (contentOffset.y + layoutMeasurement.height) < 60;
+        }}
+        scrollEventThrottle={64}
+        onContentSizeChange={() => {
+          if (atBottom.current) listRef.current?.scrollToEnd({ animated: false });
+        }}
+        removeClippedSubviews={false}
         keyExtractor={(m) => m.id}
         style={[s.chatList, kbH > 0 && kbListMax ? { maxHeight: kbListMax } : listMax ? { maxHeight: listMax } : null]}
         showsVerticalScrollIndicator={false}
