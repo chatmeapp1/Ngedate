@@ -27,8 +27,15 @@ const MemberCard = memo(function MemberCard({ member, online, onPress }: { membe
       <LinearGradient colors={gradients.photoFade} style={s.fade} />
 
       <View style={s.top}>
-        {/* Status: bulat hijau = online, abu-abu = offline */}
-        <View style={[s.statusDot, { backgroundColor: (online ?? member.online) ? colors.online : '#9CA3AF' }]} />
+        {/* Status: pil hijau "Online" bila online, titik abu-abu bila offline */}
+        {(online ?? member.online) ? (
+          <View style={s.online}>
+            <View style={s.dot} />
+            <Text style={s.onlineText}>Online</Text>
+          </View>
+        ) : (
+          <View style={[s.statusDot, { backgroundColor: '#9CA3AF' }]} />
+        )}
         {member.countryCode ? (
           <View style={s.country}>
             <Text style={{ fontSize: 13 }}>{flag(member.countryCode)}</Text>
@@ -68,6 +75,7 @@ export function MemberGrid({
   header,
   emptyText = 'Belum ada pengguna',
   onScroll,
+  dark,
 }: {
   members: User[];
   loading: boolean;
@@ -78,6 +86,7 @@ export function MemberGrid({
   header?: ReactElement;
   emptyText?: string;
   onScroll?: (y: number) => void;
+  dark?: boolean;
 }) {
   const presence = usePresence(members.map((m) => m.id));
   return (
@@ -98,9 +107,9 @@ export function MemberGrid({
       )}
       ListEmptyComponent={
         loading ? null : error ? (
-          <Empty icon="cloud-offline-outline" title={error} subtitle="Tarik ke bawah untuk mencoba lagi" />
+          <Empty dark={dark} icon="cloud-offline-outline" title={error} subtitle="Tarik ke bawah untuk mencoba lagi" />
         ) : (
-          <Empty icon="people-outline" title={emptyText} />
+          <Empty dark={dark} icon="people-outline" title={emptyText} />
         )
       }
       ListFooterComponent={
@@ -124,12 +133,12 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(16,185,129,0.85)',
     paddingHorizontal: 8,
     height: 24,
     borderRadius: radius.pill,
   },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.online },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#fff' },
   onlineText: { color: '#fff', fontSize: 11, fontWeight: '700' },
   country: {
     flexDirection: 'row',

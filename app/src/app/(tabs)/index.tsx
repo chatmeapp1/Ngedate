@@ -41,8 +41,8 @@ export default function Home() {
   const [regions, setRegions] = useState<RegionCount[]>(EMPTY_REGIONS);
   // Akun host melihat pengguna pria; akun pria melihat host wanita
   const isHost = user?.role === 'host';
-  // Beranda pengguna berlatar ungu gelap; akun host tetap tampilan terang
-  const dark = !isHost;
+  // Beranda berlatar ungu gelap untuk pengguna dan host
+  const dark = true;
   const [focused, setFocused] = useState(true);
   useFocusEffect(
     useCallback(() => {
@@ -111,7 +111,10 @@ export default function Home() {
       <LinearGradient colors={dark ? [...darkHome.hero] : ['#EDE3FF', '#FFE9F4', '#FFF7FB']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, dark && s.heroDark, { paddingTop: insets.top + 12 }]}>
         {dark ? <Image source={require('../../../assets/home-pattern.png')} style={StyleSheet.absoluteFill} contentFit="cover" pointerEvents="none" /> : null}
         <View style={s.titleRow}>
-          <Text style={[s.title, dark && { color: '#fff' }]}>Amora</Text>
+          <View>
+            <Text style={[s.title, dark && { color: '#fff' }]}>Amora</Text>
+            {isHost ? <Text style={s.sub}>Sapa pengguna yang sedang online</Text> : null}
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             {isHost ? null : (
               <Pressable style={[s.coins, dark && { backgroundColor: darkHome.glass }]} onPress={() => router.push('/wallet')}>
@@ -148,8 +151,10 @@ export default function Home() {
 
   if (isHost) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.bg }} {...swipe.panHandlers}>
+      <View style={{ flex: 1, backgroundColor: darkHome.bg }} {...swipe.panHandlers}>
+        {focused ? <StatusBar style="light" /> : null}
         <MemberGrid
+          dark
           members={members.hosts}
           loading={members.loading}
           refreshing={members.refreshing}
@@ -191,6 +196,7 @@ const s = StyleSheet.create({
   hero: { paddingHorizontal: 16, paddingBottom: 8 },
   heroDark: { borderBottomLeftRadius: 28, borderBottomRightRadius: 28, paddingBottom: 14, overflow: 'hidden' },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  sub: { color: 'rgba(255,255,255,0.78)', fontSize: 12, fontWeight: '500', marginTop: 1 },
   title: { fontSize: 22, fontWeight: '800', color: colors.text, letterSpacing: -0.3 },
   coins: {
     flexDirection: 'row',
