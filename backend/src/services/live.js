@@ -932,11 +932,12 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
   {
     const who = { id: userId, displayName: ur[0].display_name };
     const gi = { name: g.name, icon: g.icon, imageUrl: g.image_url };
+    const liveHosts = async () => (await db.query(`SELECT DISTINCT host_id FROM live_streams WHERE status = 'live'`)).rows.map((r) => Number(r.host_id));
     if (Number(gs.announce_gift_min) > 0 && result.paid >= Number(gs.announce_gift_min)) {
-      realtime.emitAllLive('live:announce', { key: payload.key, kind: 'gift', liveId: Number(id), from: who, coins: result.paid, gift: gi });
+      realtime.emitAllLive('live:announce', { key: payload.key, kind: 'gift', liveId: Number(id), from: who, coins: result.paid, gift: gi }, await liveHosts());
     }
     if (Number(gs.announce_lucky_min) > 0 && result.jackpot && result.jackpot.winCoins >= Number(gs.announce_lucky_min)) {
-      realtime.emitAllLive('live:announce', { key: payload.key + 'w', kind: 'lucky', liveId: Number(id), from: who, coins: result.jackpot.winCoins, gift: gi });
+      realtime.emitAllLive('live:announce', { key: payload.key + 'w', kind: 'lucky', liveId: Number(id), from: who, coins: result.jackpot.winCoins, gift: gi }, await liveHosts());
     }
   }
   // Lucky Box: ucapan selamat untuk semua orang di room (gift yang keluar beserta nilainya)

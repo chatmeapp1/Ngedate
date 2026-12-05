@@ -101,9 +101,11 @@ function emitLiveExcept(id, event, payload, exceptUserId) {
 }
 
 // Kirim ke semua orang yang sedang berada di ruang live mana pun (pengumuman global)
-function emitAllLive(event, payload) {
+function emitAllLive(event, payload, alsoUserIds = []) {
   if (!io) return;
+  // Host yang sedang siaran ikut lewat room pribadinya, supaya tetap menerima walau socketnya belum/sedang tidak ada di room live
   const rooms = [...io.sockets.adapter.rooms.keys()].filter((r) => r.startsWith('live:'));
+  for (const uid of alsoUserIds) rooms.push(`user:${uid}`);
   if (rooms.length) io.to(rooms).emit(event, payload);
 }
 
