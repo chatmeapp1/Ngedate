@@ -17,6 +17,8 @@ const FRAMES = {
   gift: require('../../assets/announce-gift.png'),
   lucky: require('../../assets/announce-lucky.png'),
 } as const;
+const LUCKY_PLATE = require('../../assets/announce-lucky-plate.webp');
+const LUCKY_SWEEP_SPEED = 85; // dp per detik: pelat meluncur dari kanan layar sampai keluar di kiri
 const SPEED = 55; // dp per detik
 
 /**
@@ -42,12 +44,52 @@ export function LiveAnnounce({ top }: { top: number }) {
 
   const cur = queue[0];
   if (!cur) return null;
+  if (cur.kind === 'lucky') {
+    return (
+      <View pointerEvents="none" style={[s.wrap, { top }]}>
+        <LuckyPlate key={cur.key} a={cur} winW={winW} onDone={done} />
+      </View>
+    );
+  }
   const w = Math.min(winW - 8, 372);
   const h = Math.round(w / 3.8);
   return (
     <View pointerEvents="none" style={[s.wrap, { top }]}>
       <Pill key={cur.key} a={cur} w={w} h={h} onDone={done} />
     </View>
+  );
+}
+
+/** Kemenangan Lucky besar: pelat bergambar muncul dari kanan layar, meluncur ke kiri, lalu keluar (tidak berhenti di tengah). */
+function LuckyPlate({ a, winW, onDone }: { a: Announce; winW: number; onDone: (key: string) => void }) {
+  const w = Math.min(winW - 24, 320);
+  const h = Math.round((w * 465) / 1125);
+  const x = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const travel = winW + w;
+    const anim = Animated.timing(x, { toValue: 1, duration: Math.max(4500, (travel / LUCKY_SWEEP_SPEED) * 1000), easing: Easing.linear, useNativeDriver: true });
+    anim.start(({ finished }) => {
+      if (finished) onDone(a.key);
+    });
+    return () => anim.stop();
+  }, [x, winW, w, a.key, onDone]);
+  const translateX = x.interpolate({ inputRange: [0, 1], outputRange: [(winW + w) / 2, -(winW + w) / 2] });
+  return (
+    <Animated.View style={{ width: w, height: h, transform: [{ translateX }] }}>
+      <ImageBackground source={LUCKY_PLATE} resizeMode="stretch" style={{ width: w, height: h }}>
+        <View style={[s.plateBody, { paddingTop: h * 0.3, paddingBottom: h * 0.2, paddingHorizontal: w * 0.14 }]}>
+          <Text style={s.plateName} numberOfLines={1}>
+            {a.from.displayName}
+          </Text>
+          <View style={s.plateRow}>
+            <Text style={s.plateText} numberOfLines={1}>
+              get lucky {a.coins} coin
+            </Text>
+            <GiftIcon icon={a.gift.icon} imageUrl={a.gift.imageUrl} size={18} />
+          </View>
+        </View>
+      </ImageBackground>
+    </Animated.View>
   );
 }
 
@@ -91,6 +133,10 @@ function Pill({ a, w, h, onDone }: { a: Announce; w: number; h: number; onDone: 
 }
 
 const s = StyleSheet.create({
+  plateBody: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  plateName: { color: '#fff', fontSize: 13, fontWeight: '600', textShadowColor: 'rgba(60,0,90,.85)', textShadowRadius: 3 },
+  plateRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
+  plateText: { color: '#FDE047', fontSize: 14, fontWeight: '700', textShadowColor: 'rgba(60,0,90,.85)', textShadowRadius: 3 },
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 50 },
   box: { position: 'absolute', overflow: 'hidden', justifyContent: 'center' },
   row: { position: 'absolute', left: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
