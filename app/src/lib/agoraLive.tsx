@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { Platform, StyleSheet } from 'react-native';
 import { gpuBeauty } from '../../modules/gpupixel-beauty';
 
@@ -431,7 +432,33 @@ export function holdLowQuality(): () => void {
 /** Penonton: masuk channel sebagai audience dan menampilkan video host. */
 export function AgoraRemoteView({ join, hostUid, onVideo }: { join: AgoraJoin; hostUid: number; onVideo?: (on: boolean) => void }) {
   const [remote, setRemote] = useState<number | null>(null);
+  const [renderKey, setRenderKey] = useState(0);
   const a = agoraLib();
+
+  // Kembali dari app lain / layar mati: permukaan video bisa beku (gambar berhenti). Buat ulang tampilan dan
+  // minta ulang aliran video host supaya siaran langsung jalan lagi.
+  useEffect(() => {
+    if (remote == null) return;
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st !== 'active') return;
+      try {
+        const e = getEngine(join.appId);
+        (e as any)?.muteRemoteVideoStream?.(remote, true);
+        setTimeout(() => {
+          try {
+            (e as any)?.muteRemoteVideoStream?.(remote, false);
+            applyViewerQuality();
+          } catch {
+            /* abaikan */
+          }
+          setRenderKey((k) => k + 1);
+        }, 120);
+      } catch {
+        /* abaikan */
+      }
+    });
+    return () => sub.remove();
+  }, [remote, join.appId]);
 
   useEffect(() => {
     onVideo?.(remote != null);
@@ -479,7 +506,7 @@ export function AgoraRemoteView({ join, hostUid, onVideo }: { join: AgoraJoin; h
   }, [join.appId, join.channel, join.uid, join.token, hostUid]);
 
   if (!a || remote == null) return null;
-  return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: remote, renderMode: a.RenderModeType.RenderModeHidden }} />;
+  return <RenderView key={renderKey} a={a} style={StyleSheet.absoluteFill} canvas={{ uid: remote, renderMode: a.RenderModeType.RenderModeHidden }} />;
 }
 
 /**
