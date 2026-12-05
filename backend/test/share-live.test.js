@@ -57,3 +57,25 @@ test('halaman bagikan: host live membuka amora://live/<id>, host tidak live teta
     assert.equal(r.status, 200);
   }
 });
+
+test('tombol Unduh Amora: bawaan ke bagian unduh, tautan dari pengaturan admin dipakai di halaman share dan halaman depan, tautan tidak aman ditolak', async () => {
+  const bcrypt = require('bcryptjs');
+  await db.query(`INSERT INTO users (username, password_hash, display_name, role) VALUES ('adminshare', $1, 'Admin', 'admin')`, [await bcrypt.hash('admin123', 4)]);
+  const login = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ login: 'adminshare', password: 'admin123' }) });
+  const token = (await login.json()).accessToken;
+  const set = (v) => fetch(`${base}/api/admin/settings`, { method: 'PATCH', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ app_download_url: v }) });
+
+  let html = await (await fetch(`${base}/share/live?id=1`)).text();
+  assert.ok(html.includes('/#unduh'), 'bawaan menuju bagian unduh halaman depan');
+  assert.ok((await (await fetch(`${base}/`)).text()).includes('href="#" id="dl"'));
+
+  for (const bad of ['http://x.test/a.apk', 'javascript:alert(1)', 'https://x.test/a b', 'https://x.test/"onclick="x']) {
+    assert.equal((await set(bad)).status, 400, bad);
+  }
+  assert.equal((await set('https://play.google.com/store/apps/details?id=app.amora.chat&hl=id')).status, 200);
+  html = await (await fetch(`${base}/share/live?id=1`)).text();
+  assert.ok(html.includes('href="https://play.google.com/store/apps/details?id=app.amora.chat&amp;hl=id"'));
+  const home = await (await fetch(`${base}/`)).text();
+  assert.ok(home.includes('id="dl"') && home.includes('href="https://play.google.com/store/apps/details?id=app.amora.chat&amp;hl=id" id="dl"'));
+  assert.equal((await set('')).status, 200);
+});

@@ -1506,6 +1506,7 @@ const SETTING_GROUPS = {
   rank: { title: 'Peringkat mingguan', keys: ['weekly_rank_enabled', 'weekly_rank_senders_1', 'weekly_rank_senders_2', 'weekly_rank_senders_3', 'weekly_rank_hosts_1', 'weekly_rank_hosts_2', 'weekly_rank_hosts_3', 'weekly_rank_min_senders', 'weekly_rank_min_hosts'] },
   undangan: { title: 'Undangan & bonus', keys: ['referral_reward_referee', 'referral_reward_referrer', 'referral_min_topup', 'referral_max_rewards', 'referral_redeem_days'] },
   live: { title: 'Aturan live', keys: ['live_max_minutes', 'presence_check_minutes', 'snapshot_keep_days', 'live_note_minutes', 'live_notify_max', 'live_notify_cooldown_min', 'ticket_min_price', 'ticket_max_price', 'announce_gift_min', 'announce_lucky_min', 'lucky_ticker_min', 'lucky_chat_min', 'beauty_gpupixel', 'live_bots'] },
+  situs: { title: 'Situs & unduhan', keys: ['app_download_url'] },
   pk: { title: 'Battle PK', keys: ['pk_enabled', 'pk_minutes', 'pk_invite_seconds', 'pk_reward_hours', 'pk_user_daily_limit'] },
   lucky: { title: 'Lucky Box & Lucky Gift', keys: ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent', 'jackpot_host_share', 'jackpot_table', 'jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit'] },
 };
@@ -1593,6 +1594,7 @@ async function settingsGroup(gk) {
     { k: 'live_notify_max', label: 'Notifikasi live ke pengikut: maksimal penerima per siaran', hint: 'Saat host mulai live, pengikutnya diberi notifikasi (dalam app dan push). 0 = nonaktif.', min: 0 },
     { k: 'live_notify_cooldown_min', label: 'Notifikasi live ke pengikut: jeda per host (menit)', hint: 'Host yang live lagi dalam jeda ini tidak mengirim notifikasi lagi (mencegah spam saat siaran putus-nyambung).', min: 0, max: 1440 },
     { k: 'lucky_ticker_min', label: 'Layar live: tampilkan kemenangan Lucky kecil minimal (koin)', hint: 'Kemenangan di bawah batas obrolan tapi sebesar ini atau lebih tampil sebagai pil kecil sementara (hilang sendiri, tidak masuk obrolan) di layar host dan penonton. 0 = semua kemenangan.', min: 0 },
+    { k: 'app_download_url', text: true, label: 'Tautan unduh Amora (Play Store atau APK)', hint: 'Dipakai tombol "Unduh Amora" di halaman share live dan halaman depan. Harus diawali https://. Kosong = tombol menuju bagian Unduh di halaman depan.' },
     { k: 'live_bots', label: 'Penonton bot per room live (0 = mati)', hint: 'Jumlah penonton bot yang ditampilkan di tiap room live (jumlah penonton, daftar penonton, profil mini). Bot hanya tampilan: tidak chat, tidak kirim gift, tidak memengaruhi pendapatan atau statistik. Room terkunci (tiket) tidak diberi bot.', min: 0, max: 50 },
     { k: 'beauty_gpupixel', label: 'Kamera host: mesin beauty (0 = Agora, 1 = GPUPixel)', hint: '0 = beauty bawaan Agora (aman, bawaan). 1 = GPUPixel (lebih halus, ada bentuk wajah/lipstik) hanya untuk host dengan APK yang memuat modulnya. Jika gagal dimulai di HP host, otomatis kembali ke Agora. Berlaku saat host membuka siaran berikutnya.', min: 0, max: 1 },
     { k: 'lucky_chat_min', label: 'Obrolan live: tampilkan kemenangan Lucky minimal (koin)', hint: 'Kemenangan di bawah angka ini tidak ditampilkan sebagai baris di obrolan (pengirim tetap melihat ringkasan pribadinya). 0 = tampilkan semua.', min: 0 },
@@ -1664,6 +1666,7 @@ const pages = {
   set_rank: { title: SETTING_GROUPS.rank.title, icon: '🏆', fn: () => settingsGroup('rank') },
   set_undangan: { title: SETTING_GROUPS.undangan.title, icon: '🎟️', fn: () => settingsGroup('undangan') },
   set_live: { title: SETTING_GROUPS.live.title, icon: '📡', fn: () => settingsGroup('live') },
+  set_situs: { title: SETTING_GROUPS.situs.title, icon: '🌐', fn: () => settingsGroup('situs') },
   set_pk: { title: SETTING_GROUPS.pk.title, icon: '⚔️', fn: () => settingsGroup('pk') },
   set_lucky: { title: SETTING_GROUPS.lucky.title, icon: '🍀', fn: () => settingsGroup('lucky') },
 };
