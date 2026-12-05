@@ -95,6 +95,8 @@ interface Props {
   onPk?: () => void;
   /** Pratinjau sebelum live: sembunyikan menu yang butuh siaran berjalan (kunci room, pengumuman) */
   previewOnly?: boolean;
+  /** Buka langsung di tampilan ini (mis. dari layar persiapan). */
+  startView?: 'beauty' | 'res';
 }
 
 /** Menu host saat live: balik kamera, mikropon, kecantikan, resolusi, dan edit judul ruang. */
@@ -116,7 +118,7 @@ export function LiveHostMenu(p: Props) {
 
   useEffect(() => {
     if (p.visible) {
-      setView('main');
+      setView(p.startView ?? 'main');
       setDraft(p.title);
       setNoteDraft('');
     }
