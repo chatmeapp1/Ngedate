@@ -16,7 +16,7 @@ import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
 import { compact } from '@/lib/format';
 import { colors, darkHome, radius } from '@/lib/theme';
-import type { HostTab, RegionCount, RegionKey, User } from '@/lib/types';
+import type { HostTab, RegionCount, RegionKey, Member } from '@/lib/types';
 import { useHosts } from '@/lib/useHosts';
 
 const TABS: { key: HostTab; label: string; icon: 'globe-outline' | 'flame-outline' | 'flash-outline' | 'radio-button-on' | 'videocam-outline' }[] = [
@@ -51,7 +51,7 @@ export default function Home() {
     }, [])
   );
   const list = useHosts({ tab, enabled: !isHost });
-  const members = useHosts<User>({ tab: tab === 'popular' ? 'all' : tab, path: '/api/members', enabled: isHost });
+  const members = useHosts<Member>({ tab: tab === 'popular' ? 'all' : tab, path: '/api/members', enabled: isHost });
 
   // Tab Live: segarkan diam-diam tiap 8 detik supaya kartu muncul saat host mulai live dan hilang saat berakhir
   const reloadList = list.reload;
