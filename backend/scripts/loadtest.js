@@ -8,7 +8,7 @@
  *   node scripts/loadtest.js --cleanup            # hapus akun tes (username lt_*)
  *
  * Opsi:
- *   --live <id>       id siaran yang sedang LIVE (wajib). Pakai room milik host uji, bukan host asli.
+ *   --live <id>       id siaran ATAU id host yang sedang LIVE (wajib). Room tidak boleh terkunci tiket.
  *   --viewers <n>     jumlah penonton tersambung (default 100)
  *   --senders <n>     dari penonton itu, berapa yang mengirim chat tiap ~2 detik (default 10)
  *   --duration <dt>   lama tes setelah semua tersambung, detik (default 60)
@@ -88,11 +88,34 @@ async function main() {
     await db.pool.end();
     return;
   }
-  const liveId = num(args.live, 0);
-  if (!liveId) {
+  const given = num(args.live, 0);
+  if (!given) {
     console.error('Wajib: --live <id siaran yang sedang live>. Contoh: node scripts/loadtest.js --live 12 --viewers 200');
     process.exit(1);
   }
+  // Terima id siaran ATAU id host (id yang tampil di tautan share): cari siaran yang sedang berjalan
+  const found = await db.query(
+    `SELECT s.id, s.host_id, s.status, s.ticket_gift_id, u.display_name
+       FROM live_streams s JOIN users u ON u.id = s.host_id
+      WHERE s.id = $1 OR (s.host_id = $1 AND s.status <> 'ended')
+      ORDER BY (s.id = $1) DESC, s.id DESC LIMIT 1`,
+    [given]
+  );
+  const stream = found.rows[0];
+  if (!stream) {
+    console.error(`Tidak ada siaran dengan id ${given}, dan tidak ada host ${given} yang sedang live. Pastikan siaran sedang berjalan.`);
+    process.exit(1);
+  }
+  if (stream.status === 'ended') {
+    console.error(`Siaran ${stream.id} sudah berakhir. Mulai live dulu, lalu jalankan tes lagi.`);
+    process.exit(1);
+  }
+  if (stream.ticket_gift_id) {
+    console.error(`Siaran ${stream.id} terkunci (room tiket): penonton uji akan ditolak. Buka kunci room dulu.`);
+    process.exit(1);
+  }
+  const liveId = Number(stream.id);
+  if (liveId !== given) console.log(`Id ${given} adalah id host ${stream.display_name}; siaran yang dipakai: ${liveId}`);
   const viewers = Math.max(1, num(args.viewers, 100));
   const senders = Math.min(viewers, Math.max(0, num(args.senders, 10)));
   const duration = Math.max(5, num(args.duration, 60));
