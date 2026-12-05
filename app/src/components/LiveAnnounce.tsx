@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, ImageBackground, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { GiftIcon } from '@/components/GiftIcon';
+import { useSegments } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { onRealtime } from '@/lib/realtime';
 
 type Announce = {
@@ -18,6 +20,16 @@ const PLATES = {
   gift: require('../../assets/announce-gift-plate.webp'),
 } as const;
 const LUCKY_SWEEP_SPEED = 85; // dp per detik: pelat meluncur dari kanan layar sampai keluar di kiri
+
+/**
+ * Dipasang sekali di layout utama (di atas efek gift layar penuh supaya pelat tidak tertutup) dan hanya aktif di layar live.
+ */
+export function LiveAnnounceRoot() {
+  const insets = useSafeAreaInsets();
+  const segments = useSegments() as string[];
+  if (!segments.includes('live')) return null;
+  return <LiveAnnounce top={insets.top + 88} />;
+}
 
 /**
  * Pengumuman global di semua ruang live: gift besar (pelat biru) dan kemenangan Lucky besar (pelat ungu).

@@ -9,7 +9,6 @@ import { Animated, Keyboard, KeyboardAvoidingView, PanResponder, Pressable, Styl
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftSheet } from '@/components/GiftSheet';
-import { LiveAnnounce } from '@/components/LiveAnnounce';
 import { LiveChallengeList } from '@/components/LiveChallengeList';
 import { LiveNotePill } from '@/components/LiveNotePill';
 import { LiveTicketGate } from '@/components/LiveTicketGate';
@@ -203,7 +202,6 @@ export default function LiveRoom() {
       ) : null}
 
       {!ended ? <LiveNotePill note={d?.note} top={insets.top + 140} /> : null}
-      {!ended ? <LiveAnnounce top={insets.top + 84} /> : null}
       {!ended ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
       {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
       {!ended ? <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} /> : null}

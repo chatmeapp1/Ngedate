@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppDialog } from '@/components/AppDialog';
 import { CheckinModal } from '@/components/CheckinModal';
 import { GiftOverlay } from '@/components/GiftOverlay';
+import { LiveAnnounceRoot } from '@/components/LiveAnnounce';
 import { PushBridge } from '@/components/PushBridge';
 import { Loading } from '@/components/ui';
 import { UpdateWatcher } from '@/components/UpdateWatcher';
@@ -95,6 +96,7 @@ export default function RootLayout() {
           <View key={`${lang}-${fontOn ? 'p' : 'r'}`} style={{ flex: 1 }}>
             <AuthGate />
             <GiftOverlay />
+            <LiveAnnounceRoot />
             <CheckinModal />
             <UpdateWatcher />
           </View>
