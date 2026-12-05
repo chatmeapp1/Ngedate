@@ -13,7 +13,7 @@ import { UpdateWatcher } from '@/components/UpdateWatcher';
 import { AuthProvider, useAuth } from '@/context/auth';
 import { RealtimeProvider } from '@/context/realtime';
 import { loadLang, onLangChange, patchAlert, type Lang } from '@/lib/i18n';
-import { FONT_FILES } from '@/lib/font';
+import { FONT_FILES, loadFontPref, onFontPrefChange } from '@/lib/font';
 import { colors } from '@/lib/theme';
 
 // Arahkan ke halaman login jika belum masuk, dan sebaliknya
@@ -72,20 +72,27 @@ function AuthGate() {
 export default function RootLayout() {
   // Bahasa: dimuat sekali di awal; saat diganti, layar dibuat ulang (key) supaya semua teks memakai bahasa baru
   const [lang, setLangState] = useState<Lang | null>(null);
+  const [fontOn, setFontOn] = useState<boolean | null>(null);
   useEffect(() => {
     patchAlert();
     loadLang().then(setLangState);
-    return onLangChange(setLangState);
+    loadFontPref().then(setFontOn);
+    const off = onFontPrefChange(setFontOn);
+    const offLang = onLangChange(setLangState);
+    return () => {
+      off();
+      offLang();
+    };
   }, []);
   const [fontsOk, fontsErr] = useFonts(FONT_FILES);
-  if (!lang || (!fontsOk && !fontsErr)) return null;
+  if (!lang || fontOn === null || (!fontsOk && !fontsErr)) return null;
 
   return (
     <SafeAreaProvider>
       <AuthProvider>
         <RealtimeProvider>
           <StatusBar style="dark" />
-          <View key={lang} style={{ flex: 1 }}>
+          <View key={`${lang}-${fontOn ? 'p' : 'r'}`} style={{ flex: 1 }}>
             <AuthGate />
             <GiftOverlay />
             <CheckinModal />

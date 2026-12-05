@@ -1,4 +1,5 @@
 import { StyleSheet, type StyleProp, type TextStyle } from 'react-native';
+import { storage } from '@/lib/storage';
 
 /** Huruf Poppins untuk seluruh app (menggantikan Roboto bawaan Android). Android tidak memetakan fontWeight ke huruf kustom, jadi tiap bobot punya file sendiri. */
 export const FONT_FILES = {
@@ -35,8 +36,30 @@ function familyFor(weight: TextStyle['fontWeight']): string {
 const SCALE = 0.9;
 const px = (n: number) => Math.round(n * SCALE * 2) / 2;
 
+// Saklar di Pengaturan ("Font Poppins"); bawaannya mati sampai tampilannya dipastikan rapi
+const KEY = 'amora.font.poppins';
+let enabled = false;
+const listeners = new Set<(on: boolean) => void>();
+export const poppinsOn = () => enabled;
+export async function loadFontPref(): Promise<boolean> {
+  enabled = (await storage.get(KEY).catch(() => null)) === '1';
+  return enabled;
+}
+export function setFontPref(on: boolean) {
+  enabled = on;
+  storage.set(KEY, on ? '1' : '0').catch(() => {});
+  listeners.forEach((l) => l(on));
+}
+export function onFontPrefChange(fn: (on: boolean) => void) {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
 /** Tambahkan huruf Poppins sesuai fontWeight pada style (kecuali style sudah menentukan fontFamily sendiri). */
 export function withFont(style: StyleProp<TextStyle>): StyleProp<TextStyle> {
+  if (!enabled) return style;
   const flat = StyleSheet.flatten(style) || {};
   if (flat.fontFamily) return style;
   return [
