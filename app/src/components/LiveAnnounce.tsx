@@ -4,7 +4,7 @@ import { Text } from '@/components/I18nText';
 import { GiftIcon } from '@/components/GiftIcon';
 import { useSegments } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { emitRealtime, onRealtime } from '@/lib/realtime';
+import { onRealtime } from '@/lib/realtime';
 
 type Announce = {
   key: string;
@@ -43,7 +43,6 @@ export function LiveAnnounce({ top }: { top: number }) {
   useEffect(
     () =>
       onRealtime<Announce>('live:announce', (a) => {
-        if (a) emitRealtime('announce:seen', { key: a.key, kind: a.kind });
         if (!a || seen.current.has(a.key)) return;
         seen.current.add(a.key);
         if (seen.current.size > 100) seen.current.delete(seen.current.values().next().value as string);
