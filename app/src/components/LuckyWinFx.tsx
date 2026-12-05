@@ -1,18 +1,16 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Text } from '@/components/I18nText';
+import { Animated, Easing, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { playCring } from '@/lib/giftSound';
 import { onLuckyResult } from '@/lib/luckyFx';
 
-const BIG_MULT = 50; // lencana "N Kali" hanya untuk pengali sebesar ini ke atas
+const BIG_MULT = 50; // pengali "xN" hanya untuk pengali sebesar ini ke atas
 const ND = true;
 const COIN = require('../../assets/coin-gold.png');
 
 type Coin = { id: number; x: number; size: number; delay: number; dur: number; spin: number };
 let seq = 0;
 
-/** Efek di layar pengirim saat Lucky Gift menang: suara cring, hujan koin, dan lencana "N Kali" untuk pengali besar. */
+/** Efek di layar pengirim saat Lucky Gift menang: suara cring, hujan koin, dan pengali "xN" untuk pengali besar. */
 export function LuckyWinFx() {
   const { width, height } = useWindowDimensions();
   const [coins, setCoins] = useState<Coin[]>([]);
@@ -85,7 +83,25 @@ function FallingCoin({ c, h }: { c: Coin; h: number }) {
   );
 }
 
+const DIGITS: Record<string, number> = {
+  '0': require('../../assets/count/0.webp'),
+  '1': require('../../assets/count/1.webp'),
+  '2': require('../../assets/count/2.webp'),
+  '3': require('../../assets/count/3.webp'),
+  '4': require('../../assets/count/4.webp'),
+  '5': require('../../assets/count/5.webp'),
+  '6': require('../../assets/count/6.webp'),
+  '7': require('../../assets/count/7.webp'),
+  '8': require('../../assets/count/8.webp'),
+  '9': require('../../assets/count/9.webp'),
+  x: require('../../assets/count/x.webp'),
+};
+const GLYPH_H = 24; // tinggi angka (dp); lebar mengikuti rasio gambar
+const GLYPH_W: Record<string, number> = { x: (GLYPH_H * 90) / 108 };
+
+/** Pengali kemenangan Lucky ("x50") dari gambar angka, kecil, di samping kanan pil gift (di luar pil). */
 function WinBadge({ mult }: { mult: number }) {
+  const { width, height } = useWindowDimensions();
   const pop = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.sequence([
@@ -94,26 +110,16 @@ function WinBadge({ mult }: { mult: number }) {
       Animated.timing(pop, { toValue: 0, duration: 350, useNativeDriver: ND }),
     ]).start();
   }, [pop]);
+  const chars = `x${mult}`.split('');
+  const totalW = chars.reduce((n, c) => n + (GLYPH_W[c] ?? (GLYPH_H * 78) / 108), 0);
+  // pil gift berada di kiri (lebar sampai sekitar 265 dp) pada tinggi 40% layar; pengali diletakkan tepat di kanannya
+  const left = Math.max(8, Math.min(272, width - totalW - 6));
+  const top = Math.round(height * 0.4) + 12;
   return (
-    <View style={s.badgeWrap}>
-      <Animated.View style={{ opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] }}>
-        <LinearGradient colors={['#FDE68A', '#F59E0B', '#B45309']} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={s.badgeOuter}>
-          <LinearGradient colors={['#7C1D1D', '#3B0A0A']} style={s.badgeInner}>
-            <Text style={s.mult}>{mult}</Text>
-            <Text style={s.kali}>Kali</Text>
-          </LinearGradient>
-        </LinearGradient>
-        <Text style={s.crown}>👑</Text>
-      </Animated.View>
-    </View>
+    <Animated.View style={{ position: 'absolute', left, top, flexDirection: 'row', opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] }}>
+      {chars.map((c, i) => (
+        <Image key={i} source={DIGITS[c]} resizeMode="contain" style={{ height: GLYPH_H, width: GLYPH_W[c] ?? (GLYPH_H * 78) / 108 }} />
+      ))}
+    </Animated.View>
   );
 }
-
-const s = StyleSheet.create({
-  badgeWrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
-  badgeOuter: { padding: 4, borderRadius: 28, minWidth: 170 },
-  badgeInner: { borderRadius: 24, paddingHorizontal: 26, paddingVertical: 10, alignItems: 'center' },
-  mult: { color: '#FCD34D', fontSize: 52, fontWeight: '900', lineHeight: 58, textShadowColor: '#000', textShadowRadius: 6 },
-  kali: { color: '#FDE68A', fontSize: 22, fontWeight: '800', marginTop: -4 },
-  crown: { position: 'absolute', top: -26, alignSelf: 'center', fontSize: 34 },
-});
