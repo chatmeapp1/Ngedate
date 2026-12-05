@@ -58,7 +58,7 @@ export default function SystemSettings() {
         <Row icon="globe-outline" label="Bahasa app" onPress={() => router.push('/language')} />
         <View style={s.row}>
           <Ionicons name="text-outline" size={22} color={colors.text} />
-          <Text style={s.label}>Font Poppins (uji coba)</Text>
+          <Text style={s.label}>Font Poppins</Text>
           <Switch value={fontOn} onValueChange={(v) => { setFontOn(v); setFontPref(v); }} trackColor={{ true: '#8B5CF6', false: '#CBD5E1' }} thumbColor="#fff" />
         </View>
         <Row icon="shield-outline" label="Pengaturan akun" onPress={() => router.push('/account-settings')} />
