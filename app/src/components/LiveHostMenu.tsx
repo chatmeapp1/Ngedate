@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image, type ImageSource } from 'expo-image';
+import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/I18nText';
 import { BEAUTY_PRESETS, NO_BEAUTY, RESOLUTIONS, sameBeauty, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
 import { api } from '@/lib/api';
@@ -10,7 +11,14 @@ import type { Gift } from '@/lib/types';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const PK_ICON = require('../../assets/pk/pk-icon.webp');
 
-type View_ = 'main' | 'beauty' | 'res' | 'edit' | 'note' | 'lock';
+type View_ = 'main' | 'beauty' | 'res' | 'edit' | 'note' | 'lock' | 'share';
+
+/** Aplikasi tujuan bagikan: tautan disalin lebih dulu, lalu app langsung dibuka (skema dicoba berurutan). */
+const SHARE_TARGETS: { key: string; label: string; note: string; icon: keyof typeof Ionicons.glyphMap; color: string; urls: string[] }[] = [
+  { key: 'ig', label: 'Instagram', note: 'Buka kamera Story, tempel tautan di stiker', icon: 'logo-instagram', color: '#E1306C', urls: ['instagram://story-camera', 'instagram://app'] },
+  { key: 'tt', label: 'TikTok', note: 'Buka TikTok, tempel tautan di bio atau video', icon: 'logo-tiktok', color: '#25F4EE', urls: ['snssdk1233://', 'tiktok://'] },
+  { key: 'wa', label: 'WhatsApp Status', note: 'Buka WhatsApp, tempel tautan di Status', icon: 'logo-whatsapp', color: '#25D366', urls: ['whatsapp://'] },
+];
 const NOTE_PRESETS = ['🚻 Ke toilet sebentar', '☕ Istirahat sebentar', '⏳ Segera kembali', '🥤 Minum dulu ya', '📶 Sinyal kurang bagus', '🙏 Terima kasih sudah mampir'];
 const BEAUTY_ROWS: { key: keyof Beauty; label: string; icon: keyof typeof Ionicons.glyphMap; gpu?: boolean; agora?: boolean }[] = [
   { key: 'smooth', label: 'Mulus', icon: 'water-outline' },
@@ -54,6 +62,9 @@ function Slider({ value, onChange }: { value: number; onChange: (v: number) => v
 }
 
 interface Props {
+  /** Tautan bagikan live (https://.../share/live?id=...) dan teks ajakan; kosong = menu Bagikan disembunyikan */
+  shareUrl?: string;
+  shareText?: string;
   visible: boolean;
   onClose: () => void;
   bottomInset: number;
@@ -168,6 +179,23 @@ export function LiveHostMenu(p: Props) {
     }
   };
 
+  const shareTo = async (tg: (typeof SHARE_TARGETS)[number]) => {
+    try {
+      await Clipboard.setStringAsync(p.shareText ?? p.shareUrl ?? '');
+    } catch {
+      /* abaikan */
+    }
+    for (const u of tg.urls) {
+      try {
+        await Linking.openURL(u);
+        return;
+      } catch {
+        /* coba skema berikutnya */
+      }
+    }
+    Alert.alert(tg.label + ' belum terpasang', 'Tautan sudah disalin. Pasang ' + tg.label + ' dulu, lalu tempel tautannya.');
+  };
+
   return (
     <Modal visible={p.visible} transparent animationType="slide" onRequestClose={p.onClose}>
       <Pressable style={{ flex: 1 }} onPress={p.onClose} />
@@ -195,13 +223,14 @@ export function LiveHostMenu(p: Props) {
             {p.previewOnly ? null : <Item icon={p.ticket ? 'lock-closed' : 'lock-open-outline'} label={p.ticket ? 'Room terkunci' : 'Kunci room'} onPress={openLock} />}
             {p.onPk ? <Item icon="flash-outline" image={PK_ICON} label="Battle PK" onPress={() => { p.onClose(); p.onPk?.(); }} /> : null}
             {p.previewOnly ? null : <Item icon="megaphone-outline" label="Pengumuman" onPress={() => setView('note')} />}
+            {!p.previewOnly && p.shareUrl ? <Item icon="share-social-outline" label="Bagikan" onPress={() => setView('share')} /> : null}
             <Item icon="create-outline" label="Edit ruang" onPress={() => setView('edit')} />
           </View>
         ) : (
           <View style={{ gap: 14 }}>
             <Pressable onPress={() => setView('main')} style={s.back} hitSlop={8}>
               <Ionicons name="chevron-back" size={18} color="#fff" />
-              <Text style={s.title}>{view === 'beauty' ? 'Kecantikan' : view === 'res' ? 'Resolusi' : view === 'note' ? 'Pengumuman' : view === 'lock' ? 'Kunci room' : 'Edit ruang'}</Text>
+              <Text style={s.title}>{view === 'beauty' ? 'Kecantikan' : view === 'res' ? 'Resolusi' : view === 'note' ? 'Pengumuman' : view === 'lock' ? 'Kunci room' : view === 'share' ? 'Bagikan live' : 'Edit ruang'}</Text>
             </Pressable>
 
             {view === 'beauty' ? (
@@ -244,6 +273,32 @@ export function LiveHostMenu(p: Props) {
                     </Pressable>
                   ))}
                 </View>
+              </>
+            ) : null}
+
+            {view === 'share' && p.shareUrl ? (
+              <>
+                <Text style={s.noteHint}>{p.shareUrl}</Text>
+                {SHARE_TARGETS.map((tg) => (
+                  <Pressable key={tg.key} onPress={() => shareTo(tg)} style={s.opt}>
+                    <Ionicons name={tg.icon} size={26} color={tg.color} style={{ marginRight: 12 }} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.optLabel}>{tg.label}</Text>
+                      <Text style={s.optNote}>{tg.note}</Text>
+                    </View>
+                    <Ionicons name="open-outline" size={20} color="rgba(255,255,255,0.6)" />
+                  </Pressable>
+                ))}
+                <Pressable
+                  onPress={async () => {
+                    await Clipboard.setStringAsync(p.shareText ?? p.shareUrl ?? '');
+                    Alert.alert('Tersalin', 'Tautan live sudah disalin.');
+                  }}
+                  style={s.opt}
+                >
+                  <Ionicons name="copy-outline" size={26} color="#fff" style={{ marginRight: 12 }} />
+                  <Text style={[s.optLabel, { flex: 1 }]}>Salin tautan</Text>
+                </Pressable>
               </>
             ) : null}
 
