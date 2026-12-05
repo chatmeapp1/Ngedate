@@ -4,7 +4,7 @@ import { colors, gradients } from '@/lib/theme';
 
 type Gradient = readonly [string, string, ...string[]];
 
-/** Palet warna layar: terang (host/lainnya) atau ungu gelap (akun pengguna). Kuncinya sama dengan `colors`. */
+/** Palet warna layar: terang atau ungu gelap. Kuncinya sama dengan `colors`. */
 export type Palette = typeof colors & { dark: boolean; header: Gradient; chipBg: string; tabOnBg: string };
 
 export const lightPalette: Palette = { ...colors, dark: false, header: gradients.header, chipBg: '#F1EEF6', tabOnBg: '#E9DDFF' };
@@ -32,8 +32,8 @@ export const darkPalette: Palette = {
   tabOnBg: 'rgba(167,139,250,0.28)',
 };
 
-/** Akun pengguna memakai tema ungu gelap; akun host tetap terang. */
+/** Semua akun (pengguna dan host) memakai tema ungu gelap. Palet terang disimpan untuk layar yang belum login. */
 export function usePalette(): Palette {
   const { user } = useAuth();
-  return useMemo(() => (user?.role === 'user' ? darkPalette : lightPalette), [user?.role]);
+  return useMemo(() => (user ? darkPalette : lightPalette), [user]);
 }
