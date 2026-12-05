@@ -1,3 +1,4 @@
+import { getServerUrl } from '@/lib/api';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -62,7 +63,9 @@ export function Coin({ size = 14 }: { size?: number }) {
 
 // ---------- Avatar ----------
 export function Avatar({ uri, name, size = 44 }: { uri?: string | null; name?: string; size?: number }) {
-  if (uri) return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" />;
+  // Foto bawaan bot penonton berupa alamat relatif (/bots/...): dilengkapi dengan alamat server
+  const full = uri && uri.startsWith('/') ? getServerUrl() + uri : uri;
+  if (full) return <Image source={{ uri: full }} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" />;
   const initial = (name || '?').trim().charAt(0).toUpperCase();
   return (
     <LinearGradient colors={gradients.brand} style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>

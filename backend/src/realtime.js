@@ -9,6 +9,17 @@ const lastGone = new Map();
 // Penonton live: streamId -> Map(userId -> jumlah socket). Penonton dihitung per pengguna.
 const liveViewers = new Map();
 
+// Jumlah penonton bot per siaran (hanya tampilan; lihat services/liveBots.js)
+const botCounts = new Map();
+function setBots(id, n) {
+  if (n > 0) botCounts.set(Number(id), n);
+  else botCounts.delete(Number(id));
+}
+/** Jumlah penonton yang ditampilkan: penonton asli + bot. */
+function shownCount(id) {
+  return liveCount(id) + (botCounts.get(Number(id)) || 0);
+}
+
 function liveCount(id) {
   const m = liveViewers.get(Number(id));
   return m ? m.size : 0;
@@ -30,7 +41,7 @@ function dropViewer(id, userId) {
   if (n <= 0) m.delete(userId);
   else m.set(userId, n);
   if (!m.size) liveViewers.delete(id);
-  if (io) io.to(`live:${id}`).emit('live:viewers', { id, count: liveCount(id) });
+  if (io) io.to(`live:${id}`).emit('live:viewers', { id, count: shownCount(id) });
 }
 
 function liveLeave(socket, id, { graceful = false } = {}) {
@@ -76,7 +87,7 @@ async function kickViewers(id, exceptUserId, keep = new Set()) {
     for (const uid of [...m.keys()]) if (Number(uid) !== Number(exceptUserId) && !keep.has(Number(uid))) m.delete(uid);
     if (!m.size) liveViewers.delete(id);
   }
-  io.to(`live:${id}`).emit('live:viewers', { id, count: liveCount(id) });
+  io.to(`live:${id}`).emit('live:viewers', { id, count: shownCount(id) });
   return n;
 }
 
@@ -98,6 +109,7 @@ function emitAllLive(event, payload) {
 
 // Siaran berakhir: semua penonton keluar dari room dan hitungannya dibersihkan
 function closeLiveRoom(id) {
+  botCounts.delete(Number(id));
   if (!io) return;
   io.in(`live:${id}`).socketsLeave(`live:${id}`);
   liveViewers.delete(Number(id));
@@ -166,7 +178,7 @@ function attach(httpServer) {
         socket.data.hostLive = socket.data.hostLive || new Set();
         socket.data.hostLive.add(id);
         socket.join(`live:${id}`);
-        return typeof ack === 'function' && ack({ ok: true, count: liveCount(id), host: true });
+        return typeof ack === 'function' && ack({ ok: true, count: shownCount(id), host: true });
       }
       socket.data.live = socket.data.live || new Set();
       if (!socket.data.live.has(id)) {
@@ -176,7 +188,7 @@ function attach(httpServer) {
         m.set(userId, (m.get(userId) || 0) + 1);
         liveViewers.set(id, m);
         require('./services/live').notePeak(id, m.size);
-        io.to(`live:${id}`).emit('live:viewers', { id, count: m.size });
+        io.to(`live:${id}`).emit('live:viewers', { id, count: shownCount(id) });
       }
       // Diumumkan setiap kali pengguna MEMBUKA layar siaran (fresh), termasuk masuk ulang ke room yang sama.
       // Sambung ulang otomatis karena sinyal (tanpa fresh) tidak diumumkan lagi.
@@ -187,7 +199,7 @@ function attach(httpServer) {
           require('./services/live').announceJoin(id, userId).catch(() => {});
         }
       }
-      if (typeof ack === 'function') ack({ ok: true, count: liveCount(id) });
+      if (typeof ack === 'function') ack({ ok: true, count: shownCount(id) });
     });
     socket.on('live:leave', (data) => {
       const id = Number(data && data.id);
@@ -248,4 +260,4 @@ function presentUserIds() {
   return [...ids];
 }
 
-module.exports = { liveCount, liveViewerIds, kickViewers, emitLive, emitLiveExcept, emitAllLive, closeLiveRoom, presentUserIds, attach, emitTo, isOnline, isPresent, onlineUserIds, disconnectUser };
+module.exports = { liveCount, shownCount, setBots, liveViewerIds, kickViewers, emitLive, emitLiveExcept, emitAllLive, closeLiveRoom, presentUserIds, attach, emitTo, isOnline, isPresent, onlineUserIds, disconnectUser };
