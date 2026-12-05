@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, useMemo } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
-import { Loading, ScreenHeader } from '@/components/ui';
+import { Coin, Loading, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
 import { number } from '@/lib/format';
@@ -19,6 +19,10 @@ const ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
 };
 
 const pad = (n: number) => String(n).padStart(2, '0');
+const dayClock = (sec: number) => {
+  const d = Math.floor(sec / 86400);
+  return `${d} hari ${clock(sec % 86400)}`;
+};
 const clock = (sec: number) => `${pad(Math.floor(sec / 3600))}:${pad(Math.floor((sec % 3600) / 60))}:${pad(sec % 60)}`;
 
 /** Tugas host: pemula (sekali) dan harian (reset 00:00 WIB). Hadiah berupa diamond. */
@@ -26,13 +30,13 @@ export default function Tasks() {
   const colors = usePalette();
   const s = useMemo(() => makeStyles(colors), [colors]);
   const { refreshMe } = useAuth();
-  const [data, setData] = useState<{ tasks: HostTask[]; resetIn: number } | null>(null);
+  const [data, setData] = useState<{ tasks: HostTask[]; resetIn: number; weeklyResetIn?: number } | null>(null);
   const [left, setLeft] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const r = await api.get<{ tasks: HostTask[]; resetIn: number }>('/api/tasks');
+      const r = await api.get<{ tasks: HostTask[]; resetIn: number; weeklyResetIn?: number }>('/api/tasks');
       setData(r);
       setLeft(r.resetIn);
     } catch (e) {
@@ -57,10 +61,10 @@ export default function Tasks() {
   const claim = async (t: HostTask) => {
     setBusy(t.key);
     try {
-      const r = await api.post<{ reward: number; tasks: HostTask[]; resetIn: number }>(`/api/tasks/${t.key}/claim`);
-      setData({ tasks: r.tasks, resetIn: r.resetIn });
+      const r = await api.post<{ reward: number; currency?: string; tasks: HostTask[]; resetIn: number; weeklyResetIn?: number }>(`/api/tasks/${t.key}/claim`);
+      setData({ tasks: r.tasks, resetIn: r.resetIn, weeklyResetIn: r.weeklyResetIn });
       refreshMe();
-      Alert.alert('Hadiah diterima', `+${number(r.reward)} diamond masuk ke saldo kamu.`);
+      Alert.alert('Hadiah diterima', `+${number(r.reward)} ${r.currency === 'coin' ? 'koin' : 'diamond'} masuk ke saldo kamu.`);
     } catch (e) {
       Alert.alert('Gagal', errorMessage(e));
       load();
@@ -87,9 +91,17 @@ export default function Tasks() {
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={s.title}>{t.title}</Text>
             <View style={s.reward}>
-              <Ionicons name="diamond" size={12} color="#38BDF8" />
-              <Text style={s.rewardText}>+{number(t.reward)}</Text>
+              {t.currency === 'coin' ? <Coin size={12} /> : <Ionicons name="diamond" size={12} color="#38BDF8" />}
+              <Text style={s.rewardText}>+{number(t.reward)}{t.currency === 'coin' ? ' koin' : ''}</Text>
             </View>
+            {t.group === 'weekly' ? (
+              <View style={{ gap: 3 }}>
+                <View style={s.bar}>
+                  <View style={[s.barFill, { width: `${Math.min(100, (t.progress / t.target) * 100)}%` }]} />
+                </View>
+                <Text style={s.barText}>{number(t.progress)}/{number(t.target)}</Text>
+              </View>
+            ) : null}
           </View>
         </View>
         <Pressable
@@ -122,6 +134,19 @@ export default function Tasks() {
             </View>
           </View>
           {data.tasks.filter((t) => t.group === 'daily').map(card)}
+
+          {data.tasks.some((t) => t.group === 'weekly') ? (
+            <>
+              <View style={s.dailyHead}>
+                <Text style={s.section}>Tugas mingguan</Text>
+                <View style={s.timer}>
+                  <Ionicons name="time" size={12} color="#F43F5E" />
+                  <Text style={s.timerText}>Direset dalam {dayClock(Math.max(0, (data.weeklyResetIn ?? 0) - (data.resetIn - left)))}.</Text>
+                </View>
+              </View>
+              {data.tasks.filter((t) => t.group === 'weekly').map(card)}
+            </>
+          ) : null}
         </ScrollView>
       )}
     </View>
@@ -139,6 +164,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   title: { fontSize: 12.5, fontWeight: '400', color: colors.text, lineHeight: 17 },
   reward: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   rewardText: { color: '#A78BFA', fontSize: 12, fontWeight: '500' },
+  bar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },
+  barFill: { height: 6, borderRadius: 3, backgroundColor: '#A78BFA' },
+  barText: { color: colors.textDim, fontSize: 10.5 },
   btn: { height: 30, backgroundColor: '#FF7A1A', alignItems: 'center', justifyContent: 'center' },
   btnText: { color: '#fff', fontSize: 12, fontWeight: '500' },
 });

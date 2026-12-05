@@ -397,9 +397,10 @@ export interface CheckinStatus {
 
 export interface HostTask {
   key: 'moment' | 'photos' | 'checkin' | 'like' | string;
-  group: 'beginner' | 'daily';
+  group: 'beginner' | 'daily' | 'weekly';
   title: string;
   reward: number;
+  currency?: 'diamond' | 'coin';
   progress: number;
   target: number;
   go: 'moment' | 'photos' | 'checkin' | 'like' | string;

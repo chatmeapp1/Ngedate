@@ -73,6 +73,7 @@ test('hanya host; daftar tugas dengan progres awal', async () => {
     ['photos', 'beginner', 'todo'],
     ['checkin', 'daily', 'claimable'],
     ['like', 'daily', 'todo'],
+    [task(l, l.tasks[4].key).key, 'weekly', 'todo'],
   ]);
   assert.deepEqual([task(l, 'moment').reward, task(l, 'photos').reward, task(l, 'checkin').reward, task(l, 'like').reward], [100, 600, 10, 20]);
   assert.ok(l.resetIn > 0 && l.resetIn <= 86400);
@@ -144,4 +145,43 @@ test('tugas harian sukai: target diatur admin; hanya menyukai pengguna yang dihi
   // admin tidak bisa mengisi nilai tidak masuk akal
   assert.equal((await A('PATCH', '/api/admin/settings', { task_like_target: 0 })).status, 400);
   assert.equal((await A('PATCH', '/api/admin/settings', { task_reward_photos: -5 })).status, 400);
+});
+
+test('tugas mingguan: progres dari pendapatan minggu ini, klaim koin sekali, admin kelola', async () => {
+  const host = await makeHost('hostmingguan');
+  const l = await list(host);
+  const w = l.tasks.find((t) => t.group === 'weekly');
+  assert.equal(w.target, 100000);
+  assert.equal(w.reward, 13000);
+  assert.equal(w.currency, 'coin');
+  assert.ok(l.weeklyResetIn > 0 && l.weeklyResetIn <= 7 * 86400);
+  assert.equal((await api('POST', `/api/tasks/${w.key}/claim`, { token: host.token })).status, 400);
+
+  // Pendapatan 60rb dari gift + 50rb bonus gaji (bonus tidak dihitung)
+  for (const [reason, amount] of [['gift_income', 60000], ['salary_reward', 50000]]) {
+    await db.query(`UPDATE users SET diamonds = diamonds + $2 WHERE id = $1`, [host.id, amount]);
+    await db.query(`INSERT INTO ledger (user_id, currency, amount, balance_after, reason) VALUES ($1, 'diamond', $2, 0, $3)`, [host.id, amount, reason]);
+  }
+  assert.equal(task(await list(host), w.key).progress, 60000);
+  await db.query(`INSERT INTO ledger (user_id, currency, amount, balance_after, reason) VALUES ($1, 'diamond', 40000, 0, 'chat_income')`, [host.id]);
+  assert.equal(task(await list(host), w.key).state, 'claimable');
+
+  const r = await api('POST', `/api/tasks/${w.key}/claim`, { token: host.token });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.reward, 13000);
+  assert.equal(r.body.currency, 'coin');
+  assert.equal(Number((await db.query(`SELECT coins FROM users WHERE id = $1`, [host.id])).rows[0].coins), 13000);
+  assert.equal(task(r.body, w.key).state, 'done');
+  assert.equal((await api('POST', `/api/tasks/${w.key}/claim`, { token: host.token })).status, 409);
+
+  // Admin: tambah, ubah, nonaktifkan, hapus
+  const c = await A('POST', '/api/admin/weekly-tasks', { title: 'Pendapatan 10 diamond', target: 10, rewardCoin: 5, sortOrder: 2 });
+  assert.equal(c.status, 201, JSON.stringify(c.body));
+  assert.equal((await A('GET', '/api/admin/weekly-tasks')).body.length, 2);
+  assert.ok(task(await list(host), `week_${c.body.id}`));
+  assert.equal((await A('PATCH', `/api/admin/weekly-tasks/${c.body.id}`, { active: false })).status, 200);
+  assert.equal(task(await list(host), `week_${c.body.id}`), undefined);
+  assert.equal((await A('POST', '/api/admin/weekly-tasks', { title: 'x', target: 0, rewardCoin: 1 })).status, 400);
+  assert.equal((await A('DELETE', `/api/admin/weekly-tasks/${c.body.id}`)).status, 200);
+  assert.equal((await api('GET', '/api/admin/weekly-tasks', { token: host.token })).status, 403);
 });
