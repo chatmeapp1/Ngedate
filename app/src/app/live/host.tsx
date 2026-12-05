@@ -17,7 +17,6 @@ import { LiveSummary } from '@/components/LiveSummary';
 import { ChallengeEditor } from '@/components/ChallengeEditor';
 import { LiveChallengeList } from '@/components/LiveChallengeList';
 import { LiveJoinBanner } from '@/components/LiveJoinBanner';
-import { LiveAnnounce } from '@/components/LiveAnnounce';
 import { LiveHostMenu } from '@/components/LiveHostMenu';
 import { PkInviteSheet, PkIncoming } from '@/components/PkInvite';
 import { PkOverlay } from '@/components/PkStage';
@@ -463,7 +462,6 @@ export default function LiveHost() {
             <Ionicons name="sparkles" size={20} color={hasBeauty(agora.beauty) ? '#F9A8D4' : '#fff'} />
           </Pressable>
         ) : null}
-        <LiveAnnounce top={insets.top + 92} />
         <LuckyTicker liveId={cur.id} bottom={insets.bottom + 290} />
         <LiveJoinBanner events={room.joinQueue} onDone={room.doneJoin} bottom={insets.bottom + 300} />
         <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setMenu(true)} onGift={() => setGiftList(true)} footer={<LuckySummaryHost liveId={cur.id} />} />
