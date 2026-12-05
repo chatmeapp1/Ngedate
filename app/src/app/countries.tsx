@@ -1,15 +1,19 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
 import { Empty, Loading, ScreenHeader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { countryName, flag } from '@/lib/countries';
 import { number } from '@/lib/format';
-import { colors, radius } from '@/lib/theme';
+import { radius } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
 import type { CountryCount } from '@/lib/types';
 
 export default function Countries() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const [list, setList] = useState<CountryCount[] | null>(null);
 
   useEffect(() => {
@@ -18,7 +22,8 @@ export default function Countries() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScreenHeader title="Semua negara" />
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title="Semua negara" />
       {list === null ? (
         <Loading />
       ) : (
@@ -26,7 +31,7 @@ export default function Countries() {
           data={list}
           keyExtractor={(c) => c.code}
           contentContainerStyle={{ padding: 16, gap: 8 }}
-          ListEmptyComponent={<Empty title="Belum ada host" />}
+          ListEmptyComponent={<Empty dark={colors.dark} title="Belum ada host" />}
           renderItem={({ item }) => (
             <Pressable
               style={({ pressed }) => [s.row, pressed && { opacity: 0.8 }]}
@@ -43,7 +48,7 @@ export default function Countries() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',

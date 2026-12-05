@@ -1,6 +1,7 @@
+import { DarkStatus } from '@/components/DarkStatus';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,11 +9,14 @@ import { HostGrid } from '@/components/HostGrid';
 import { MemberGrid } from '@/components/MemberGrid';
 import { useAuth } from '@/context/auth';
 import { Empty } from '@/components/ui';
-import { colors, radius } from '@/lib/theme';
+import { radius } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
 import type { User } from '@/lib/types';
 import { useHosts } from '@/lib/useHosts';
 
 export default function Search() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
@@ -31,6 +35,7 @@ export default function Search() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <DarkStatus />
       <View style={[s.bar, { paddingTop: insets.top + 8 }]}>
         <Pressable hitSlop={10} onPress={() => router.back()}>
           <Ionicons name="chevron-back" size={26} color={colors.text} />
@@ -78,13 +83,13 @@ export default function Search() {
           header={<View style={{ height: 8 }} />}
         />
       ) : (
-        <Empty icon="search-outline" title={`Cari ${who}`} subtitle={`Ketik nama tampilan atau ID ${who}`} />
+        <Empty dark={colors.dark} icon="search-outline" title={`Cari ${who}`} subtitle={`Ketik nama tampilan atau ID ${who}`} />
       )}
     </View>
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingBottom: 8 },
   input: {
     flex: 1,

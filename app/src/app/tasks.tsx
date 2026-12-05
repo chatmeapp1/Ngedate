@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useMemo } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
 import { Loading, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
 import { number } from '@/lib/format';
-import { colors } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
 import type { HostTask } from '@/lib/types';
 
 const ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
@@ -22,6 +23,8 @@ const clock = (sec: number) => `${pad(Math.floor(sec / 3600))}:${pad(Math.floor(
 
 /** Tugas host: pemula (sekali) dan harian (reset 00:00 WIB). Hadiah berupa diamond. */
 export default function Tasks() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const { refreshMe } = useAuth();
   const [data, setData] = useState<{ tasks: HostTask[]; resetIn: number } | null>(null);
   const [left, setLeft] = useState(0);
@@ -101,8 +104,9 @@ export default function Tasks() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#F4F4F4' }}>
-      <ScreenHeader title="Tugas harian" />
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title="Tugas harian" />
       {data === null ? (
         <Loading />
       ) : (
@@ -124,17 +128,17 @@ export default function Tasks() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   section: { fontSize: 20, fontWeight: '700', color: colors.text, marginTop: 6 },
   dailyHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap' },
-  timer: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#FFE4E8', paddingHorizontal: 10, height: 28, borderRadius: 8 },
+  timer: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(244,63,94,0.18)', paddingHorizontal: 10, height: 28, borderRadius: 8 },
   timerText: { color: '#F43F5E', fontSize: 12, fontWeight: '600' },
-  card: { backgroundColor: '#fff', borderRadius: 20, overflow: 'hidden' },
+  card: { backgroundColor: colors.surface, borderRadius: 20, overflow: 'hidden' },
   cardTop: { flexDirection: 'row', gap: 14, padding: 16, paddingBottom: 14 },
-  icon: { width: 52, height: 52, borderRadius: 26, backgroundColor: '#F1ECFB', alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.chipBg, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 15.5, fontWeight: '600', color: colors.text, lineHeight: 22 },
   reward: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  rewardText: { color: '#7C4DFF', fontSize: 16, fontWeight: '700' },
+  rewardText: { color: '#A78BFA', fontSize: 16, fontWeight: '700' },
   btn: { height: 40, backgroundColor: '#FF7A1A', alignItems: 'center', justifyContent: 'center' },
   btnText: { color: '#fff', fontSize: 15, fontWeight: '600' },
 });

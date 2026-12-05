@@ -1,13 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useMemo } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
 import { Avatar, Empty, Loading, ScreenHeader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { compact, number } from '@/lib/format';
-import { colors, radius } from '@/lib/theme';
+import { radius } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
 
 interface Item {
   id: number;
@@ -50,6 +52,8 @@ const when = (iso: string) => {
 };
 
 function Stat({ icon, value, label }: { icon: keyof typeof Ionicons.glyphMap; value: string; label: string }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={s.stat}>
       <Ionicons name={icon} size={14} color={colors.primary} />
@@ -60,6 +64,8 @@ function Stat({ icon, value, label }: { icon: keyof typeof Ionicons.glyphMap; va
 }
 
 function Row({ item }: { item: Item }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<Detail | null>(null);
   const toggle = () => {
@@ -113,6 +119,8 @@ function Row({ item }: { item: Item }) {
 }
 
 function TotalCol({ label, t }: { label: string; t: Total }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   return (
     <View style={{ flex: 1 }}>
       <Text style={s.totLabel}>{label}</Text>
@@ -124,6 +132,8 @@ function TotalCol({ label, t }: { label: string; t: Total }) {
 
 /** Riwayat siaran host: total 7 dan 30 hari, lalu daftar siaran terbaru (ketuk untuk melihat pengirim gift terbesar). */
 export default function LiveHistory() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const [data, setData] = useState<History | null>(null);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -144,9 +154,10 @@ export default function LiveHistory() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScreenHeader title="Riwayat siaran" />
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title="Riwayat siaran" />
       {!data ? (
-        failed ? <Empty icon="cloud-offline-outline" title="Riwayat tidak bisa dimuat" subtitle="Periksa koneksi lalu coba lagi" /> : <Loading />
+        failed ? <Empty dark={colors.dark} icon="cloud-offline-outline" title="Riwayat tidak bisa dimuat" subtitle="Periksa koneksi lalu coba lagi" /> : <Loading />
       ) : (
         <FlatList
           data={data.items}
@@ -170,7 +181,7 @@ export default function LiveHistory() {
               <TotalCol label="30 hari terakhir" t={data.totals.month} />
             </LinearGradient>
           }
-          ListEmptyComponent={<Empty icon="videocam-outline" title="Belum ada siaran" subtitle="Siaran yang sudah selesai akan muncul di sini" />}
+          ListEmptyComponent={<Empty dark={colors.dark} icon="videocam-outline" title="Belum ada siaran" subtitle="Siaran yang sudah selesai akan muncul di sini" />}
           renderItem={({ item }) => <Row item={item} />}
         />
       )}
@@ -178,7 +189,7 @@ export default function LiveHistory() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   totals: { flexDirection: 'row', borderRadius: 18, padding: 14, marginBottom: 6 },
   sep: { width: 1, backgroundColor: 'rgba(255,255,255,0.25)', marginHorizontal: 12 },
   totLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 11 },
@@ -188,8 +199,8 @@ const s = StyleSheet.create({
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cardTitle: { fontSize: 14, fontWeight: '500', color: colors.text },
   cardDate: { fontSize: 11, color: colors.textDim, marginTop: 1 },
-  durChip: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: '#F3E8FF', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
-  durText: { fontSize: 11, color: '#6D28D9', fontWeight: '500' },
+  durChip: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: colors.chipBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
+  durText: { fontSize: 11, color: '#C4B5FD', fontWeight: '500' },
   statsRow: { flexDirection: 'row', justifyContent: 'space-between' },
   stat: { alignItems: 'center', flex: 1, gap: 1 },
   statValue: { fontSize: 13, fontWeight: '500', color: colors.text },
