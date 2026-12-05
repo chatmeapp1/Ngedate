@@ -1,0 +1,39 @@
+import { StyleSheet, type StyleProp, type TextStyle } from 'react-native';
+
+/** Huruf Poppins untuk seluruh app (menggantikan Roboto bawaan Android). Android tidak memetakan fontWeight ke huruf kustom, jadi tiap bobot punya file sendiri. */
+export const FONT_FILES = {
+  'Poppins-Light': require('../../assets/fonts/Poppins-Light.ttf'),
+  'Poppins-Regular': require('../../assets/fonts/Poppins-Regular.ttf'),
+  'Poppins-Medium': require('../../assets/fonts/Poppins-Medium.ttf'),
+  'Poppins-SemiBold': require('../../assets/fonts/Poppins-SemiBold.ttf'),
+  'Poppins-Bold': require('../../assets/fonts/Poppins-Bold.ttf'),
+  'Poppins-ExtraBold': require('../../assets/fonts/Poppins-ExtraBold.ttf'),
+};
+
+function familyFor(weight: TextStyle['fontWeight']): string {
+  switch (String(weight ?? '400')) {
+    case '100':
+    case '200':
+    case '300':
+      return 'Poppins-Light';
+    case '500':
+      return 'Poppins-Medium';
+    case '600':
+      return 'Poppins-SemiBold';
+    case '700':
+    case 'bold':
+      return 'Poppins-Bold';
+    case '800':
+    case '900':
+      return 'Poppins-ExtraBold';
+    default:
+      return 'Poppins-Regular';
+  }
+}
+
+/** Tambahkan huruf Poppins sesuai fontWeight pada style (kecuali style sudah menentukan fontFamily sendiri). */
+export function withFont(style: StyleProp<TextStyle>): StyleProp<TextStyle> {
+  const flat = StyleSheet.flatten(style) || {};
+  if (flat.fontFamily) return style;
+  return [style, { fontFamily: familyFor(flat.fontWeight), fontWeight: undefined }];
+}

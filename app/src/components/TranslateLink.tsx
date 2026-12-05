@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text as RawText, View } from 'react-native';
-import { Text } from '@/components/I18nText';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { RawText, Text } from '@/components/I18nText';
 import { api, errorMessage } from '@/lib/api';
 import { getLang } from '@/lib/i18n';
 import { colors } from '@/lib/theme';

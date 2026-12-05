@@ -1,5 +1,6 @@
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -12,6 +13,7 @@ import { UpdateWatcher } from '@/components/UpdateWatcher';
 import { AuthProvider, useAuth } from '@/context/auth';
 import { RealtimeProvider } from '@/context/realtime';
 import { loadLang, onLangChange, patchAlert, type Lang } from '@/lib/i18n';
+import { FONT_FILES } from '@/lib/font';
 import { colors } from '@/lib/theme';
 
 // Arahkan ke halaman login jika belum masuk, dan sebaliknya
@@ -75,7 +77,8 @@ export default function RootLayout() {
     loadLang().then(setLangState);
     return onLangChange(setLangState);
   }, []);
-  if (!lang) return null;
+  const [fontsOk, fontsErr] = useFonts(FONT_FILES);
+  if (!lang || (!fontsOk && !fontsErr)) return null;
 
   return (
     <SafeAreaProvider>
