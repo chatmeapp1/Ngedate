@@ -32,6 +32,11 @@ export function getServerUrl() {
   return serverUrl;
 }
 
+/** Alamat situs publik untuk tautan yang dibagikan: api.amoralive.net -> amoralive.net (server yang sama). */
+export function getSiteUrl() {
+  return serverUrl.replace(/^(https?:\/\/)api\./i, '$1');
+}
+
 export function getAccessToken() {
   return session?.accessToken ?? null;
 }
