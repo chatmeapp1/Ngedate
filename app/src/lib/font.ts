@@ -31,9 +31,22 @@ function familyFor(weight: TextStyle['fontWeight']): string {
   }
 }
 
+// Poppins ±12% lebih lebar dari Roboto. Ukuran diperkecil sedikit supaya teks tidak terpotong / turun baris di tempat yang sempit.
+const SCALE = 0.9;
+const px = (n: number) => Math.round(n * SCALE * 2) / 2;
+
 /** Tambahkan huruf Poppins sesuai fontWeight pada style (kecuali style sudah menentukan fontFamily sendiri). */
 export function withFont(style: StyleProp<TextStyle>): StyleProp<TextStyle> {
   const flat = StyleSheet.flatten(style) || {};
   if (flat.fontFamily) return style;
-  return [style, { fontFamily: familyFor(flat.fontWeight), fontWeight: undefined }];
+  return [
+    style,
+    {
+      fontFamily: familyFor(flat.fontWeight),
+      fontWeight: undefined,
+      fontSize: px(flat.fontSize ?? 14),
+      ...(flat.lineHeight ? { lineHeight: px(flat.lineHeight) } : null),
+      ...(flat.letterSpacing ? { letterSpacing: flat.letterSpacing * SCALE } : null),
+    },
+  ];
 }
