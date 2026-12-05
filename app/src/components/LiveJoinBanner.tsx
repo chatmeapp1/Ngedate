@@ -34,14 +34,25 @@ export function LiveJoinBanner({ events, onDone, bottom }: { events: LiveJoinEve
 /** Efek masuk berupa video MP4 (diatur admin per VIP). Bila gagal dimuat, kembali ke papan nama bawaan. */
 function FxVideo({ ev, onDone, bottom }: { ev: LiveJoinEvent; onDone: (key: string) => void; bottom: number }) {
   const [failed, setFailed] = useState(false);
+  const [pillDone, setPillDone] = useState(false);
   const fx = useMemo(
     () => ({ key: ev.key, videoUrl: ev.user.fx!.url, blend: ev.user.fx!.blend, soundUrl: null, dim: ev.user.fx!.blend, dimAlpha: 0.35 }) as unknown as GiftItem,
     [ev.key, ev.user.fx]
   );
   const done = useCallback(() => onDone(ev.key), [onDone, ev.key]);
   const fail = useCallback(() => setFailed(true), []);
-  if (failed) return <Plaque ev={ev} onDone={onDone} bottom={bottom} />;
-  return <VideoEffect fx={fx} onDone={done} onFail={fail} />;
+  const pillEnd = useCallback(() => setPillDone(true), []);
+  // Video gagal dimuat: giliran berikutnya setelah papan nama selesai
+  useEffect(() => {
+    if (failed && pillDone) onDone(ev.key);
+  }, [failed, pillDone, onDone, ev.key]);
+  return (
+    <>
+      {/* Pil "Nama bergabung" tetap tampil di samping video masuk; video menentukan kapan giliran berikutnya */}
+      {!pillDone ? <Plaque ev={ev} onDone={pillEnd} bottom={bottom} /> : null}
+      {!failed ? <VideoEffect fx={fx} onDone={done} onFail={fail} /> : null}
+    </>
+  );
 }
 
 function Plaque({ ev, onDone, bottom }: { ev: LiveJoinEvent; onDone: (key: string) => void; bottom: number }) {
