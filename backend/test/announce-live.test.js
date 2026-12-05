@@ -91,6 +91,16 @@ test('gift >= 200.000 dan menang Lucky >= 5.000 diumumkan ke semua ruang live; y
   await new Promise((r) => sv.emit('live:join', { id: liveB, fresh: true }, r));
   const got = [];
   sv.on('live:announce', (e) => got.push(e));
+  // host di ruang siarannya sendiri juga menerima pengumuman
+  const hostSock = await connect(await login('hostb'));
+  const ack = await new Promise((r) => hostSock.emit('live:join', { id: liveB, fresh: true }, r));
+  assert.equal(ack.host, true);
+  // host A tidak pernah masuk room live lewat socket: tetap menerima lewat room pribadinya
+  const hostASock = await connect(await login('hosta'));
+  const hostAGot = [];
+  hostASock.on('live:announce', (e) => hostAGot.push(e));
+  const hostGot = [];
+  hostSock.on('live:announce', (e) => hostGot.push(e));
   // pengguna yang tidak ada di ruang live tidak menerima
   const so = await connect((await register('outsider')).token);
   const outside = [];
@@ -114,6 +124,8 @@ test('gift >= 200.000 dan menang Lucky >= 5.000 diumumkan ke semua ruang live; y
   assert.equal(r.body.jackpot.winCoins, 6000);
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.equal(got.length, 2);
+  assert.equal(hostGot.length, 2);
+  assert.equal(hostAGot.length, 2);
   assert.equal(got[1].kind, 'lucky');
   assert.equal(got[1].coins, 6000);
   // di bawah ambang (2 x 2.000 = 4.000): tidak diumumkan
@@ -128,5 +140,7 @@ test('gift >= 200.000 dan menang Lucky >= 5.000 diumumkan ke semua ruang live; y
   assert.equal(got.length, 2);
   assert.equal(outside.length, 0);
   sv.close();
+  hostSock.close();
+  hostASock.close();
   so.close();
 });
