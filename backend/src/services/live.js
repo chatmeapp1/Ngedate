@@ -4,6 +4,7 @@ const { RtcTokenBuilder, RtcRole } = require('agora-token');
 const db = require('../db');
 const config = require('../config');
 const realtime = require('../realtime');
+const liveBots = require('./liveBots');
 const safety = require('./safety');
 const { getSettings } = require('./settings');
 const pk = require('./pk');
@@ -380,7 +381,8 @@ async function listLive(viewerId) {
      ORDER BY s.started_at DESC LIMIT 50`,
     [viewerId]
   );
-  return rows.map((r) => ({ id: Number(r.id), title: r.title, startedAt: r.started_at, viewers: realtime.liveCount(Number(r.id)), host: hostBrief(r), ticket: r.ticket_price ? { name: r.ticket_name, price: Number(r.ticket_price) } : null }));
+  const st = await getSettings(db);
+  return rows.map((r) => ({ id: Number(r.id), title: r.title, startedAt: r.started_at, viewers: realtime.liveCount(Number(r.id)) + liveBots.countFor(r, st), host: hostBrief(r), ticket: r.ticket_price ? { name: r.ticket_name, price: Number(r.ticket_price) } : null }));
 }
 
 /** Info tiket room (gift yang harus dikirim) atau null bila room tidak dikunci. */
@@ -437,6 +439,7 @@ async function detail(id, viewerId) {
   }
   const agora = config.liveProvider === 'agora' && s.status === 'live' && Number(s.host_id) !== viewerId ? agoraInfo(s, viewerId, false) : null;
   const live_ = s.status === 'live';
+  if (live) realtime.setBots(Number(s.id), liveBots.countFor(s, await getSettings(db)));
   return {
     provider: config.liveProvider,
     locked: false,
@@ -449,7 +452,7 @@ async function detail(id, viewerId) {
     status: s.status,
     startedAt: s.started_at,
     endedReason: s.ended_reason,
-    viewers: realtime.liveCount(Number(s.id)),
+    viewers: realtime.shownCount(Number(s.id)),
     playbackUrl: live && config.liveProvider !== 'agora' ? `/live-hls/live/${s.public_id}/index.m3u8` : null,
     host: hostBrief(s),
     // Penonton tidak perlu tahu berapa diamond yang diterima host dari tiap gift
@@ -483,6 +486,7 @@ async function watchable(userId, id) {
     const s = await load(id, userId);
     if (s.status === 'ended') return null;
     if (!(await hasAccess(s, userId))) return null; // room tiket: belum bayar
+    realtime.setBots(Number(s.id), liveBots.countFor(s, await getSettings(db)));
     return s;
   } catch (e) {
     return null;
@@ -532,6 +536,8 @@ async function setTicket(hostId, id, giftIdRaw) {
   await db.tx(async (client) => {
     await client.query(`UPDATE live_streams SET ticket_gift_id = $2 WHERE id = $1`, [id, giftId]);
   });
+  // Room terkunci: bot dihapus; dibuka lagi: bot kembali
+  realtime.setBots(id, giftId ? 0 : liveBots.countFor({}, await getSettings(db)));
   // Saat dikunci, semua penonton yang sedang di dalam dikeluarkan; mereka harus membeli tiket untuk masuk lagi.
   // (Penonton yang sebelumnya sudah membeli tiket untuk siaran ini tetap boleh masuk.)
   if (giftId) {
@@ -570,8 +576,12 @@ async function viewerList(userId, id) {
   if (!s) throw notFound('Siaran tidak ditemukan');
   const isHost = Number(s.host_id) === userId;
   const ids = realtime.liveViewerIds(id).slice(-50);
-  if (!ids.length) return { count: 0, unit: isHost ? 'diamond' : 'coin', viewers: [] };
   const settings = await getSettings(db);
+  const nBots = liveBots.countFor(s, settings);
+  const botViewers = liveBots.botsFor(Number(s.id), nBots).map((b, i) => ({
+    id: b.id, displayName: b.displayName, avatarUrl: b.avatarUrl, level: b.level, vip: 0, checkinFrame: 0, frameChoice: null, contribution: 0, bot: true, _order: -1 - i,
+  }));
+  if (!ids.length) return { count: botViewers.length, unit: isHost ? 'diamond' : 'coin', viewers: botViewers.map(({ _order, ...v }) => v) };
   const [{ rows }, { rows: gl }] = await Promise.all([
     db.query(
       `SELECT id, display_name, avatar_url, topup_total, checkin_frame, (checkin_frame_until > now()) AS frame_active, frame_choice
@@ -601,15 +611,18 @@ async function viewerList(userId, id) {
       };
     })
     .filter(Boolean)
+    .concat(botViewers)
     .sort((a, b) => b.contribution - a.contribution || b._order - a._order)
+    .slice(0, 50)
     .map(({ _order, ...v }) => v);
-  return { count: realtime.liveCount(id), unit: isHost ? 'diamond' : 'coin', viewers };
+  return { count: realtime.liveCount(id) + nBots, unit: isHost ? 'diamond' : 'coin', viewers };
 }
 
 async function hostCurrent(hostId) {
   const { rows } = await db.query(`SELECT * FROM live_streams WHERE host_id = $1 AND status <> 'ended'`, [hostId]);
   if (!rows.length) return null;
   const s = rows[0];
+  if (s.status === 'live') realtime.setBots(Number(s.id), liveBots.countFor(s, await getSettings(db)));
   const limit = await maxSeconds();
   const elapsed = elapsedOf(s);
   return {
@@ -617,7 +630,7 @@ async function hostCurrent(hostId) {
     status: s.status,
     title: s.title,
     startedAt: s.started_at,
-    viewers: realtime.liveCount(Number(s.id)),
+    viewers: realtime.shownCount(Number(s.id)),
     disconnected: !!s.disconnected_at,
     elapsedSeconds: elapsed,
     limitSeconds: limit,
@@ -695,9 +708,13 @@ async function announceJoin(id, userId) {
 async function viewerProfile(requesterId, id, targetId) {
   const s = await watchable(requesterId, id);
   if (!s) throw notFound('Siaran tidak ditemukan');
-  if (!realtime.liveViewerIds(id).includes(Number(targetId))) throw notFound('Penonton tidak ada di room ini');
   const isHost = Number(s.host_id) === requesterId;
   const settings = await getSettings(db);
+  const bot = liveBots.findBot(Number(s.id), targetId, liveBots.countFor(s, settings));
+  if (bot) {
+    return { id: bot.id, displayName: bot.displayName, avatarUrl: bot.avatarUrl, verified: false, level: bot.level, vip: 0, checkinFrame: 0, frameChoice: null, countryCode: bot.countryCode, age: bot.age, bio: null, followers: 0, following: 0, contribution: 0, unit: isHost ? 'diamond' : 'coin', bot: true };
+  }
+  if (!realtime.liveViewerIds(id).includes(Number(targetId))) throw notFound('Penonton tidak ada di room ini');
   const { rows } = await db.query(
     `SELECT u.*, (SELECT COUNT(*) FROM follows WHERE followee_id = u.id)::int AS followers,
             (SELECT COUNT(*) FROM follows WHERE follower_id = u.id)::int AS following,

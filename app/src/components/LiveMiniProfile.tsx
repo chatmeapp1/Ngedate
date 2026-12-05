@@ -27,6 +27,7 @@ interface Mini {
   following: number;
   contribution: number;
   unit: 'coin' | 'diamond';
+  bot?: boolean;
 }
 
 /**
@@ -99,7 +100,7 @@ export function LiveMiniProfile({ liveId, userId, onClose, canOpenFull }: { live
               <Stat value={`${compact(d.contribution)} ${d.unit === 'diamond' ? '💎' : 'koin'}`} label="Kontribusi di live ini" gold />
             </View>
 
-            {canOpenFull ? (
+            {canOpenFull && !d.bot ? (
               <Pressable
                 onPress={() => {
                   onClose();
