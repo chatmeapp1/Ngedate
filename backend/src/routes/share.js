@@ -24,12 +24,16 @@ router.get('/live', wrap(async (req, res) => {
   const name = host ? host.display_name : 'Amora';
   const avatar = host && host.avatar_url ? (/^https?:/.test(host.avatar_url) ? host.avatar_url : base + host.avatar_url) : `${base}/icon.png`;
   const deep = liveId ? `amora://live/${liveId}` : 'amora://';
-  const intent = `intent://${liveId ? 'live/' + liveId : ''}#Intent;scheme=amora;package=app.amora.chat;S.browser_fallback_url=${encodeURIComponent(base + '/')};end`;
+  // Tombol: kalau app belum terpasang, Chrome membuka tautan unduh. Percobaan otomatis (tanpa sentuhan, sering diblokir Chrome) kembali ke halaman ini, bukan ke halaman depan.
+  const mkIntent = (fallback) => `intent://${liveId ? 'live/' + liveId : ''}#Intent;scheme=amora;package=app.amora.chat;S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
   const title = host ? (liveId ? `${name} sedang live di Amora` : `${name} di Amora`) : 'Amora Live';
   const desc = liveId ? `Nonton ${name} live sekarang di Amora.` : host ? `${name} sedang tidak live. Buka Amora untuk melihat profilnya.` : 'Live streaming dan chat di Amora.';
   const dl = String((await getSettings(db)).app_download_url || '').trim() || `${base}/#unduh`;
   const ua = String(req.get('user-agent') || '');
   const android = /Android/i.test(ua);
+  const intent = mkIntent(dl);
+  const selfUrl = `${base}/share/live?id=${Number.isSafeInteger(hostId) && hostId > 0 ? hostId : ''}&noauto=1`;
+  const auto = android && !req.query.noauto ? mkIntent(selfUrl) : null;
   res.set('Cache-Control', 'no-store');
   res.type('html').send(`<!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -43,7 +47,7 @@ router.get('/live', wrap(async (req, res) => {
 <h2>${esc(name)}${liveId ? '<span class="l">LIVE</span>' : ''}</h2><p>${esc(desc)}</p>
 <a class="b" id="open" href="${esc(android ? intent : deep)}">Buka di Amora</a>
 <a class="b" style="background:#2c2350" href="${esc(dl)}">Belum punya app? Unduh Amora</a></div>
-<script>setTimeout(function(){location.href=${JSON.stringify(android ? intent : deep)}},300)</script></body></html>`);
+${auto ? `<script>setTimeout(function(){location.href=${JSON.stringify(auto)}},300)</script>` : ''}</body></html>`);
 }));
 
 module.exports = router;

@@ -51,6 +51,12 @@ test('halaman bagikan: host live membuka amora://live/<id>, host tidak live teta
   r = await fetch(`${base}/share/live?id=${hostId}`, { headers: { 'user-agent': 'Android 14' } });
   html = await r.text();
   assert.ok(html.includes(`intent://live/${s.rows[0].id}`) && html.includes('package=app.amora.chat'));
+  // Android: percobaan otomatis kembali ke halaman share (bukan halaman depan); setelah noauto tidak ada skrip lagi
+  assert.ok(html.includes('<script>') && html.includes(encodeURIComponent(`${base}/share/live?id=${hostId}&noauto=1`)));
+  r = await fetch(`${base}/share/live?id=${hostId}&noauto=1`, { headers: { 'user-agent': 'Android 14' } });
+  html = await r.text();
+  assert.ok(!html.includes('<script>'), 'tanpa pengalihan otomatis setelah noauto');
+  assert.ok(html.includes(`S.browser_fallback_url=${encodeURIComponent(`${base}/#unduh`)}`), 'tombol: kalau app belum ada, ke tautan unduh');
   // id tidak dikenal / ngawur
   for (const q of ['id=999999999', 'id=abc', '']) {
     r = await fetch(`${base}/share/live?${q}`);
