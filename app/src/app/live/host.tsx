@@ -89,6 +89,7 @@ export default function LiveHost() {
   const [policy, setPolicy] = useState(false);
   const [challengeOpen, setChallengeOpen] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [setupMenu, setSetupMenu] = useState<null | 'beauty' | 'res'>(null);
   // pratinjau live: tombol-tombolnya berfungsi seperti di siaran sungguhan (tanpa mengirim apa pun)
   const [pvMenu, setPvMenu] = useState(false);
   const [pvGift, setPvGift] = useState(false);
@@ -569,9 +570,15 @@ export default function LiveHost() {
               <Text style={s.toolText}>Hadiah</Text>
             </Pressable>
             {useAgora && agora.beautyOk ? (
-              <Pressable onPress={toggleBeauty} style={s.tool} hitSlop={12}>
+              <Pressable onPress={() => setSetupMenu('beauty')} style={s.tool} hitSlop={12}>
                 <Ionicons name="sparkles" size={24} color={hasBeauty(agora.beauty) ? '#F9A8D4' : '#fff'} />
                 <Text style={[s.toolText, hasBeauty(agora.beauty) && { color: '#F9A8D4' }]}>Cantik</Text>
+              </Pressable>
+            ) : null}
+            {useAgora ? (
+              <Pressable onPress={() => setSetupMenu('res')} style={s.tool} hitSlop={12}>
+                <Ionicons name="contrast-outline" size={24} color="#fff" />
+                <Text style={s.toolText}>Resolusi</Text>
               </Pressable>
             ) : null}
           </View>
@@ -583,6 +590,40 @@ export default function LiveHost() {
         </View>
 
         <ChallengeEditor visible={challengeOpen} onClose={() => setChallengeOpen(false)} />
+        {!preview ? (
+          <LiveHostMenu
+            previewOnly
+            startView={setupMenu ?? undefined}
+            visible={setupMenu !== null}
+            onClose={() => setSetupMenu(null)}
+            bottomInset={insets.bottom}
+            muted={muted}
+            onToggleMute={() => {}}
+            onFlip={() => {}}
+            agoraTools={useAgora}
+            beauty={agora.beauty}
+            beautyOk={agora.beautyOk}
+            gpu={agora.gpuActive}
+            gpuWanted={agora.gpuWanted}
+            gpuWhy={agora.gpuWhy}
+            gpuStatus={agora.gpuStatus}
+            onBeauty={(b) => {
+              agora.setBeauty(b);
+              savePrefs({ beauty: b, res: agora.res });
+            }}
+            res={agora.res}
+            onRes={(r) => {
+              agora.setResolution(r);
+              savePrefs({ beauty: agora.beauty, res: r });
+            }}
+            title={title}
+            onSaveTitle={async (t) => setTitle(t)}
+            note={null}
+            onSetNote={async () => {}}
+            ticket={null}
+            onSetTicket={async () => {}}
+          />
+        ) : null}
 
         {preview ? (
           <View style={StyleSheet.absoluteFill}>
