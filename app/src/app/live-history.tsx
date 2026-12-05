@@ -45,11 +45,93 @@ const dur = (sec: number) => {
   return m < 60 ? `${m} mnt` : `${Math.floor(m / 60)} j ${m % 60} mnt`;
 };
 const hours = (sec: number) => `${(sec / 3600).toFixed(1).replace('.', ',')} jam`;
-const when = (iso: string) => {
+
+const DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const dayKey = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+};
+const dayLabel = (iso: string) => {
+  const d = new Date(iso);
+  const t = new Date();
+  const y = new Date();
+  y.setDate(t.getDate() - 1);
+  const base = `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  if (dayKey(iso) === dayKey(t.toISOString())) return `Hari ini · ${base}`;
+  if (dayKey(iso) === dayKey(y.toISOString())) return `Kemarin · ${base}`;
+  return `${DAYS[d.getDay()]}, ${base}`;
+};
+const clock = (iso: string) => {
   const d = new Date(iso);
   const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} · ${p(d.getHours())}.${p(d.getMinutes())}`;
+  return `${p(d.getHours())}.${p(d.getMinutes())}`;
 };
+
+interface Day {
+  key: string;
+  label: string;
+  items: Item[];
+  seconds: number;
+  diamonds: number;
+  viewers: number;
+  followers: number;
+  peak: number;
+}
+function groupByDay(items: Item[]): Day[] {
+  const map = new Map<string, Day>();
+  for (const it of items) {
+    const k = dayKey(it.startedAt);
+    let d = map.get(k);
+    if (!d) {
+      d = { key: k, label: dayLabel(it.startedAt), items: [], seconds: 0, diamonds: 0, viewers: 0, followers: 0, peak: 0 };
+      map.set(k, d);
+    }
+    d.items.push(it);
+    d.seconds += it.durationSeconds;
+    d.diamonds += it.giftDiamonds;
+    d.viewers += it.viewers;
+    d.followers += it.newFollowers;
+    d.peak = Math.max(d.peak, it.peakViewers);
+  }
+  return [...map.values()];
+}
+
+function DayCard({ day }: { day: Day }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={s.card}>
+      <Pressable onPress={() => setOpen((o) => !o)} style={{ gap: 8 }}>
+        <View style={s.cardHead}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.cardTitle}>{day.label}</Text>
+            <Text style={s.cardDate}>{day.items.length} siaran</Text>
+          </View>
+          <View style={s.durChip}>
+            <Ionicons name="time-outline" size={12} color="#6D28D9" />
+            <Text style={s.durText}>{dur(day.seconds)}</Text>
+          </View>
+          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textDim} />
+        </View>
+        <View style={s.statsRow}>
+          <Stat icon="eye-outline" value={number(day.viewers)} label="penonton" />
+          <Stat icon="trending-up-outline" value={number(day.peak)} label="puncak" />
+          <Stat icon="diamond-outline" value={compact(day.diamonds)} label="diamond" />
+          <Stat icon="person-add-outline" value={number(day.followers)} label="pengikut" />
+        </View>
+      </Pressable>
+      {open ? (
+        <View style={s.detail}>
+          {day.items.map((it) => (
+            <Row key={it.id} item={it} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 function Stat({ icon, value, label }: { icon: keyof typeof Ionicons.glyphMap; value: string; label: string }) {
   const colors = usePalette();
@@ -73,13 +155,13 @@ function Row({ item }: { item: Item }) {
     if (!detail) api.get<Detail>(`/api/live/history/${item.id}`).then(setDetail).catch(() => setDetail({ topGifters: [] }));
   };
   return (
-    <Pressable onPress={toggle} style={s.card}>
+    <Pressable onPress={toggle} style={s.sub}>
       <View style={s.cardHead}>
         <View style={{ flex: 1 }}>
           <Text style={s.cardTitle} numberOfLines={1}>
             {item.title || 'Tanpa judul'}
           </Text>
-          <Text style={s.cardDate}>{when(item.startedAt)}</Text>
+          <Text style={s.cardDate}>{clock(item.startedAt)}</Text>
         </View>
         <View style={s.durChip}>
           <Ionicons name="time-outline" size={12} color="#6D28D9" />
@@ -160,8 +242,8 @@ export default function LiveHistory() {
         failed ? <Empty dark={colors.dark} icon="cloud-offline-outline" title="Riwayat tidak bisa dimuat" subtitle="Periksa koneksi lalu coba lagi" /> : <Loading />
       ) : (
         <FlatList
-          data={data.items}
-          keyExtractor={(i) => String(i.id)}
+          data={groupByDay(data.items)}
+          keyExtractor={(d) => d.key}
           contentContainerStyle={{ padding: 16, gap: 8 }}
           refreshControl={
             <RefreshControl
@@ -182,7 +264,7 @@ export default function LiveHistory() {
             </LinearGradient>
           }
           ListEmptyComponent={<Empty dark={colors.dark} icon="videocam-outline" title="Belum ada siaran" subtitle="Siaran yang sudah selesai akan muncul di sini" />}
-          renderItem={({ item }) => <Row item={item} />}
+          renderItem={({ item }) => <DayCard day={item} />}
         />
       )}
     </View>
@@ -195,6 +277,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   totLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 11 },
   totMain: { color: '#fff', fontSize: 18, fontWeight: '500', marginTop: 2 },
   totSub: { color: 'rgba(255,255,255,0.9)', fontSize: 11.5, marginTop: 2 },
+  sub: { backgroundColor: colors.bg, borderRadius: radius.md, padding: 10, gap: 8 },
   card: { backgroundColor: colors.surface, borderRadius: radius.md, padding: 12, gap: 8 },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cardTitle: { fontSize: 14, fontWeight: '500', color: colors.text },

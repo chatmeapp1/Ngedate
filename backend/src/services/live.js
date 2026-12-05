@@ -789,7 +789,7 @@ async function history(hostId) {
          (SELECT COUNT(*) FROM follows f WHERE f.followee_id = s.host_id AND f.created_at BETWEEN s.started_at AND COALESCE(s.ended_at, now()))::int AS new_followers
        FROM live_streams s
        WHERE s.host_id = $1 AND s.status = 'ended' AND s.started_at IS NOT NULL
-       ORDER BY s.started_at DESC LIMIT 30`,
+       ORDER BY s.started_at DESC LIMIT 300`,
       [hostId]
     ),
     db.query(
