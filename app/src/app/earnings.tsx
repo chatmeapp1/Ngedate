@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useMemo } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
 import { Loading, ScreenHeader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { number } from '@/lib/format';
-import { colors } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
 import type { Earnings, EarningsPeriod } from '@/lib/types';
 
 type Period = keyof EarningsPeriod;
@@ -32,6 +33,8 @@ function duration(sec: number) {
 
 /** Pendapatan host: saldo, total per periode, rincian sumber, dan grafik 7 hari bersama durasi live. */
 export default function EarningsScreen() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const [data, setData] = useState<Earnings | null>(null);
   const [period, setPeriod] = useState<Period>('today');
   const [refreshing, setRefreshing] = useState(false);
@@ -57,8 +60,9 @@ export default function EarningsScreen() {
   const max = data ? Math.max(1, ...data.daily.map((d) => d.diamonds)) : 1;
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#F4F4F4' }}>
-      <ScreenHeader title="Pendapatan" />
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title="Pendapatan" />
       {!data ? (
         <Loading />
       ) : (
@@ -163,21 +167,21 @@ export default function EarningsScreen() {
   );
 }
 
-const s = StyleSheet.create({
-  balance: { backgroundColor: '#fff', borderRadius: 20, padding: 18, flexDirection: 'row', alignItems: 'center' },
+const makeStyles = (colors: Palette) => StyleSheet.create({
+  balance: { backgroundColor: colors.surface, borderRadius: 20, padding: 18, flexDirection: 'row', alignItems: 'center' },
   balLabel: { fontSize: 12.5, color: colors.textSub, fontWeight: '400' },
   balRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   balValue: { fontSize: 24, fontWeight: '600', color: colors.text },
   withdrawBtn: { paddingHorizontal: 22, height: 38, borderRadius: 19, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   withdrawText: { color: '#fff', fontWeight: '600', fontSize: 13 },
-  tabs: { flexDirection: 'row', backgroundColor: '#E9E4F3', borderRadius: 14, padding: 3 },
+  tabs: { flexDirection: 'row', backgroundColor: colors.chipBg, borderRadius: 14, padding: 3 },
   tab: { flex: 1, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  tabOn: { backgroundColor: '#fff' },
+  tabOn: { backgroundColor: colors.tabOnBg },
   tabText: { fontSize: 12, color: colors.textSub, fontWeight: '400' },
   tabTextOn: { color: colors.primary, fontWeight: '600' },
-  card: { backgroundColor: '#fff', borderRadius: 20, padding: 18, gap: 8 },
+  card: { backgroundColor: colors.surface, borderRadius: 20, padding: 18, gap: 8 },
   cardLabel: { fontSize: 12.5, color: colors.textSub, fontWeight: '400' },
-  big: { fontSize: 28, fontWeight: '600', color: '#C026D3' },
+  big: { fontSize: 28, fontWeight: '600', color: '#E879F9' },
   srcRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   srcIcon: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   srcLabel: { flex: 1, fontSize: 13.5, color: colors.text, fontWeight: '400' },
@@ -185,15 +189,15 @@ const s = StyleSheet.create({
   chart: { flexDirection: 'row', gap: 6, marginTop: 8 },
   col: { flex: 1, alignItems: 'center', gap: 4 },
   colVal: { fontSize: 9, color: colors.textSub, height: 12, fontWeight: '400' },
-  colTrack: { width: '100%', height: 110, justifyContent: 'flex-end', backgroundColor: '#F4F0FB', borderRadius: 8, overflow: 'hidden' },
+  colTrack: { width: '100%', height: 110, justifyContent: 'flex-end', backgroundColor: colors.chipBg, borderRadius: 8, overflow: 'hidden' },
   colFill: { width: '100%', borderRadius: 8 },
   colDay: { fontSize: 11, color: colors.text, fontWeight: '400' },
   colLive: { fontSize: 8.5, color: colors.textSub, fontWeight: '400', textAlign: 'center' },
   legend: { fontSize: 11, color: colors.textSub, fontWeight: '400', marginTop: 2 },
   liveRow: { flexDirection: 'row', gap: 12 },
-  liveBox: { flex: 1, backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 4, alignItems: 'flex-start' },
+  liveBox: { flex: 1, backgroundColor: colors.surface, borderRadius: 18, padding: 14, gap: 4, alignItems: 'flex-start' },
   liveVal: { fontSize: 16, fontWeight: '600', color: colors.text },
   liveLabel: { fontSize: 12, color: colors.textSub, fontWeight: '400' },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 16, padding: 16 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderRadius: 16, padding: 16 },
   linkText: { flex: 1, fontSize: 14, color: colors.text, fontWeight: '400' },
 });

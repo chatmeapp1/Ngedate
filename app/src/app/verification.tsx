@@ -3,14 +3,16 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GhostButton, GradientButton } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
-import { colors, gradients, radius } from '@/lib/theme';
+import { radius } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
 import type { VerificationChallenge } from '@/lib/types';
 
 const COUNTDOWN = 4;
@@ -23,6 +25,8 @@ type Phase = 'intro' | 'capture' | 'review' | 'sending';
  * Admin membandingkan ketiga foto dengan gerakan yang diminta & foto profil.
  */
 export default function Verification() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { user, refreshMe, logout } = useAuth();
   const [permission, requestPermission] = useCameraPermissions();
@@ -126,7 +130,7 @@ export default function Verification() {
     const ok = status === 'approved';
     return (
       <View style={[s.center, { paddingTop: insets.top, paddingBottom: insets.bottom + 24 }]}>
-        <LinearGradient colors={gradients.header} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={colors.header} style={StyleSheet.absoluteFill} />
         <View style={[s.bigIcon, { backgroundColor: ok ? '#1D9BF0' : colors.gold }]}>
           <Ionicons name={ok ? 'checkmark' : 'hourglass'} size={48} color="#fff" />
         </View>
@@ -195,7 +199,8 @@ export default function Verification() {
   // ---------- Pengantar ----------
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <LinearGradient colors={gradients.header} style={StyleSheet.absoluteFill} />
+      <DarkStatus />
+      <LinearGradient colors={colors.header} style={StyleSheet.absoluteFill} />
       <ScrollView contentContainerStyle={{ padding: 24, paddingTop: insets.top + 32, gap: 16, paddingBottom: insets.bottom + 160 }}>
         <View style={[s.bigIcon, { backgroundColor: '#1D9BF0', alignSelf: 'center' }]}>
           <Ionicons name="scan" size={44} color="#fff" />
@@ -240,13 +245,13 @@ export default function Verification() {
   );
 }
 
-const s = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 12 },
   bigIcon: { width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 26, fontWeight: '900', color: colors.text },
   desc: { color: colors.textSub, fontSize: 15, lineHeight: 22, textAlign: 'center' },
   descLeft: { color: colors.textSub, fontSize: 14, lineHeight: 20 },
-  rejected: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: radius.md, backgroundColor: '#FEE2E2' },
+  rejected: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: radius.md, backgroundColor: 'rgba(248,113,113,0.18)' },
   tips: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 16, gap: 14 },
   tip: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   tipText: { flex: 1, color: colors.text, fontSize: 15 },

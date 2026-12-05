@@ -1,14 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useMemo } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chip, Field, GradientButton, Loading, ScreenHeader } from '@/components/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { number } from '@/lib/format';
 import { onRealtime } from '@/lib/realtime';
-import { colors, radius } from '@/lib/theme';
+import { radius } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
 import type { Withdrawal, WithdrawOptions } from '@/lib/types';
 
 const rp = (n: number) => `Rp ${number(n)}`;
@@ -24,6 +26,8 @@ const STATUS: Record<Withdrawal['status'], { label: string; bg: string; fg: stri
 const when = (iso: string) => new Date(iso).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export default function Withdraw() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const [opt, setOpt] = useState<WithdrawOptions | null>(null);
   const [history, setHistory] = useState<Withdrawal[]>([]);
@@ -68,7 +72,7 @@ export default function Withdraw() {
   if (!opt) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <ScreenHeader title="Tarik diamond" />
+        <ScreenHeader dark={colors.dark} title="Tarik diamond" />
         <Loading />
       </View>
     );
@@ -164,7 +168,8 @@ export default function Withdraw() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScreenHeader title="Tarik diamond" />
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title="Tarik diamond" />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, gap: 16 }} keyboardShouldPersistTaps="handled">
           {/* Saldo */}
@@ -268,20 +273,20 @@ export default function Withdraw() {
                     <Text style={s.groupLabel}>Bank</Text>
                     <View style={s.chips}>
                       {banks.map((p) => (
-                        <Chip key={p.name} label={p.name} active={provider === p.name} onPress={() => setProvider(p.name)} />
+                        <Chip dark={colors.dark} key={p.name} label={p.name} active={provider === p.name} onPress={() => setProvider(p.name)} />
                       ))}
                     </View>
                     <Text style={s.groupLabel}>E-wallet</Text>
                     <View style={s.chips}>
                       {wallets.map((p) => (
-                        <Chip key={p.name} label={p.name} active={provider === p.name} onPress={() => setProvider(p.name)} />
+                        <Chip dark={colors.dark} key={p.name} label={p.name} active={provider === p.name} onPress={() => setProvider(p.name)} />
                       ))}
                     </View>
-                    <Field label="Nomor rekening / nomor HP e-wallet" value={accNumber} onChangeText={(t) => setAccNumber(t.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={20} />
-                    <Field label="Nama pemilik rekening" value={accName} onChangeText={setAccName} autoCapitalize="words" maxLength={80} />
+                    <Field dark={colors.dark} label="Nomor rekening / nomor HP e-wallet" value={accNumber} onChangeText={(t) => setAccNumber(t.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={20} />
+                    <Field dark={colors.dark} label="Nama pemilik rekening" value={accName} onChangeText={setAccName} autoCapitalize="words" maxLength={80} />
                   </>
                 )}
-                <Field label="Password akunmu" value={accPass} onChangeText={setAccPass} secureTextEntry autoCapitalize="none" error={accError} />
+                <Field dark={colors.dark} label="Password akunmu" value={accPass} onChangeText={setAccPass} secureTextEntry autoCapitalize="none" error={accError} />
                 <Text style={s.hint}>
                   {isUsdt ? '' : 'Pastikan nama sama dengan nama akun bank/e-wallet. '}Mengubah {isUsdt ? 'alamat' : 'rekening'} menahan penarikan {opt.cooldownHours} jam demi keamanan.
                 </Text>
@@ -369,6 +374,8 @@ export default function Withdraw() {
 }
 
 function Pill({ status }: { status: Withdrawal['status'] }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const st = STATUS[status];
   return (
     <View style={[s.pill, { backgroundColor: st.bg }]}>
@@ -377,8 +384,8 @@ function Pill({ status }: { status: Withdrawal['status'] }) {
   );
 }
 
-const s = StyleSheet.create({
-  balance: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#F3E8FF', borderRadius: radius.lg, padding: 18 },
+const makeStyles = (colors: Palette) => StyleSheet.create({
+  balance: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.chipBg, borderRadius: radius.lg, padding: 18 },
   balanceLabel: { color: colors.textSub, fontWeight: '700' },
   balanceValue: { color: colors.text, fontSize: 32, fontWeight: '900' },
   methodNote: { color: colors.textDim, fontSize: 12, textAlign: 'center', lineHeight: 17, marginTop: -8 },
@@ -388,7 +395,7 @@ const s = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sub: { color: colors.textSub, fontSize: 13 },
   hint: { color: colors.textDim, fontSize: 12, lineHeight: 17 },
-  warn: { color: '#B45309', fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  warn: { color: '#FCD34D', fontSize: 13, fontWeight: '600', lineHeight: 18 },
   link: { color: colors.primary, fontWeight: '800' },
   bigRp: { fontSize: 24, fontWeight: '900', color: colors.text },
   accBox: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 12 },
@@ -396,16 +403,16 @@ const s = StyleSheet.create({
   groupLabel: { fontSize: 12, fontWeight: '800', color: colors.textSub, textTransform: 'uppercase', letterSpacing: 0.4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   quick: { flexDirection: 'row', gap: 8, marginTop: -4 },
-  quickBtn: { paddingHorizontal: 14, height: 32, borderRadius: radius.pill, backgroundColor: '#EDE3FF', alignItems: 'center', justifyContent: 'center' },
+  quickBtn: { paddingHorizontal: 14, height: 32, borderRadius: radius.pill, backgroundColor: colors.chipBg, alignItems: 'center', justifyContent: 'center' },
   quickText: { color: colors.primaryDark, fontWeight: '800', fontSize: 13 },
   preview: { backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 12, gap: 4 },
   previewVal: { fontWeight: '700', color: colors.text },
-  alert: { flexDirection: 'row', gap: 10, backgroundColor: '#FEF3C7', borderRadius: radius.md, padding: 14 },
-  alertText: { color: '#92400E', lineHeight: 20 },
+  alert: { flexDirection: 'row', gap: 10, backgroundColor: 'rgba(245,158,11,0.18)', borderRadius: radius.md, padding: 14 },
+  alertText: { color: '#FCD34D', lineHeight: 20 },
   alertBtn: { alignSelf: 'flex-start', backgroundColor: '#F59E0B', paddingHorizontal: 14, height: 34, borderRadius: radius.pill, justifyContent: 'center' },
   alertBtnText: { color: '#fff', fontWeight: '800' },
-  cancelBtn: { alignSelf: 'flex-start', paddingHorizontal: 14, height: 36, borderRadius: radius.pill, backgroundColor: '#FEE2E2', justifyContent: 'center' },
-  cancelText: { color: '#B91C1C', fontWeight: '800' },
+  cancelBtn: { alignSelf: 'flex-start', paddingHorizontal: 14, height: 36, borderRadius: radius.pill, backgroundColor: 'rgba(248,113,113,0.18)', justifyContent: 'center' },
+  cancelText: { color: '#FCA5A5', fontWeight: '800' },
   section: { fontSize: 13, fontWeight: '800', color: colors.textSub, textTransform: 'uppercase', letterSpacing: 0.4, marginTop: 6 },
   hist: { backgroundColor: colors.surface, borderRadius: radius.md, padding: 14, gap: 4 },
   histRp: { fontSize: 18, fontWeight: '900', color: colors.text },

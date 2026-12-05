@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useMemo } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
 import { Empty, Loading, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
 import { number } from '@/lib/format';
-import { colors } from '@/lib/theme';
+import { usePalette, type Palette } from '@/lib/palette';
 import type { SalaryStatus } from '@/lib/types';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -19,12 +20,14 @@ function remain(sec: number) {
 }
 
 function Bar({ label, value, max, done, suffix = '' }: { label: string; value: number; max: number; done: boolean; suffix?: string }) {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const pct = max > 0 ? Math.min(1, value / max) : 1;
   return (
     <View style={{ gap: 6 }}>
       <View style={s.barHead}>
         <Text style={s.barLabel}>{label}</Text>
-        <Text style={[s.barValue, done && { color: '#16A34A' }]}>
+        <Text style={[s.barValue, done && { color: '#4ADE9F' }]}>
           {number(value)}/{number(max)}
           {suffix}
         </Text>
@@ -38,6 +41,8 @@ function Bar({ label, value, max, done, suffix = '' }: { label: string; value: n
 
 /** Gaji pokok host: syarat online, hari valid, dan target pendapatan. Dibayar otomatis bila semuanya terpenuhi. */
 export default function Salary() {
+  const colors = usePalette();
+  const s = useMemo(() => makeStyles(colors), [colors]);
   const { refreshMe } = useAuth();
   const [st, setSt] = useState<SalaryStatus | null>(null);
   const [left, setLeft] = useState(0); // sisa detik periode mingguan
@@ -73,12 +78,13 @@ export default function Salary() {
   }, []);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#F4F4F4' }}>
-      <ScreenHeader title="Gaji pokok" />
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <DarkStatus />
+      <ScreenHeader dark={colors.dark} title="Gaji pokok" />
       {st === null ? (
         <Loading />
       ) : !st.enrolled ? (
-        <Empty icon="wallet-outline" title="Belum ikut program gaji pokok" subtitle="Hubungi admin atau agency untuk bergabung" />
+        <Empty dark={colors.dark} icon="wallet-outline" title="Belum ikut program gaji pokok" subtitle="Hubungi admin atau agency untuk bergabung" />
       ) : (
         <ScrollView
           contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 14 }}
@@ -113,8 +119,8 @@ export default function Salary() {
               <Ionicons name="diamond" size={20} color="#38BDF8" />
               <Text style={s.rewardText}>+{number(st.reward ?? 0)}</Text>
               <View style={{ flex: 1 }} />
-              <View style={[s.chip, st.paid ? { backgroundColor: '#DCFCE7' } : st.met ? { backgroundColor: '#E0F2FE' } : null]}>
-                <Text style={[s.chipText, st.paid ? { color: '#15803D' } : null]}>{st.paid ? 'Sudah dibayar' : st.met ? 'Segera dibayar' : 'Berjalan'}</Text>
+              <View style={[s.chip, st.paid ? { backgroundColor: 'rgba(34,197,94,0.2)' } : st.met ? { backgroundColor: 'rgba(14,165,233,0.2)' } : null]}>
+                <Text style={[s.chipText, st.paid ? { color: '#86EFAC' } : null]}>{st.paid ? 'Sudah dibayar' : st.met ? 'Segera dibayar' : 'Berjalan'}</Text>
               </View>
             </View>
           </View>
@@ -131,21 +137,21 @@ export default function Salary() {
   );
 }
 
-const s = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderRadius: 20, padding: 18, gap: 14 },
+const makeStyles = (colors: Palette) => StyleSheet.create({
+  card: { backgroundColor: colors.surface, borderRadius: 20, padding: 18, gap: 14 },
   title: { fontSize: 16, fontWeight: '600', color: colors.text, lineHeight: 24 },
   note: { fontSize: 13.5, color: colors.textSub, lineHeight: 20 },
   bars: { gap: 14, marginTop: 4 },
   barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   barLabel: { flex: 1, fontSize: 13.5, color: colors.text, fontWeight: '500' },
   barValue: { fontSize: 13.5, color: colors.textSub, fontWeight: '600' },
-  track: { height: 8, borderRadius: 4, backgroundColor: '#EEE8F7', overflow: 'hidden' },
+  track: { height: 8, borderRadius: 4, backgroundColor: colors.chipBg, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
   rewardRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
-  rewardText: { fontSize: 20, fontWeight: '700', color: '#C026D3' },
-  chip: { paddingHorizontal: 12, height: 28, borderRadius: 14, backgroundColor: '#F1ECFB', alignItems: 'center', justifyContent: 'center' },
+  rewardText: { fontSize: 20, fontWeight: '700', color: '#E879F9' },
+  chip: { paddingHorizontal: 12, height: 28, borderRadius: 14, backgroundColor: colors.chipBg, alignItems: 'center', justifyContent: 'center' },
   chipText: { fontSize: 12.5, fontWeight: '600', color: colors.primary },
-  timer: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFE4E8', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
+  timer: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(244,63,94,0.18)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
   timerText: { flex: 1, color: '#F43F5E', fontSize: 12.5, fontWeight: '600' },
   weekNote: { fontSize: 12.5, color: colors.textSub, marginTop: -6, paddingHorizontal: 4 },
   hint: { fontSize: 12, color: colors.textDim, lineHeight: 18 },
