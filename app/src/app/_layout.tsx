@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppDialog } from '@/components/AppDialog';
 import { CheckinModal } from '@/components/CheckinModal';
 import { GiftOverlay } from '@/components/GiftOverlay';
 import { PushBridge } from '@/components/PushBridge';
@@ -88,6 +89,7 @@ export default function RootLayout() {
             <UpdateWatcher />
           </View>
           <PushBridge />
+          <AppDialog />
         </RealtimeProvider>
       </AuthProvider>
     </SafeAreaProvider>

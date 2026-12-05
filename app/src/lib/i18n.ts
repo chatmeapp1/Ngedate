@@ -1,3 +1,4 @@
+import { dialogHostReady, showDialog } from '@/lib/dialog';
 import { Alert } from 'react-native';
 import { EN } from '@/lib/i18nEn';
 import { storage } from '@/lib/storage';
@@ -125,11 +126,13 @@ export function patchAlert() {
   if (alertPatched) return;
   alertPatched = true;
   const orig = Alert.alert.bind(Alert);
-  Alert.alert = (title: string, message?: string, buttons?: any, options?: any) =>
-    orig(
-      tr(title),
-      message ? tr(message) : message,
-      Array.isArray(buttons) ? buttons.map((b: any) => (b && typeof b.text === 'string' ? { ...b, text: tr(b.text) } : b)) : buttons,
-      options
-    );
+  Alert.alert = (title: string, message?: string, buttons?: any, options?: any) => {
+    const tb = Array.isArray(buttons) ? buttons.map((b: any) => (b && typeof b.text === 'string' ? { ...b, text: tr(b.text) } : b)) : buttons;
+    // Tampilan dialog sendiri (putih, huruf tipis); bila belum siap, pakai dialog bawaan
+    if (dialogHostReady()) {
+      showDialog({ title: tr(title), message: message ? tr(message) : undefined, buttons: Array.isArray(tb) ? tb : [], cancelable: !!(options && options.cancelable), onDismiss: options && options.onDismiss });
+      return;
+    }
+    orig(tr(title), message ? tr(message) : message, tb, options);
+  };
 }
