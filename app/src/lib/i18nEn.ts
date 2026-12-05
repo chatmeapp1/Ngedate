@@ -68,6 +68,8 @@ export const EN: Record<string, string> = {
  "Verifikasi wajah (sedang ditinjau)": "Face verification (under review)",
  "Pengaturan akun": "Account settings",
  "Pengguna diblokir": "Blocked users",
+ "Belum mengikuti siapa pun": "Not following anyone yet",
+ "Host yang kamu ikuti akan muncul di sini": "Hosts you follow will appear here",
  "Alamat server": "Server address",
  "Masuk dengan Google": "Sign in with Google",
  "Login via Google": "Sign in with Google",
