@@ -82,12 +82,12 @@ export default function Tasks() {
       <View key={t.key} style={s.card}>
         <View style={s.cardTop}>
           <View style={s.icon}>
-            <Ionicons name={ICON[t.key] ?? 'star'} size={26} color={colors.primary} />
+            <Ionicons name={ICON[t.key] ?? 'star'} size={18} color={colors.primary} />
           </View>
-          <View style={{ flex: 1, gap: 8 }}>
+          <View style={{ flex: 1, gap: 4 }}>
             <Text style={s.title}>{t.title}</Text>
             <View style={s.reward}>
-              <Ionicons name="diamond" size={16} color="#38BDF8" />
+              <Ionicons name="diamond" size={12} color="#38BDF8" />
               <Text style={s.rewardText}>+{number(t.reward)}</Text>
             </View>
           </View>
@@ -110,14 +110,14 @@ export default function Tasks() {
       {data === null ? (
         <Loading />
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 12 }}>
+        <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 40, gap: 8 }}>
           <Text style={s.section}>Tugas pemula</Text>
           {data.tasks.filter((t) => t.group === 'beginner').map(card)}
 
           <View style={s.dailyHead}>
             <Text style={s.section}>Tugas harian</Text>
             <View style={s.timer}>
-              <Ionicons name="time" size={16} color="#F43F5E" />
+              <Ionicons name="time" size={12} color="#F43F5E" />
               <Text style={s.timerText}>Tugas akan direset dalam {clock(left)}.</Text>
             </View>
           </View>
@@ -129,16 +129,16 @@ export default function Tasks() {
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  section: { fontSize: 20, fontWeight: '700', color: colors.text, marginTop: 6 },
-  dailyHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap' },
-  timer: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(244,63,94,0.18)', paddingHorizontal: 10, height: 28, borderRadius: 8 },
-  timerText: { color: '#F43F5E', fontSize: 12, fontWeight: '600' },
-  card: { backgroundColor: colors.surface, borderRadius: 20, overflow: 'hidden' },
-  cardTop: { flexDirection: 'row', gap: 14, padding: 16, paddingBottom: 14 },
-  icon: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.chipBg, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 15.5, fontWeight: '600', color: colors.text, lineHeight: 22 },
-  reward: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  rewardText: { color: '#A78BFA', fontSize: 16, fontWeight: '700' },
-  btn: { height: 40, backgroundColor: '#FF7A1A', alignItems: 'center', justifyContent: 'center' },
-  btnText: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  section: { fontSize: 15, fontWeight: '500', color: colors.text, marginTop: 4 },
+  dailyHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' },
+  timer: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(244,63,94,0.18)', paddingHorizontal: 8, height: 22, borderRadius: 6 },
+  timerText: { color: '#F43F5E', fontSize: 10.5, fontWeight: '400' },
+  card: { backgroundColor: colors.surface, borderRadius: 14, overflow: 'hidden' },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, paddingBottom: 8 },
+  icon: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.chipBg, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 12.5, fontWeight: '400', color: colors.text, lineHeight: 17 },
+  reward: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  rewardText: { color: '#A78BFA', fontSize: 12, fontWeight: '500' },
+  btn: { height: 30, backgroundColor: '#FF7A1A', alignItems: 'center', justifyContent: 'center' },
+  btnText: { color: '#fff', fontSize: 12, fontWeight: '500' },
 });
