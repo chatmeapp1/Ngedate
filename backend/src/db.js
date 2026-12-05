@@ -17,13 +17,24 @@ const query = (text, params) => pool.query(text, params);
  */
 async function tx(fn) {
   const client = await pool.connect();
+  // Satu koneksi hanya boleh menjalankan satu query sekaligus (pg@9 akan menolak). Kode yang memakai Promise.all pada
+  // `client` di dalam transaksi tetap aman: query diantrekan dan dijalankan berurutan.
+  const raw = client.query.bind(client);
+  let chain = Promise.resolve();
+  client.query = (...args) => {
+    const p = chain.then(() => raw(...args));
+    chain = p.then(() => {}, () => {});
+    return p;
+  };
   try {
-    await client.query('BEGIN');
+    await raw('BEGIN');
     const result = await fn(client);
-    await client.query('COMMIT');
+    await chain;
+    await raw('COMMIT');
     return result;
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    await chain;
+    await raw('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();
