@@ -533,6 +533,11 @@ router.patch('/settings', wrap(async (req, res) => {
     if (digits && (digits.length < 8 || digits.length > 15)) throw badRequest('Nomor WhatsApp tidak valid (sertakan kode negara)');
     b.topup_contact = digits;
   }
+  if (b.app_download_url !== undefined) {
+    const u = String(b.app_download_url || '').trim();
+    if (u && (u.length > 300 || !/^https:\/\/[^\s"'<>]+$/i.test(u))) throw badRequest('Tautan unduh harus diawali https:// dan tanpa spasi (maks 300 karakter)');
+    b.app_download_url = u;
+  }
   if (b.topup_note !== undefined) {
     if (typeof b.topup_note !== 'string' || b.topup_note.length > 500) throw badRequest('Catatan pembayaran maksimal 500 karakter');
     b.topup_note = b.topup_note.trim();

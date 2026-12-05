@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const { getSettings } = require('../services/settings');
 const { wrap } = require('../lib/errors');
 
 /** Halaman publik tautan bagikan live: /share/live?id=<id host>. Tanpa login. Membuka app Amora, atau mengarahkan ke unduhan. */
@@ -26,6 +27,7 @@ router.get('/live', wrap(async (req, res) => {
   const intent = `intent://${liveId ? 'live/' + liveId : ''}#Intent;scheme=amora;package=app.amora.chat;S.browser_fallback_url=${encodeURIComponent(base + '/')};end`;
   const title = host ? (liveId ? `${name} sedang live di Amora` : `${name} di Amora`) : 'Amora Live';
   const desc = liveId ? `Nonton ${name} live sekarang di Amora.` : host ? `${name} sedang tidak live. Buka Amora untuk melihat profilnya.` : 'Live streaming dan chat di Amora.';
+  const dl = String((await getSettings(db)).app_download_url || '').trim() || `${base}/#unduh`;
   const ua = String(req.get('user-agent') || '');
   const android = /Android/i.test(ua);
   res.set('Cache-Control', 'no-store');
@@ -40,7 +42,7 @@ router.get('/live', wrap(async (req, res) => {
 <body><div class="c"><img class="a" src="${esc(avatar)}" alt="">
 <h2>${esc(name)}${liveId ? '<span class="l">LIVE</span>' : ''}</h2><p>${esc(desc)}</p>
 <a class="b" id="open" href="${esc(android ? intent : deep)}">Buka di Amora</a>
-<a class="b" style="background:#2c2350" href="${esc(base)}/">Belum punya app? Unduh Amora</a></div>
+<a class="b" style="background:#2c2350" href="${esc(dl)}">Belum punya app? Unduh Amora</a></div>
 <script>setTimeout(function(){location.href=${JSON.stringify(android ? intent : deep)}},300)</script></body></html>`);
 }));
 
