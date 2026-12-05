@@ -62,8 +62,8 @@ export function LiveAnnounce({ top }: { top: number }) {
 
 /** Kemenangan Lucky besar: pelat bergambar muncul dari kanan layar, meluncur ke kiri, lalu keluar (tidak berhenti di tengah). */
 function LuckyPlate({ a, winW, onDone }: { a: Announce; winW: number; onDone: (key: string) => void }) {
-  const w = Math.min(winW - 24, 320);
-  const h = Math.round((w * 465) / 1125);
+  const h = 56; // setinggi pil Lucky di bawah, dibuat agak memanjang
+  const w = Math.min(winW - 40, 290);
   const x = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const travel = winW + w;
@@ -77,7 +77,7 @@ function LuckyPlate({ a, winW, onDone }: { a: Announce; winW: number; onDone: (k
   return (
     <Animated.View style={{ width: w, height: h, transform: [{ translateX }] }}>
       <ImageBackground source={LUCKY_PLATE} resizeMode="stretch" style={{ width: w, height: h }}>
-        <View style={[s.plateBody, { paddingTop: h * 0.3, paddingBottom: h * 0.2, paddingHorizontal: w * 0.14 }]}>
+        <View style={[s.plateBody, { paddingTop: h * 0.22, paddingBottom: h * 0.14, paddingHorizontal: w * 0.12 }]}>
           <Text style={s.plateName} numberOfLines={1}>
             {a.from.displayName}
           </Text>
@@ -85,7 +85,7 @@ function LuckyPlate({ a, winW, onDone }: { a: Announce; winW: number; onDone: (k
             <Text style={s.plateText} numberOfLines={1}>
               get lucky {a.coins} coin
             </Text>
-            <GiftIcon icon={a.gift.icon} imageUrl={a.gift.imageUrl} size={18} />
+            <GiftIcon icon={a.gift.icon} imageUrl={a.gift.imageUrl} size={14} />
           </View>
         </View>
       </ImageBackground>
@@ -134,9 +134,9 @@ function Pill({ a, w, h, onDone }: { a: Announce; w: number; h: number; onDone: 
 
 const s = StyleSheet.create({
   plateBody: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
-  plateName: { color: '#fff', fontSize: 13, fontWeight: '600', textShadowColor: 'rgba(60,0,90,.85)', textShadowRadius: 3 },
-  plateRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
-  plateText: { color: '#FDE047', fontSize: 14, fontWeight: '700', textShadowColor: 'rgba(60,0,90,.85)', textShadowRadius: 3 },
+  plateName: { color: '#fff', fontSize: 11, fontWeight: '600', textShadowColor: 'rgba(60,0,90,.85)', textShadowRadius: 3 },
+  plateRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 0 },
+  plateText: { color: '#FDE047', fontSize: 12, fontWeight: '700', textShadowColor: 'rgba(60,0,90,.85)', textShadowRadius: 3 },
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 50 },
   box: { position: 'absolute', overflow: 'hidden', justifyContent: 'center' },
   row: { position: 'absolute', left: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
