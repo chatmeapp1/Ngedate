@@ -27,6 +27,7 @@ const REASONS: Record<string, string> = {
   withdraw_hold: 'Penarikan diamond',
   withdraw_refund: 'Penarikan dikembalikan',
   account_deleted: 'Akun dihapus',
+  weekly_task: 'Hadiah tugas mingguan',
 };
 
 export default function WalletScreen() {

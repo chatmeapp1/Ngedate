@@ -1251,6 +1251,49 @@ async function pagePackages() {
   return root;
 }
 
+// ----- Tugas mingguan host (target pendapatan diamond, hadiah koin) -----
+async function pageWeeklyTasks() {
+  const list = await get('/api/admin/weekly-tasks');
+  const root = h('div', {}, ...pageHead('Tugas mingguan host', 'Tampil di menu Tugas harian host. Progres = pendapatan diamond dari chat, gift, dan media privat sejak Senin 00:00 WIB (bonus gaji/tugas tidak dihitung), reset tiap Senin. Hadiah berupa KOIN dan bisa diklaim host sekali per minggu.'));
+  const fields = (t) => [
+    { name: 'title', label: 'Judul tugas', value: t ? t.title : '', hint: 'Mis. Pendapatan 100.000 diamond' },
+    { name: 'target', label: 'Target pendapatan (diamond per minggu)', type: 'number', value: t ? t.target : 100000 },
+    { name: 'rewardCoin', label: 'Hadiah (koin)', type: 'number', value: t ? t.rewardCoin : 13000, hint: 'Koin masuk ke saldo koin host saat diklaim.' },
+    { name: 'sortOrder', label: 'Urutan', type: 'number', value: t ? t.sortOrder : list.length + 1, hint: 'Angka kecil tampil lebih dulu' },
+    { name: 'active', label: 'Aktif (tampil di app host)', type: 'checkbox', value: t ? t.active : true },
+  ];
+  const body = (r) => ({ title: (r.title || '').trim(), target: Math.trunc(r.target || 0), rewardCoin: Math.trunc(r.rewardCoin || 0), sortOrder: r.sortOrder ?? 0, active: r.active });
+  root.append(h('div', { class: 'row', style: 'margin-bottom:14px' }, h('button', { class: 'btn pri', onclick: async () => {
+    const r = await formModal({ title: 'Tugas mingguan baru', fields: fields(null), submit: 'Buat' });
+    if (r && await act(() => post('/api/admin/weekly-tasks', body(r)), 'Tugas dibuat')) render();
+  } }, '+ Tugas mingguan')));
+  if (!list.length) root.append(empty('Belum ada tugas mingguan'));
+  const grid = h('div', { class: 'grid g2' });
+  for (const t of list) {
+    grid.append(h('div', { class: 'card', style: t.active ? '' : 'opacity:.6' },
+      h('div', { class: 'row' },
+        h('div', { class: 'sp' }, h('b', {}, t.title), h('div', { class: 'dim' }, 'urutan ' + t.sortOrder)),
+        t.active ? null : h('span', { class: 'pill red' }, 'Nonaktif')),
+      h('dl', { class: 'kv', style: 'margin-top:10px' },
+        h('dt', {}, 'Target'), h('dd', {}, '💎 ' + fmt(t.target) + ' / minggu'),
+        h('dt', {}, 'Hadiah'), h('dd', {}, '🪙 ' + fmt(t.rewardCoin) + ' koin')),
+      h('div', { class: 'row wrap', style: 'margin-top:12px;gap:6px' },
+        h('button', { class: 'btn sm', onclick: async () => {
+          const r = await formModal({ title: 'Ubah tugas mingguan', fields: fields(t) });
+          if (r && await act(() => patch('/api/admin/weekly-tasks/' + t.id, body(r)), 'Tugas diperbarui')) render();
+        } }, 'Ubah'),
+        h('button', { class: 'btn sm', onclick: async () => {
+          if (await act(() => patch('/api/admin/weekly-tasks/' + t.id, { active: !t.active }), t.active ? 'Tugas disembunyikan' : 'Tugas ditampilkan')) render();
+        } }, t.active ? 'Sembunyikan' : 'Tampilkan'),
+        h('button', { class: 'btn sm bad', onclick: async () => {
+          if (await confirmModal('Hapus tugas', t.title + ' akan dihapus beserta riwayat klaimnya.', 'Hapus')
+            && await act(() => api('DELETE', '/api/admin/weekly-tasks/' + t.id), 'Tugas dihapus')) render();
+        } }, 'Hapus'))));
+  }
+  root.append(grid);
+  return root;
+}
+
 // ----- Efek masuk VIP (video MP4 transparan per tingkat VIP) -----
 async function pageVipFx() {
   const list = await get('/api/admin/vip-effects');
@@ -1651,6 +1694,7 @@ const pages = {
   pengguna: { title: 'Pengguna', icon: '👥', fn: pageUsers },
   topup: { title: 'Top up koin', icon: '💰', fn: pageTopup },
   paket: { title: 'Paket koin', icon: '🪙', fn: pagePackages },
+  tugasmingguan: { title: 'Tugas mingguan host', icon: '🏆', fn: pageWeeklyTasks },
   penarikan: { title: 'Penarikan', icon: '💸', fn: pageWithdrawals, badge: () => stats && stats.pending.withdrawals },
   live: { title: 'Live stream', icon: '📡', fn: pageLive },
   laporan: { title: 'Laporan', icon: '🚩', fn: pageReports, badge: () => stats && stats.pending.reports },
