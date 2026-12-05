@@ -6,15 +6,16 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar, Empty } from '@/components/ui';
+import { LevelBadge, VipBadge } from '@/components/Badges';
 import { Verified } from '@/components/Verified';
 import { countryName, flag } from '@/lib/countries';
 import { openChatWithMember } from '@/lib/openChat';
 import { usePresence } from '@/lib/usePresence';
 import { colors, gradients, radius } from '@/lib/theme';
-import type { User } from '@/lib/types';
+import type { Member } from '@/lib/types';
 
 // Kartu pengguna pria (dilihat oleh host): foto, nama, usia, negara, status online
-const MemberCard = memo(function MemberCard({ member, online, onPress }: { member: User; online?: boolean; onPress: () => void }) {
+const MemberCard = memo(function MemberCard({ member, online, onPress }: { member: Member; online?: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.card, pressed && { transform: [{ scale: 0.98 }] }]}>
       {member.avatarUrl ? (
@@ -47,12 +48,20 @@ const MemberCard = memo(function MemberCard({ member, online, onPress }: { membe
       </View>
 
       <View style={s.bottom}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Text style={[s.name, { flexShrink: 1 }]} numberOfLines={1}>
-            {member.displayName}
-            {member.age ? <Text style={s.age}>  {member.age}</Text> : null}
-          </Text>
-          {member.verified ? <Verified size={15} /> : null}
+        <View style={{ flex: 1, gap: 3 }}>
+          {member.level != null || member.vip ? (
+            <View style={s.badges}>
+              {member.level != null ? <LevelBadge level={member.level} size={12} /> : null}
+              {member.vip ? <VipBadge vip={member.vip} size={12} /> : null}
+            </View>
+          ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Text style={[s.name, { flexShrink: 1 }]} numberOfLines={1}>
+              {member.displayName}
+              {member.age ? <Text style={s.age}>  {member.age}</Text> : null}
+            </Text>
+            {member.verified ? <Verified size={15} /> : null}
+          </View>
         </View>
         <Pressable onPress={() => openChatWithMember(member.id)} hitSlop={8}>
           <LinearGradient colors={gradients.brand} style={s.msgBtn}>
@@ -77,7 +86,7 @@ export function MemberGrid({
   onScroll,
   dark,
 }: {
-  members: User[];
+  members: Member[];
   loading: boolean;
   refreshing: boolean;
   error?: string | null;
@@ -153,6 +162,7 @@ const s = StyleSheet.create({
   countryText: { color: '#fff', fontSize: 11, fontWeight: '700', flexShrink: 1 },
   bottom: { position: 'absolute', left: 12, right: 10, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
   msgBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  badges: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { color: '#fff', fontSize: 14, fontWeight: '600' },
   age: { fontSize: 12, fontWeight: '500', color: 'rgba(255,255,255,0.85)' },
 });
