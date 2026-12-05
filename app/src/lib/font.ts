@@ -36,13 +36,13 @@ function familyFor(weight: TextStyle['fontWeight']): string {
 const SCALE = 0.9;
 const px = (n: number) => Math.round(n * SCALE * 2) / 2;
 
-// Saklar di Pengaturan ("Font Poppins"); bawaannya mati sampai tampilannya dipastikan rapi
+// Saklar di Pengaturan ("Font Poppins"); bawaannya nyala, pengguna bisa mematikannya
 const KEY = 'amora.font.poppins';
-let enabled = false;
+let enabled = true;
 const listeners = new Set<(on: boolean) => void>();
 export const poppinsOn = () => enabled;
 export async function loadFontPref(): Promise<boolean> {
-  enabled = (await storage.get(KEY).catch(() => null)) === '1';
+  enabled = (await storage.get(KEY).catch(() => null)) !== '0';
   return enabled;
 }
 export function setFontPref(on: boolean) {
