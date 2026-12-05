@@ -25,7 +25,7 @@ import { LiveViewers } from '@/components/LiveViewers';
 import { LiveStatsRow } from '@/components/LiveStatsRow';
 import { Avatar, GradientButton, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, getServerUrl } from '@/lib/api';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
 import { AgoraOpponentView, hasAgora, hasBeauty, NATURAL_BEAUTY, NO_BEAUTY, useAgoraHost, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
 import { storage } from '@/lib/storage';
@@ -439,6 +439,8 @@ export default function LiveHost() {
         <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setMenu(true)} onGift={() => setGiftList(true)} footer={<LuckySummaryHost liveId={cur.id} />} />
         <GiftSheet visible={giftList} onClose={() => setGiftList(false)} asHost viewOnly />
         <LiveHostMenu
+          shareUrl={user ? `${getServerUrl()}/share/live?id=${user.id}` : undefined}
+          shareText={user ? `Nonton live ${user.displayName} di Amora 🔴 ${getServerUrl()}/share/live?id=${user.id}` : undefined}
           visible={menu}
           onClose={() => setMenu(false)}
           bottomInset={insets.bottom}

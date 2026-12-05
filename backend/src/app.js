@@ -27,6 +27,9 @@ function createApp() {
   // Situs publik Amora (halaman depan)
   app.use(express.static(require('path').join(__dirname, '..', 'public', 'site'), { maxAge: '1h' }));
 
+  // Tautan bagikan live (publik)
+  app.use('/share', require('./routes/share'));
+
   // Halaman hukum publik (privasi, ketentuan, keselamatan anak): dibutuhkan Google Play
   for (const [slug, paths] of [['privacy', ['/privacy', '/kebijakan-privasi']], ['terms', ['/terms', '/ketentuan']], ['child-safety', ['/child-safety', '/keselamatan-anak']]]) {
     const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'site', 'pages', slug + '.html'), 'utf8');
