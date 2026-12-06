@@ -178,6 +178,23 @@ test('promo 3 hari: bayar sekali, koin diklaim per hari, satu kali beli per peng
   assert.equal((await api('GET', '/api/packages', { token: other.token })).body.promo.priceIdr, 150000);
 });
 
+test('tanda tangan memakai Signature Secret Key diterima bila MIDTRANS_SIGNATURE_KEY diisi (Server Key tetap diterima)', async () => {
+  const config = require('../src/config');
+  config.midtransSignatureKey = 'sig-secret-test';
+  try {
+    const u = await register('penggunasignature');
+    const p = (await api('GET', '/api/packages', { token: u.token })).body.packages[0];
+    const orderId = (await api('POST', `/api/packages/${p.id}/order`, { token: u.token })).body.orderId;
+    const gross = `${p.priceIdr}.00`;
+    const sig = crypto.createHash('sha512').update(`${orderId}200${gross}sig-secret-test`).digest('hex');
+    assert.equal((await hook({ order_id: orderId, status_code: '200', gross_amount: gross, signature_key: 'salah', transaction_status: 'settlement' })).status, 401);
+    assert.equal((await hook({ order_id: orderId, status_code: '200', gross_amount: gross, signature_key: sig, transaction_status: 'settlement' })).status, 200);
+    assert.ok((await coinsOf(u)) >= p.coins);
+  } finally {
+    config.midtransSignatureKey = '';
+  }
+});
+
 test('pesanan kedaluwarsa tidak menambah koin; pesanan tak dikenal diabaikan', async () => {
   const u = await register('penggunaexpire');
   const p = (await api('GET', '/api/packages', { token: u.token })).body.packages[0];
