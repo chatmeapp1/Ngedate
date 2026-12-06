@@ -29,7 +29,7 @@ import { useAuth } from '@/context/auth';
 import { api, errorMessage, getServerUrl, getSiteUrl, imageForm } from '@/lib/api';
 import { pickImage } from '@/lib/pickImage';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
-import { AgoraOpponentView, hasAgora, hasBeauty, NATURAL_BEAUTY, NO_BEAUTY, useAgoraHost, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
+import { AgoraOpponentView, gpuSupported, hasAgora, hasBeauty, NATURAL_BEAUTY, NO_BEAUTY, useAgoraHost, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
 import { storage } from '@/lib/storage';
 import { hasNativePublisher, NativeLive, useLivePublisher } from '@/lib/livePublisher';
 import { onRealtime } from '@/lib/realtime';
@@ -142,7 +142,38 @@ export default function LiveHost() {
   const [snapTick, setSnapTick] = useState(0);
   const [pkSheet, setPkSheet] = useState(false);
   const camOk = !!perm?.granted && (!nativeAvail || micOk);
-  const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, beautyEngine);
+  // Beauty (GPUPixel) terpisah dari Kecantikan biasa: admin mengizinkan (beautyEngine) dan host memilih sendiri
+  const [useGpu, setUseGpu] = useState(false);
+  useEffect(() => {
+    storage.get('amora.live.gpu').then((v) => setUseGpu(v === '1')).catch(() => {});
+  }, []);
+  const gpuAllowed = beautyEngine === 'gpupixel';
+  const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, gpuAllowed && useGpu ? 'gpupixel' : 'agora');
+  const setGpuPref = (on: boolean) => {
+    setUseGpu(on);
+    storage.set('amora.live.gpu', on ? '1' : '0').catch(() => {});
+  };
+  const gpuMode = (on: boolean): boolean => {
+    if (on === useGpu) return true;
+    if (cur?.status === 'live') {
+      Alert.alert('Sedang live', 'Ganti antara Kecantikan dan Beauty sebelum memulai live.');
+      return false;
+    }
+    if (on && !gpuSupported()) {
+      Alert.alert('Beauty belum didukung', 'Fitur Beauty hanya untuk HP kelas atas dengan aplikasi versi terbaru. HP ini tetap memakai Kecantikan biasa.');
+      return false;
+    }
+    setGpuPref(on);
+    return true;
+  };
+  // Beauty gagal dimulai di HP ini: kembali ke Kecantikan biasa tanpa menutup app
+  useEffect(() => {
+    if (useGpu && agora.ready && !agora.gpuActive) {
+      setGpuPref(false);
+      Alert.alert('Beauty tidak bisa dipakai', 'Fitur Beauty hanya untuk HP kelas atas. Aplikasi kembali ke Kecantikan biasa.');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [useGpu, agora.ready, agora.gpuActive]);
   const useAgora = agoraWanted && agora.available;
   const room = useLiveRoom(nativeAvail ? cur?.id ?? null : null);
 
@@ -491,6 +522,8 @@ export default function LiveHost() {
           gpuWanted={agora.gpuWanted}
           gpuWhy={agora.gpuWhy}
           gpuStatus={agora.gpuStatus}
+          gpuAllowed={gpuAllowed}
+          onGpuMode={gpuMode}
           onBeauty={(b) => {
             agora.setBeauty(b);
             savePrefs({ beauty: b, res: agora.res });
@@ -638,6 +671,8 @@ export default function LiveHost() {
             gpuWanted={agora.gpuWanted}
             gpuWhy={agora.gpuWhy}
             gpuStatus={agora.gpuStatus}
+            gpuAllowed={gpuAllowed}
+            onGpuMode={gpuMode}
             onBeauty={(b) => {
               agora.setBeauty(b);
               savePrefs({ beauty: b, res: agora.res });
@@ -739,6 +774,8 @@ export default function LiveHost() {
               gpuWanted={agora.gpuWanted}
           gpuWhy={agora.gpuWhy}
               gpuStatus={agora.gpuStatus}
+              gpuAllowed={gpuAllowed}
+              onGpuMode={gpuMode}
               onBeauty={(b) => {
                 agora.setBeauty(b);
                 savePrefs({ beauty: b, res: agora.res });
