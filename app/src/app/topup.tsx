@@ -69,12 +69,12 @@ export default function Topup() {
       {!info ? (
         error ? <Empty dark={colors.dark} icon="cloud-offline-outline" title={error} subtitle="Periksa koneksi lalu buka lagi" /> : <Loading />
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 12 }}>
+        <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 32, gap: 10 }}>
           <View style={s.balance}>
             <Text style={s.balanceLabel}>Koin saya</Text>
             <View style={s.balanceRow}>
               <Text style={s.balanceValue}>{number(user?.coins ?? 0)}</Text>
-              <Coin size={28} />
+              <Coin size={20} />
             </View>
           </View>
 
@@ -111,13 +111,13 @@ export default function Topup() {
                         <Text style={s.badgeText}>{p.badge}</Text>
                       </View>
                     ) : null}
-                    <Coin size={52} />
+                    <Coin size={36} />
                     <Text style={s.coins}>{number(p.coins)}</Text>
                     <View style={s.bonusSlot}>
                       {bonus > 0 ? (
                         <View style={s.bonusPill}>
                           <Text style={s.bonusText}>+{number(bonus)}</Text>
-                          <Coin size={14} />
+                          <Coin size={12} />
                         </View>
                       ) : null}
                     </View>
@@ -151,36 +151,36 @@ export default function Topup() {
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  balance: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: 18, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  balanceLabel: { color: colors.textSub, fontSize: 15, fontWeight: '400' },
+  balance: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: 16, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  balanceLabel: { color: colors.textSub, fontSize: 13, fontWeight: '400' },
   balanceRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  balanceValue: { color: colors.text, fontSize: 26, fontWeight: '500' },
-  promo: { borderRadius: radius.lg, paddingHorizontal: 16, paddingVertical: 14, gap: 4 },
-  promoTitle: { color: '#fff', fontSize: 15, fontWeight: '500' },
-  promoSub: { color: 'rgba(255,255,255,0.9)', fontSize: 11.5, lineHeight: 16 },
+  balanceValue: { color: colors.text, fontSize: 20, fontWeight: '500' },
+  promo: { borderRadius: radius.lg, paddingHorizontal: 14, paddingVertical: 10, gap: 2 },
+  promoTitle: { color: '#fff', fontSize: 13, fontWeight: '500' },
+  promoSub: { color: 'rgba(255,255,255,0.9)', fontSize: 10.5, lineHeight: 14 },
   note: { flexDirection: 'row', gap: 10, backgroundColor: colors.dark ? 'rgba(167,139,250,0.16)' : '#F3E8FF', borderRadius: radius.md, padding: 12, alignItems: 'flex-start' },
   noteText: { flex: 1, color: colors.textSub, fontSize: 12, lineHeight: 17, fontWeight: '400' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
   pack: {
     width: '48.5%',
     alignItems: 'center',
     backgroundColor: colors.dark ? 'rgba(251,146,60,0.08)' : '#FDF2EC',
-    borderRadius: 26,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.dark ? 'rgba(251,146,60,0.28)' : '#F8D9C8',
-    paddingTop: 22,
-    paddingBottom: 14,
-    paddingHorizontal: 12,
-    gap: 4,
+    paddingTop: 14,
+    paddingBottom: 10,
+    paddingHorizontal: 10,
+    gap: 2,
     overflow: 'hidden',
   },
-  coins: { fontSize: 28, fontWeight: '500', color: colors.text, marginTop: 4 },
-  bonusSlot: { height: 30, justifyContent: 'center' },
-  bonusPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.dark ? 'rgba(244,63,94,0.18)' : '#FDE4DC', borderRadius: radius.pill, paddingHorizontal: 12, height: 26 },
-  bonusText: { color: '#F43F5E', fontSize: 14, fontWeight: '500' },
-  price: { alignSelf: 'stretch', height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
-  priceText: { color: '#fff', fontWeight: '500', fontSize: 16 },
-  badge: { position: 'absolute', top: 8, right: 8, backgroundColor: '#EC4899', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 12 },
-  badgeText: { color: '#fff', fontSize: 10.5, fontWeight: '500' },
+  coins: { fontSize: 18, fontWeight: '500', color: colors.text, marginTop: 2 },
+  bonusSlot: { height: 22, justifyContent: 'center' },
+  bonusPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.dark ? 'rgba(244,63,94,0.18)' : '#FDE4DC', borderRadius: radius.pill, paddingHorizontal: 9, height: 20 },
+  bonusText: { color: '#F43F5E', fontSize: 11.5, fontWeight: '500' },
+  price: { alignSelf: 'stretch', height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  priceText: { color: '#fff', fontWeight: '500', fontSize: 13 },
+  badge: { position: 'absolute', top: 6, right: 6, backgroundColor: '#EC4899', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10 },
+  badgeText: { color: '#fff', fontSize: 9.5, fontWeight: '500' },
   footer: { color: colors.textDim, fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: 4 },
 });
