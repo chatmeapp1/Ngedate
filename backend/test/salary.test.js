@@ -44,6 +44,7 @@ async function makeHost(name) {
 before(async () => {
   await db.query(`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`);
   await migrate();
+  await db.query(`INSERT INTO settings (key, value) VALUES ('infra_agora_rp_per_min', '0'), ('infra_avg_viewers', '0')`);
   const hash = await bcrypt.hash('admin123', 4);
   await db.query(`INSERT INTO users (username, password_hash, display_name, role) VALUES ('admin', $1, 'Admin', 'admin')`, [hash]);
   server = http.createServer(createApp());
@@ -71,6 +72,10 @@ const setOnline = (u, offset, seconds) =>
     [u.id, weekStart_, offset, seconds]
   );
 let weekStart_;
+// Biaya Agora dimatikan untuk tes lain; tes khusus di bawah menyalakannya
+const setInfra = (rate, viewers) => db.query(
+  `INSERT INTO settings (key, value) VALUES ('infra_agora_rp_per_min', $1), ('infra_avg_viewers', $2)
+   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(rate), JSON.stringify(viewers)]);
 const earn = (u, amount, reason = 'gift_income') =>
   db.tx((c) => wallet.creditDiamonds(c, u.id, amount, reason, { type: 'test', id: 1 }));
 const mySalary = async (u) => (await api('GET', '/api/salary', { token: u.token })).body;
@@ -327,4 +332,25 @@ test('level A/S/SS: daftar level, host masuk level, naik/turun tiap Senin berdas
   assert.equal(edit.status, 200, JSON.stringify(edit.body));
   assert.equal((await row()).reward, 60000);
   assert.equal((await A('PATCH', '/api/admin/salary-levels/XX', { reward: 1 })).status, 404);
+});
+
+test('pengaman gaji pokok menghitung biaya Agora: penonton banyak = lebih berisiko; kartu margin menampilkan biaya', async () => {
+  const minutes = 180 * 5; // level A
+  await setInfra(68, 3);
+  const withInfra = await salary.risk(50000, 30000, minutes);
+  assert.equal(withInfra.infraRp, Math.round(minutes * 4 * 68));
+  await setInfra(68, 10);
+  const more = await salary.risk(50000, 30000, minutes);
+  assert.equal(more.infraRp, Math.round(minutes * 11 * 68));
+  assert.ok(more.chatOnly.lossRp > withInfra.chatOnly.lossRp);
+  await setInfra(0, 0);
+  const none = await salary.risk(50000, 30000, minutes);
+  assert.equal(none.infraRp, 0);
+  assert.ok(none.chatOnly.lossRp < withInfra.chatOnly.lossRp);
+  await setInfra(68, 3);
+  const m = (await A('GET', '/api/admin/margin')).body;
+  assert.equal(m.infra.agoraRpPerHostHour, 68 * 60 * 4);
+  assert.equal(m.infra.serverRpMonth, 1500000);
+  assert.equal((await A('PATCH', '/api/admin/settings', { infra_avg_viewers: -1 })).status, 400);
+  await setInfra(0, 0);
 });

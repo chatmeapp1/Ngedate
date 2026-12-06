@@ -18,6 +18,10 @@ const DEFAULTS = {
   withdraw_min_diamonds: 70000, // minimal diamond per penarikan (= sekitar US$ 10,50)
   withdraw_fee_percent: 0, // biaya penarikan (% dari jumlah)
   withdraw_usdt_fee_usd: 1, // biaya jaringan USDT (TRC20) per penarikan, dalam USD
+  // Biaya infrastruktur (perkiraan) untuk pengaman gaji pokok & kartu margin: Agora per orang per menit (video HD sekitar US$3,99 per 1.000 menit), rata-rata penonton per host saat live, server per bulan
+  infra_agora_rp_per_min: 68,
+  infra_avg_viewers: 3,
+  infra_server_rp_month: 1500000,
   // Harga jual 1 koin (Rupiah), dipakai menghitung harga otomatis paket koin. Terpisah dari nilai diamond host.
   coin_price_idr: 2,
   // Level (0-10) dan VIP (1-5) dari TOTAL top up koin. Level 0 dimulai dari 0.
