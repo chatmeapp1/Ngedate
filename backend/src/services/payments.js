@@ -25,12 +25,23 @@ const METHODS = {
   all: null,
 };
 
-async function createOrder(userId, packageId, method = 'all') {
+async function createOrder(userId, packageId, method = 'all', promo = false) {
   if (!Object.prototype.hasOwnProperty.call(METHODS, method)) throw badRequest('Metode pembayaran tidak dikenal', 'BAD_METHOD');
   if (!enabled()) throw badRequest('Pembayaran otomatis belum aktif', 'PAYMENT_DISABLED');
-  const { rows: pk } = await db.query(`SELECT id, coins, price_idr FROM coin_packages WHERE id = $1 AND active`, [packageId]);
-  if (!pk.length) throw notFound('Paket tidak ditemukan');
-  const p = pk[0];
+  let p;
+  let promoId = null;
+  if (promo) {
+    const { rows } = await db.query(`SELECT id, day1 + day2 + day3 AS coins, price_idr FROM topup_promos WHERE id = $1 AND active`, [packageId]);
+    if (!rows.length) throw notFound('Promo tidak ditemukan');
+    const { rows: had } = await db.query(`SELECT 1 FROM promo_purchases WHERE user_id = $1 AND promo_id = $2`, [userId, packageId]);
+    if (had.length) throw badRequest('Promo ini sudah pernah kamu beli', 'PROMO_USED');
+    p = rows[0];
+    promoId = Number(p.id);
+  } else {
+    const { rows: pk } = await db.query(`SELECT id, coins, price_idr FROM coin_packages WHERE id = $1 AND active`, [packageId]);
+    if (!pk.length) throw notFound('Paket tidak ditemukan');
+    p = pk[0];
+  }
   const coins = Number(p.coins);
   const amount = Number(p.price_idr);
   const { rows: u } = await db.query(`SELECT display_name FROM users WHERE id = $1`, [userId]);
@@ -47,7 +58,7 @@ async function createOrder(userId, packageId, method = 'all') {
       },
       body: JSON.stringify({
         transaction_details: { order_id: orderId, gross_amount: amount },
-        item_details: [{ id: `pkg-${p.id}`, price: amount, quantity: 1, name: `${coins.toLocaleString('id-ID')} koin Amora`.slice(0, 50) }],
+        item_details: [{ id: `${promo ? 'promo' : 'pkg'}-${p.id}`, price: amount, quantity: 1, name: (promo ? `Promo 3 hari ${coins.toLocaleString('id-ID')} koin` : `${coins.toLocaleString('id-ID')} koin Amora`).slice(0, 50) }],
         customer_details: { first_name: String((u[0] && u[0].display_name) || 'Pengguna').slice(0, 40) },
         expiry: { unit: 'hours', duration: 2 },
         ...(METHODS[method] ? { enabled_payments: METHODS[method] } : {}),
@@ -62,20 +73,20 @@ async function createOrder(userId, packageId, method = 'all') {
     throw new ApiError(502, 'PAYMENT_FAILED', 'Gagal membuat pembayaran, coba lagi nanti');
   }
   await db.query(
-    `INSERT INTO topup_orders (order_id, user_id, package_id, coins, amount, snap_token, redirect_url) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [orderId, userId, p.id, coins, amount, data.token, data.redirect_url]
+    `INSERT INTO topup_orders (order_id, user_id, package_id, coins, amount, snap_token, redirect_url, promo_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [orderId, userId, promo ? null : p.id, coins, amount, data.token, data.redirect_url, promoId]
   );
   return { orderId, redirectUrl: data.redirect_url, amount, coins };
 }
 
 async function orderStatus(userId, orderId) {
   const { rows } = await db.query(
-    `SELECT order_id, status, coins, amount, bonus_coins, redirect_url FROM topup_orders WHERE order_id = $1 AND user_id = $2`,
+    `SELECT order_id, status, coins, amount, bonus_coins, redirect_url, promo_id FROM topup_orders WHERE order_id = $1 AND user_id = $2`,
     [orderId, userId]
   );
   if (!rows.length) throw notFound('Pesanan tidak ditemukan');
   const r = rows[0];
-  return { orderId: r.order_id, status: r.status, coins: Number(r.coins), amount: Number(r.amount), bonusCoins: r.bonus_coins, redirectUrl: r.status === 'pending' ? r.redirect_url : null };
+  return { orderId: r.order_id, status: r.status, coins: Number(r.coins), amount: Number(r.amount), bonusCoins: r.bonus_coins, promo: r.promo_id !== null, redirectUrl: r.status === 'pending' ? r.redirect_url : null };
 }
 
 function validSignature(n) {
@@ -108,6 +119,18 @@ async function handleNotification(n) {
     const coins = Number(o.coins);
     await client.query(`SELECT id FROM users WHERE id = $1 FOR UPDATE`, [userId]);
     const settings = await getSettings(client);
+    if (o.promo_id) {
+      // Promo 3 hari: koin tidak langsung masuk, diklaim per hari. Dihitung sebagai top up senilai harga bayar (level/VIP, undangan).
+      const equiv = Math.floor(Number(o.amount) / Math.max(0.01, Number(settings.coin_price_idr) || 1));
+      const referralPaid = await require('./referral').payReferrer(client, userId, equiv, settings);
+      await membership.addTopup(client, userId, equiv);
+      await client.query(
+        `INSERT INTO promo_purchases (user_id, promo_id, order_id, start_date) VALUES ($1, $2, $3, (now() AT TIME ZONE 'Asia/Jakarta')::date) ON CONFLICT DO NOTHING`,
+        [userId, o.promo_id, o.order_id]
+      );
+      await client.query(`UPDATE topup_orders SET status = 'paid', paid_at = now(), payment_type = $2 WHERE order_id = $1`, [o.order_id, n.payment_type || null]);
+      return { credited: true, promo: true, userId, coins: 0, bonus: 0, referralPaid };
+    }
     let bonus = 0;
     if (await membership.firstTopupEligible(client, userId)) bonus = membership.firstTopupBonus(coins, settings);
     const referralPaid = await require('./referral').payReferrer(client, userId, coins, settings);
@@ -120,4 +143,53 @@ async function handleNotification(n) {
   return out;
 }
 
-module.exports = { METHODS, enabled, sandbox, createOrder, orderStatus, handleNotification };
+const TODAY_WIB = `(now() AT TIME ZONE 'Asia/Jakarta')::date`;
+
+/** Promo aktif untuk pengguna ini (null bila tidak ada / semua hari sudah diklaim). */
+async function promoFor(client, userId) {
+  const { rows } = await client.query(`SELECT * FROM topup_promos WHERE active ORDER BY id LIMIT 1`);
+  if (!rows.length) return null;
+  const p = rows[0];
+  const days = [p.day1, p.day2, p.day3];
+  const base = {
+    id: Number(p.id),
+    title: p.title,
+    priceIdr: Number(p.price_idr),
+    originalPriceIdr: Number(p.original_price_idr),
+    days,
+  };
+  const { rows: pu } = await client.query(
+    `SELECT id, (${TODAY_WIB} - start_date) AS elapsed FROM promo_purchases WHERE user_id = $1 AND promo_id = $2`,
+    [userId, p.id]
+  );
+  if (!pu.length) return { ...base, purchased: false, status: days.map(() => 'locked') };
+  const { rows: cl } = await client.query(`SELECT day_no FROM promo_claims WHERE purchase_id = $1`, [pu[0].id]);
+  const got = new Set(cl.map((r) => Number(r.day_no)));
+  const elapsed = Number(pu[0].elapsed);
+  const status = days.map((_, i) => (got.has(i + 1) ? 'claimed' : elapsed >= i ? 'claimable' : 'locked'));
+  if (status.every((x) => x === 'claimed')) return null;
+  return { ...base, purchased: true, status };
+}
+
+async function claimPromoDay(userId, day) {
+  if (![1, 2, 3].includes(day)) throw badRequest('Hari tidak valid', 'BAD_DAY');
+  return db.tx(async (client) => {
+    await client.query(`SELECT id FROM users WHERE id = $1 FOR UPDATE`, [userId]);
+    const { rows } = await client.query(
+      `SELECT pu.id, (${TODAY_WIB} - pu.start_date) AS elapsed, p.day1, p.day2, p.day3
+         FROM promo_purchases pu JOIN topup_promos p ON p.id = pu.promo_id
+        WHERE pu.user_id = $1 ORDER BY pu.id DESC LIMIT 1`,
+      [userId]
+    );
+    if (!rows.length) throw notFound('Kamu belum membeli promo ini');
+    const r = rows[0];
+    if (Number(r.elapsed) < day - 1) throw badRequest(`Koin hari ke-${day} bisa diklaim mulai hari ke-${day} (login besok)`, 'PROMO_LOCKED');
+    const coins = Number(r[`day${day}`]);
+    const ins = await client.query(`INSERT INTO promo_claims (purchase_id, day_no, coins) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [r.id, day, coins]);
+    if (!ins.rowCount) throw new ApiError(409, 'ALREADY_CLAIMED', 'Koin hari ini sudah diklaim');
+    if (coins > 0) await wallet.creditCoins(client, userId, coins, 'topup', { type: 'promo', note: `promo-day-${day}` });
+    return { coins };
+  });
+}
+
+module.exports = { promoFor, claimPromoDay, METHODS, enabled, sandbox, createOrder, orderStatus, handleNotification };

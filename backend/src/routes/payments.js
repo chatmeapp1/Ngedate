@@ -14,7 +14,8 @@ router.post('/midtrans', wrap(async (req, res) => {
   if (r.credited) {
     realtime.emitTo(r.userId, 'wallet:update', await wallet.balances(db, r.userId));
     realtime.emitTo(r.userId, 'topup:paid', { coins: r.coins, bonus: r.bonus });
-    await notify(r.userId, 'topup', 'Top up berhasil', `${r.coins.toLocaleString('id-ID')} koin sudah ditambahkan ke saldo kamu.` + (r.bonus > 0 ? ` Plus bonus top up pertama ${r.bonus.toLocaleString('id-ID')} koin!` : ''));
+    if (r.promo) await notify(r.userId, 'topup', 'Promo aktif', 'Pembayaran promo 3 hari diterima. Klaim koin hari pertama sekarang di menu Top up, dan login lagi besok untuk hari berikutnya.');
+    else await notify(r.userId, 'topup', 'Top up berhasil', `${r.coins.toLocaleString('id-ID')} koin sudah ditambahkan ke saldo kamu.` + (r.bonus > 0 ? ` Plus bonus top up pertama ${r.bonus.toLocaleString('id-ID')} koin!` : ''));
     if (r.referralPaid) {
       realtime.emitTo(r.referralPaid.referrerId, 'wallet:update', await wallet.balances(db, r.referralPaid.referrerId));
       await notify(r.referralPaid.referrerId, 'topup', 'Hadiah undangan', `Temanmu top up pertama! ${r.referralPaid.coins.toLocaleString('id-ID')} koin hadiah sudah masuk ke saldo kamu.`);

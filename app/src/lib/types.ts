@@ -345,6 +345,16 @@ export interface TopupInfo {
   contact: string | null;
   /** true = bayar otomatis lewat Midtrans tersedia */
   pay?: boolean;
+  /** promo 3 hari (null bila tidak ada) */
+  promo?: {
+    id: number;
+    title: string;
+    priceIdr: number;
+    originalPriceIdr: number;
+    days: number[];
+    purchased: boolean;
+    status: ('locked' | 'claimable' | 'claimed')[];
+  } | null;
   note: string;
   /** bonus top up pertama: eligible = pengguna ini belum pernah top up */
   firstBonus?: { percent: number; max: number; eligible: boolean };

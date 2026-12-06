@@ -27,7 +27,8 @@ const METHODS: { key: Method; label: string; sub: string; icon: React.ComponentP
 export default function TopupPay() {
   const colors = usePalette();
   const s = useMemo(() => makeStyles(colors), [colors]);
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, promo } = useLocalSearchParams<{ id: string; promo?: string }>();
+  const isPromo = promo === '1';
   const { refreshMe } = useAuth();
   const [pack, setPack] = useState<CoinPackage | null>(null);
   const [bonus, setBonus] = useState(0);
@@ -40,6 +41,12 @@ export default function TopupPay() {
     api
       .get<TopupInfo>('/api/packages')
       .then((r) => {
+        if (isPromo) {
+          if (!r.promo || r.promo.purchased) return setFailed(true);
+          const total = r.promo.days.reduce((a, b) => a + b, 0);
+          setPack({ id: r.promo.id, coins: total, priceIdr: r.promo.priceIdr, priceUsdCents: 0, badge: null });
+          return;
+        }
         const p = r.packages.find((x) => String(x.id) === String(id));
         if (!p) return setFailed(true);
         setPack(p);
@@ -47,7 +54,7 @@ export default function TopupPay() {
         setBonus(fb && fb.eligible && fb.percent > 0 ? Math.min(fb.max, Math.floor((p.coins * fb.percent) / 100)) : 0);
       })
       .catch(() => setFailed(true));
-  }, [id]);
+  }, [id, isPromo]);
 
   useEffect(() => {
     if (!waiting) return;
@@ -55,11 +62,12 @@ export default function TopupPay() {
     const t = setInterval(async () => {
       polls.current += 1;
       try {
-        const r = await api.get<{ status: string; coins: number; bonusCoins: number }>(`/api/packages/orders/${waiting}`);
+        const r = await api.get<{ status: string; coins: number; bonusCoins: number; promo?: boolean }>(`/api/packages/orders/${waiting}`);
         if (r.status === 'paid') {
           setWaiting(null);
           refreshMe();
-          Alert.alert('Top up berhasil', `${number(r.coins)} koin${r.bonusCoins ? ` + ${number(r.bonusCoins)} bonus` : ''} sudah masuk ke saldomu.`, [{ text: 'OK', onPress: () => router.back() }]);
+          if (r.promo) Alert.alert('Promo aktif', 'Pembayaran diterima. Klaim koin hari pertama di layar Top up, lalu login lagi besok untuk hari berikutnya.', [{ text: 'OK', onPress: () => router.back() }]);
+          else Alert.alert('Top up berhasil', `${number(r.coins)} koin${r.bonusCoins ? ` + ${number(r.bonusCoins)} bonus` : ''} sudah masuk ke saldomu.`, [{ text: 'OK', onPress: () => router.back() }]);
         } else if (r.status === 'failed' || r.status === 'expired') {
           setWaiting(null);
           Alert.alert('Pembayaran tidak selesai', 'Pesanan dibatalkan atau kedaluwarsa. Silakan pilih metode lagi.');
@@ -77,7 +85,7 @@ export default function TopupPay() {
       if (!pack || busy) return;
       setBusy(m);
       try {
-        const r = await api.post<{ orderId: string; redirectUrl: string }>(`/api/packages/${pack.id}/order`, { method: m });
+        const r = await api.post<{ orderId: string; redirectUrl: string }>(isPromo ? `/api/packages/promo/${pack.id}/order` : `/api/packages/${pack.id}/order`, { method: m });
         setWaiting(r.orderId);
         await Linking.openURL(r.redirectUrl);
       } catch (e) {
@@ -86,7 +94,7 @@ export default function TopupPay() {
         setBusy(null);
       }
     },
-    [pack, busy]
+    [pack, busy, isPromo]
   );
 
   return (
@@ -101,7 +109,7 @@ export default function TopupPay() {
             <Coin size={32} />
             <View style={{ flex: 1 }}>
               <Text style={s.sumCoins}>{number(pack.coins)}</Text>
-              {bonus > 0 ? <Text style={s.sumBonus}>+ {number(bonus)} bonus top up pertama</Text> : <Text style={s.sumSub}>koin</Text>}
+              {isPromo ? <Text style={s.sumSub}>koin, diklaim bertahap selama 3 hari</Text> : bonus > 0 ? <Text style={s.sumBonus}>+ {number(bonus)} bonus top up pertama</Text> : <Text style={s.sumSub}>koin</Text>}
             </View>
           </View>
 

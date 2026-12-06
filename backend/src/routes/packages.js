@@ -31,6 +31,7 @@ router.get('/', wrap(async (req, res) => {
       max: Number(settings.first_topup_bonus_max) || 0,
       eligible: (Number(settings.first_topup_bonus_percent) || 0) > 0 && (await membership.firstTopupEligible(db, req.user.id)),
     },
+    promo: await payments.promoFor(db, req.user.id),
     packages: pk.map((r) => ({
       id: r.id,
       coins: Number(r.coins),
@@ -39,6 +40,18 @@ router.get('/', wrap(async (req, res) => {
       badge: r.badge,
     })),
   });
+}));
+
+// Promo 3 hari: beli (pesanan Midtrans) dan klaim koin per hari
+router.post('/promo/:id/order', wrap(async (req, res) => {
+  res.status(201).json(await payments.createOrder(req.user.id, v.id(req.params.id), req.body && req.body.method ? String(req.body.method) : 'all', true));
+}));
+
+router.post('/promo/claim/:day', wrap(async (req, res) => {
+  const r = await payments.claimPromoDay(req.user.id, Number(req.params.day));
+  const b = await require('../services/wallet').balances(db, req.user.id);
+  if (b) require('../realtime').emitTo(req.user.id, 'wallet:update', b);
+  res.json({ ...r, promo: await payments.promoFor(db, req.user.id) });
 }));
 
 // Buat pesanan pembayaran Midtrans untuk sebuah paket; app membuka redirectUrl
