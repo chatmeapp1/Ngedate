@@ -1719,6 +1719,18 @@ function luckyCard(lk) {
     h('div', { style: 'display:grid;gap:6px' }, ...(rows.length ? rows : [h('div', { class: 'dim' }, 'Isi bobot lebih dari 0 pada minimal satu gift.')])));
 }
 
+// Kartu kolam hadiah Lucky Gift: saldo, total masuk/keluar, modal awal (di Pengaturan → Lucky Box & Lucky Gift)
+function poolCard(ps, rerender) {
+  const amount = h('input', { type: 'number', placeholder: 'Jumlah koin (minus = kurangi)', style: 'width:220px' });
+  return h('div', { class: 'card', style: 'max-width:520px;margin-bottom:14px' },
+    h('div', { class: 'row' }, h('b', { class: 'sp' }, '🏦 Kolam hadiah Lucky Gift'), h('span', { class: 'pill ' + (ps.enabled ? 'green' : '') }, ps.enabled ? 'Aktif' : 'Mati')),
+    h('div', { class: 'dim', style: 'margin:6px 0' }, 'Saldo ' + fmt(ps.balance) + ' koin · masuk total ' + fmt(ps.inTotal) + ' · keluar total ' + fmt(ps.outTotal) + ' · modal awal ' + fmt(ps.seedTotal) + ' · ' + ps.percent + '% kiriman masuk kolam' + (ps.hot > 0 ? ' · wangi mulai ' + fmt(ps.hot) + ' koin (peluang ' + ps.boost + '%)' : '')),
+    h('div', { class: 'row', style: 'gap:8px' }, amount, h('button', { class: 'btn sm', onclick: async () => {
+      if (await act(() => post('/api/admin/jackpot/pool', { amount: Number(amount.value) }), 'Saldo kolam diubah')) rerender();
+    } }, 'Tambah / kurangi saldo')),
+    h('div', { class: 'dim', style: 'margin-top:6px' }, 'Modal awal adalah koin hadiah, bukan uang tunai. Isi supaya penonton awal tidak selalu kosong.'));
+}
+
 // Ringkasan Lucky Gift (jackpot): RTP per harga, peluang menang, bagian host kasus terburuk
 function jackpotCard(jp) {
   const color = { ok: 'green', warn: 'amber', blocked: 'red', empty: '' }[jp.status];
@@ -1730,13 +1742,7 @@ function jackpotCard(jp) {
     h('div', { class: 'dim' }, 'RTP per harga (setelah batas kemenangan): ' + jp.prices.map((p) => fmt(p.price) + ' → ' + p.rtp + '%' + (p.maxMult != null && p.maxMult < 500 ? ' (maks x' + p.maxMult + ')' : '')).join(' · ')));
   const ps = jp.poolState;
   if (ps) {
-    const amount = h('input', { type: 'number', placeholder: 'Jumlah koin (minus = kurangi)', style: 'width:200px' });
-    card.append(h('div', { style: 'margin-top:10px;padding:10px;border-radius:12px;background:var(--bg2,#f8fafc)' },
-      h('div', { class: 'row' }, h('b', { class: 'sp' }, '🏦 Kolam hadiah'), h('span', { class: 'pill ' + (ps.enabled ? 'green' : '') }, ps.enabled ? 'Aktif' : 'Mati')),
-      h('div', { class: 'dim', style: 'margin:6px 0' }, 'Saldo ' + fmt(ps.balance) + ' koin · masuk total ' + fmt(ps.inTotal) + ' · keluar total ' + fmt(ps.outTotal) + ' · modal awal ' + fmt(ps.seedTotal) + ' · ' + ps.percent + '% kiriman masuk kolam' + (ps.hot > 0 ? ' · wangi mulai ' + fmt(ps.hot) + ' koin (peluang ' + ps.boost + '%)' : '')),
-      h('div', { class: 'row', style: 'gap:8px' }, amount, h('button', { class: 'btn sm', onclick: async () => {
-        if (await act(() => post('/api/admin/jackpot/pool', { amount: Number(amount.value) }), 'Saldo kolam diubah')) render();
-      } }, 'Tambah / kurangi saldo'))));
+    card.append(h('div', { class: 'dim', style: 'margin-top:8px' }, '🏦 Kolam hadiah: ' + (ps.enabled ? 'aktif' : 'mati') + ' · saldo ' + fmt(ps.balance) + ' koin. Atur saldo dan aktifkan di Pengaturan → Lucky Box & Lucky Gift.'));
   }
   card.append(h('div', { style: 'margin-top:10px' }, h('button', { class: 'btn sm', onclick: async () => {
     if (await act(() => post('/api/admin/jackpot/seed', {}), 'Gift Lucky dibuat (harga 50, 100, 200, 300, 500, 1000)')) render();
@@ -1762,9 +1768,10 @@ const SETTING_GROUPS = {
 /** Satu halaman pengaturan per kelompok (menu terpisah di sidebar). */
 async function settingsGroup(gk) {
   const grp = SETTING_GROUPS[gk];
-  const [s, margin] = await Promise.all([get('/api/admin/settings'), gk === 'keuangan' || gk === 'penarikan' || gk === 'lucky' ? get('/api/admin/margin') : null]);
+  const [s, margin, jpState] = await Promise.all([get('/api/admin/settings'), gk === 'keuangan' || gk === 'penarikan' || gk === 'lucky' ? get('/api/admin/margin') : null, gk === 'lucky' ? get('/api/admin/jackpot') : null]);
   const root = h('div', {}, pageHead('Pengaturan: ' + grp.title, 'Berlaku langsung untuk semua pengguna.'));
   if (margin) root.append(marginCard(margin));
+  if (jpState && jpState.poolState) root.append(poolCard(jpState.poolState, render));
   const allDefs = [
     { k: 'gift_host_share', label: 'Bagian host dari gift (%)', hint: 'Host menerima persen ini dari harga gift (gift bertanda x2 = dua kalinya, diatur di halaman Gift). 10 = harga 1 juta koin → 100 ribu koin ke host.', conv: (v) => v * 100, back: (v) => v / 100, min: 0, max: 100 },
     { k: 'host_share', label: 'Bagian host dari pesan chat (%)', hint: 'Host menerima persen ini dari tiap koin pesan berbayar. Komisi agency (per agency) dibayar dari bagian app, bukan dari host.', conv: (v) => v * 100, back: (v) => v / 100, min: 0, max: 100 },
