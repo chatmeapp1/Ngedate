@@ -186,6 +186,50 @@ router.post('/users/:id/coins', wrap(async (req, res) => {
   res.json({ coins: balance, bonus });
 }));
 
+// Tambah/kurangi diamond host manual (koreksi, hadiah, kompensasi). Tidak dihitung sebagai pendapatan chat/gift,
+// jadi tidak memicu komisi agency, gaji pokok, atau tugas. Catatan wajib; ada batas per transaksi.
+const ADMIN_DIAMOND_MAX = 1000000;
+router.post('/users/:id/diamonds', wrap(async (req, res) => {
+  const userId = v.id(req.params.id);
+  const amount = v.int(req.body.amount, 'amount', { min: -ADMIN_DIAMOND_MAX, max: ADMIN_DIAMOND_MAX });
+  if (amount === 0) throw badRequest('Jumlah tidak boleh 0');
+  const note = v.str(req.body.note, 'Catatan', { min: 3, max: 200 });
+  const diamonds = await db.tx(async (client) => {
+    const { rows } = await client.query(`SELECT id, role FROM users WHERE id = $1 FOR UPDATE`, [userId]);
+    if (!rows.length) throw notFound('User tidak ditemukan');
+    if (rows[0].role !== 'host') throw badRequest('Diamond hanya untuk akun host');
+    try {
+      if (amount > 0) await wallet.creditDiamonds(client, userId, amount, 'admin_diamond', { type: 'admin', id: req.user.id, note });
+      else await wallet.debitDiamonds(client, userId, -amount, 'admin_diamond_adjust', { type: 'admin', id: req.user.id, note });
+    } catch (e) {
+      if (e.code === 'INSUFFICIENT_COINS') throw badRequest('Saldo diamond host tidak cukup untuk dikurangi');
+      throw e;
+    }
+    return Number((await wallet.balances(client, userId)).diamonds);
+  });
+  realtime.emitTo(userId, 'wallet:update', await wallet.balances(db, userId));
+  if (amount > 0) await notify(userId, 'topup', 'Diamond ditambahkan', `${amount.toLocaleString('id-ID')} diamond sudah ditambahkan ke saldo kamu.`);
+  res.json({ diamonds });
+}));
+
+router.get('/diamond-log', wrap(async (req, res) => {
+  const userId = v.int(req.query.userId, 'userId', { min: 1, optional: true });
+  const params = [];
+  let where = `l.currency = 'diamond' AND l.reason IN ('admin_diamond', 'admin_diamond_adjust')`;
+  if (userId) {
+    params.push(userId);
+    where += ` AND l.user_id = $1`;
+  }
+  const { rows } = await db.query(
+    `SELECT l.id, l.user_id, l.amount, l.balance_after, l.note, l.created_at, u.display_name, u.username, adm.username AS admin_username
+     FROM ledger l JOIN users u ON u.id = l.user_id
+     LEFT JOIN users adm ON adm.id = l.ref_id AND l.ref_type = 'admin'
+     WHERE ${where} ORDER BY l.id DESC LIMIT 50`,
+    params
+  );
+  res.json(rows.map((r) => ({ id: Number(r.id), userId: Number(r.user_id), displayName: r.display_name, username: r.username, amount: Number(r.amount), balanceAfter: Number(r.balance_after), note: r.note, admin: r.admin_username, createdAt: r.created_at })));
+}));
+
 // Bagikan hadiah peringkat mingguan sekarang (idempoten; default minggu lalu, atau weekStart = hari Senin YYYY-MM-DD)
 router.post('/rank-rewards/run', wrap(async (req, res) => {
   const ws = req.body && req.body.weekStart ? v.str(req.body.weekStart, 'weekStart', { pattern: /^\d{4}-\d{2}-\d{2}$/ }) : null;

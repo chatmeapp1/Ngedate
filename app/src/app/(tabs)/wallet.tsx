@@ -24,6 +24,8 @@ const REASONS: Record<string, string> = {
   first_topup_bonus: 'Bonus top up pertama',
   checkin: 'Check-in harian',
   admin_adjust: 'Penyesuaian admin',
+  admin_diamond: 'Diamond dari admin',
+  admin_diamond_adjust: 'Penyesuaian diamond admin',
   withdraw_hold: 'Penarikan diamond',
   withdraw_refund: 'Penarikan dikembalikan',
   account_deleted: 'Akun dihapus',
