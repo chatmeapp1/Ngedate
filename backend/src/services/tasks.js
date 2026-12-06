@@ -9,7 +9,7 @@ const { conflict, notFound, badRequest } = require('../lib/errors');
  *     moment  posting 1 momen berfoto dan lolos review admin
  *     photos  3 foto album lolos review admin
  *   Tugas mingguan (tabel host_weekly_tasks, diatur admin; reset Senin 00:00 WIB):
- *     target pendapatan diamond seminggu, hadiah KOIN
+ *     target pendapatan diamond seminggu, hadiah DIAMOND
  *   Tugas harian (reset 00:00 WIB):
  *     checkin check-in harian
  *     like    menyukai N pengguna hari ini
@@ -65,8 +65,8 @@ function weeklyDefinitions(w) {
       taskId: Number(d.id),
       group: 'weekly',
       title: d.title,
-      reward: d.reward_coin,
-      currency: 'coin',
+      reward: d.reward_diamond,
+      currency: 'diamond',
       progress: Math.min(target, w.earned),
       target,
       period: w.week,
@@ -113,8 +113,8 @@ async function claim(hostId, key) {
         [hostId, t.taskId, t.period, t.reward]
       );
       if (!ins.rowCount) throw conflict('Hadiah tugas ini sudah diklaim', 'ALREADY_CLAIMED');
-      if (t.reward > 0) await wallet.creditCoins(client, hostId, t.reward, 'weekly_task', { type: 'task', note: t.key });
-      return { reward: t.reward, currency: 'coin' };
+      if (t.reward > 0) await wallet.creditDiamonds(client, hostId, t.reward, 'task_reward', { type: 'task', note: t.key });
+      return { reward: t.reward, currency: 'diamond' };
     }
     const ins = await client.query(
       `INSERT INTO host_task_claims (host_id, task, period, reward) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,

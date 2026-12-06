@@ -893,7 +893,7 @@ const mapWeekly = (r) => ({
   id: Number(r.id),
   title: r.title,
   target: Number(r.target),
-  rewardCoin: r.reward_coin,
+  rewardDiamond: r.reward_diamond,
   sortOrder: r.sort_order,
   active: r.active,
 });
@@ -902,7 +902,7 @@ function weeklyFields(b, optional) {
   return {
     title: v.str(b.title, 'Judul', { min: 3, max: 120, optional }),
     target: v.int(b.target, 'Target diamond', { min: 1, max: 1e12, optional }),
-    reward_coin: v.int(b.rewardCoin, 'Hadiah koin', { min: 0, max: 1e9, optional }),
+    reward_diamond: v.int(b.rewardDiamond, 'Hadiah diamond', { min: 0, max: 1e9, optional }),
     sort_order: v.int(b.sortOrder, 'Urutan', { optional: true }),
     active: v.bool(b.active, 'Aktif', { optional: true }),
   };
@@ -916,9 +916,9 @@ router.get('/weekly-tasks', wrap(async (req, res) => {
 router.post('/weekly-tasks', wrap(async (req, res) => {
   const f = weeklyFields(req.body || {}, false);
   const { rows } = await db.query(
-    `INSERT INTO host_weekly_tasks (title, target, reward_coin, sort_order, active)
+    `INSERT INTO host_weekly_tasks (title, target, reward_diamond, sort_order, active)
      VALUES ($1, $2, $3, COALESCE($4, 0), COALESCE($5, true)) RETURNING *`,
-    [f.title, f.target, f.reward_coin, f.sort_order, f.active]
+    [f.title, f.target, f.reward_diamond, f.sort_order, f.active]
   );
   res.status(201).json(mapWeekly(rows[0]));
 }));
