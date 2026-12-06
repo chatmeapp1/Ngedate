@@ -115,6 +115,18 @@ test('buat pesanan Midtrans, bayar lewat webhook: koin + bonus pertama masuk sek
   assert.ok(me.coins === p.coins + bonus);
 });
 
+test('pilihan metode: QRIS membatasi pembayaran Snap, metode asing ditolak', async () => {
+  const u = await register('penggunametode');
+  const p = (await api('GET', '/api/packages', { token: u.token })).body.packages[0];
+  const r = await api('POST', `/api/packages/${p.id}/order`, { token: u.token, body: { method: 'qris' } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.deepEqual(snapCalls[snapCalls.length - 1].body.enabled_payments, ['qris']);
+  const all = await api('POST', `/api/packages/${p.id}/order`, { token: u.token });
+  assert.equal(snapCalls[snapCalls.length - 1].body.enabled_payments, undefined);
+  assert.equal(all.status, 201);
+  assert.equal((await api('POST', `/api/packages/${p.id}/order`, { token: u.token, body: { method: 'bitcoin' } })).status, 400);
+});
+
 test('pesanan kedaluwarsa tidak menambah koin; pesanan tak dikenal diabaikan', async () => {
   const u = await register('penggunaexpire');
   const p = (await api('GET', '/api/packages', { token: u.token })).body.packages[0];
