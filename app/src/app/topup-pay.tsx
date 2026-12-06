@@ -96,9 +96,9 @@ export default function TopupPay() {
       {!pack ? (
         failed ? <Empty dark={colors.dark} icon="cloud-offline-outline" title="Paket tidak ditemukan" subtitle="Kembali dan pilih paket lagi" /> : <Loading />
       ) : (
-        <View style={{ padding: 16, gap: 14 }}>
+        <View style={{ padding: 14, gap: 10 }}>
           <View style={s.summary}>
-            <Coin size={44} />
+            <Coin size={32} />
             <View style={{ flex: 1 }}>
               <Text style={s.sumCoins}>{number(pack.coins)}</Text>
               {bonus > 0 ? <Text style={s.sumBonus}>+ {number(bonus)} bonus top up pertama</Text> : <Text style={s.sumSub}>koin</Text>}
@@ -110,7 +110,7 @@ export default function TopupPay() {
           {METHODS.map((m) => (
             <Pressable key={m.key} disabled={!!busy} onPress={() => pay(m.key)} style={({ pressed }) => [s.row, pressed && { opacity: 0.85 }]}>
               <View style={[s.mIcon, { backgroundColor: m.tint + '26' }]}>
-                <Ionicons name={m.icon} size={22} color={m.tint} />
+                <Ionicons name={m.icon} size={18} color={m.tint} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.mLabel}>{m.label}</Text>
@@ -135,17 +135,17 @@ export default function TopupPay() {
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  summary: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.dark ? 'rgba(251,146,60,0.08)' : '#FFF7E6', borderRadius: 22, borderWidth: 1, borderColor: colors.dark ? 'rgba(251,146,60,0.28)' : '#F8E3B5', padding: 16 },
-  sumCoins: { color: colors.text, fontSize: 28, fontWeight: '500' },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.dark ? 'rgba(251,146,60,0.08)' : '#FFF7E6', borderRadius: 16, borderWidth: 1, borderColor: colors.dark ? 'rgba(251,146,60,0.28)' : '#F8E3B5', padding: 12 },
+  sumCoins: { color: colors.text, fontSize: 20, fontWeight: '500' },
   sumSub: { color: colors.textDim, fontSize: 12 },
-  sumBonus: { color: '#F43F5E', fontSize: 12, fontWeight: '500', marginTop: 2 },
-  title: { color: colors.textSub, fontSize: 15, textAlign: 'center', marginVertical: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderRadius: 22, paddingLeft: 14, paddingRight: 12, paddingVertical: 14 },
-  mIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  mLabel: { color: colors.text, fontSize: 15, fontWeight: '500' },
-  mSub: { color: colors.textDim, fontSize: 11, marginTop: 1 },
-  pill: { minWidth: 104, height: 38, borderRadius: 19, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  pillText: { color: '#fff', fontWeight: '500', fontSize: 13 },
+  sumBonus: { color: '#F43F5E', fontSize: 11, fontWeight: '500', marginTop: 2 },
+  title: { color: colors.textSub, fontSize: 13, textAlign: 'center', marginVertical: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderRadius: 16, paddingLeft: 12, paddingRight: 10, paddingVertical: 9 },
+  mIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  mLabel: { color: colors.text, fontSize: 13, fontWeight: '500' },
+  mSub: { color: colors.textDim, fontSize: 10, marginTop: 1 },
+  pill: { minWidth: 92, height: 30, borderRadius: 15, paddingHorizontal: 11, alignItems: 'center', justifyContent: 'center' },
+  pillText: { color: '#fff', fontWeight: '500', fontSize: 12 },
   wait: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.dark ? 'rgba(167,139,250,0.16)' : '#F3E8FF', borderRadius: radius.md, padding: 12 },
   waitText: { flex: 1, color: colors.textSub, fontSize: 12, lineHeight: 17 },
 });
