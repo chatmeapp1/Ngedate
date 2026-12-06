@@ -41,10 +41,6 @@ export default function HostPolicy() {
                 "body": "Tugas pemula, harian, dan mingguan memberi hadiah diamond sesuai syarat yang tertera di halaman Tugas. Hadiah yang diperoleh dengan cara curang atau lewat celah sistem dapat dibatalkan."
         },
         {
-                "title": "Larangan curang",
-                "body": "Dilarang: membuat akun ganda, mengirim gift atau top up ke diri sendiri atau lewat akun yang dikendalikan sendiri atau bersama, memakai bot atau penonton palsu, memanipulasi peringkat, tugas, atau hasil PK battle, dan memanfaatkan celah sistem. Pelanggaran dapat berakibat penahanan atau pembatalan penghasilan dan penutupan akun."
-        },
-        {
                 "title": "Durasi dan keselamatan siaran",
                 "body": "Siaran dibatasi durasi maksimal per sesi sesuai aturan aplikasi dan akan berakhir otomatis. Host wajib ada di tempat selama siaran; siaran yang ditinggalkan dapat dihentikan sistem. Jaga keselamatan diri: jangan menampilkan alamat, dokumen, atau data pribadi saat siaran."
         },
