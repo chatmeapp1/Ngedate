@@ -894,6 +894,8 @@ const mapWeekly = (r) => ({
   title: r.title,
   target: Number(r.target),
   rewardDiamond: r.reward_diamond,
+  period: r.period,
+  metric: r.metric,
   sortOrder: r.sort_order,
   active: r.active,
 });
@@ -902,28 +904,30 @@ function weeklyFields(b, optional) {
   return {
     title: v.str(b.title, 'Judul', { min: 3, max: 120, optional }),
     target: v.int(b.target, 'Target diamond', { min: 1, max: 1e12, optional }),
+    period: b.period === undefined && optional ? undefined : ['daily', 'weekly'].includes(b.period) ? b.period : (optional ? undefined : 'weekly'),
+    metric: b.metric === undefined && optional ? undefined : ['earnings', 'live_minutes', 'moments'].includes(b.metric) ? b.metric : (optional ? undefined : 'earnings'),
     reward_diamond: v.int(b.rewardDiamond, 'Hadiah diamond', { min: 0, max: 1e9, optional }),
     sort_order: v.int(b.sortOrder, 'Urutan', { optional: true }),
     active: v.bool(b.active, 'Aktif', { optional: true }),
   };
 }
 
-router.get('/weekly-tasks', wrap(async (req, res) => {
+router.get('/host-tasks', wrap(async (req, res) => {
   const { rows } = await db.query(`SELECT * FROM host_weekly_tasks ORDER BY sort_order, id`);
   res.json(rows.map(mapWeekly));
 }));
 
-router.post('/weekly-tasks', wrap(async (req, res) => {
+router.post('/host-tasks', wrap(async (req, res) => {
   const f = weeklyFields(req.body || {}, false);
   const { rows } = await db.query(
-    `INSERT INTO host_weekly_tasks (title, target, reward_diamond, sort_order, active)
-     VALUES ($1, $2, $3, COALESCE($4, 0), COALESCE($5, true)) RETURNING *`,
-    [f.title, f.target, f.reward_diamond, f.sort_order, f.active]
+    `INSERT INTO host_weekly_tasks (title, target, reward_diamond, sort_order, active, period, metric)
+     VALUES ($1, $2, $3, COALESCE($4, 0), COALESCE($5, true), $6, $7) RETURNING *`,
+    [f.title, f.target, f.reward_diamond, f.sort_order, f.active, f.period, f.metric]
   );
   res.status(201).json(mapWeekly(rows[0]));
 }));
 
-router.patch('/weekly-tasks/:id', wrap(async (req, res) => {
+router.patch('/host-tasks/:id', wrap(async (req, res) => {
   const f = weeklyFields(req.body || {}, true);
   const sets = [];
   const params = [v.id(req.params.id)];
@@ -938,7 +942,7 @@ router.patch('/weekly-tasks/:id', wrap(async (req, res) => {
   res.json(mapWeekly(rows[0]));
 }));
 
-router.delete('/weekly-tasks/:id', wrap(async (req, res) => {
+router.delete('/host-tasks/:id', wrap(async (req, res) => {
   const { rowCount } = await db.query(`DELETE FROM host_weekly_tasks WHERE id = $1`, [v.id(req.params.id)]);
   if (!rowCount) throw notFound('Tugas tidak ditemukan');
   res.json({ ok: true });
