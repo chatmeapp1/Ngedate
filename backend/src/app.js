@@ -53,7 +53,7 @@ function createApp() {
   app.use('/share', require('./routes/share'));
 
   // Halaman hukum publik (privasi, ketentuan, keselamatan anak): dibutuhkan Google Play
-  for (const [slug, paths] of [['privacy', ['/privacy', '/kebijakan-privasi']], ['terms', ['/terms', '/ketentuan']], ['child-safety', ['/child-safety', '/keselamatan-anak']]]) {
+  for (const [slug, paths] of [['privacy', ['/privacy', '/kebijakan-privasi']], ['terms', ['/terms', '/ketentuan']], ['child-safety', ['/child-safety', '/keselamatan-anak']], ['host-policy', ['/host-policy', '/kebijakan-host']], ['agency-policy', ['/agency-policy', '/kebijakan-agency']]]) {
     const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'site', 'pages', slug + '.html'), 'utf8');
     app.get(paths, (req, res) => {
       const support = (process.env.SUPPORT_CONTACT || 'tim dukungan Amora').replace(/[<>&"]/g, '');

@@ -87,7 +87,7 @@ export default function Withdraw() {
   const usdValue = (n: number) => `US$ ${(n / opt.diamondsPerUsd).toFixed(2)}`;
   const cooldown = opt.account?.cooldownUntil ? new Date(opt.account.cooldownUntil) : null;
   const canRequest =
-    !opt.pending && !!opt.account && opt.passwordSet && !cooldown && diamonds >= opt.minDiamonds && diamonds <= opt.diamonds && net > 0;
+    !opt.pending && !opt.doneToday && !!opt.account && opt.passwordSet && !cooldown && diamonds >= opt.minDiamonds && diamonds <= opt.diamonds && net > 0;
 
   const saveAccount = async () => {
     const chosen = isUsdt ? 'USDT (TRC20)' : provider;
@@ -304,6 +304,8 @@ export default function Withdraw() {
           {!opt.pending ? (
             <View style={s.card}>
               <Text style={s.cardTitle}>Ajukan penarikan</Text>
+              <Text style={s.sub}>Penarikan hanya bisa diajukan satu kali per hari (hari berganti pukul 00.00 WIB).</Text>
+              {opt.doneToday ? <Text style={[s.sub, { color: '#B45309', fontWeight: '700' }]}>Kamu sudah mengajukan penarikan hari ini. Coba lagi besok.</Text> : null}
               <Field
                 label="Jumlah diamond"
                 value={amount}

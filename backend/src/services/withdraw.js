@@ -78,6 +78,16 @@ async function checkPassword(user, password) {
 }
 
 /** Info untuk layar Tarik diamond. */
+/** Sudah mengajukan penarikan hari ini (WIB)? Yang ditolak atau dibatalkan tidak dihitung. */
+async function doneToday(client, userId) {
+  const { rows } = await client.query(
+    `SELECT 1 FROM withdrawals WHERE user_id = $1 AND status IN ('pending', 'paid')
+       AND (created_at AT TIME ZONE 'Asia/Jakarta')::date = (now() AT TIME ZONE 'Asia/Jakarta')::date LIMIT 1`,
+    [userId]
+  );
+  return rows.length > 0;
+}
+
 async function options(userId) {
   const user = await requireApprovedHost(db, userId);
   const settings = await getSettings();
@@ -110,6 +120,7 @@ async function options(userId) {
         }
       : null,
     pending: pend[0] ? mapWithdrawal(pend[0]) : null,
+    doneToday: await doneToday(db, userId),
   };
 }
 
@@ -180,6 +191,7 @@ async function request(userId, body) {
     }
     const { rows: pend } = await client.query(`SELECT 1 FROM withdrawals WHERE user_id = $1 AND status = 'pending'`, [userId]);
     if (pend.length) throw new ApiError(409, 'PENDING_EXISTS', 'Masih ada penarikan yang sedang diproses.');
+    if (await doneToday(client, userId)) throw new ApiError(409, 'DAILY_LIMIT', 'Penarikan hanya bisa diajukan satu kali per hari (hari berganti pukul 00.00 WIB). Coba lagi besok.');
 
     const q = quote(diamonds, method, settings);
     if (q.net <= 0) throw badRequest('Jumlah terlalu kecil setelah biaya penarikan', 'BELOW_MINIMUM');
