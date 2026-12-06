@@ -60,7 +60,7 @@ export default function WalletScreen() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <DarkStatus />
       <FlatList
-        data={isHost ? ledger.filter((e) => e.currency !== 'coin') : ledger}
+        data={ledger}
         keyExtractor={(e) => String(e.id)}
         contentContainerStyle={{ paddingBottom: 24 }}
         refreshControl={
@@ -92,6 +92,16 @@ export default function WalletScreen() {
                 <Text style={s.topupText}>Top up</Text>
               </Pressable>
             </LinearGradient>
+            ) : null}
+
+            {isHost && (wallet?.coins ?? user?.coins ?? 0) > 0 ? (
+              <View style={s.hostCoin}>
+                <Coin size={20} />
+                <View style={{ flex: 1 }}>
+                  <Text style={s.hostCoinLabel}>Saldo koin (hadiah tugas)</Text>
+                  <Text style={s.hostCoinValue}>{number(wallet?.coins ?? user?.coins ?? 0)}</Text>
+                </View>
+              </View>
             ) : null}
 
             {isHost ? (
@@ -135,6 +145,9 @@ export default function WalletScreen() {
 const makeStyles = (colors: Palette) => StyleSheet.create({
   withdrawBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 16, paddingRight: 10, height: 34, borderRadius: radius.pill, backgroundColor: '#fff', justifyContent: 'center' },
   withdrawText: { color: '#C4B5FD', fontWeight: '500', fontSize: 13 },
+  hostCoin: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 11 },
+  hostCoinLabel: { color: colors.textSub, fontSize: 11.5 },
+  hostCoinValue: { color: colors.text, fontSize: 18, fontWeight: '500' },
   title: { fontSize: 18, fontWeight: '500', color: colors.text },
   card: { borderRadius: radius.lg, paddingHorizontal: 16, paddingVertical: 14, gap: 4 },
   cardLabel: { color: 'rgba(255,255,255,0.85)', fontWeight: '400', fontSize: 12 },

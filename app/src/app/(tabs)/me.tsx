@@ -117,6 +117,12 @@ function HostHeader({ top }: { top: number }) {
             <Text style={s.earnBalanceValue}>{number(user.diamonds ?? 0)}</Text>
             <Text style={s.earnBalanceLabel}>Saldo diamond</Text>
             <View style={{ flex: 1 }} />
+            {(user.coins ?? 0) > 0 ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 8 }}>
+                <Coin size={14} />
+                <Text style={s.earnBalanceLabel}>{number(user.coins ?? 0)}</Text>
+              </View>
+            ) : null}
             <Ionicons name="arrow-forward" size={18} color="#fff" />
           </Pressable>
         </View>
