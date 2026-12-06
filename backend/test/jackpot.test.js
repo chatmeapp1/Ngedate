@@ -200,9 +200,9 @@ test('kirim gift Lucky di live: host 1%, kemenangan kembali ke pengirim, tercata
   assert.equal(Number(ls.gift_diamonds), 50);
   assert.equal((await db.query(`SELECT context FROM jackpot_draws WHERE user_id = $1 ORDER BY id DESC LIMIT 1`, [fan.id])).rows[0].context, 'live');
   // Kemenangan kecil (di bawah lucky_chat_min = 5.000) tidak muncul di obrolan
-  assert.ok(r.body.jackpot.winCoins < 5000);
+  // (50 undian acak bisa saja menang >= 5.000; hanya periksa aturan ambangnya)
   const det = await api('GET', `/api/live/${a.body.id}`, { token: fan.token });
-  assert.equal((det.body.chat || []).filter((m) => m.winInfo).length, 0);
+  assert.equal((det.body.chat || []).filter((m) => m.winInfo).length, r.body.jackpot.winCoins >= 5000 ? 1 : 0);
   // Ambang diturunkan ke 0: setiap kemenangan tampil sebagai satu baris
   await db.query(`INSERT INTO settings (key, value) VALUES ('lucky_chat_min', '0') ON CONFLICT (key) DO UPDATE SET value = '0'`);
   let shown = null;
@@ -239,4 +239,57 @@ test('host menerima ringkasan Lucky Gift per kiriman (jumlah dan kemenangan) lew
   assert.equal(got[0].count, 5);
   assert.equal(got[0].win, r.body.jackpot.winCoins);
   sock.close();
+});
+
+test('kolam hadiah: kemenangan dibatasi saldo kolam, pengali turun ke yang terbayar', async () => {
+  const base = { ...(await require('../src/services/settings').getSettings()), jackpot_pity: 0, jackpot_max_win: 0, jackpot_pool_hot: 0 };
+  // Kolam kosong: tabel yang selalu menang tidak membayar apa pun
+  const empty = jackpot.draw({ ...base, jackpot_table: [[2, 100]] }, 100, 5, 0, { balance: 0 });
+  assert.equal(empty.win, 0);
+  assert.equal(empty.hits, 0);
+  assert.equal(empty.balance, 0);
+  // Saldo 300: x10 (1.000) tidak terbayar, turun ke x2 (200); lalu sisa 100 tidak cukup untuk x2
+  const low = jackpot.draw({ ...base, jackpot_table: [[2, 40], [10, 60]] }, 100, 1, 0, { balance: 300 });
+  assert.ok(low.win === 0 || low.win === 200, `win ${low.win}`);
+  const many = jackpot.draw({ ...base, jackpot_table: [[2, 20], [10, 80]] }, 100, 40, 0, { balance: 300 });
+  assert.ok(many.win <= 300, `total ${many.win} melebihi saldo`);
+  assert.equal(many.balance, 300 - many.win);
+});
+
+test('kolam hadiah: saldo kolam penuh menaikkan peluang menang (wangi)', async () => {
+  const base = { ...(await require('../src/services/settings').getSettings()), jackpot_pity: 0, jackpot_max_win: 0, jackpot_table: [[2, 10]] };
+  const N = 20000;
+  const cold = jackpot.draw({ ...base, jackpot_pool_hot: 1e12, jackpot_pool_boost: 300 }, 100, N, 0, { balance: 1e12 - 1 });
+  const hot = jackpot.draw({ ...base, jackpot_pool_hot: 1e9, jackpot_pool_boost: 300 }, 100, N, 0, { balance: 1e12 });
+  assert.ok(hot.hits > cold.hits * 2, `wangi ${hot.hits} vs biasa ${cold.hits}`);
+});
+
+test('kolam hadiah: tiap kiriman mengisi kolam, hadiah dibayar dari kolam, total hadiah tidak melebihi total masuk', async () => {
+  assert.equal((await setSetting({ jackpot_rtp_max: 90, jackpot_pool_percent: 85, jackpot_pool_enabled: 1 })).status, 200);
+  assert.equal((await api('POST', '/api/admin/jackpot/pool', { token: admin, body: { amount: -5 } })).status, 400, 'saldo tidak boleh minus');
+  const settings = await require('../src/services/settings').getSettings();
+  const gift = { id: gid, price: 100 };
+  let paidTotal = 0;
+  let wonTotal = 0;
+  for (let i = 0; i < 40; i++) {
+    const total = 100 * 10;
+    paidTotal += total;
+    const res = await db.tx((c) => jackpot.settle(c, { userId: fan.id, hostId: host.id, gift, count: 10, total, hostDiamonds: 10, ctx: 'chat', ref: { type: 'test', id: i }, settings }));
+    wonTotal += res.winCoins;
+  }
+  const st = (await api('GET', '/api/admin/jackpot', { token: admin })).body.poolState;
+  assert.equal(st.enabled, true);
+  assert.equal(st.inTotal, Math.floor((1000 * 85) / 100) * 40);
+  assert.equal(st.outTotal, wonTotal);
+  assert.equal(st.balance, st.inTotal - st.outTotal + st.seedTotal);
+  assert.ok(wonTotal <= st.inTotal, 'hadiah tidak boleh melebihi yang masuk kolam');
+  const seeded = (await api('POST', '/api/admin/jackpot/pool', { token: admin, body: { amount: 10000 } })).body;
+  assert.equal(seeded.seedTotal, 10000);
+  assert.equal(seeded.balance, st.balance + 10000);
+  // Kolam aktif: RTP nyata dibatasi persen kolam, jadi tabel royal pun diterima; persen kolam di atas RTP maksimal ditolak
+  assert.equal((await setSetting({ jackpot_table: '2:50, 3:30, 5:10' })).status, 200);
+  assert.equal((await api('GET', '/api/admin/jackpot', { token: admin })).body.rtp, 85);
+  assert.equal((await setSetting({ jackpot_pool_percent: 95 })).status, 400);
+  assert.equal((await setSetting({ jackpot_pool_enabled: 0 })).status, 400, 'kolam mati: tabel royal melewati batas RTP lagi');
+  assert.equal((await setSetting({ jackpot_table: '2:12, 3:4, 5:2, 10:0.8, 50:0.2, 100:0.04, 500:0.0048', jackpot_pool_enabled: 0 })).status, 200);
 });

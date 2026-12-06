@@ -1728,6 +1728,16 @@ function jackpotCard(jp) {
     h('div', { class: 'dim', style: 'margin:6px 0' }, 'RTP ' + jp.rtp + '% (maks ' + jp.rtpMax + '%) · peluang menang ' + jp.hitChance + '% per undian · host ' + jp.hostShare + '% dari harga · bagian host kasus terburuk ' + jp.worstHost + '% (maks ' + jp.worstMax + '%) · kemenangan maks ' + fmt(jp.maxWin) + ' koin/undian · jaminan menang tiap ' + (jp.pity || 'nonaktif') + ' undian kosong. Tabel & angka diubah di Pengaturan.'),
     h('div', { class: 'dim', style: 'margin-bottom:6px' }, 'Tabel: ' + jp.table.map((t) => 'x' + t.mult + ' ' + t.chance + '%').join(' · ')),
     h('div', { class: 'dim' }, 'RTP per harga (setelah batas kemenangan): ' + jp.prices.map((p) => fmt(p.price) + ' → ' + p.rtp + '%' + (p.maxMult != null && p.maxMult < 500 ? ' (maks x' + p.maxMult + ')' : '')).join(' · ')));
+  const ps = jp.poolState;
+  if (ps) {
+    const amount = h('input', { type: 'number', placeholder: 'Jumlah koin (minus = kurangi)', style: 'width:200px' });
+    card.append(h('div', { style: 'margin-top:10px;padding:10px;border-radius:12px;background:var(--bg2,#f8fafc)' },
+      h('div', { class: 'row' }, h('b', { class: 'sp' }, '🏦 Kolam hadiah'), h('span', { class: 'pill ' + (ps.enabled ? 'green' : '') }, ps.enabled ? 'Aktif' : 'Mati')),
+      h('div', { class: 'dim', style: 'margin:6px 0' }, 'Saldo ' + fmt(ps.balance) + ' koin · masuk total ' + fmt(ps.inTotal) + ' · keluar total ' + fmt(ps.outTotal) + ' · modal awal ' + fmt(ps.seedTotal) + ' · ' + ps.percent + '% kiriman masuk kolam' + (ps.hot > 0 ? ' · wangi mulai ' + fmt(ps.hot) + ' koin (peluang ' + ps.boost + '%)' : '')),
+      h('div', { class: 'row', style: 'gap:8px' }, amount, h('button', { class: 'btn sm', onclick: async () => {
+        if (await act(() => post('/api/admin/jackpot/pool', { amount: Number(amount.value) }), 'Saldo kolam diubah')) render();
+      } }, 'Tambah / kurangi saldo'))));
+  }
   card.append(h('div', { style: 'margin-top:10px' }, h('button', { class: 'btn sm', onclick: async () => {
     if (await act(() => post('/api/admin/jackpot/seed', {}), 'Gift Lucky dibuat (harga 50, 100, 200, 300, 500, 1000)')) render();
   } }, 'Buat 6 gift Lucky bawaan')));
@@ -1746,7 +1756,7 @@ const SETTING_GROUPS = {
   live: { title: 'Aturan live', keys: ['live_max_minutes', 'presence_check_minutes', 'snapshot_keep_days', 'live_note_minutes', 'live_notify_max', 'live_notify_cooldown_min', 'ticket_min_price', 'ticket_max_price', 'announce_gift_min', 'announce_lucky_min', 'lucky_ticker_min', 'lucky_chat_min', 'beauty_gpupixel', 'live_bots'] },
   situs: { title: 'Situs & unduhan', keys: ['app_download_url'] },
   pk: { title: 'Battle PK', keys: ['pk_enabled', 'pk_minutes', 'pk_invite_seconds', 'pk_reward_hours', 'pk_user_daily_limit'] },
-  lucky: { title: 'Lucky Box & Lucky Gift', keys: ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent', 'jackpot_host_share', 'jackpot_table', 'jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit'] },
+  lucky: { title: 'Lucky Box & Lucky Gift', keys: ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent', 'jackpot_host_share', 'jackpot_table', 'jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit', 'jackpot_pool_enabled', 'jackpot_pool_percent', 'jackpot_pool_hot', 'jackpot_pool_boost'] },
 };
 
 /** Satu halaman pengaturan per kelompok (menu terpisah di sidebar). */
@@ -1843,6 +1853,10 @@ async function settingsGroup(gk) {
     { k: 'jackpot_pity', label: 'Lucky Gift: jaminan menang setelah N undian kosong', hint: 'Setelah N undian kosong berturut-turut, undian berikutnya pasti menang pengali terkecil. 0 = nonaktif.', min: 0, max: 100000 },
     { k: 'jackpot_rtp_max', label: 'Lucky Gift: RTP maksimal yang diizinkan (%)', hint: 'RTP = rata-rata koin kembali ke pengirim. Tabel dengan RTP di atas ini ditolak.', min: 1, max: 99 },
     { k: 'jackpot_worst_max', label: 'Lucky Gift: batas bagian host kasus terburuk (%)', hint: 'Bagian host ÷ (1 − RTP): total bagian host bila semua kemenangan diputar ulang jadi gift. Di atas batas ini ditolak.', min: 1, max: 100 },
+    { k: 'jackpot_pool_enabled', label: 'Kolam hadiah Lucky Gift (1 = aktif, 0 = mati)', hint: 'Aktif: kemenangan dibayar dari kolam yang diisi tiap kiriman, jadi total hadiah tidak pernah melebihi yang masuk. Kolam sepi = menang kecil atau kosong, kolam penuh = peluang naik. Isi modal awal kolam di halaman Gift.', min: 0, max: 1 },
+    { k: 'jackpot_pool_percent', label: 'Kolam: persen kiriman yang masuk kolam (%)', hint: 'Ini batas RTP sebenarnya (hadiah rata-rata tidak bisa melebihi persen ini). 85 = penonton paling banyak mendapat kembali 85%. Harus tidak melebihi "RTP maksimal".', min: 1, max: 99 },
+    { k: 'jackpot_pool_hot', label: 'Kolam: saldo untuk "wangi" (koin)', hint: 'Saat saldo kolam sudah sebesar ini, semua peluang menang dikali pengali di bawah. 0 = tanpa efek wangi.', min: 0 },
+    { k: 'jackpot_pool_boost', label: 'Kolam: pengali peluang saat wangi (%)', hint: '150 = peluang menang 1,5 kali lipat selama saldo kolam di atas batas wangi.', min: 100, max: 1000 },
     { k: 'jackpot_daily_spend_limit', label: 'Lucky Gift: batas belanja per pengguna per hari (koin)', hint: '0 = tanpa batas. Reset 00:00 WIB.', min: 0 },
     { k: 'task_like_target', label: 'Tugas host: target pengguna yang disukai per hari', min: 1, max: 500 },
     { k: 'withdraw_min_diamonds', label: 'Penarikan: minimal diamond per pengajuan', min: 1 },
