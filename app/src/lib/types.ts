@@ -328,6 +328,8 @@ export interface WithdrawOptions {
   providers: { kind: 'bank' | 'ewallet' | 'crypto'; name: string }[];
   account: { kind: 'bank' | 'ewallet' | 'crypto'; provider: string; accountNumber: string; accountName: string | null; cooldownUntil: string | null } | null;
   pending: Withdrawal | null;
+  /** sudah mengajukan penarikan hari ini (WIB): batas satu kali per hari */
+  doneToday?: boolean;
 }
 
 export interface CoinPackage {

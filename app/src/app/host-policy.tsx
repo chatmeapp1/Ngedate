@@ -26,15 +26,19 @@ export default function HostPolicy() {
         },
         {
                 "title": "Penghasilan dan diamond",
-                "body": "Penghasilan host berupa diamond yang berasal dari pesan berbayar, gift, media privat, dan fitur lain di aplikasi. Persentase bagi hasil dan nilai diamond yang berlaku ditampilkan di aplikasi dan dapat berubah; perubahan penting diumumkan lebih dulu. Penghasilan yang berasal dari pelanggaran atau kecurangan tidak dihitung dan dapat dibatalkan."
+                "body": "Penghasilan host berupa diamond yang berasal dari pesan berbayar, gift, media privat, dan fitur lain di aplikasi. Bagian host dari pesan berbayar adalah 30% bersih. Nilai diamond mengikuti kurs tetap: 6.667 diamond = 1 USD, dan 1 USD = Rp17.000, sehingga 1 diamond kira-kira Rp2,55. Contoh: 70.000 diamond kira-kira US$10,50 atau Rp178.000, dan 100.000 diamond kira-kira Rp255.000. Kurs dan persentase ini berlaku saat ini dan dapat berubah; perubahan penting diumumkan lebih dulu. Penghasilan yang berasal dari pelanggaran atau kecurangan tidak dihitung dan dapat dibatalkan."
+        },
+        {
+                "title": "Gaji pokok",
+                "body": "Gaji pokok adalah program tambahan yang dipasang tim admin untuk host tertentu. Dihitung per minggu (Senin sampai Minggu, waktu WIB). Host menerima hadiah gaji berupa diamond secara otomatis begitu SEMUA syarat minggu itu terpenuhi: (1) waktu siaran live paling sedikit sejumlah menit per hari pada paling sedikit sejumlah hari berbeda dalam minggu itu, dan (2) penghasilan diamond dari pesan chat dan gift minggu itu mencapai target. Jumlah menit, jumlah hari, target penghasilan, dan besar hadiah ditampilkan di halaman Gaji pokok di aplikasi untuk masing-masing host. Hanya penghasilan sesudah host didaftarkan ke program yang dihitung; menarik diamond tidak mengurangi progres. Gaji pokok tidak berlaku bila syarat tidak terpenuhi, dan dapat dibatalkan bila ada kecurangan, siaran palsu, atau akun ganda."
         },
         {
                 "title": "Penarikan",
-                "body": "Penarikan hanya ke rekening bank atau alamat USDT atas nama Anda sendiri. Berlaku jumlah minimum penarikan dan biaya (bila ada) yang tertera di halaman penarikan. Pengajuan diperiksa dan dibayar oleh tim admin; pembayaran dapat ditunda atau ditolak bila ada dugaan pelanggaran atau data rekening tidak cocok. Pajak atas penghasilan adalah tanggung jawab host."
+                "body": "Diamond dapat ditarik ke rekening bank atau e-wallet atas nama Anda sendiri (host Indonesia, dibayar dalam Rupiah), atau ke alamat USDT jaringan TRC20 (host negara lain, dibayar dalam USD; biaya jaringan US$1 per penarikan). Aturan penarikan: (1) minimal 70.000 diamond sekali tarik; (2) hanya boleh SATU kali pengajuan per hari (hari berganti pukul 00.00 WIB), pengajuan yang ditolak atau dibatalkan tidak dihitung; (3) hanya satu penarikan yang boleh diproses pada satu waktu; (4) setelah rekening atau alamat diganti, penarikan baru bisa diajukan setelah 24 jam; (5) wajib mengatur password akun lebih dulu. Diamond dipotong saat pengajuan dan dikembalikan bila ditolak atau dibatalkan. Pembayaran diproses tim admin, biasanya 1 sampai 3 hari kerja, dan dapat ditunda atau ditolak bila ada dugaan pelanggaran atau data rekening tidak cocok. Pajak atas penghasilan adalah tanggung jawab host."
         },
         {
                 "title": "Tugas dan hadiah",
-                "body": "Tugas harian dan mingguan memberi hadiah diamond sesuai syarat yang tertera. Hadiah yang diperoleh dengan cara curang atau lewat celah sistem dapat dibatalkan."
+                "body": "Tugas pemula, harian, dan mingguan memberi hadiah diamond sesuai syarat yang tertera di halaman Tugas. Hadiah yang diperoleh dengan cara curang atau lewat celah sistem dapat dibatalkan."
         },
         {
                 "title": "Larangan curang",

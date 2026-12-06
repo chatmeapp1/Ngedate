@@ -198,6 +198,7 @@ test('pengajuan Rupiah: validasi, hitungan dari kurs USD, diamond ditahan, hanya
   assert.equal(second.body.error.code, 'PENDING_EXISTS');
   assert.equal(await diamonds(sari.id), 900000);
   assert.equal((await api('GET', '/api/withdrawals/options', { token: sari.token })).body.pending.id, ok.body.id);
+  assert.equal((await api('GET', '/api/withdrawals/options', { token: sari.token })).body.doneToday, true);
 });
 
 test('pengajuan USDT: jumlah dalam sen USD, dikurangi biaya jaringan; minimal 70.000 diamond', async () => {
@@ -345,4 +346,31 @@ test('hapus akun: alamat/rekening dihapus, catatan penarikan hanya menyisakan 4 
     assert.equal(r.account_number, 'Lj6t');
     assert.equal(r.account_name, '(dihapus)');
   }
+});
+
+test('batas satu penarikan per hari: yang dibayar ikut dihitung, yang dibatalkan tidak, besok boleh lagi', async () => {
+  // Langsung ke layanan: jalur HTTP dibatasi 60 permintaan per 15 menit dan file tes ini sudah memakai banyak
+  const svc = require('../src/services/withdraw');
+  const h = await makeHost('harian', 'ID', 500000);
+  assert.equal((await api('PUT', '/api/withdrawals/account', { token: h.token, body: BANK })).status, 200);
+  await db.query(`UPDATE payout_accounts SET cooldown_until = NULL WHERE user_id = $1`, [h.id]);
+  const req = () => svc.request(h.id, { diamonds: 70000 });
+  const opts = () => svc.options(h.id);
+  assert.equal((await opts()).doneToday, false);
+
+  const first = await req();
+  assert.equal((await opts()).doneToday, true);
+  // dibatalkan: kuota hari ini kembali
+  await svc.cancel(h.id, first.id);
+  assert.equal((await opts()).doneToday, false);
+
+  const second = await req();
+  await db.query(`UPDATE withdrawals SET status = 'paid' WHERE id = $1`, [second.id]);
+  await assert.rejects(req(), (e) => e.code === 'DAILY_LIMIT' && e.status === 409);
+  assert.equal((await opts()).doneToday, true);
+
+  // hari berikutnya boleh lagi
+  await db.query(`UPDATE withdrawals SET created_at = created_at - interval '1 day' WHERE id = $1`, [second.id]);
+  assert.equal((await opts()).doneToday, false);
+  await req();
 });
