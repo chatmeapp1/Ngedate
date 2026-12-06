@@ -1254,15 +1254,15 @@ async function pagePackages() {
 // ----- Tugas mingguan host (target pendapatan diamond, hadiah koin) -----
 async function pageWeeklyTasks() {
   const list = await get('/api/admin/weekly-tasks');
-  const root = h('div', {}, ...pageHead('Tugas mingguan host', 'Tampil di menu Tugas harian host. Progres = pendapatan diamond dari chat, gift, dan media privat sejak Senin 00:00 WIB (bonus gaji/tugas tidak dihitung), reset tiap Senin. Hadiah berupa KOIN dan bisa diklaim host sekali per minggu.'));
+  const root = h('div', {}, ...pageHead('Tugas mingguan host', 'Tampil di menu Tugas harian host. Progres = pendapatan diamond dari chat, gift, dan media privat sejak Senin 00:00 WIB (bonus gaji/tugas tidak dihitung), reset tiap Senin. Hadiah berupa DIAMOND (bisa ditarik) dan bisa diklaim host sekali per minggu.'));
   const fields = (t) => [
     { name: 'title', label: 'Judul tugas', value: t ? t.title : '', hint: 'Mis. Pendapatan 100.000 diamond' },
     { name: 'target', label: 'Target pendapatan (diamond per minggu)', type: 'number', value: t ? t.target : 100000 },
-    { name: 'rewardCoin', label: 'Hadiah (koin)', type: 'number', value: t ? t.rewardCoin : 13000, hint: 'Koin masuk ke saldo koin host saat diklaim.' },
+    { name: 'rewardDiamond', label: 'Hadiah (diamond)', type: 'number', value: t ? t.rewardDiamond : 13000, hint: 'Diamond masuk ke saldo diamond host saat diklaim. Diamond bisa ditarik jadi uang, atur hati-hati.' },
     { name: 'sortOrder', label: 'Urutan', type: 'number', value: t ? t.sortOrder : list.length + 1, hint: 'Angka kecil tampil lebih dulu' },
     { name: 'active', label: 'Aktif (tampil di app host)', type: 'checkbox', value: t ? t.active : true },
   ];
-  const body = (r) => ({ title: (r.title || '').trim(), target: Math.trunc(r.target || 0), rewardCoin: Math.trunc(r.rewardCoin || 0), sortOrder: r.sortOrder ?? 0, active: r.active });
+  const body = (r) => ({ title: (r.title || '').trim(), target: Math.trunc(r.target || 0), rewardDiamond: Math.trunc(r.rewardDiamond || 0), sortOrder: r.sortOrder ?? 0, active: r.active });
   root.append(h('div', { class: 'row', style: 'margin-bottom:14px' }, h('button', { class: 'btn pri', onclick: async () => {
     const r = await formModal({ title: 'Tugas mingguan baru', fields: fields(null), submit: 'Buat' });
     if (r && await act(() => post('/api/admin/weekly-tasks', body(r)), 'Tugas dibuat')) render();
@@ -1276,7 +1276,7 @@ async function pageWeeklyTasks() {
         t.active ? null : h('span', { class: 'pill red' }, 'Nonaktif')),
       h('dl', { class: 'kv', style: 'margin-top:10px' },
         h('dt', {}, 'Target'), h('dd', {}, '💎 ' + fmt(t.target) + ' / minggu'),
-        h('dt', {}, 'Hadiah'), h('dd', {}, '🪙 ' + fmt(t.rewardCoin) + ' koin')),
+        h('dt', {}, 'Hadiah'), h('dd', {}, '💎 ' + fmt(t.rewardDiamond) + ' diamond')),
       h('div', { class: 'row wrap', style: 'margin-top:12px;gap:6px' },
         h('button', { class: 'btn sm', onclick: async () => {
           const r = await formModal({ title: 'Ubah tugas mingguan', fields: fields(t) });
