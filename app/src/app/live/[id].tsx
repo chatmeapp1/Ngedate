@@ -30,6 +30,7 @@ import { pkLayout } from '@/lib/pk';
 import { api, getServerUrl } from '@/lib/api';
 import type { Gift, LiveItem } from '@/lib/types';
 import { useLiveRoom } from '@/lib/useLiveRoom';
+import { closeMiniLive, openMiniLive } from '@/lib/miniLive';
 
 /** Pemutar siaran: video LL-HLS di belakang, obrolan live di depan. */
 export default function LiveRoom() {
@@ -40,6 +41,16 @@ export default function LiveRoom() {
   const { height: winH, width: winW } = useWindowDimensions();
   const { user } = useAuth();
   const { detail: d, failed, ended, viewers, viewerList, viewerUnit, stats, chat, giftNotes, joinQueue, doneJoin, rejoin } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
+  // Membuka room penuh: jendela kecil (kalau ada) ditutup supaya tidak ada dua koneksi sekaligus
+  useEffect(() => {
+    closeMiniLive();
+  }, []);
+  const canMini = !!d?.agora && hasAgora() && !ended && !d?.locked;
+  const minimize = () => {
+    if (!d || !canMini) return;
+    openMiniLive({ liveId, hostId: d.host.id, name: d.host.displayName, avatar: d.host.avatarUrl || avatar || null });
+    router.back();
+  };
   const [kbShown, setKbShown] = useState(false);
   const [agoraVideo, setAgoraVideo] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
@@ -167,6 +178,11 @@ export default function LiveRoom() {
         <LiveHostBar host={d?.host} title={d?.title} />
         <View style={{ flex: 1 }} />
         <LiveViewers liveId={liveId} count={viewers} list={viewerList} unit={viewerUnit} />
+        {canMini ? (
+          <Pressable onPress={minimize} hitSlop={10} style={s.close}>
+            <Ionicons name="browsers-outline" size={19} color="#fff" />
+          </Pressable>
+        ) : null}
         <Pressable onPress={() => router.back()} hitSlop={10} style={s.close}>
           <Ionicons name="close" size={22} color="#fff" />
         </Pressable>
