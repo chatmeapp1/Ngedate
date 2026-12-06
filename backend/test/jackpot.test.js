@@ -200,9 +200,9 @@ test('kirim gift Lucky di live: host 1%, kemenangan kembali ke pengirim, tercata
   assert.equal(Number(ls.gift_diamonds), 50);
   assert.equal((await db.query(`SELECT context FROM jackpot_draws WHERE user_id = $1 ORDER BY id DESC LIMIT 1`, [fan.id])).rows[0].context, 'live');
   // Kemenangan kecil (di bawah lucky_chat_min = 5.000) tidak muncul di obrolan
-  assert.ok(r.body.jackpot.winCoins < 5000);
+  // (50 undian acak bisa saja menang >= 5.000; hanya periksa aturan ambangnya)
   const det = await api('GET', `/api/live/${a.body.id}`, { token: fan.token });
-  assert.equal((det.body.chat || []).filter((m) => m.winInfo).length, 0);
+  assert.equal((det.body.chat || []).filter((m) => m.winInfo).length, r.body.jackpot.winCoins >= 5000 ? 1 : 0);
   // Ambang diturunkan ke 0: setiap kemenangan tampil sebagai satu baris
   await db.query(`INSERT INTO settings (key, value) VALUES ('lucky_chat_min', '0') ON CONFLICT (key) DO UPDATE SET value = '0'`);
   let shown = null;
