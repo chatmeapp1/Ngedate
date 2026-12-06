@@ -101,6 +101,12 @@ const DEFAULTS = {
   jackpot_rtp_max: 75,
   jackpot_worst_max: 35,
   jackpot_daily_spend_limit: 0,
+  // Kolam hadiah Lucky Gift: aktif = kemenangan dibayar dari kolam yang diisi jackpot_pool_percent (%) dari tiap kiriman.
+  // Saat saldo kolam >= jackpot_pool_hot (koin, 0 = nonaktif) peluang menang dikali jackpot_pool_boost (%).
+  jackpot_pool_enabled: 0,
+  jackpot_pool_percent: 85,
+  jackpot_pool_hot: 0,
+  jackpot_pool_boost: 150,
   // Gaji pokok host: 1 = waktu dihitung saat host SIARAN LIVE, 0 = saat host online di app
   salary_require_live: 1,
   // Batas durasi SEKALI siaran live (menit). 0 = tanpa batas. Siaran diputus otomatis saat batas tercapai; host boleh langsung mulai lagi.

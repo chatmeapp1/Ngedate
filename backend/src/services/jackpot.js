@@ -47,7 +47,12 @@ function statsOf(settings, prices) {
   const share = Number(settings.jackpot_host_share);
   const list = prices.length ? prices : [1];
   const perPrice = list.map((price) => ({ price, rtp: rtpFor(table, price, maxWin) }));
-  const rtp = Math.max(...perPrice.map((p) => p.rtp));
+  const rtpTable = Math.max(...perPrice.map((p) => p.rtp));
+  // Kolam aktif: hadiah tidak bisa melebihi yang masuk, jadi RTP nyata dibatasi persen kolam
+  const poolOn = Number(settings.jackpot_pool_enabled) === 1;
+  const poolPct = Number(settings.jackpot_pool_percent) / 100;
+  const boost = Number(settings.jackpot_pool_hot) > 0 ? Number(settings.jackpot_pool_boost) / 100 : 1;
+  const rtp = poolOn ? Math.min(rtpTable * Math.max(1, boost), poolPct) : rtpTable;
   const hit = table.reduce((a, t) => a + t.chance, 0);
   const worst = rtp >= 1 ? Infinity : share / (1 - rtp);
   const rtpMax = Number(settings.jackpot_rtp_max) / 100;
@@ -57,6 +62,8 @@ function statsOf(settings, prices) {
     table: table.map((t) => ({ mult: t.mult, chance: t.chance })),
     prices: perPrice.map((p) => ({ price: p.price, rtp: pct(p.rtp), maxMult: maxWin > 0 ? Math.floor(maxWin / p.price) : null })),
     rtp: pct(rtp),
+    rtpTable: pct(rtpTable),
+    pool: { enabled: poolOn, percent: Number(settings.jackpot_pool_percent), hot: Number(settings.jackpot_pool_hot), boost: Number(settings.jackpot_pool_boost) },
     hitChance: Math.round(hit * 100) / 100,
     hostShare: pct(share),
     worstHost: pct(worst),
@@ -107,12 +114,20 @@ async function config(userId) {
   };
 }
 
-/** Undian `count` kali untuk gift berharga `price`. Mengembalikan { win, hits, best, dry }. */
-function draw(settings, price, count, dry) {
+/**
+ * Undian `count` kali untuk gift berharga `price`. Mengembalikan { win, hits, best, dry, balance }.
+ * pool = { balance } (kolam aktif): kemenangan dibayar dari saldo kolam. Bila saldo tidak cukup untuk pengali yang keluar,
+ * hasil diturunkan ke pengali terbesar yang masih terbayar (atau kosong). Saldo kolam >= jackpot_pool_hot menaikkan peluang.
+ */
+function draw(settings, price, count, dry, pool = null) {
   const table = tableOf(settings);
   const maxWin = Number(settings.jackpot_max_win) > 0 ? Number(settings.jackpot_max_win) : Infinity;
   const pity = Number(settings.jackpot_pity);
   const smallest = table[0].mult;
+  const hot = pool ? Number(settings.jackpot_pool_hot) : 0;
+  const boost = Math.max(1, Number(settings.jackpot_pool_boost) / 100 || 1);
+  const amountOf = (m) => Math.min(price * m, maxWin);
+  let balance = pool ? pool.balance : Infinity;
   let win = 0;
   let hits = 0;
   let best = 0;
@@ -122,23 +137,31 @@ function draw(settings, price, count, dry) {
       mult = smallest;
     } else {
       const r = (crypto.randomInt(0, 1_000_000_000) / 1_000_000_000) * 100;
+      const f = hot > 0 && balance >= hot ? boost : 1;
       let acc = 0;
       for (const t of table) {
-        acc += t.chance;
+        acc += t.chance * f;
         if (r < acc) {
           mult = t.mult;
           break;
         }
       }
     }
+    if (mult > 0 && pool && amountOf(mult) > balance) {
+      // Kolam tidak cukup: turunkan ke pengali terbesar yang masih terbayar
+      const ok = table.filter((t) => t.mult <= mult && amountOf(t.mult) <= balance);
+      mult = ok.length ? ok[ok.length - 1].mult : 0;
+    }
     if (mult > 0) {
-      win += Math.min(price * mult, maxWin);
+      const amt = amountOf(mult);
+      win += amt;
+      balance -= amt;
       hits++;
       best = Math.max(best, mult);
       dry = 0;
     } else dry++;
   }
-  return { win, hits, best, dry };
+  return { win, hits, best, dry, balance };
 }
 
 /** Sebelum mendebit: tolak bila melewati batas belanja harian Lucky Gift. */
@@ -154,7 +177,19 @@ async function assertSpend(client, userId, total, settings) {
 async function settle(client, { userId, hostId, gift, count, total, hostDiamonds, ctx, ref, settings }) {
   await client.query(`INSERT INTO jackpot_streaks (user_id, dry) VALUES ($1, 0) ON CONFLICT DO NOTHING`, [userId]);
   const { rows } = await client.query(`SELECT dry FROM jackpot_streaks WHERE user_id = $1 FOR UPDATE`, [userId]);
-  const r = draw(settings, Number(gift.price), count, Number(rows[0].dry));
+  const poolOn = Number(settings.jackpot_pool_enabled) === 1;
+  let pool = null;
+  let inflow = 0;
+  if (poolOn) {
+    // Kiriman ini mengisi kolam lebih dulu, lalu hadiah dibayar dari saldo kolam
+    inflow = Math.floor((total * Number(settings.jackpot_pool_percent)) / 100);
+    const pr = await client.query(`SELECT balance FROM jackpot_pool WHERE id = 1 FOR UPDATE`);
+    pool = { balance: Number(pr.rows[0].balance) + inflow };
+  }
+  const r = draw(settings, Number(gift.price), count, Number(rows[0].dry), pool);
+  if (poolOn) {
+    await client.query(`UPDATE jackpot_pool SET balance = $1, in_total = in_total + $2, out_total = out_total + $3, updated_at = now() WHERE id = 1`, [r.balance, inflow, r.win]);
+  }
   await client.query(`UPDATE jackpot_streaks SET dry = $2 WHERE user_id = $1`, [userId, r.dry]);
   if (r.win > 0) await wallet.creditCoins(client, userId, r.win, 'jackpot_win', ref);
   await client.query(
@@ -165,4 +200,33 @@ async function settle(client, { userId, hostId, gift, count, total, hostDiamonds
   return { winCoins: r.win, hits: r.hits, bestMult: r.best };
 }
 
-module.exports = { parseTable, tableOf, rtpFor, statsOf, stats, assertSafe, config, draw, assertSpend, settle, pricesOf };
+/** Keadaan kolam hadiah untuk panel admin. */
+async function poolState(client = db) {
+  const settings = await getSettings(client);
+  const { rows } = await client.query(`SELECT balance, in_total, out_total, seed_total FROM jackpot_pool WHERE id = 1`);
+  const r = rows[0] || {};
+  return {
+    enabled: Number(settings.jackpot_pool_enabled) === 1,
+    percent: Number(settings.jackpot_pool_percent),
+    hot: Number(settings.jackpot_pool_hot),
+    boost: Number(settings.jackpot_pool_boost),
+    balance: Number(r.balance || 0),
+    inTotal: Number(r.in_total || 0),
+    outTotal: Number(r.out_total || 0),
+    seedTotal: Number(r.seed_total || 0),
+  };
+}
+
+/** Admin menambah (amount > 0) atau mengurangi (amount < 0) saldo kolam. Saldo tidak boleh minus. */
+async function poolAdjust(amount) {
+  const n = Math.round(Number(amount));
+  if (!Number.isFinite(n) || n === 0 || Math.abs(n) > 1e10) throw badRequest('Jumlah koin tidak valid');
+  const { rows } = await db.query(
+    `UPDATE jackpot_pool SET balance = balance + $1, seed_total = seed_total + $1, updated_at = now() WHERE id = 1 AND balance + $1 >= 0 RETURNING balance`,
+    [n]
+  );
+  if (!rows.length) throw badRequest('Saldo kolam tidak cukup untuk dikurangi');
+  return poolState();
+}
+
+module.exports = { poolState, poolAdjust, parseTable, tableOf, rtpFor, statsOf, stats, assertSafe, config, draw, assertSpend, settle, pricesOf };
