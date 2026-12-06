@@ -944,6 +944,61 @@ router.delete('/weekly-tasks/:id', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ---------------------------------------------------------------------------
+// Promo top up 3 hari (bayar sekali, koin diklaim per hari)
+// ---------------------------------------------------------------------------
+const mapPromo = (r) => ({
+  id: Number(r.id),
+  title: r.title,
+  priceIdr: Number(r.price_idr),
+  originalPriceIdr: Number(r.original_price_idr),
+  days: [r.day1, r.day2, r.day3],
+  active: r.active,
+});
+
+function promoFields(b, optional) {
+  const days = Array.isArray(b.days) ? b.days : [undefined, undefined, undefined];
+  return {
+    title: v.str(b.title, 'Judul', { min: 3, max: 80, optional }),
+    price_idr: v.int(b.priceIdr, 'Harga bayar', { min: 1, max: 1e12, optional }),
+    original_price_idr: v.int(b.originalPriceIdr, 'Harga coret', { min: 0, max: 1e12, optional }),
+    day1: v.int(days[0], 'Koin hari 1', { min: 0, max: 1e9, optional }),
+    day2: v.int(days[1], 'Koin hari 2', { min: 0, max: 1e9, optional }),
+    day3: v.int(days[2], 'Koin hari 3', { min: 0, max: 1e9, optional }),
+    active: v.bool(b.active, 'Aktif', { optional: true }),
+  };
+}
+
+router.get('/topup-promos', wrap(async (req, res) => {
+  const { rows } = await db.query(`SELECT * FROM topup_promos ORDER BY id`);
+  res.json(rows.map(mapPromo));
+}));
+
+router.post('/topup-promos', wrap(async (req, res) => {
+  const f = promoFields(req.body || {}, false);
+  const { rows } = await db.query(
+    `INSERT INTO topup_promos (title, price_idr, original_price_idr, day1, day2, day3, active)
+     VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, true)) RETURNING *`,
+    [f.title, f.price_idr, f.original_price_idr, f.day1, f.day2, f.day3, f.active]
+  );
+  res.status(201).json(mapPromo(rows[0]));
+}));
+
+router.patch('/topup-promos/:id', wrap(async (req, res) => {
+  const f = promoFields(req.body || {}, true);
+  const sets = [];
+  const params = [v.id(req.params.id)];
+  for (const [col, val] of Object.entries(f)) {
+    if (val === undefined) continue;
+    params.push(val);
+    sets.push(`${col} = $${params.length}`);
+  }
+  if (!sets.length) throw badRequest('Tidak ada yang diubah');
+  const { rows } = await db.query(`UPDATE topup_promos SET ${sets.join(', ')} WHERE id = $1 RETURNING *`, params);
+  if (!rows.length) throw notFound('Promo tidak ditemukan');
+  res.json(mapPromo(rows[0]));
+}));
+
 // Kartu margin: untung/rugi platform per koin dengan pengaturan saat ini
 router.get('/margin', wrap(async (req, res) => {
   res.json(await economy.currentMargin());

@@ -24,7 +24,7 @@ export default function Topup() {
   const colors = usePalette();
   const s = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, refreshMe } = useAuth();
   const [info, setInfo] = useState<TopupInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,6 +60,23 @@ export default function Topup() {
     router.push({ pathname: '/topup-pay', params: { id: String(p.id) } });
   };
 
+  const [claiming, setClaiming] = useState<number | null>(null);
+  const claim = async (day: number) => {
+    if (claiming) return;
+    setClaiming(day);
+    try {
+      const r = await api.post<{ coins: number }>(`/api/packages/promo/claim/${day}`);
+      await refreshMe();
+      load();
+      Alert.alert('Koin diterima', `+${number(r.coins)} koin masuk ke saldomu.`);
+    } catch (e) {
+      Alert.alert('Belum bisa diklaim', errorMessage(e));
+      load();
+    } finally {
+      setClaiming(null);
+    }
+  };
+
   const cur: 'IDR' | 'USD' = info?.pay ? 'IDR' : info?.currency ?? 'IDR';
 
   return (
@@ -77,6 +94,45 @@ export default function Topup() {
               <Coin size={20} />
             </View>
           </View>
+
+          {info.promo && (info.pay || info.promo.purchased) ? (
+            <LinearGradient colors={['#6D28D9', '#7C3AED', '#4F46E5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.promo}>
+              <Text style={s.promoHead}>
+                {info.promo.purchased ? 'Promo aktif: klaim koinmu tiap hari' : 'Perlu login 3 hari berturut-turut untuk menerima'}
+              </Text>
+              <View style={s.dayRow}>
+                {info.promo.days.map((c, i) => {
+                  const st = info.promo!.status[i];
+                  return (
+                    <Pressable key={i} disabled={st !== 'claimable' || claiming !== null} onPress={() => claim(i + 1)} style={s.dayBox}>
+                      <View style={s.dayTop}>
+                        <Coin size={13} />
+                        <Text style={s.dayCoins}>{number(c)}</Text>
+                      </View>
+                      <View style={[s.dayBottom, st === 'claimable' && { backgroundColor: '#22C55E' }, st === 'claimed' && { backgroundColor: '#6B7280' }]}>
+                        <Text style={s.dayLabel}>{st === 'claimable' ? 'Klaim' : st === 'claimed' ? 'Diterima' : `Hari ${i + 1}`}</Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {!info.promo.purchased ? (
+                <Pressable onPress={() => router.push({ pathname: '/topup-pay', params: { id: String(info.promo!.id), promo: '1' } })}>
+                  <LinearGradient colors={['#FACC15', '#F97316', '#EC4899']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.promoBtn}>
+                    <Text style={s.promoBtnText}>Rp {number(info.promo.priceIdr)}</Text>
+                    {info.promo.originalPriceIdr > info.promo.priceIdr ? (
+                      <Text style={s.promoStrike}>Rp {number(info.promo.originalPriceIdr)}</Text>
+                    ) : null}
+                    {info.promo.originalPriceIdr > info.promo.priceIdr ? (
+                      <View style={s.promoOff}>
+                        <Text style={s.promoOffText}>{Math.round((1 - info.promo.priceIdr / info.promo.originalPriceIdr) * 100)}%</Text>
+                      </View>
+                    ) : null}
+                  </LinearGradient>
+                </Pressable>
+              ) : null}
+            </LinearGradient>
+          ) : null}
 
           {info.firstBonus?.eligible ? (
             <LinearGradient colors={['#6D28D9', '#7C3AED', '#4F46E5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.promo}>
@@ -158,6 +214,18 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   promo: { borderRadius: radius.lg, paddingHorizontal: 14, paddingVertical: 10, gap: 2 },
   promoTitle: { color: '#fff', fontSize: 13, fontWeight: '500' },
   promoSub: { color: 'rgba(255,255,255,0.9)', fontSize: 10.5, lineHeight: 14 },
+  promoHead: { color: '#fff', fontSize: 12.5, fontWeight: '500', textAlign: 'center' },
+  dayRow: { flexDirection: 'row', gap: 8 },
+  dayBox: { flex: 1, borderRadius: 10, overflow: 'hidden', borderWidth: 1.5, borderColor: '#FB923C', backgroundColor: '#fff' },
+  dayTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 6 },
+  dayCoins: { color: '#111', fontSize: 12.5, fontWeight: '500' },
+  dayBottom: { backgroundColor: '#F97316', alignItems: 'center', paddingVertical: 4 },
+  dayLabel: { color: '#fff', fontSize: 11, fontWeight: '500' },
+  promoBtn: { height: 36, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 14 },
+  promoBtnText: { color: '#fff', fontSize: 14, fontWeight: '500' },
+  promoStrike: { color: 'rgba(255,255,255,0.8)', fontSize: 11, textDecorationLine: 'line-through' },
+  promoOff: { position: 'absolute', right: 6, top: -8, backgroundColor: '#F43F5E', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
+  promoOffText: { color: '#fff', fontSize: 10, fontWeight: '500' },
   note: { flexDirection: 'row', gap: 10, backgroundColor: colors.dark ? 'rgba(167,139,250,0.16)' : '#F3E8FF', borderRadius: radius.md, padding: 12, alignItems: 'flex-start' },
   noteText: { flex: 1, color: colors.textSub, fontSize: 12, lineHeight: 17, fontWeight: '400' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },

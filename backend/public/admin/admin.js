@@ -1294,6 +1294,47 @@ async function pageWeeklyTasks() {
   return root;
 }
 
+// ----- Promo top up 3 hari (banner di layar Top up) -----
+async function pagePromo() {
+  const list = await get('/api/admin/topup-promos');
+  const root = h('div', {}, ...pageHead('Promo top up 3 hari', 'Banner promo di layar Top up: pengguna membayar sekali, koin diklaim per hari (hari 1 langsung, hari 2 dan 3 mulai tanggal berikutnya, WIB). Satu pengguna hanya bisa membeli satu kali. Yang tampil di app hanya promo AKTIF dengan nomor terkecil. Pembayaran lewat Midtrans, jadi kunci Midtrans harus sudah diisi.'));
+  const fields = (t) => [
+    { name: 'title', label: 'Judul', value: t ? t.title : 'Promo 3 hari' },
+    { name: 'priceIdr', label: 'Harga bayar (Rupiah)', type: 'number', value: t ? t.priceIdr : 180000 },
+    { name: 'originalPriceIdr', label: 'Harga coret (Rupiah)', type: 'number', value: t ? t.originalPriceIdr : 360000, hint: 'Hanya tampilan harga asli yang dicoret. 0 = tanpa harga coret.' },
+    { name: 'day1', label: 'Koin hari 1', type: 'number', value: t ? t.days[0] : 90000 },
+    { name: 'day2', label: 'Koin hari 2', type: 'number', value: t ? t.days[1] : 38000 },
+    { name: 'day3', label: 'Koin hari 3', type: 'number', value: t ? t.days[2] : 52000 },
+    { name: 'active', label: 'Aktif (tampil di app)', type: 'checkbox', value: t ? t.active : true },
+  ];
+  const body = (r) => ({ title: (r.title || '').trim(), priceIdr: Math.trunc(r.priceIdr || 0), originalPriceIdr: Math.trunc(r.originalPriceIdr || 0), days: [Math.trunc(r.day1 || 0), Math.trunc(r.day2 || 0), Math.trunc(r.day3 || 0)], active: r.active });
+  root.append(h('div', { class: 'row', style: 'margin-bottom:14px' }, h('button', { class: 'btn pri', onclick: async () => {
+    const r = await formModal({ title: 'Promo baru', fields: fields(null), submit: 'Buat' });
+    if (r && await act(() => post('/api/admin/topup-promos', body(r)), 'Promo dibuat')) render();
+  } }, '+ Promo baru')));
+  if (!list.length) root.append(empty('Belum ada promo'));
+  const grid = h('div', { class: 'grid g2' });
+  for (const t of list) {
+    const total = t.days.reduce((a, b) => a + b, 0);
+    grid.append(h('div', { class: 'card', style: t.active ? '' : 'opacity:.6' },
+      h('div', { class: 'row' }, h('div', { class: 'sp' }, h('b', {}, t.title)), t.active ? null : h('span', { class: 'pill red' }, 'Nonaktif')),
+      h('dl', { class: 'kv', style: 'margin-top:10px' },
+        h('dt', {}, 'Harga bayar'), h('dd', {}, 'Rp ' + fmt(t.priceIdr) + (t.originalPriceIdr ? ' (coret Rp ' + fmt(t.originalPriceIdr) + ')' : '')),
+        h('dt', {}, 'Koin per hari'), h('dd', {}, t.days.map((d) => fmt(d)).join(' / ')),
+        h('dt', {}, 'Total koin'), h('dd', {}, '🪙 ' + fmt(total) + ' · Rp ' + (t.priceIdr / Math.max(1, total)).toFixed(2).replace('.', ',') + ' per koin')),
+      h('div', { class: 'row wrap', style: 'margin-top:12px;gap:6px' },
+        h('button', { class: 'btn sm', onclick: async () => {
+          const r = await formModal({ title: 'Ubah promo', fields: fields(t) });
+          if (r && await act(() => patch('/api/admin/topup-promos/' + t.id, body(r)), 'Promo diperbarui')) render();
+        } }, 'Ubah'),
+        h('button', { class: 'btn sm', onclick: async () => {
+          if (await act(() => patch('/api/admin/topup-promos/' + t.id, { active: !t.active }), t.active ? 'Promo dinonaktifkan' : 'Promo diaktifkan')) render();
+        } }, t.active ? 'Nonaktifkan' : 'Aktifkan'))));
+  }
+  root.append(grid);
+  return root;
+}
+
 // ----- Efek masuk VIP (video MP4 transparan per tingkat VIP) -----
 async function pageVipFx() {
   const list = await get('/api/admin/vip-effects');
@@ -1694,6 +1735,7 @@ const pages = {
   pengguna: { title: 'Pengguna', icon: '👥', fn: pageUsers },
   topup: { title: 'Top up koin', icon: '💰', fn: pageTopup },
   paket: { title: 'Paket koin', icon: '🪙', fn: pagePackages },
+  promo: { title: 'Promo top up', icon: '🎉', fn: pagePromo },
   tugasmingguan: { title: 'Tugas mingguan host', icon: '🏆', fn: pageWeeklyTasks },
   penarikan: { title: 'Penarikan', icon: '💸', fn: pageWithdrawals, badge: () => stats && stats.pending.withdrawals },
   live: { title: 'Live stream', icon: '📡', fn: pageLive },

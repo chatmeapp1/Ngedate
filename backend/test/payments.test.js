@@ -127,6 +127,56 @@ test('pilihan metode: QRIS membatasi pembayaran Snap, metode asing ditolak', asy
   assert.equal((await api('POST', `/api/packages/${p.id}/order`, { token: u.token, body: { method: 'bitcoin' } })).status, 400);
 });
 
+test('promo 3 hari: bayar sekali, koin diklaim per hari, satu kali beli per pengguna', async () => {
+  const u = await register('penggunapromo');
+  const info = (await api('GET', '/api/packages', { token: u.token })).body;
+  const pr = info.promo;
+  assert.equal(pr.priceIdr, 180000);
+  assert.deepEqual(pr.days, [90000, 38000, 52000]);
+  assert.equal(pr.purchased, false);
+
+  const r = await api('POST', `/api/packages/promo/${pr.id}/order`, { token: u.token, body: { method: 'qris' } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal(r.body.amount, 180000);
+  assert.equal(r.body.coins, 180000);
+  const orderId = r.body.orderId;
+  assert.equal((await api('POST', `/api/packages/promo/claim/1`, { token: u.token })).status, 404); // belum bayar
+
+  const gross = '180000.00';
+  assert.equal((await hook({ order_id: orderId, status_code: '200', gross_amount: gross, signature_key: sign(orderId, '200', gross), transaction_status: 'settlement' })).status, 200);
+  assert.equal(await coinsOf(u), 0); // koin belum masuk sebelum diklaim
+  assert.equal((await api('GET', `/api/packages/orders/${orderId}`, { token: u.token })).body.promo, true);
+  // tidak bisa beli dua kali
+  assert.equal((await api('POST', `/api/packages/promo/${pr.id}/order`, { token: u.token })).status, 400);
+
+  let st = (await api('GET', '/api/packages', { token: u.token })).body.promo;
+  assert.deepEqual(st.status, ['claimable', 'locked', 'locked']);
+  assert.equal((await api('POST', '/api/packages/promo/claim/2', { token: u.token })).status, 400);
+  const c1 = await api('POST', '/api/packages/promo/claim/1', { token: u.token });
+  assert.equal(c1.status, 200, JSON.stringify(c1.body));
+  assert.equal(await coinsOf(u), 90000);
+  assert.equal((await api('POST', '/api/packages/promo/claim/1', { token: u.token })).status, 409);
+
+  // Maju satu hari: hari ke-2 terbuka
+  await db.query(`UPDATE promo_purchases SET start_date = start_date - 1 WHERE user_id = $1`, [u.id]);
+  assert.equal((await api('POST', '/api/packages/promo/claim/2', { token: u.token })).status, 200);
+  assert.equal((await api('POST', '/api/packages/promo/claim/3', { token: u.token })).status, 400);
+  await db.query(`UPDATE promo_purchases SET start_date = start_date - 1 WHERE user_id = $1`, [u.id]);
+  assert.equal((await api('POST', '/api/packages/promo/claim/3', { token: u.token })).status, 200);
+  assert.equal(await coinsOf(u), 180000);
+  // semua diklaim: banner hilang
+  assert.equal((await api('GET', '/api/packages', { token: u.token })).body.promo, null);
+
+  // Admin: ubah & nonaktifkan
+  const list = (await A('GET', '/api/admin/topup-promos')).body;
+  assert.equal(list.length, 1);
+  assert.equal((await A('PATCH', `/api/admin/topup-promos/${pr.id}`, { active: false })).status, 200);
+  const other = await register('penggunapromo2');
+  assert.equal((await api('GET', '/api/packages', { token: other.token })).body.promo, null);
+  assert.equal((await A('PATCH', `/api/admin/topup-promos/${pr.id}`, { active: true, priceIdr: 150000, days: [50000, 50000, 50000] })).status, 200);
+  assert.equal((await api('GET', '/api/packages', { token: other.token })).body.promo.priceIdr, 150000);
+});
+
 test('pesanan kedaluwarsa tidak menambah koin; pesanan tak dikenal diabaikan', async () => {
   const u = await register('penggunaexpire');
   const p = (await api('GET', '/api/packages', { token: u.token })).body.packages[0];
