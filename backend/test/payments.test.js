@@ -120,7 +120,7 @@ test('pilihan metode: QRIS membatasi pembayaran Snap, metode asing ditolak', asy
   const p = (await api('GET', '/api/packages', { token: u.token })).body.packages[0];
   const r = await api('POST', `/api/packages/${p.id}/order`, { token: u.token, body: { method: 'qris' } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.deepEqual(snapCalls[snapCalls.length - 1].body.enabled_payments, ['qris']);
+  assert.deepEqual(snapCalls[snapCalls.length - 1].body.enabled_payments, ['other_qris']);
   const all = await api('POST', `/api/packages/${p.id}/order`, { token: u.token });
   assert.equal(snapCalls[snapCalls.length - 1].body.enabled_payments, undefined);
   assert.equal(all.status, 201);

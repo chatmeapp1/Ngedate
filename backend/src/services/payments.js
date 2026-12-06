@@ -18,7 +18,7 @@ const apiBase = () => (sandbox() ? 'https://app.sandbox.midtrans.com' : 'https:/
 
 // Metode yang bisa dipilih di layar app -> daftar enabled_payments Snap (kosong = semua metode)
 const METHODS = {
-  qris: ['qris'],
+  qris: ['other_qris'], // QRIS umum (butuh QRIS GoPay atau ShopeePay aktif di akun Midtrans)
   gopay: ['gopay'],
   shopeepay: ['shopeepay'],
   bank: ['bca_va', 'bni_va', 'bri_va', 'permata_va', 'echannel', 'other_va'],
