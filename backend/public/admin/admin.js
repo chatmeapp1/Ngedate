@@ -1253,7 +1253,7 @@ async function pagePackages() {
 
 // ----- Tugas mingguan host (target pendapatan diamond, hadiah koin) -----
 async function pageWeeklyTasks() {
-  const [list, settings] = await Promise.all([get('/api/admin/weekly-tasks'), get('/api/admin/settings')]);
+  const [list, settings] = await Promise.all([get('/api/admin/host-tasks'), get('/api/admin/settings')]);
   const root = h('div', {}, ...pageHead('Tugas host', 'Tugas yang tampil di menu Tugas harian app host. Hadiah semuanya berupa DIAMOND (bisa ditarik jadi uang), jadi atur dengan hati-hati. Pemula: sekali seumur akun. Harian: reset 00:00 WIB. Mingguan: reset Senin 00:00 WIB.'));
 
   // --- Tugas pemula & harian: nilai hadiah dari Pengaturan ---
@@ -1279,41 +1279,45 @@ async function pageWeeklyTasks() {
     h('label', { class: 'f' }, h('span', {}, 'Target sukai per hari (jumlah pengguna)'), inputs.task_like_target),
     h('button', { class: 'btn pri', type: 'submit', style: 'margin-top:10px' }, 'Simpan')));
 
-  root.append(h('h3', { style: 'margin:6px 0 4px' }, 'Tugas mingguan'));
-  root.append(h('p', { class: 'dim', style: 'margin-bottom:10px' }, 'Progres = pendapatan diamond dari chat, gift, dan media privat sejak Senin 00:00 WIB (bonus gaji/tugas tidak dihitung). Klaim sekali per minggu.'));
+  root.append(h('h3', { style: 'margin:6px 0 4px' }, 'Tugas tambahan (harian & mingguan)'));
+  root.append(h('p', { class: 'dim', style: 'margin-bottom:10px' }, 'Tambahkan tugas harian atau mingguan dengan syarat: pendapatan diamond (chat, gift, media privat; bonus gaji/tugas tidak dihitung), menit siaran live, atau momen berfoto yang lolos review. Progres dihitung sejak awal hari (00:00 WIB) atau awal minggu (Senin 00:00 WIB), klaim sekali per periode.'));
+  const METRIC = { earnings: ['Pendapatan diamond (chat + gift + media)', 'diamond'], live_minutes: ['Menit siaran live', 'menit'], moments: ['Momen berfoto yang lolos review', 'momen'] };
   const fields = (t) => [
-    { name: 'title', label: 'Judul tugas', value: t ? t.title : '', hint: 'Mis. Pendapatan 100.000 diamond' },
-    { name: 'target', label: 'Target pendapatan (diamond per minggu)', type: 'number', value: t ? t.target : 100000 },
-    { name: 'rewardDiamond', label: 'Hadiah (diamond)', type: 'number', value: t ? t.rewardDiamond : 13000, hint: 'Diamond masuk ke saldo diamond host saat diklaim. Diamond bisa ditarik jadi uang, atur hati-hati.' },
+    { name: 'title', label: 'Judul tugas', value: t ? t.title : '', hint: 'Mis. Live 30 menit hari ini' },
+    { name: 'period', label: 'Jenis tugas', type: 'select', value: t ? t.period : 'daily', options: [{ value: 'daily', label: 'Harian (reset 00:00 WIB)' }, { value: 'weekly', label: 'Mingguan (reset Senin 00:00 WIB)' }] },
+    { name: 'metric', label: 'Syarat', type: 'select', value: t ? t.metric : 'live_minutes', options: Object.entries(METRIC).map(([k, v0]) => ({ value: k, label: v0[0] })) },
+    { name: 'target', label: 'Target (sesuai syarat: diamond / menit / momen)', type: 'number', value: t ? t.target : 30 },
+    { name: 'rewardDiamond', label: 'Hadiah (diamond)', type: 'number', value: t ? t.rewardDiamond : 50, hint: 'Diamond masuk ke saldo diamond host saat diklaim. Diamond bisa ditarik jadi uang, atur hati-hati.' },
     { name: 'sortOrder', label: 'Urutan', type: 'number', value: t ? t.sortOrder : list.length + 1, hint: 'Angka kecil tampil lebih dulu' },
     { name: 'active', label: 'Aktif (tampil di app host)', type: 'checkbox', value: t ? t.active : true },
   ];
-  const body = (r) => ({ title: (r.title || '').trim(), target: Math.trunc(r.target || 0), rewardDiamond: Math.trunc(r.rewardDiamond || 0), sortOrder: r.sortOrder ?? 0, active: r.active });
+  const body = (r) => ({ title: (r.title || '').trim(), period: r.period, metric: r.metric, target: Math.trunc(r.target || 0), rewardDiamond: Math.trunc(r.rewardDiamond || 0), sortOrder: r.sortOrder ?? 0, active: r.active });
   root.append(h('div', { class: 'row', style: 'margin-bottom:14px' }, h('button', { class: 'btn pri', onclick: async () => {
     const r = await formModal({ title: 'Tugas mingguan baru', fields: fields(null), submit: 'Buat' });
-    if (r && await act(() => post('/api/admin/weekly-tasks', body(r)), 'Tugas dibuat')) render();
-  } }, '+ Tugas mingguan')));
+    if (r && await act(() => post('/api/admin/host-tasks', body(r)), 'Tugas dibuat')) render();
+  } }, '+ Tugas harian / mingguan')));
   if (!list.length) root.append(empty('Belum ada tugas mingguan'));
   const grid = h('div', { class: 'grid g2' });
   for (const t of list) {
     grid.append(h('div', { class: 'card', style: t.active ? '' : 'opacity:.6' },
       h('div', { class: 'row' },
-        h('div', { class: 'sp' }, h('b', {}, t.title), h('div', { class: 'dim' }, 'urutan ' + t.sortOrder)),
+        h('div', { class: 'sp' }, h('b', {}, t.title), h('div', { class: 'dim' }, (t.period === 'daily' ? 'Harian' : 'Mingguan') + ' · urutan ' + t.sortOrder)),
         t.active ? null : h('span', { class: 'pill red' }, 'Nonaktif')),
       h('dl', { class: 'kv', style: 'margin-top:10px' },
-        h('dt', {}, 'Target'), h('dd', {}, '💎 ' + fmt(t.target) + ' / minggu'),
+        h('dt', {}, 'Syarat'), h('dd', {}, (METRIC[t.metric] || METRIC.earnings)[0]),
+        h('dt', {}, 'Target'), h('dd', {}, fmt(t.target) + ' ' + (METRIC[t.metric] || METRIC.earnings)[1] + (t.period === 'daily' ? ' / hari' : ' / minggu')),
         h('dt', {}, 'Hadiah'), h('dd', {}, '💎 ' + fmt(t.rewardDiamond) + ' diamond')),
       h('div', { class: 'row wrap', style: 'margin-top:12px;gap:6px' },
         h('button', { class: 'btn sm', onclick: async () => {
           const r = await formModal({ title: 'Ubah tugas mingguan', fields: fields(t) });
-          if (r && await act(() => patch('/api/admin/weekly-tasks/' + t.id, body(r)), 'Tugas diperbarui')) render();
+          if (r && await act(() => patch('/api/admin/host-tasks/' + t.id, body(r)), 'Tugas diperbarui')) render();
         } }, 'Ubah'),
         h('button', { class: 'btn sm', onclick: async () => {
-          if (await act(() => patch('/api/admin/weekly-tasks/' + t.id, { active: !t.active }), t.active ? 'Tugas disembunyikan' : 'Tugas ditampilkan')) render();
+          if (await act(() => patch('/api/admin/host-tasks/' + t.id, { active: !t.active }), t.active ? 'Tugas disembunyikan' : 'Tugas ditampilkan')) render();
         } }, t.active ? 'Sembunyikan' : 'Tampilkan'),
         h('button', { class: 'btn sm bad', onclick: async () => {
           if (await confirmModal('Hapus tugas', t.title + ' akan dihapus beserta riwayat klaimnya.', 'Hapus')
-            && await act(() => api('DELETE', '/api/admin/weekly-tasks/' + t.id), 'Tugas dihapus')) render();
+            && await act(() => api('DELETE', '/api/admin/host-tasks/' + t.id), 'Tugas dihapus')) render();
         } }, 'Hapus'))));
   }
   root.append(grid);

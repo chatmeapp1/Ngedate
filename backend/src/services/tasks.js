@@ -40,36 +40,78 @@ function definitions(s, c) {
   ];
 }
 
+const DAY_SQL = `date_trunc('day', now() AT TIME ZONE 'Asia/Jakarta')`;
 const WEEK_SQL = `date_trunc('week', now() AT TIME ZONE 'Asia/Jakarta')`;
+const START = { daily: DAY_SQL, weekly: WEEK_SQL };
 // Pendapatan yang dihitung: chat, gift, media privat (bonus gaji/tugas/peringkat tidak dihitung)
 const EARN_REASONS = ['chat_income', 'free_card_income', 'gift_income', 'media_income'];
+const METRICS = {
+  earnings: { unit: 'diamond' }, // pendapatan diamond
+  live_minutes: { unit: 'menit' }, // menit siaran live
+  moments: { unit: 'momen' }, // momen berfoto yang lolos review
+};
 
+async function metricValue(client, hostId, metric, period) {
+  const start = START[period];
+  if (metric === 'earnings') {
+    const { rows } = await client.query(
+      `SELECT COALESCE(SUM(amount), 0)::bigint AS v FROM ledger WHERE user_id = $1 AND currency = 'diamond' AND amount > 0
+         AND reason = ANY($2::text[]) AND (created_at AT TIME ZONE 'Asia/Jakarta') >= ${start}`,
+      [hostId, EARN_REASONS]
+    );
+    return Number(rows[0].v);
+  }
+  if (metric === 'live_minutes') {
+    const { rows } = await client.query(
+      `SELECT COALESCE(SUM(EXTRACT(EPOCH FROM (COALESCE(ended_at, now()) - started_at))), 0) / 60 AS v FROM live_streams
+        WHERE host_id = $1 AND started_at IS NOT NULL AND (started_at AT TIME ZONE 'Asia/Jakarta') >= ${start}`,
+      [hostId]
+    );
+    return Math.floor(Number(rows[0].v));
+  }
+  if (metric === 'moments') {
+    const { rows } = await client.query(
+      `SELECT COUNT(*)::int AS v FROM moments WHERE host_id = $1 AND status = 'approved' AND image_url IS NOT NULL
+         AND (created_at AT TIME ZONE 'Asia/Jakarta') >= ${start}`,
+      [hostId]
+    );
+    return Number(rows[0].v);
+  }
+  return 0;
+}
+
+// Tugas kustom dari admin (harian & mingguan) beserta nilai progres tiap jenis syarat
 async function weekly(client, hostId) {
   const { rows: defs } = await client.query(`SELECT * FROM host_weekly_tasks WHERE active ORDER BY sort_order, id`);
-  if (!defs.length) return { defs: [], earned: 0, week: null, resetIn: 0 };
+  if (!defs.length) return { defs: [], values: new Map(), week: null, day: null, resetIn: 0 };
   const { rows } = await client.query(
-    `SELECT COALESCE((SELECT SUM(amount) FROM ledger WHERE user_id = $1 AND currency = 'diamond' AND amount > 0
-                        AND reason = ANY($2::text[]) AND (created_at AT TIME ZONE 'Asia/Jakarta') >= ${WEEK_SQL}), 0)::bigint AS earned,
-            (${WEEK_SQL})::date::text AS week,
-            EXTRACT(EPOCH FROM (${WEEK_SQL} + interval '7 days') - (now() AT TIME ZONE 'Asia/Jakarta'))::int AS reset_in`,
-    [hostId, EARN_REASONS]
+    `SELECT (${WEEK_SQL})::date::text AS week, (${DAY_SQL})::date::text AS day,
+            EXTRACT(EPOCH FROM (${WEEK_SQL} + interval '7 days') - (now() AT TIME ZONE 'Asia/Jakarta'))::int AS reset_in`
   );
-  return { defs, earned: Number(rows[0].earned), week: rows[0].week, resetIn: rows[0].reset_in };
+  const values = new Map();
+  for (const d of defs) {
+    const k = `${d.metric}|${d.period}`;
+    if (!values.has(k)) values.set(k, await metricValue(client, hostId, d.metric, d.period === 'daily' ? 'daily' : 'weekly'));
+  }
+  return { defs, values, week: rows[0].week, day: rows[0].day, resetIn: rows[0].reset_in };
 }
 
 function weeklyDefinitions(w) {
   return w.defs.map((d) => {
     const target = Number(d.target);
+    const daily = d.period === 'daily';
     return {
-      key: `week_${d.id}`,
+      key: `${daily ? 'day' : 'week'}_${d.id}`,
       taskId: Number(d.id),
-      group: 'weekly',
+      custom: true,
+      group: daily ? 'daily' : 'weekly',
       title: d.title,
       reward: d.reward_diamond,
       currency: 'diamond',
-      progress: Math.min(target, w.earned),
+      unit: (METRICS[d.metric] || METRICS.earnings).unit,
+      progress: Math.min(target, w.values.get(`${d.metric}|${d.period}`) || 0),
       target,
-      period: w.week,
+      period: daily ? w.day : w.week,
       go: 'none',
     };
   });
@@ -80,17 +122,18 @@ async function list(client, hostId) {
   const { rows } = await client.query(`SELECT task, period FROM host_task_claims WHERE host_id = $1`, [hostId]);
   const claimed = new Set(rows.map((r) => `${r.task}|${r.period}`));
   if (w.defs.length) {
-    const { rows: wc } = await client.query(`SELECT task_id FROM host_weekly_claims WHERE host_id = $1 AND week = $2`, [hostId, w.week]);
-    for (const r of wc) claimed.add(`week_${r.task_id}|${w.week}`);
+    const { rows: wc } = await client.query(`SELECT task_id, week::text AS week FROM host_weekly_claims WHERE host_id = $1 AND week = ANY($2::date[])`, [hostId, [w.week, w.day]]);
+    for (const r of wc) claimed.add(`c${r.task_id}|${r.week}`);
   }
   const tasks = [...definitions(s, c), ...weeklyDefinitions(w)].map((t) => {
-    const done = claimed.has(`${t.key}|${t.period}`);
+    const done = claimed.has(t.custom ? `c${t.taskId}|${t.period}` : `${t.key}|${t.period}`);
     return {
       key: t.key,
       group: t.group,
       title: t.title,
       reward: t.reward,
       currency: t.currency || 'diamond',
+      ...(t.custom ? { custom: true, unit: t.unit } : {}),
       progress: t.progress,
       target: t.target,
       go: t.go,
@@ -107,7 +150,7 @@ async function claim(hostId, key) {
     const t = [...definitions(s, c), ...weeklyDefinitions(w)].find((x) => x.key === key);
     if (!t) throw notFound('Tugas tidak ditemukan');
     if (t.progress < t.target) throw badRequest('Tugas belum selesai', 'TASK_INCOMPLETE');
-    if (t.group === 'weekly') {
+    if (t.custom) {
       const ins = await client.query(
         `INSERT INTO host_weekly_claims (host_id, task_id, week, reward) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
         [hostId, t.taskId, t.period, t.reward]

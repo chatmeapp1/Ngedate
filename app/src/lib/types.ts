@@ -413,6 +413,9 @@ export interface HostTask {
   title: string;
   reward: number;
   currency?: 'diamond' | 'coin';
+  /** tugas kustom dari admin (tampilkan bar progres + satuan) */
+  custom?: boolean;
+  unit?: string;
   progress: number;
   target: number;
   go: 'moment' | 'photos' | 'checkin' | 'like' | string;

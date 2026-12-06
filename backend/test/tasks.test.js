@@ -176,15 +176,15 @@ test('tugas mingguan: progres dari pendapatan minggu ini, klaim koin sekali, adm
   assert.equal((await api('POST', `/api/tasks/${w.key}/claim`, { token: host.token })).status, 409);
 
   // Admin: tambah, ubah, nonaktifkan, hapus
-  const c = await A('POST', '/api/admin/weekly-tasks', { title: 'Pendapatan 10 diamond', target: 10, rewardDiamond: 5, sortOrder: 2 });
+  const c = await A('POST', '/api/admin/host-tasks', { title: 'Pendapatan 10 diamond', target: 10, rewardDiamond: 5, sortOrder: 2 });
   assert.equal(c.status, 201, JSON.stringify(c.body));
-  assert.equal((await A('GET', '/api/admin/weekly-tasks')).body.length, 2);
+  assert.equal((await A('GET', '/api/admin/host-tasks')).body.length, 2);
   assert.ok(task(await list(host), `week_${c.body.id}`));
-  assert.equal((await A('PATCH', `/api/admin/weekly-tasks/${c.body.id}`, { active: false })).status, 200);
+  assert.equal((await A('PATCH', `/api/admin/host-tasks/${c.body.id}`, { active: false })).status, 200);
   assert.equal(task(await list(host), `week_${c.body.id}`), undefined);
-  assert.equal((await A('POST', '/api/admin/weekly-tasks', { title: 'x', target: 0, rewardDiamond: 1 })).status, 400);
-  assert.equal((await A('DELETE', `/api/admin/weekly-tasks/${c.body.id}`)).status, 200);
-  assert.equal((await api('GET', '/api/admin/weekly-tasks', { token: host.token })).status, 403);
+  assert.equal((await A('POST', '/api/admin/host-tasks', { title: 'x', target: 0, rewardDiamond: 1 })).status, 400);
+  assert.equal((await A('DELETE', `/api/admin/host-tasks/${c.body.id}`)).status, 200);
+  assert.equal((await api('GET', '/api/admin/host-tasks', { token: host.token })).status, 403);
 });
 
 test('koreksi migrasi 063: hadiah mingguan yang dulu berupa koin diganti diamond sekali saja', async () => {
@@ -197,4 +197,40 @@ test('koreksi migrasi 063: hadiah mingguan yang dulu berupa koin diganti diamond
   assert.deepEqual([Number((await row()).coins), Number((await row()).diamonds)], [0, 13000]);
   await db.query(sql); // dijalankan ulang: tidak menggandakan
   assert.deepEqual([Number((await row()).coins), Number((await row()).diamonds)], [0, 13000]);
+});
+
+test('tugas harian kustom dari admin: syarat menit live & pendapatan hari ini, klaim sekali sehari', async () => {
+  const host = await makeHost('hostharikustom');
+  const mk = async (body) => (await A('POST', '/api/admin/host-tasks', body)).body;
+  const live = await mk({ title: 'Live 30 menit', period: 'daily', metric: 'live_minutes', target: 30, rewardDiamond: 50 });
+  const earn = await mk({ title: 'Pendapatan harian 1000', period: 'daily', metric: 'earnings', target: 1000, rewardDiamond: 20 });
+  assert.equal(live.period, 'daily');
+  assert.equal(live.metric, 'live_minutes');
+  const key = `day_${live.id}`;
+
+  let l = await list(host);
+  assert.equal(task(l, key).group, 'daily');
+  assert.equal(task(l, key).unit, 'menit');
+  assert.equal(task(l, key).progress, 0);
+  assert.equal((await api('POST', `/api/tasks/${key}/claim`, { token: host.token })).status, 400);
+
+  // siaran 35 menit yang sudah selesai hari ini
+  await db.query(`INSERT INTO live_streams (host_id, status, started_at, ended_at, title, public_id, secret_hash) VALUES ($1, 'ended', now() - interval '40 minutes', now() - interval '5 minutes', 't', $2, 'x')`, [host.id, 'tk' + host.id]);
+  l = await list(host);
+  assert.equal(task(l, key).progress, 30); // dibatasi target
+  assert.equal(task(l, key).state, 'claimable');
+  const r = await api('POST', `/api/tasks/${key}/claim`, { token: host.token });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.reward, 50);
+  assert.equal(r.body.currency, 'diamond');
+  assert.equal(task(r.body, key).state, 'done');
+  assert.equal((await api('POST', `/api/tasks/${key}/claim`, { token: host.token })).status, 409);
+
+  // pendapatan hari ini (gift) memenuhi tugas pendapatan
+  await db.query(`INSERT INTO ledger (user_id, currency, amount, balance_after, reason) VALUES ($1, 'diamond', 1500, 0, 'gift_income')`, [host.id]);
+  assert.equal(task(await list(host), `day_${earn.id}`).state, 'claimable');
+  // jenis syarat/periode asing ditolak -> pakai bawaan
+  const odd = await mk({ title: 'Tugas aneh', period: 'yearly', metric: 'zzz', target: 5, rewardDiamond: 1 });
+  assert.equal(odd.period, 'weekly');
+  assert.equal(odd.metric, 'earnings');
 });

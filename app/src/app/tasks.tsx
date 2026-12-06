@@ -94,12 +94,12 @@ export default function Tasks() {
               {t.currency === 'coin' ? <Coin size={12} /> : <Ionicons name="diamond" size={12} color="#38BDF8" />}
               <Text style={s.rewardText}>+{number(t.reward)}{t.currency === 'coin' ? ' koin' : ''}</Text>
             </View>
-            {t.group === 'weekly' ? (
+            {t.custom ? (
               <View style={{ gap: 3 }}>
                 <View style={s.bar}>
                   <View style={[s.barFill, { width: `${Math.min(100, (t.progress / t.target) * 100)}%` }]} />
                 </View>
-                <Text style={s.barText}>{number(t.progress)}/{number(t.target)}</Text>
+                <Text style={s.barText}>{number(t.progress)}/{number(t.target)}{t.unit ? ` ${t.unit}` : ''}</Text>
               </View>
             ) : null}
           </View>
