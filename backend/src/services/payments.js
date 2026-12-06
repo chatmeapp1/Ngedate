@@ -91,10 +91,13 @@ async function orderStatus(userId, orderId) {
 
 function validSignature(n) {
   if (!n || !n.order_id || !n.status_code || !n.gross_amount || !n.signature_key) return false;
-  const expected = crypto.createHash('sha512').update(`${n.order_id}${n.status_code}${n.gross_amount}${config.midtransServerKey}`).digest('hex');
-  const a = Buffer.from(expected);
-  const b = Buffer.from(String(n.signature_key));
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  // Midtrans kini menandatangani dengan Signature Secret Key; akun lama memakai Server Key. Terima keduanya.
+  const keys = [config.midtransSignatureKey, config.midtransServerKey].filter(Boolean);
+  const got = Buffer.from(String(n.signature_key));
+  return keys.some((k) => {
+    const expected = Buffer.from(crypto.createHash('sha512').update(`${n.order_id}${n.status_code}${n.gross_amount}${k}`).digest('hex'));
+    return expected.length === got.length && crypto.timingSafeEqual(expected, got);
+  });
 }
 
 /** Memproses notifikasi Midtrans. Mengembalikan { credited, userId } agar pemanggil bisa mengirim realtime. */
