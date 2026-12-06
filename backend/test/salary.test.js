@@ -247,3 +247,84 @@ test('gaji pokok wajib live: waktu hanya dihitung saat siaran live (tidak terput
   assert.equal((await A('PATCH', '/api/admin/settings', { salary_require_live: 5 })).status, 400);
   await A('PATCH', '/api/admin/settings', { salary_require_live: 1 });
 });
+
+test('level A/S/SS: daftar level, host masuk level, naik/turun tiap Senin berdasarkan target minggu lalu', async () => {
+  const lv = (await A('GET', '/api/admin/salary-levels')).body;
+  assert.deepEqual(lv.map((l) => [l.code, l.minutesPerDay, l.daysRequired, l.incomeTarget, l.reward]), [
+    ['A', 180, 5, 30000, 50000],
+    ['S', 120, 5, 100000, 150000],
+    ['SS', 120, 5, 200000, 250000],
+  ]);
+
+  const host = await makeHost('hostlevel');
+  const reg = await A('POST', '/api/admin/salary', { hostId: host.id, level: 'A', force: true });
+  assert.equal(reg.status, 201, JSON.stringify(reg.body));
+  assert.equal(reg.body.level, 'A');
+  assert.equal(reg.body.reward, 50000);
+  assert.equal(reg.body.incomeTarget, 30000);
+  assert.equal((await A('POST', '/api/admin/salary', { hostId: host.id, level: 'ZZ' })).status, 400);
+
+  const hid = Number(host.id);
+  const setLevelWeek = (offsetDays) =>
+    db.query(
+      `UPDATE host_salary SET enrolled_at = now() - interval '30 days', level_week = (date_trunc('week', now() AT TIME ZONE 'Asia/Jakarta')::date - $2::int) WHERE host_id = $1`,
+      [hid, offsetDays]
+    );
+  const earnLastWeek = async (amount) => {
+    await db.query(`DELETE FROM ledger WHERE user_id = $1 AND reason IN ('chat_income', 'gift_income')`, [hid]);
+    await db.tx((c) => wallet.creditDiamonds(c, hid, amount, 'gift_income', { type: 'test', id: 1 }));
+    await db.query(`UPDATE ledger SET created_at = (date_trunc('week', now() AT TIME ZONE 'Asia/Jakarta') - interval '2 days') AT TIME ZONE 'Asia/Jakarta' WHERE user_id = $1 AND reason = 'gift_income'`, [hid]);
+  };
+  const row = async () => (await db.query(`SELECT level, minutes_per_day, days_required, income_target, reward FROM host_salary WHERE host_id = $1`, [hid])).rows[0];
+
+  // baru didaftarkan minggu ini: belum dievaluasi
+  assert.equal(await salary.rollLevels(), 0);
+  assert.equal((await row()).level, 'A');
+
+  // A mencapai target (30.000) -> S, memakai angka S
+  await setLevelWeek(7);
+  await earnLastWeek(35000);
+  assert.equal(await salary.rollLevels(), 1);
+  assert.deepEqual(await row(), { level: 'S', minutes_per_day: 120, days_required: 5, income_target: 100000, reward: 150000 });
+  assert.equal(await salary.rollLevels(), 0, 'sekali per minggu (idempoten)');
+  const notes = (await api('GET', '/api/notifications', { token: host.token })).body;
+  assert.ok(notes.some((n) => /Naik ke level S/.test(n.title)));
+  const st = await mySalary(host);
+  assert.equal(st.level, 'S');
+  assert.equal(st.upLevel, 'SS');
+  assert.equal(st.downLevel, 'A');
+
+  // S mencapai target (100.000) -> SS
+  await setLevelWeek(7);
+  await earnLastWeek(120000);
+  assert.equal(await salary.rollLevels(), 1);
+  assert.equal((await row()).level, 'SS');
+
+  // SS mencapai target lagi -> tetap SS
+  await setLevelWeek(7);
+  await earnLastWeek(250000);
+  assert.equal(await salary.rollLevels(), 0);
+  assert.equal((await row()).level, 'SS');
+
+  // SS tidak capai target (200.000) -> S; S tidak capai -> A; A tidak capai -> tetap A
+  await setLevelWeek(7);
+  await earnLastWeek(50000);
+  assert.equal(await salary.rollLevels(), 1);
+  assert.equal((await row()).level, 'S');
+  await setLevelWeek(7);
+  await earnLastWeek(50000);
+  assert.equal(await salary.rollLevels(), 1);
+  assert.deepEqual(await row(), { level: 'A', minutes_per_day: 180, days_required: 5, income_target: 30000, reward: 50000 });
+  await setLevelWeek(7);
+  await earnLastWeek(100);
+  assert.equal(await salary.rollLevels(), 0);
+  assert.equal((await row()).level, 'A');
+  const log = (await db.query(`SELECT from_level, to_level, reason FROM salary_level_log WHERE host_id = $1 AND reason <> 'admin' ORDER BY id`, [hid])).rows;
+  assert.deepEqual(log.map((l) => l.from_level + '>' + l.to_level + ':' + l.reason), ['A>S:up', 'S>SS:up', 'SS>SS:stay', 'SS>S:down', 'S>A:down', 'A>A:stay']);
+
+  // admin mengubah angka level: host di level itu ikut berubah
+  const edit = await A('PATCH', '/api/admin/salary-levels/A', { reward: 60000, force: true });
+  assert.equal(edit.status, 200, JSON.stringify(edit.body));
+  assert.equal((await row()).reward, 60000);
+  assert.equal((await A('PATCH', '/api/admin/salary-levels/XX', { reward: 1 })).status, 404);
+});

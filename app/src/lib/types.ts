@@ -440,6 +440,10 @@ export interface SalaryStatus {
   dayEndsIn?: number;
   paid?: boolean;
   met?: boolean;
+  /** level gaji pokok (A, S, SS); null = angka manual */
+  level?: string | null;
+  upLevel?: string | null;
+  downLevel?: string | null;
 }
 
 // ---- Live stream ----

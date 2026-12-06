@@ -622,9 +622,12 @@ async function pageMedia() {
 // ----- Gaji pokok host -----
 async function pageSalary() {
   const list = await get('/api/admin/salary');
+  const levels = await get('/api/admin/salary-levels');
   const root = h('div', {}, ...pageHead('Gaji pokok host', 'Host yang ditambahkan di sini mendapat gaji pokok mingguan (Senin-Minggu, WIB) secara otomatis setelah cukup lama siaran live (atau online di app, sesuai pengaturan) dan target pendapatan chat + gift tercapai. Gaji dibayar dalam diamond.'));
 
+  const levelOpts = [{ value: '', label: 'Manual (isi angka sendiri di bawah)' }, { value: 'A', label: 'Level A' }, { value: 'S', label: 'Level S' }, { value: 'SS', label: 'Level SS' }];
   const fields = (v) => [
+    { name: 'level', label: 'Level gaji pokok', type: 'select', value: v.level || '', options: levelOpts, hint: 'Pilih A, S, atau SS: jam, target, dan gaji mengikuti pengaturan level (di bagian Level di atas) dan host naik/turun otomatis tiap Senin. Kalau Manual, angka di bawah dipakai.' },
     { name: 'minutesPerDay', label: 'Durasi live (atau online) per hari (menit)', type: 'number', value: v.minutesPerDay ?? 120 },
     { name: 'daysRequired', label: 'Jumlah hari yang harus terpenuhi per minggu (1-7)', type: 'number', value: v.daysRequired ?? 5 },
     { name: 'incomeTarget', label: 'Target pendapatan chat + gift per minggu (diamond)', type: 'number', value: v.incomeTarget ?? 70000, hint: 'Pesan gratis dan penghasilan lain tidak dihitung.' },
@@ -634,6 +637,11 @@ async function pageSalary() {
   // Cek perkiraan risiko rugi dulu; kalau berisiko, minta konfirmasi sebelum disimpan
   const save = async (hostId, vals, create) => {
     const body = { hostId, minutesPerDay: +vals.minutesPerDay, daysRequired: +vals.daysRequired, incomeTarget: +vals.incomeTarget, reward: +vals.reward };
+    if (vals.level) {
+      body.level = vals.level;
+      const lv = levels.find((l) => l.code === vals.level);
+      if (lv) { body.incomeTarget = lv.incomeTarget; body.reward = lv.reward; }
+    }
     const rk = await act(() => get('/api/admin/salary/risk?reward=' + body.reward + '&target=' + body.incomeTarget));
     if (!rk) return false;
     if (rk.risky) {
@@ -647,6 +655,31 @@ async function pageSalary() {
     return act(() => (create ? post('/api/admin/salary', body) : patch('/api/admin/salary/' + hostId, body)), 'Disimpan');
   };
 
+  // Pengaturan level A / S / SS
+  const levelCard = (l) => h('div', { class: 'card' },
+    h('div', { class: 'row' }, h('b', { class: 'sp', style: 'font-size:18px' }, 'Level ' + l.code), h('button', { class: 'btn sm', onclick: async () => {
+      const r = await formModal({ title: 'Ubah Level ' + l.code, fields: [
+        { name: 'minutesPerDay', label: 'Durasi live per hari (menit)', type: 'number', value: l.minutesPerDay },
+        { name: 'daysRequired', label: 'Jumlah hari per minggu (1-7)', type: 'number', value: l.daysRequired },
+        { name: 'incomeTarget', label: 'Target pendapatan chat + gift per minggu (diamond)', type: 'number', value: l.incomeTarget, hint: 'Mencapai target = naik level minggu depan. Tidak mencapai = turun.' },
+        { name: 'reward', label: 'Gaji pokok (diamond)', type: 'number', value: l.reward },
+      ] });
+      if (!r) return;
+      const body = { minutesPerDay: +r.minutesPerDay, daysRequired: +r.daysRequired, incomeTarget: +r.incomeTarget, reward: +r.reward };
+      const rk = await act(() => get('/api/admin/salary/risk?reward=' + body.reward + '&target=' + body.incomeTarget));
+      if (!rk) return;
+      if (rk.risky) {
+        const rp = (n) => 'Rp ' + Math.abs(n).toLocaleString('id-ID');
+        if (!(await confirmModal('Berisiko rugi', 'Gaji ' + body.reward.toLocaleString('id-ID') + ' diamond (± ' + rp(rk.salaryRp) + ') lebih besar dari untung app bila target dicapai hanya lewat CHAT: rugi ± ' + rp(rk.chatOnly.lossRp) + ' per host per minggu. Jika lewat GIFT, app tetap untung ± ' + rp(rk.giftOnly.lossRp) + '. Tetap simpan? Host yang sedang di level ini langsung memakai angka baru.', 'Tetap simpan'))) return;
+        body.force = true;
+      }
+      if (await act(() => patch('/api/admin/salary-levels/' + l.code, body), 'Level disimpan')) render();
+    } }, 'Ubah')),
+    h('div', { class: 'dim', style: 'margin-top:8px' }, l.minutesPerDay + ' menit/hari × ' + l.daysRequired + ' hari/minggu'),
+    h('div', {}, 'Target ' + l.incomeTarget.toLocaleString('id-ID') + ' diamond'),
+    h('div', {}, 'Gaji ' + l.reward.toLocaleString('id-ID') + ' diamond'));
+  root.append(h('div', { class: 'sec' }, 'Level (naik jika target minggu lalu tercapai, turun jika tidak; tiap Senin 00.00 WIB)'), h('div', { class: 'grid g3', style: 'margin-bottom:18px' }, levels.map(levelCard)));
+
   root.append(h('div', { class: 'row', style: 'margin-bottom:14px' },
     h('button', { class: 'btn pri', onclick: async () => {
       const r = await formModal({ title: 'Tambah host ke gaji pokok', submit: 'Tambah', fields: [{ name: 'hostId', label: 'ID host', type: 'number', hint: 'ID 6 digit host, mis. 100002 (lihat di menu Pengguna).' }, ...fields({})] });
@@ -656,7 +689,7 @@ async function pageSalary() {
   if (!list.length) { root.append(empty('Belum ada host di program gaji pokok')); return root; }
   const bar = (v, max) => h('div', { class: 'progress', style: 'height:6px;margin:4px 0' }, h('i', { style: 'width:' + Math.min(100, max ? (v / max) * 100 : 0) + '%' }));
   root.append(h('div', { class: 'grid g3' }, list.map((e) => h('div', { class: 'card', style: e.active ? '' : 'opacity:.55' },
-    h('div', { class: 'row' }, h('b', { class: 'sp' }, e.displayName), h('span', { class: 'pill ' + (e.paid ? 'green' : e.active ? 'purple' : '') }, e.paid ? 'Dibayar minggu ini' : e.active ? 'Berjalan' : 'Nonaktif')),
+    h('div', { class: 'row' }, h('b', { class: 'sp' }, e.displayName + (e.level ? ' · Level ' + e.level : '')), h('span', { class: 'pill ' + (e.paid ? 'green' : e.active ? 'purple' : '') }, e.paid ? 'Dibayar minggu ini' : e.active ? 'Berjalan' : 'Nonaktif')),
     h('div', { class: 'dim' }, '@' + e.username + ' · ID ' + e.hostId),
     h('div', { class: 'dim', style: 'margin:8px 0 4px' }, e.minutesPerDay + ' menit/hari × ' + e.daysRequired + ' hari · target ' + e.incomeTarget.toLocaleString('id-ID') + ' · gaji ' + e.reward.toLocaleString('id-ID')),
     h('div', {}, 'Hari valid ' + e.validDays + '/' + e.daysRequired), bar(e.validDays, e.daysRequired),
