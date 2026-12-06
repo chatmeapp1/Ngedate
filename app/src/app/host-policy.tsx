@@ -26,7 +26,7 @@ export default function HostPolicy() {
         },
         {
                 "title": "Penghasilan dan diamond",
-                "body": "Penghasilan host berupa diamond yang berasal dari pesan berbayar, gift, media privat, dan fitur lain di aplikasi. Bagian host dari pesan berbayar adalah 30% bersih. Nilai diamond mengikuti kurs tetap: 6.667 diamond = 1 USD, dan 1 USD = Rp17.000, sehingga 1 diamond kira-kira Rp2,55. Contoh: 70.000 diamond kira-kira US$10,50 atau Rp178.000, dan 100.000 diamond kira-kira Rp255.000. Kurs dan persentase ini berlaku saat ini dan dapat berubah; perubahan penting diumumkan lebih dulu. Penghasilan yang berasal dari pelanggaran atau kecurangan tidak dihitung dan dapat dibatalkan."
+                "body": "Penghasilan host berupa diamond yang berasal dari pesan berbayar, gift, media privat, dan fitur lain di aplikasi. Nilai diamond mengikuti kurs tetap: 6.667 diamond = 1 USD, dan 1 USD = Rp17.000, sehingga 1 diamond kira-kira Rp2,55. Contoh: 70.000 diamond kira-kira US$10,50 atau Rp178.000, dan 100.000 diamond kira-kira Rp255.000. Kurs dan persentase ini berlaku saat ini dan dapat berubah; perubahan penting diumumkan lebih dulu. Penghasilan yang berasal dari pelanggaran atau kecurangan tidak dihitung dan dapat dibatalkan."
         },
         {
                 "title": "Gaji pokok",
