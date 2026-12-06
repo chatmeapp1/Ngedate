@@ -871,6 +871,12 @@ router.post('/private-media/:id/reject', wrap(async (req, res) => {
 router.get('/salary', wrap(async (req, res) => {
   res.json(await require('../services/salary').adminList());
 }));
+router.get('/salary-levels', wrap(async (req, res) => {
+  res.json(await require('../services/salary').levels());
+}));
+router.patch('/salary-levels/:code', wrap(async (req, res) => {
+  res.json(await require('../services/salary').adminSaveLevel(req.params.code, req.body || {}));
+}));
 router.get('/salary/risk', wrap(async (req, res) => {
   res.json(await require('../services/salary').risk(Number(req.query.reward) || 0, Number(req.query.target) || 0));
 }));

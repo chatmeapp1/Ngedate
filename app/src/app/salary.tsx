@@ -101,6 +101,15 @@ export default function Salary() {
           }
         >
           <View style={s.card}>
+            {st.level ? (
+              <View style={{ gap: 4 }}>
+                <Text style={s.levelBadge}>Level {st.level}</Text>
+                <Text style={s.note}>
+                  Capai target minggu ini{st.upLevel ? ` untuk naik ke level ${st.upLevel} minggu depan` : ' untuk bertahan di level tertinggi'}.
+                  {st.downLevel ? ` Jika target tidak tercapai, kamu turun ke level ${st.downLevel}.` : ''} Level diperbarui tiap Senin 00:00 WIB.
+                </Text>
+              </View>
+            ) : null}
             <Text style={s.title}>
               Gaji pokok: {st.basis === 'live' ? 'siaran live' : 'online di app'} selama {number(st.minutesPerDay ?? 0)} menit setiap hari selama {st.daysRequired} hari dalam seminggu, dan capai target
               pendapatan dari pesan maupun gift untuk mendapatkan {number(st.reward ?? 0)} diamond.
@@ -148,6 +157,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   track: { height: 8, borderRadius: 4, backgroundColor: colors.chipBg, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
   rewardRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
+  levelBadge: { color: '#E879F9', fontSize: 22, fontWeight: '800' },
   rewardText: { fontSize: 20, fontWeight: '700', color: '#E879F9' },
   chip: { paddingHorizontal: 12, height: 28, borderRadius: 14, backgroundColor: colors.chipBg, alignItems: 'center', justifyContent: 'center' },
   chipText: { fontSize: 12.5, fontWeight: '600', color: colors.primary },

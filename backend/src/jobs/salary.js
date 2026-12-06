@@ -14,6 +14,8 @@ function startSalaryJob() {
       await salary.tick(TICK_SECONDS);
       n += 1;
       if (n % SWEEP_EVERY === 0) {
+        const lv = await salary.rollLevels();
+        if (lv) console.log(`[gaji] ${lv} host berganti level`);
         const paid = await salary.sweep();
         if (paid) console.log(`[gaji] ${paid} host dibayar gaji pokok`);
       }

@@ -69,6 +69,7 @@ async function progress(client, hostId) {
 const mapProgress = (r) => ({
   enrolled: true,
   active: r.active,
+  level: r.level || null,
   minutesPerDay: r.minutes_per_day,
   daysRequired: r.days_required,
   incomeTarget: r.income_target,
@@ -89,7 +90,17 @@ async function status(client, hostId) {
   const r = await progress(client, hostId);
   if (!r || !r.active) return { enrolled: false };
   const s = await getSettings(client);
-  return { ...mapProgress(r), basis: Number(s.salary_require_live) === 1 ? 'live' : 'online' };
+  let lv = { levels: [] };
+  if (r.level) {
+    const { rows } = await client.query(`SELECT * FROM salary_levels ORDER BY rank`);
+    const me = rows.find((l) => l.code === r.level);
+    lv = {
+      levels: rows.map(mapLevel),
+      upLevel: me ? (rows.find((l) => l.rank === me.rank + 1) || {}).code || null : null,
+      downLevel: me ? (rows.find((l) => l.rank === me.rank - 1) || {}).code || null : null,
+    };
+  }
+  return { ...mapProgress(r), basis: Number(s.salary_require_live) === 1 ? 'live' : 'online', ...lv };
 }
 
 /** Bayar otomatis bila syarat minggu ini terpenuhi dan belum dibayar. Mengembalikan jumlah yang dibayar (0 jika tidak). */
@@ -181,7 +192,16 @@ async function adminSave(adminId, hostIdRaw, body, { create }) {
   const { rows: ex } = await db.query(`SELECT * FROM host_salary WHERE host_id = $1`, [hostId]);
   if (create && ex.length && ex[0].active) throw badRequest('Host ini sudah ikut program gaji pokok', 'ALREADY_ENROLLED');
   if (!create && !ex.length) throw notFound('Host belum ikut program gaji pokok');
-  const cfg = parseConfig(body, ex[0]);
+  let level = null;
+  let cfg;
+  if (body.level) {
+    const { rows: lv } = await db.query(`SELECT * FROM salary_levels WHERE code = $1`, [String(body.level).toUpperCase()]);
+    if (!lv.length) throw badRequest('Level tidak dikenal (A, S, atau SS)');
+    level = lv[0].code;
+    cfg = { minutes_per_day: lv[0].minutes_per_day, days_required: lv[0].days_required, income_target: lv[0].income_target, reward: lv[0].reward };
+  } else {
+    cfg = parseConfig(body, ex[0]);
+  }
   const rk = await risk(cfg.reward, cfg.income_target);
   if (rk.risky && body.force !== true) {
     const e = badRequest(
@@ -192,14 +212,17 @@ async function adminSave(adminId, hostIdRaw, body, { create }) {
     throw e;
   }
   await db.query(
-    `INSERT INTO host_salary (host_id, active, minutes_per_day, days_required, income_target, reward, created_by)
-     VALUES ($1, true, $2, $3, $4, $5, $6)
+    `INSERT INTO host_salary (host_id, active, minutes_per_day, days_required, income_target, reward, created_by, level, level_week)
+     VALUES ($1, true, $2, $3, $4, $5, $6, $7, ${WEEK_SQL})
      ON CONFLICT (host_id) DO UPDATE SET minutes_per_day = $2, days_required = $3, income_target = $4, reward = $5, updated_at = now(),
+       level = CASE WHEN $7::text IS NOT NULL THEN $7 ELSE host_salary.level END,
+       level_week = CASE WHEN $7::text IS NOT NULL OR NOT host_salary.active THEN ${WEEK_SQL} ELSE host_salary.level_week END,
        -- didaftarkan ulang setelah keluar: hitungan penghasilan mulai dari sekarang
        enrolled_at = CASE WHEN host_salary.active THEN host_salary.enrolled_at ELSE now() END,
        active = true`,
-    [hostId, cfg.minutes_per_day, cfg.days_required, cfg.income_target, cfg.reward, adminId]
+    [hostId, cfg.minutes_per_day, cfg.days_required, cfg.income_target, cfg.reward, adminId, level]
   );
+  if (level) await db.query(`INSERT INTO salary_level_log (host_id, week_start, from_level, to_level, reason) VALUES ($1, ${WEEK_SQL}, $2, $3, 'admin')`, [hostId, ex[0] ? ex[0].level : null, level]);
   if (create) await notify(hostId, 'salary', 'Gaji pokok aktif', 'Kamu ikut program gaji pokok. Buka menu Gaji pokok di Saya untuk melihat targetnya.');
   return { ...(await status(db, hostId)), risk: rk };
 }
@@ -209,4 +232,99 @@ async function adminRemove(hostIdRaw) {
   if (!rowCount) throw notFound('Host tidak ikut program');
 }
 
-module.exports = { countedHostIds, tick, status, evaluate, sweep, risk, adminList, adminSave, adminRemove };
+// ---------------- Level A / S / SS ----------------
+const mapLevel = (r) => ({ code: r.code, rank: r.rank, minutesPerDay: r.minutes_per_day, daysRequired: r.days_required, incomeTarget: r.income_target, reward: r.reward });
+
+async function levels() {
+  const { rows } = await db.query(`SELECT * FROM salary_levels ORDER BY rank`);
+  return rows.map(mapLevel);
+}
+
+/** Ubah angka sebuah level; host aktif di level itu langsung memakai angka baru. */
+async function adminSaveLevel(code, body) {
+  const { rows: ex } = await db.query(`SELECT * FROM salary_levels WHERE code = $1`, [String(code).toUpperCase()]);
+  if (!ex.length) throw notFound('Level tidak ditemukan');
+  const cfg = parseConfig(body, ex[0]);
+  const rk = await risk(cfg.reward, cfg.income_target);
+  if (rk.risky && body.force !== true) {
+    throw badRequest(
+      `Berisiko rugi: gaji ${cfg.reward.toLocaleString('id-ID')} diamond (±Rp ${rk.salaryRp.toLocaleString('id-ID')}) bisa melebihi untung app bila target dicapai hanya lewat chat ` +
+        `(rugi ±Rp ${rk.chatOnly.lossRp.toLocaleString('id-ID')} per host per minggu).`,
+      'LOSS_RISK'
+    );
+  }
+  await db.tx(async (client) => {
+    await client.query(
+      `UPDATE salary_levels SET minutes_per_day = $2, days_required = $3, income_target = $4, reward = $5, updated_at = now() WHERE code = $1`,
+      [ex[0].code, cfg.minutes_per_day, cfg.days_required, cfg.income_target, cfg.reward]
+    );
+    await client.query(
+      `UPDATE host_salary SET minutes_per_day = $2, days_required = $3, income_target = $4, reward = $5, updated_at = now() WHERE level = $1`,
+      [ex[0].code, cfg.minutes_per_day, cfg.days_required, cfg.income_target, cfg.reward]
+    );
+  });
+  return { ...(await levels()).find((l) => l.code === ex[0].code), risk: rk };
+}
+
+/**
+ * Evaluasi level tiap Senin (WIB) atas minggu lalu: pendapatan chat + gift >= target level = naik satu level (SS tetap SS),
+ * kurang dari target = turun satu level (A tetap A). Host yang baru didaftarkan minggu ini belum dievaluasi.
+ * Idempoten lewat level_week. Mengembalikan jumlah host yang levelnya berubah.
+ */
+async function rollLevels() {
+  const { rows: lv } = await db.query(`SELECT * FROM salary_levels ORDER BY rank`);
+  if (!lv.length) return 0;
+  const byRank = new Map(lv.map((l) => [l.rank, l]));
+  const byCode = new Map(lv.map((l) => [l.code, l]));
+  const { rows: due } = await db.query(
+    `SELECT s.host_id, s.level, s.income_target, ${WEEK_SQL}::text AS cur_week,
+            (${WEEK_SQL}::timestamp - interval '7 days') AT TIME ZONE 'Asia/Jakarta' AS prev_start,
+            ${WEEK_SQL}::timestamp AT TIME ZONE 'Asia/Jakarta' AS cur_start
+     FROM host_salary s
+     WHERE s.active AND s.level IS NOT NULL AND (s.level_week IS NULL OR s.level_week < ${WEEK_SQL})
+       AND s.enrolled_at < ${WEEK_SQL}::timestamp AT TIME ZONE 'Asia/Jakarta'`
+  );
+  let changed = 0;
+  for (const r of due) {
+    const res = await db.tx(async (client) => {
+      const { rows: cur } = await client.query(`SELECT *, level_week::text AS lw FROM host_salary WHERE host_id = $1 AND active FOR UPDATE`, [r.host_id]);
+      if (!cur.length || !cur[0].level || (cur[0].lw && cur[0].lw >= r.cur_week)) return null;
+      const lvl = byCode.get(cur[0].level);
+      if (!lvl) return null;
+      const { rows: inc } = await client.query(
+        `SELECT COALESCE(SUM(amount), 0)::bigint AS n FROM ledger
+          WHERE user_id = $1 AND currency = 'diamond' AND amount > 0 AND reason IN ${INCOME_REASONS}
+            AND created_at >= GREATEST($2::timestamptz, $4::timestamptz) AND created_at < $3::timestamptz`,
+        [r.host_id, r.prev_start, r.cur_start, cur[0].enrolled_at]
+      );
+      const income = Number(inc[0].n);
+      const target = cur[0].income_target;
+      const up = income >= target;
+      const next = byRank.get(lvl.rank + (up ? 1 : -1)) || lvl;
+      await client.query(
+        `UPDATE host_salary SET level = $2, minutes_per_day = $3, days_required = $4, income_target = $5, reward = $6, level_week = ${WEEK_SQL}, updated_at = now() WHERE host_id = $1`,
+        [r.host_id, next.code, next.minutes_per_day, next.days_required, next.income_target, next.reward]
+      );
+      await client.query(
+        `INSERT INTO salary_level_log (host_id, week_start, from_level, to_level, income, target, reason) VALUES ($1, ${WEEK_SQL}, $2, $3, $4, $5, $6)`,
+        [r.host_id, lvl.code, next.code, income, target, next.code === lvl.code ? 'stay' : up ? 'up' : 'down']
+      );
+      return { from: lvl.code, to: next.code, up, income, target };
+    });
+    if (!res) continue;
+    if (res.from !== res.to) {
+      changed += 1;
+      await notify(
+        Number(r.host_id),
+        'salary',
+        res.up ? `Naik ke level ${res.to}!` : `Level turun ke ${res.to}`,
+        res.up
+          ? `Target minggu lalu tercapai (${res.income.toLocaleString('id-ID')} diamond). Minggu ini kamu di level ${res.to}.`
+          : `Target minggu lalu belum tercapai (${res.income.toLocaleString('id-ID')} dari ${res.target.toLocaleString('id-ID')} diamond). Minggu ini kamu di level ${res.to}. Semangat, kamu bisa naik lagi!`
+      );
+    }
+  }
+  return changed;
+}
+
+module.exports = { levels, adminSaveLevel, rollLevels, countedHostIds, tick, status, evaluate, sweep, risk, adminList, adminSave, adminRemove };
