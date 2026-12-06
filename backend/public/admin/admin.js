@@ -1253,8 +1253,34 @@ async function pagePackages() {
 
 // ----- Tugas mingguan host (target pendapatan diamond, hadiah koin) -----
 async function pageWeeklyTasks() {
-  const list = await get('/api/admin/weekly-tasks');
-  const root = h('div', {}, ...pageHead('Tugas mingguan host', 'Tampil di menu Tugas harian host. Progres = pendapatan diamond dari chat, gift, dan media privat sejak Senin 00:00 WIB (bonus gaji/tugas tidak dihitung), reset tiap Senin. Hadiah berupa DIAMOND (bisa ditarik) dan bisa diklaim host sekali per minggu.'));
+  const [list, settings] = await Promise.all([get('/api/admin/weekly-tasks'), get('/api/admin/settings')]);
+  const root = h('div', {}, ...pageHead('Tugas host', 'Tugas yang tampil di menu Tugas harian app host. Hadiah semuanya berupa DIAMOND (bisa ditarik jadi uang), jadi atur dengan hati-hati. Pemula: sekali seumur akun. Harian: reset 00:00 WIB. Mingguan: reset Senin 00:00 WIB.'));
+
+  // --- Tugas pemula & harian: nilai hadiah dari Pengaturan ---
+  const numInput = (v0) => h('input', { type: 'number', min: 0, value: String(v0 ?? 0) });
+  const beginner = [['task_reward_moment', 'Sapa: posting 1 momen berfoto & lolos review'], ['task_reward_photos', 'Tampilkan dirimu: tambah 3 foto & lolos review']];
+  const daily = [['task_reward_checkin', 'Check-in harian'], ['task_reward_like', 'Sukai pengguna (hadiah sekali per hari)']];
+  const inputs = {};
+  const row = ([k, label]) => {
+    inputs[k] = numInput(settings[k]);
+    return h('label', { class: 'f' }, h('span', {}, label + ' (diamond)'), inputs[k]);
+  };
+  inputs.task_like_target = numInput(settings.task_like_target);
+  root.append(h('form', { class: 'card', style: 'max-width:620px;margin-bottom:18px', onsubmit: async (e) => {
+    e.preventDefault();
+    const body = {};
+    for (const [k, el] of Object.entries(inputs)) body[k] = Math.trunc(Number(el.value) || 0);
+    if (await act(() => patch('/api/admin/settings', body), 'Hadiah tugas disimpan')) render();
+  } },
+    h('b', {}, 'Tugas pemula (sekali)'),
+    ...beginner.map(row),
+    h('b', { style: 'display:block;margin-top:14px' }, 'Tugas harian'),
+    ...daily.map(row),
+    h('label', { class: 'f' }, h('span', {}, 'Target sukai per hari (jumlah pengguna)'), inputs.task_like_target),
+    h('button', { class: 'btn pri', type: 'submit', style: 'margin-top:10px' }, 'Simpan')));
+
+  root.append(h('h3', { style: 'margin:6px 0 4px' }, 'Tugas mingguan'));
+  root.append(h('p', { class: 'dim', style: 'margin-bottom:10px' }, 'Progres = pendapatan diamond dari chat, gift, dan media privat sejak Senin 00:00 WIB (bonus gaji/tugas tidak dihitung). Klaim sekali per minggu.'));
   const fields = (t) => [
     { name: 'title', label: 'Judul tugas', value: t ? t.title : '', hint: 'Mis. Pendapatan 100.000 diamond' },
     { name: 'target', label: 'Target pendapatan (diamond per minggu)', type: 'number', value: t ? t.target : 100000 },
@@ -1736,7 +1762,7 @@ const pages = {
   topup: { title: 'Top up koin', icon: '💰', fn: pageTopup },
   paket: { title: 'Paket koin', icon: '🪙', fn: pagePackages },
   promo: { title: 'Promo top up', icon: '🎉', fn: pagePromo },
-  tugasmingguan: { title: 'Tugas mingguan host', icon: '🏆', fn: pageWeeklyTasks },
+  tugasmingguan: { title: 'Tugas host', icon: '🏆', fn: pageWeeklyTasks },
   penarikan: { title: 'Penarikan', icon: '💸', fn: pageWithdrawals, badge: () => stats && stats.pending.withdrawals },
   live: { title: 'Live stream', icon: '📡', fn: pageLive },
   laporan: { title: 'Laporan', icon: '🚩', fn: pageReports, badge: () => stats && stats.pending.reports },
