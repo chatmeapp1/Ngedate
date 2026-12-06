@@ -10,6 +10,9 @@ function required(name, fallbackForDev) {
 }
 
 module.exports = {
+  // Midtrans (top up koin). Kunci kosong = fitur nonaktif. Kunci berawalan "SB-" = Sandbox, selain itu Production.
+  midtransServerKey: process.env.MIDTRANS_SERVER_KEY || '',
+  midtransClientKey: process.env.MIDTRANS_CLIENT_KEY || '',
   port: Number(process.env.PORT || 3000),
   databaseUrl: required('DATABASE_URL', 'postgres://postgres@127.0.0.1:5432/ngedate'),
   databaseSsl: process.env.DATABASE_SSL === 'true',

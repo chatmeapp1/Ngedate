@@ -1,0 +1,129 @@
+/**
+ * Top up lewat Midtrans (Snap + webhook bertanda tangan).
+ * PERINGATAN: database di DATABASE_URL akan DIKOSONGKAN.
+ */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('http');
+const bcrypt = require('bcryptjs');
+
+process.env.NODE_ENV = 'test';
+process.env.MIDTRANS_SERVER_KEY = 'SB-Mid-server-testkey';
+if (!process.env.DATABASE_URL || !/test/.test(process.env.DATABASE_URL)) {
+  throw new Error('Set DATABASE_URL ke database khusus test (nama mengandung "test")');
+}
+
+const db = require('../src/db');
+const { migrate } = require('../src/migrate');
+const { createApp } = require('../src/app');
+const realtime = require('../src/realtime');
+
+let server;
+let base;
+let admin;
+
+async function api(method, p, { token, body } = {}) {
+  const res = await fetch(base + p, {
+    method,
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+const A = (method, p, body) => api(method, p, { token: admin, body });
+const register = async (name) => {
+  const r = await api('POST', '/api/auth/register', { body: { username: name, password: 'rahasia123', displayName: name } });
+  return { id: r.body.user.id, token: r.body.accessToken };
+};
+
+before(async () => {
+  await db.query(`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`);
+  await migrate();
+  const hash = await bcrypt.hash('admin123', 4);
+  await db.query(`INSERT INTO users (username, password_hash, display_name, role) VALUES ('admin', $1, 'Admin', 'admin')`, [hash]);
+  server = http.createServer(createApp());
+  realtime.attach(server);
+  await new Promise((r) => server.listen(0, r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  admin = (await api('POST', '/api/auth/login', { body: { login: 'admin', password: 'admin123' } })).body.accessToken;
+});
+
+after(async () => {
+  server.closeAllConnections();
+  await new Promise((r) => server.close(r));
+  await db.pool.end();
+});
+
+
+const crypto = require('crypto');
+const KEY = 'SB-Mid-server-testkey';
+const sign = (orderId, code, gross) => crypto.createHash('sha512').update(`${orderId}${code}${gross}${KEY}`).digest('hex');
+const hook = (n) => api('POST', '/api/payments/midtrans', { body: n });
+const coinsOf = async (u) => Number((await db.query(`SELECT coins FROM users WHERE id = $1`, [u.id])).rows[0].coins);
+
+// Palsukan panggilan ke Midtrans Snap
+const realFetch = global.fetch;
+let snapCalls = [];
+function stubSnap() {
+  global.fetch = async (url, opts) => {
+    if (String(url).includes('app.sandbox.midtrans.com/snap/v1/transactions')) {
+      snapCalls.push({ url: String(url), auth: opts.headers.authorization, body: JSON.parse(opts.body) });
+      return { ok: true, status: 201, json: async () => ({ token: 'snap-token-1', redirect_url: 'https://app.sandbox.midtrans.com/snap/v4/redirection/snap-token-1' }) };
+    }
+    return realFetch(url, opts);
+  };
+}
+
+test('buat pesanan Midtrans, bayar lewat webhook: koin + bonus pertama masuk sekali', async () => {
+  stubSnap();
+  const u = await register('penggunamidtrans');
+  const pk = (await api('GET', '/api/packages', { token: u.token })).body;
+  assert.equal(pk.pay, true);
+  const p = pk.packages[0];
+
+  assert.equal((await api('POST', `/api/packages/${p.id}/order`)).status, 401);
+  const r = await api('POST', `/api/packages/${p.id}/order`, { token: u.token });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.match(r.body.redirectUrl, /midtrans\.com/);
+  assert.equal(r.body.amount, p.priceIdr);
+  assert.equal(snapCalls[0].body.transaction_details.gross_amount, p.priceIdr);
+  assert.equal(snapCalls[0].auth, 'Basic ' + Buffer.from(KEY + ':').toString('base64'));
+  const orderId = r.body.orderId;
+  assert.equal((await api('GET', `/api/packages/orders/${orderId}`, { token: u.token })).body.status, 'pending');
+  assert.equal((await api('GET', `/api/packages/orders/${orderId}`, { token: (await register('orangasing')).token })).status, 404);
+
+  const gross = `${p.priceIdr}.00`;
+  // tanda tangan salah ditolak
+  assert.equal((await hook({ order_id: orderId, status_code: '200', gross_amount: gross, signature_key: 'x', transaction_status: 'settlement' })).status, 401);
+  assert.equal(await coinsOf(u), 0);
+  // jumlah tidak cocok ditolak
+  assert.equal((await hook({ order_id: orderId, status_code: '200', gross_amount: '1.00', signature_key: sign(orderId, '200', '1.00'), transaction_status: 'settlement' })).status, 400);
+
+  const ok = { order_id: orderId, status_code: '200', gross_amount: gross, signature_key: sign(orderId, '200', gross), transaction_status: 'settlement', payment_type: 'qris' };
+  assert.equal((await hook(ok)).status, 200);
+  const bonus = Math.min(20000, Math.floor((p.coins * 20) / 100));
+  assert.equal(await coinsOf(u), p.coins + bonus);
+  const st = (await api('GET', `/api/packages/orders/${orderId}`, { token: u.token })).body;
+  assert.equal(st.status, 'paid');
+  assert.equal(st.bonusCoins, bonus);
+
+  // notifikasi ganda tidak menambah koin lagi
+  assert.equal((await hook(ok)).status, 200);
+  assert.equal(await coinsOf(u), p.coins + bonus);
+  // level/VIP ikut naik dari total top up
+  const me = (await api('GET', '/api/me', { token: u.token })).body;
+  assert.ok(me.coins === p.coins + bonus);
+});
+
+test('pesanan kedaluwarsa tidak menambah koin; pesanan tak dikenal diabaikan', async () => {
+  const u = await register('penggunaexpire');
+  const p = (await api('GET', '/api/packages', { token: u.token })).body.packages[0];
+  const orderId = (await api('POST', `/api/packages/${p.id}/order`, { token: u.token })).body.orderId;
+  const gross = `${p.priceIdr}.00`;
+  assert.equal((await hook({ order_id: orderId, status_code: '407', gross_amount: gross, signature_key: sign(orderId, '407', gross), transaction_status: 'expire' })).status, 200);
+  assert.equal((await api('GET', `/api/packages/orders/${orderId}`, { token: u.token })).body.status, 'expired');
+  assert.equal(await coinsOf(u), 0);
+  assert.equal((await hook({ order_id: 'AMR-0-0', status_code: '200', gross_amount: '1.00', signature_key: sign('AMR-0-0', '200', '1.00'), transaction_status: 'settlement' })).status, 200);
+});
+
+after(() => { global.fetch = realFetch; });

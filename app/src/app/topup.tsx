@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,7 +24,7 @@ export default function Topup() {
   const colors = usePalette();
   const s = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, refreshMe } = useAuth();
   const [info, setInfo] = useState<TopupInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,7 +40,49 @@ export default function Topup() {
 
   useFocusEffect(load);
 
-  const order = async (p: CoinPackage) => {
+  // Pesanan Midtrans yang sedang ditunggu: cek status tiap 4 detik sampai lunas/gagal (maks 10 menit)
+  const [waiting, setWaiting] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const polls = useRef(0);
+  useEffect(() => {
+    if (!waiting) return;
+    polls.current = 0;
+    const t = setInterval(async () => {
+      polls.current += 1;
+      try {
+        const r = await api.get<{ status: string; coins: number; bonusCoins: number }>(`/api/packages/orders/${waiting}`);
+        if (r.status === 'paid') {
+          setWaiting(null);
+          refreshMe();
+          load();
+          Alert.alert('Top up berhasil', `${number(r.coins)} koin${r.bonusCoins ? ` + ${number(r.bonusCoins)} bonus` : ''} sudah masuk ke saldomu.`);
+        } else if (r.status === 'failed' || r.status === 'expired') {
+          setWaiting(null);
+          Alert.alert('Pembayaran tidak selesai', 'Pesanan dibatalkan atau kedaluwarsa. Silakan pilih paket lagi.');
+        }
+      } catch {
+        // abaikan, coba lagi
+      }
+      if (polls.current >= 150) setWaiting(null);
+    }, 4000);
+    return () => clearInterval(t);
+  }, [waiting, refreshMe, load]);
+
+  const pay = async (p: CoinPackage) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r = await api.post<{ orderId: string; redirectUrl: string }>(`/api/packages/${p.id}/order`);
+      setWaiting(r.orderId);
+      await Linking.openURL(r.redirectUrl);
+    } catch (e) {
+      Alert.alert('Pembayaran gagal dibuat', errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const chooseWa = async (p: CoinPackage) => {
     if (!info?.contact) {
       Alert.alert('Pemesanan belum tersedia', 'Kontak admin untuk top up belum diatur. Coba lagi nanti.');
       return;
@@ -53,6 +95,14 @@ export default function Topup() {
     } catch {
       Alert.alert('WhatsApp tidak bisa dibuka', 'Pastikan WhatsApp terpasang di HP ini.');
     }
+  };
+
+  const order = (p: CoinPackage) => {
+    if (!info?.pay) return chooseWa(p);
+    Alert.alert('Bayar paket ini?', `${number(p.coins)} koin · Rp ${number(p.priceIdr)}\nPembayaran lewat QRIS, e-wallet, atau transfer bank. Koin masuk otomatis setelah bayar.`, [
+      { text: 'Batal', style: 'cancel' },
+      { text: 'Bayar', onPress: () => pay(p) },
+    ]);
   };
 
   return (
@@ -87,7 +137,7 @@ export default function Topup() {
               <Text style={s.noteText}>{info.note}</Text>
             </View>
           ) : null}
-          {!info.contact ? (
+          {!info.contact && !info.pay ? (
             <View style={[s.note, { backgroundColor: colors.dark ? 'rgba(245,158,11,0.16)' : '#FEF3C7' }]}>
               <Ionicons name="alert-circle-outline" size={20} color="#B45309" />
               <Text style={[s.noteText, { color: colors.dark ? '#FCD34D' : '#92400E' }]}>Pemesanan belum dibuka. Kontak admin belum diatur.</Text>
@@ -119,9 +169,26 @@ export default function Topup() {
             ))
           )}
 
-          <Text style={s.footer}>
-            Pembayaran dikonfirmasi manual oleh admin lewat WhatsApp. Koin masuk ke akun dengan ID {user?.id} setelah pembayaran diterima.
-          </Text>
+          {waiting ? (
+            <View style={s.note}>
+              <Ionicons name="time-outline" size={20} color={colors.primary} />
+              <Text style={s.noteText}>Menunggu pembayaran... Selesaikan pembayaran di halaman Midtrans, lalu kembali ke app. Koin masuk otomatis.</Text>
+            </View>
+          ) : null}
+          {info.pay ? (
+            <>
+              <Text style={s.footer}>Pembayaran otomatis lewat Midtrans. Koin masuk ke akun dengan ID {user?.id} setelah pembayaran diterima.</Text>
+              {info.contact ? (
+                <Pressable onPress={() => Linking.openURL(`https://wa.me/${info.contact}?text=${encodeURIComponent(`Halo admin, ID akun saya: ${user?.id}. Saya butuh bantuan top up.`)}`).catch(() => {})}>
+                  <Text style={[s.footer, { color: colors.primary }]}>Ada kendala? Hubungi admin lewat WhatsApp</Text>
+                </Pressable>
+              ) : null}
+            </>
+          ) : (
+            <Text style={s.footer}>
+              Pembayaran dikonfirmasi manual oleh admin lewat WhatsApp. Koin masuk ke akun dengan ID {user?.id} setelah pembayaran diterima.
+            </Text>
+          )}
         </ScrollView>
       )}
     </View>

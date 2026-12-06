@@ -343,6 +343,8 @@ export interface TopupInfo {
   currency: 'IDR' | 'USD';
   /** nomor WhatsApp admin (angka saja), null jika belum diatur */
   contact: string | null;
+  /** true = bayar otomatis lewat Midtrans tersedia */
+  pay?: boolean;
   note: string;
   /** bonus top up pertama: eligible = pengguna ini belum pernah top up */
   firstBonus?: { percent: number; max: number; eligible: boolean };
