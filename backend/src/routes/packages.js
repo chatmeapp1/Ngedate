@@ -4,6 +4,9 @@ const { getSettings } = require('../services/settings');
 const { wrap } = require('../lib/errors');
 const membership = require('../services/membership');
 
+const payments = require('../services/payments');
+const v = require('../lib/validate');
+
 const router = express.Router();
 
 /**
@@ -20,6 +23,7 @@ router.get('/', wrap(async (req, res) => {
   res.json({
     currency: isId ? 'IDR' : 'USD',
     contact: settings.topup_contact || null,
+    pay: payments.enabled(), // true = bayar otomatis lewat Midtrans tersedia
     note: settings.topup_note || '',
     // bonus top up pertama untuk pengguna ini (eligible = belum pernah top up)
     firstBonus: {
@@ -35,6 +39,15 @@ router.get('/', wrap(async (req, res) => {
       badge: r.badge,
     })),
   });
+}));
+
+// Buat pesanan pembayaran Midtrans untuk sebuah paket; app membuka redirectUrl
+router.post('/:id/order', wrap(async (req, res) => {
+  res.status(201).json(await payments.createOrder(req.user.id, v.id(req.params.id)));
+}));
+
+router.get('/orders/:orderId', wrap(async (req, res) => {
+  res.json(await payments.orderStatus(req.user.id, String(req.params.orderId).slice(0, 80)));
 }));
 
 module.exports = router;
