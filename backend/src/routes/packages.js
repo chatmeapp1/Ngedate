@@ -43,7 +43,7 @@ router.get('/', wrap(async (req, res) => {
 
 // Buat pesanan pembayaran Midtrans untuk sebuah paket; app membuka redirectUrl
 router.post('/:id/order', wrap(async (req, res) => {
-  res.status(201).json(await payments.createOrder(req.user.id, v.id(req.params.id)));
+  res.status(201).json(await payments.createOrder(req.user.id, v.id(req.params.id), req.body && req.body.method ? String(req.body.method) : 'all'));
 }));
 
 router.get('/orders/:orderId', wrap(async (req, res) => {

@@ -16,7 +16,17 @@ const enabled = () => !!config.midtransServerKey;
 const sandbox = () => config.midtransServerKey.startsWith('SB-');
 const apiBase = () => (sandbox() ? 'https://app.sandbox.midtrans.com' : 'https://app.midtrans.com');
 
-async function createOrder(userId, packageId) {
+// Metode yang bisa dipilih di layar app -> daftar enabled_payments Snap (kosong = semua metode)
+const METHODS = {
+  qris: ['qris'],
+  gopay: ['gopay'],
+  shopeepay: ['shopeepay'],
+  bank: ['bca_va', 'bni_va', 'bri_va', 'permata_va', 'echannel', 'other_va'],
+  all: null,
+};
+
+async function createOrder(userId, packageId, method = 'all') {
+  if (!Object.prototype.hasOwnProperty.call(METHODS, method)) throw badRequest('Metode pembayaran tidak dikenal', 'BAD_METHOD');
   if (!enabled()) throw badRequest('Pembayaran otomatis belum aktif', 'PAYMENT_DISABLED');
   const { rows: pk } = await db.query(`SELECT id, coins, price_idr FROM coin_packages WHERE id = $1 AND active`, [packageId]);
   if (!pk.length) throw notFound('Paket tidak ditemukan');
@@ -40,6 +50,7 @@ async function createOrder(userId, packageId) {
         item_details: [{ id: `pkg-${p.id}`, price: amount, quantity: 1, name: `${coins.toLocaleString('id-ID')} koin Amora`.slice(0, 50) }],
         customer_details: { first_name: String((u[0] && u[0].display_name) || 'Pengguna').slice(0, 40) },
         expiry: { unit: 'hours', duration: 2 },
+        ...(METHODS[method] ? { enabled_payments: METHODS[method] } : {}),
       }),
     });
   } catch {
@@ -109,4 +120,4 @@ async function handleNotification(n) {
   return out;
 }
 
-module.exports = { enabled, sandbox, createOrder, orderStatus, handleNotification };
+module.exports = { METHODS, enabled, sandbox, createOrder, orderStatus, handleNotification };
