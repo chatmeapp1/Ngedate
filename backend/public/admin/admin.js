@@ -787,6 +787,97 @@ async function pageAgency() {
 }
 
 
+// ----- Transfer diamond (host) -----
+async function pageDiamond(param) {
+  const root = h('div', {}, pageHead('Transfer diamond', 'Tambah atau kurangi diamond host (koreksi, hadiah, kompensasi). Tidak dihitung sebagai pendapatan, jadi tidak memicu komisi agency atau gaji pokok. Catatan wajib diisi dan semuanya tercatat.'));
+  let selected = null;
+  const results = h('div', { class: 'grid g2', style: 'margin-bottom:14px' });
+  const formBox = h('div');
+  const historyBox = h('div');
+  const input = h('input', { type: 'search', placeholder: 'Cari nama, username, atau ID host…', onkeydown: (e) => { if (e.key === 'Enter') doSearch(); } });
+  root.append(h('div', { class: 'search' }, input, h('button', { class: 'btn pri', onclick: () => doSearch() }, 'Cari')), results, formBox, historyBox);
+
+  async function doSearch(q) {
+    const text = (q ?? input.value).trim();
+    if (!text) return;
+    const list = await act(() => get('/api/admin/users?q=' + encodeURIComponent(text) + '&role=host'));
+    if (!list) return;
+    const found = list.slice(0, 8);
+    results.replaceChildren(...(found.length ? found.map((u) => h('div', { class: 'card row' },
+      avatar(u.avatarUrl, u.displayName),
+      h('div', { class: 'sp', style: 'min-width:0' }, h('b', {}, u.displayName), h('div', { class: 'dim' }, '@' + u.username + ' · ID ' + u.id + ' · ' + fmt(u.diamonds) + ' diamond')),
+      h('button', { class: 'btn sm pri', onclick: () => pick(u) }, 'Pilih'))) : [empty('Host tidak ditemukan')]));
+    if (found.length === 1) pick(found[0]);
+  }
+
+  function pick(u) {
+    selected = u;
+    results.replaceChildren();
+    drawForm();
+    drawHistory();
+  }
+
+  function drawForm() {
+    const u = selected;
+    const amount = h('input', { type: 'number', min: 1, step: 1, placeholder: 'Jumlah diamond' });
+    const note = h('input', { type: 'text', placeholder: 'Catatan wajib, mis. Kompensasi gangguan live 5 Des', maxlength: 200 });
+    const mode = h('select', {}, h('option', { value: 'add' }, 'Tambah diamond'), h('option', { value: 'sub' }, 'Kurangi diamond'));
+    const balance = h('b', {}, fmt(u.diamonds) + ' diamond');
+    const submit = h('button', { class: 'btn pri', type: 'submit' }, 'Simpan');
+    formBox.replaceChildren(h('form', { class: 'card', style: 'max-width:520px;margin-bottom:6px', onsubmit: async (e) => {
+      e.preventDefault();
+      const n = Math.trunc(Number(amount.value));
+      if (!(n > 0)) return toast('Isi jumlah diamond lebih dari 0', true);
+      if (note.value.trim().length < 3) return toast('Catatan wajib diisi', true);
+      const sign = mode.value === 'sub' ? -1 : 1;
+      const ok = await confirmModal(sign > 0 ? 'Tambah diamond' : 'Kurangi diamond',
+        (sign > 0 ? 'Tambah ' : 'Kurangi ') + fmt(n) + ' diamond ' + (sign > 0 ? 'ke ' : 'dari ') + u.displayName + ' (@' + u.username + ')? Catatan: ' + note.value.trim(), sign > 0 ? 'Tambah' : 'Kurangi');
+      if (!ok) return;
+      submit.disabled = true;
+      const r = await act(() => post('/api/admin/users/' + u.id + '/diamonds', { amount: sign * n, note: note.value.trim() }));
+      submit.disabled = false;
+      if (!r) return;
+      u.diamonds = r.diamonds;
+      balance.textContent = fmt(r.diamonds) + ' diamond';
+      amount.value = '';
+      note.value = '';
+      toast('Tersimpan. Saldo sekarang ' + fmt(r.diamonds) + ' diamond');
+      drawHistory();
+    } },
+      h('div', { class: 'row', style: 'margin-bottom:14px' },
+        avatar(u.avatarUrl, u.displayName),
+        h('div', { class: 'sp', style: 'min-width:0' }, h('b', {}, u.displayName), h('div', { class: 'dim' }, '@' + u.username + ' · ID ' + u.id)),
+        h('div', { style: 'text-align:right' }, h('div', { class: 'dim' }, 'Saldo'), balance)),
+      h('label', { class: 'f' }, h('span', {}, 'Jenis'), mode),
+      h('label', { class: 'f' }, h('span', {}, 'Jumlah (maks 1.000.000 per transaksi)'), amount),
+      h('label', { class: 'f' }, h('span', {}, 'Catatan'), note),
+      submit));
+    amount.focus();
+  }
+
+  async function drawHistory() {
+    const list = await act(() => get('/api/admin/diamond-log' + (selected ? '?userId=' + selected.id : '')));
+    if (!list) return;
+    historyBox.replaceChildren(
+      h('div', { class: 'sec' }, selected ? 'Riwayat ' + selected.displayName : 'Riwayat transfer diamond terbaru'),
+      list.length
+        ? h('div', { class: 'card', style: 'padding:6px 16px' }, list.map((r) =>
+            h('div', { class: 'row', style: 'padding:10px 0;border-bottom:1px solid var(--border)' },
+              h('div', { class: 'sp', style: 'min-width:0' },
+                h('b', {}, r.displayName), h('span', { class: 'dim' }, ' @' + r.username),
+                h('div', { class: 'dim' }, ago(r.createdAt) + (r.admin ? ' · oleh ' + r.admin : '') + (r.note ? ' · ' + r.note : ''))),
+              h('div', { style: 'text-align:right' },
+                h('b', { style: 'color:' + (r.amount > 0 ? '#15803d' : '#b91c1c') }, (r.amount > 0 ? '+' : '') + fmt(r.amount)),
+                h('div', { class: 'dim' }, 'saldo ' + fmt(r.balanceAfter))))))
+        : empty('Belum ada riwayat'));
+  }
+
+  if (param && /^\d+$/.test(param)) await doSearch(param);
+  else await drawHistory();
+  return root;
+}
+
+
 // ----- Top up koin -----
 async function pageTopup(param) {
   const root = h('div', {}, pageHead('Top up koin', 'Kirim koin ke pengguna, atau kurangi jika salah kirim. Semuanya tercatat di riwayat.'));
@@ -1764,6 +1855,7 @@ const pages = {
   gaji: { title: 'Gaji pokok host', icon: '🧾', fn: pageSalary },
   pengguna: { title: 'Pengguna', icon: '👥', fn: pageUsers },
   topup: { title: 'Top up koin', icon: '💰', fn: pageTopup },
+  diamond: { title: 'Transfer diamond', icon: '💎', fn: pageDiamond },
   paket: { title: 'Paket koin', icon: '🪙', fn: pagePackages },
   promo: { title: 'Promo top up', icon: '🎉', fn: pagePromo },
   tugasmingguan: { title: 'Tugas host', icon: '🏆', fn: pageWeeklyTasks },
