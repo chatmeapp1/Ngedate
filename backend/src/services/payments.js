@@ -124,12 +124,20 @@ async function handleNotification(n) {
       const equiv = Math.floor(Number(o.amount) / Math.max(0.01, Number(settings.coin_price_idr) || 1));
       const referralPaid = await require('./referral').payReferrer(client, userId, equiv, settings);
       await membership.addTopup(client, userId, equiv);
-      await client.query(
-        `INSERT INTO promo_purchases (user_id, promo_id, order_id, start_date) VALUES ($1, $2, $3, (now() AT TIME ZONE 'Asia/Jakarta')::date) ON CONFLICT DO NOTHING`,
+      const { rows: pu } = await client.query(
+        `INSERT INTO promo_purchases (user_id, promo_id, order_id, start_date) VALUES ($1, $2, $3, (now() AT TIME ZONE 'Asia/Jakarta')::date) ON CONFLICT DO NOTHING RETURNING id`,
         [userId, o.promo_id, o.order_id]
       );
+      // Koin hari pertama langsung masuk saat pembayaran diterima; hari berikutnya diklaim manual
+      let day1 = 0;
+      if (pu.length) {
+        const { rows: pr } = await client.query(`SELECT day1 FROM topup_promos WHERE id = $1`, [o.promo_id]);
+        day1 = Number(pr[0] ? pr[0].day1 : 0);
+        await client.query(`INSERT INTO promo_claims (purchase_id, day_no, coins) VALUES ($1, 1, $2) ON CONFLICT DO NOTHING`, [pu[0].id, day1]);
+        if (day1 > 0) await wallet.creditCoins(client, userId, day1, 'topup', { type: 'promo', note: 'promo-day-1' });
+      }
       await client.query(`UPDATE topup_orders SET status = 'paid', paid_at = now(), payment_type = $2 WHERE order_id = $1`, [o.order_id, n.payment_type || null]);
-      return { credited: true, promo: true, userId, coins: 0, bonus: 0, referralPaid };
+      return { credited: true, promo: true, userId, coins: day1, bonus: 0, referralPaid };
     }
     let bonus = 0;
     if (await membership.firstTopupEligible(client, userId)) bonus = membership.firstTopupBonus(coins, settings);
