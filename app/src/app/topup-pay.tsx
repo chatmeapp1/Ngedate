@@ -66,7 +66,7 @@ export default function TopupPay() {
         if (r.status === 'paid') {
           setWaiting(null);
           refreshMe();
-          if (r.promo) Alert.alert('Promo aktif', 'Pembayaran diterima. Klaim koin hari pertama di layar Top up, lalu login lagi besok untuk hari berikutnya.', [{ text: 'OK', onPress: () => router.back() }]);
+          if (r.promo) Alert.alert('Promo aktif', `Pembayaran diterima. Koin hari pertama sudah masuk ke saldomu. Login lagi besok dan klaim koin hari berikutnya di layar Top up.`, [{ text: 'OK', onPress: () => router.back() }]);
           else Alert.alert('Top up berhasil', `${number(r.coins)} koin${r.bonusCoins ? ` + ${number(r.bonusCoins)} bonus` : ''} sudah masuk ke saldomu.`, [{ text: 'OK', onPress: () => router.back() }]);
         } else if (r.status === 'failed' || r.status === 'expired') {
           setWaiting(null);

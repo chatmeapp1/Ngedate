@@ -144,18 +144,19 @@ test('promo 3 hari: bayar sekali, koin diklaim per hari, satu kali beli per peng
 
   const gross = '180000.00';
   assert.equal((await hook({ order_id: orderId, status_code: '200', gross_amount: gross, signature_key: sign(orderId, '200', gross), transaction_status: 'settlement' })).status, 200);
-  assert.equal(await coinsOf(u), 0); // koin belum masuk sebelum diklaim
+  assert.equal(await coinsOf(u), 90000); // koin hari 1 langsung masuk saat bayar
   assert.equal((await api('GET', `/api/packages/orders/${orderId}`, { token: u.token })).body.promo, true);
   // tidak bisa beli dua kali
   assert.equal((await api('POST', `/api/packages/promo/${pr.id}/order`, { token: u.token })).status, 400);
 
   let st = (await api('GET', '/api/packages', { token: u.token })).body.promo;
-  assert.deepEqual(st.status, ['claimable', 'locked', 'locked']);
+  assert.deepEqual(st.status, ['claimed', 'locked', 'locked']);
   assert.equal((await api('POST', '/api/packages/promo/claim/2', { token: u.token })).status, 400);
-  const c1 = await api('POST', '/api/packages/promo/claim/1', { token: u.token });
-  assert.equal(c1.status, 200, JSON.stringify(c1.body));
+  assert.equal((await api('POST', '/api/packages/promo/claim/1', { token: u.token })).status, 409); // sudah masuk otomatis
   assert.equal(await coinsOf(u), 90000);
-  assert.equal((await api('POST', '/api/packages/promo/claim/1', { token: u.token })).status, 409);
+  // notifikasi ganda dari Midtrans tidak menambah koin lagi
+  assert.equal((await hook({ order_id: orderId, status_code: '200', gross_amount: gross, signature_key: sign(orderId, '200', gross), transaction_status: 'settlement' })).status, 200);
+  assert.equal(await coinsOf(u), 90000);
 
   // Maju satu hari: hari ke-2 terbuka
   await db.query(`UPDATE promo_purchases SET start_date = start_date - 1 WHERE user_id = $1`, [u.id]);
