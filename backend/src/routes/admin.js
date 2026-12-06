@@ -566,6 +566,10 @@ router.patch('/settings', wrap(async (req, res) => {
   for (const [k, label] of [['utask_reward_avatar', 'Hadiah tugas pengguna: unggah avatar'], ['utask_reward_match', 'Hadiah tugas pengguna: cocokkan 3 kali (pemula)'], ['utask_reward_follow', 'Hadiah tugas pengguna: ikuti 3 host'], ['utask_reward_topup', 'Hadiah tugas pengguna: isi ulang pertama'], ['utask_reward_vip', 'Hadiah tugas pengguna: jadi VIP'], ['utask_reward_beginner_all', 'Hadiah tugas pengguna: semua tugas pemula'], ['utask_reward_checkin', 'Hadiah tugas pengguna: check-in harian'], ['utask_reward_match_day', 'Hadiah tugas pengguna: cocokkan 10 kali per hari'], ['utask_reward_chat', 'Hadiah tugas pengguna: chat 3 teman baru per hari'], ['utask_reward_gift', 'Hadiah tugas pengguna: berikan 1 hadiah per hari'], ['utask_reward_momlike', 'Hadiah tugas pengguna: sukai 3 momen per hari'], ['utask_reward_daily_all', 'Hadiah tugas pengguna: semua tugas harian']]) whole(k, label, 0, 100000);
   for (const k of ['utask_reward_avatar', 'utask_reward_match', 'utask_reward_follow', 'utask_reward_topup', 'utask_reward_vip', 'utask_reward_beginner_all', 'utask_reward_checkin', 'utask_reward_match_day', 'utask_reward_chat', 'utask_reward_gift', 'utask_reward_momlike', 'utask_reward_daily_all']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   for (const k of ['task_reward_moment', 'task_reward_photos', 'task_reward_checkin', 'task_reward_like', 'task_like_target']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  whole('infra_agora_rp_per_min', 'Biaya Agora per orang per menit (Rp)', 0, 100000);
+  whole('infra_avg_viewers', 'Rata-rata penonton per host saat live', 0, 100000);
+  whole('infra_server_rp_month', 'Biaya server per bulan (Rp)', 0, 1e10);
+  for (const k of ['infra_agora_rp_per_min', 'infra_avg_viewers', 'infra_server_rp_month']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('withdraw_fee_percent', 'Biaya penarikan (%)', 0, 50);
   whole('withdraw_usdt_fee_usd', 'Biaya jaringan USDT (USD)', 0, 50);
   for (const k of ['withdraw_diamonds_per_usd', 'withdraw_usd_idr', 'withdraw_min_diamonds']) {
@@ -878,7 +882,7 @@ router.patch('/salary-levels/:code', wrap(async (req, res) => {
   res.json(await require('../services/salary').adminSaveLevel(req.params.code, req.body || {}));
 }));
 router.get('/salary/risk', wrap(async (req, res) => {
-  res.json(await require('../services/salary').risk(Number(req.query.reward) || 0, Number(req.query.target) || 0));
+  res.json(await require('../services/salary').risk(Number(req.query.reward) || 0, Number(req.query.target) || 0, Number(req.query.minutes) || 0));
 }));
 router.post('/salary', wrap(async (req, res) => {
   res.status(201).json(await require('../services/salary').adminSave(req.user.id, req.body.hostId, req.body || {}, { create: true }));

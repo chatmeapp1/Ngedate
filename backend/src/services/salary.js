@@ -155,19 +155,22 @@ function parseConfig(b, base = {}) {
  * Perkiraan untung/rugi app per host per minggu jika host hanya memenuhi target lewat satu jalur.
  * Rugi = gaji (diamond x nilai Rp) - untung app dari koin yang dibelanjakan untuk mencapai target (skenario potongan Play 30%).
  */
-async function risk(reward, target) {
+async function risk(reward, target, minutesPerWeek = 0) {
   const m = await currentMargin(db);
   const salaryRp = reward * m.diamondRp;
+  // Biaya Agora selama host live memenuhi syarat jam (host + rata-rata penonton, per menit)
+  const infraRp = Math.round(Math.max(0, minutesPerWeek) * (1 + m.infra.avgViewers) * m.infra.agoraRpPerMin);
   const path = (share) => {
-    if (!(share > 0) || target <= 0) return { coins: 0, marginRp: 0, lossRp: salaryRp };
+    if (!(share > 0) || target <= 0) return { coins: 0, marginRp: 0, lossRp: salaryRp + infraRp };
     const coins = target / share;
     const marginRp = coins * (m.worst.net - share * (1 + m.agencyRate) * m.diamondRp);
-    return { coins, marginRp, lossRp: salaryRp - marginRp };
+    return { coins, marginRp, lossRp: salaryRp + infraRp - marginRp };
   };
   const chat = path(m.chatShare);
   const gift = path(m.giftShare);
   return {
     salaryRp: Math.round(salaryRp),
+    infraRp,
     chatOnly: { coins: Math.round(chat.coins), marginRp: Math.round(chat.marginRp), lossRp: Math.round(chat.lossRp) },
     giftOnly: { coins: Math.round(gift.coins), marginRp: Math.round(gift.marginRp), lossRp: Math.round(gift.lossRp) },
     risky: chat.lossRp > 0,
@@ -202,10 +205,10 @@ async function adminSave(adminId, hostIdRaw, body, { create }) {
   } else {
     cfg = parseConfig(body, ex[0]);
   }
-  const rk = await risk(cfg.reward, cfg.income_target);
+  const rk = await risk(cfg.reward, cfg.income_target, cfg.minutes_per_day * cfg.days_required);
   if (rk.risky && body.force !== true) {
     const e = badRequest(
-      `Berisiko rugi: gaji ${cfg.reward.toLocaleString('id-ID')} diamond (±Rp ${rk.salaryRp.toLocaleString('id-ID')}) bisa melebihi untung app bila target dicapai hanya lewat chat ` +
+      `Berisiko rugi: gaji ${cfg.reward.toLocaleString('id-ID')} diamond (±Rp ${rk.salaryRp.toLocaleString('id-ID')}) bisa melebihi untung app bila target dicapai hanya lewat chat (biaya Agora ±Rp ${rk.infraRp.toLocaleString('id-ID')} per host per minggu sudah dihitung) ` +
         `(rugi ±Rp ${rk.chatOnly.lossRp.toLocaleString('id-ID')} per host per minggu). Jika lewat gift, app tetap untung ±Rp ${(-rk.giftOnly.lossRp).toLocaleString('id-ID')}.`,
       'LOSS_RISK'
     );
@@ -245,10 +248,10 @@ async function adminSaveLevel(code, body) {
   const { rows: ex } = await db.query(`SELECT * FROM salary_levels WHERE code = $1`, [String(code).toUpperCase()]);
   if (!ex.length) throw notFound('Level tidak ditemukan');
   const cfg = parseConfig(body, ex[0]);
-  const rk = await risk(cfg.reward, cfg.income_target);
+  const rk = await risk(cfg.reward, cfg.income_target, cfg.minutes_per_day * cfg.days_required);
   if (rk.risky && body.force !== true) {
     throw badRequest(
-      `Berisiko rugi: gaji ${cfg.reward.toLocaleString('id-ID')} diamond (±Rp ${rk.salaryRp.toLocaleString('id-ID')}) bisa melebihi untung app bila target dicapai hanya lewat chat ` +
+      `Berisiko rugi: gaji ${cfg.reward.toLocaleString('id-ID')} diamond (±Rp ${rk.salaryRp.toLocaleString('id-ID')}) bisa melebihi untung app bila target dicapai hanya lewat chat (biaya Agora ±Rp ${rk.infraRp.toLocaleString('id-ID')} per host per minggu sudah dihitung) ` +
         `(rugi ±Rp ${rk.chatOnly.lossRp.toLocaleString('id-ID')} per host per minggu).`,
       'LOSS_RISK'
     );

@@ -433,9 +433,11 @@ function marginCard(m) {
     row('Bagian host terbesar + komisi agency', Math.round(m.hostShare * 100) + '% + ' + Math.round(m.agencyRate * 100) + '% = ' + Math.round((m.hostShare + m.agencyRate) * 100) + '%' + (m.giftMultiplier > 1 ? ' (gift x' + m.giftMultiplier + ')' : '')),
     row('Nilai 1 diamond (Penarikan)', rp2(m.diamondRp)),
     row('Bayar host + agency per koin', rp2(m.worst.payout), true),
+    m.infra ? row('Biaya Agora per jam live host', 'Rp ' + Math.round(m.infra.agoraRpPerHostHour).toLocaleString('id-ID') + ' (host + ' + m.infra.avgViewers + ' penonton)') : null,
+    m.infra ? row('Biaya server per bulan', 'Rp ' + m.infra.serverRpMonth.toLocaleString('id-ID')) : null,
     scenario('Potongan Google Play 30% (terburuk)', m.worst),
     scenario('Potongan Google Play 15%', m.best),
-    h('div', { class: 'dim', style: 'margin-top:8px' }, 'PPN 11% sudah dihitung (perkiraan). Belum termasuk pajak penghasilan, server, dan promosi. Server otomatis menolak pengaturan, harga paket, atau komisi agency yang membuat rugi pada skenario terburuk.'));
+    h('div', { class: 'dim', style: 'margin-top:8px' }, 'PPN 11% sudah dihitung (perkiraan). Biaya Agora dan server tidak masuk angka per koin; Agora dihitung oleh pengaman gaji pokok dan dua biaya itu bisa diubah di Pengaturan. Belum termasuk pajak penghasilan dan promosi. Server otomatis menolak pengaturan, harga paket, atau komisi agency yang membuat rugi pada skenario terburuk.'));
 }
 
 
@@ -1736,7 +1738,7 @@ function jackpotCard(jp) {
 
 // ----- Pengaturan -----
 const SETTING_GROUPS = {
-  keuangan: { title: 'Keuangan & bagi hasil', keys: ['gift_host_share', 'host_share', 'chat_price_min', 'chat_price_max', 'wa_threshold_min', 'wa_threshold_max', 'reply_window_hours', 'coin_price_idr', 'first_topup_bonus_percent', 'first_topup_bonus_max'] },
+  keuangan: { title: 'Keuangan & bagi hasil', keys: ['gift_host_share', 'host_share', 'chat_price_min', 'chat_price_max', 'wa_threshold_min', 'wa_threshold_max', 'reply_window_hours', 'coin_price_idr', 'first_topup_bonus_percent', 'first_topup_bonus_max', 'infra_agora_rp_per_min', 'infra_avg_viewers', 'infra_server_rp_month'] },
   penarikan: { title: 'Kurs & biaya penarikan', keys: ['withdraw_diamonds_per_usd', 'withdraw_usd_idr', 'withdraw_min_diamonds', 'withdraw_fee_percent', 'withdraw_usdt_fee_usd'] },
   level: { title: 'Level, VIP & check-in', keys: ['level_thresholds', 'checkin_rewards', 'host_level_thresholds', 'vip_thresholds', 'free_cards_per_day', 'vip_media_per_day', 'free_card_host_diamonds'] },
   host: { title: 'Host & Beranda', keys: ['host_media_price_max', 'host_media_per_day', 'host_video_max_seconds', 'salary_require_live', 'top_host_count', 'host_hot_count', 'host_hot_min_views', 'host_new_days', 'task_reward_moment', 'task_reward_photos', 'task_reward_checkin', 'task_reward_like', 'task_like_target'] },
@@ -1845,6 +1847,9 @@ async function settingsGroup(gk) {
     { k: 'jackpot_worst_max', label: 'Lucky Gift: batas bagian host kasus terburuk (%)', hint: 'Bagian host ÷ (1 − RTP): total bagian host bila semua kemenangan diputar ulang jadi gift. Di atas batas ini ditolak.', min: 1, max: 100 },
     { k: 'jackpot_daily_spend_limit', label: 'Lucky Gift: batas belanja per pengguna per hari (koin)', hint: '0 = tanpa batas. Reset 00:00 WIB.', min: 0 },
     { k: 'task_like_target', label: 'Tugas host: target pengguna yang disukai per hari', min: 1, max: 500 },
+    { k: 'infra_agora_rp_per_min', label: 'Biaya Agora per orang per menit (Rp)', hint: 'Dihitung untuk host dan tiap penonton. Video HD sekitar US$3,99 per 1.000 menit = sekitar Rp68 per menit. Cek angka sebenarnya di konsol Agora.', min: 0 },
+    { k: 'infra_avg_viewers', label: 'Rata-rata penonton per host saat live', hint: 'Dipakai pengaman gaji pokok untuk menghitung biaya Agora. Isi 0 bila tidak ingin dihitung.', min: 0 },
+    { k: 'infra_server_rp_month', label: 'Biaya server per bulan (Rp)', hint: 'EC2, S3, domain. Hanya ditampilkan di kartu margin sebagai pengingat biaya tetap.', min: 0 },
     { k: 'withdraw_min_diamonds', label: 'Penarikan: minimal diamond per pengajuan', min: 1 },
     { k: 'withdraw_fee_percent', label: 'Penarikan: biaya (%)', hint: 'Dipotong dari jumlah penarikan. 0 = tanpa biaya.', min: 0, max: 50 },
     { k: 'withdraw_usdt_fee_usd', label: 'Penarikan USDT: biaya jaringan TRC20 (USD)', hint: 'Dipotong dari tiap penarikan USDT untuk menutup biaya kirim di jaringan Tron.', min: 0, max: 50 },

@@ -8,7 +8,7 @@ const { ApiError } = require('../lib/errors');
  *   bayar    = bagian host x (1 + komisi agency) x nilai Rupiah 1 diamond   (komisi agency = % dari penghasilan host)
  *   untung   = bersih - bayar
  * Dihitung untuk skenario terburuk (potongan Play 30%) dan terbaik (15%). Angka PPN & potongan adalah perkiraan.
- * Belum termasuk pajak penghasilan, server, dan promosi.
+ * Biaya Agora dan server tidak masuk hitungan per koin; keduanya dipakai pengaman gaji pokok (services/salary.js) dan ditampilkan di kartu margin. Belum termasuk pajak penghasilan dan promosi.
  */
 const VAT = 0.11;
 const PLAY_FEE_WORST = 0.3;
@@ -56,6 +56,12 @@ async function currentMargin(client = db, overrides = {}) {
     giftMultiplier,
     agencyRate,
     diamondRp,
+    infra: {
+      agoraRpPerMin: Number(s.infra_agora_rp_per_min) || 0,
+      avgViewers: Number(s.infra_avg_viewers) || 0,
+      serverRpMonth: Number(s.infra_server_rp_month) || 0,
+      agoraRpPerHostHour: (Number(s.infra_agora_rp_per_min) || 0) * 60 * (1 + (Number(s.infra_avg_viewers) || 0)),
+    },
     worst: { playFee: PLAY_FEE_WORST, ...compute(input, PLAY_FEE_WORST) },
     best: { playFee: PLAY_FEE_BEST, ...compute(input, PLAY_FEE_BEST) },
   };
