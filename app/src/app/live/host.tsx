@@ -166,14 +166,12 @@ export default function LiveHost() {
     setGpuPref(on);
     return true;
   };
-  // Beauty gagal dimulai di HP ini: kembali ke Kecantikan biasa tanpa menutup app
+  // Beauty benar-benar gagal dimulai (ada alasan dari modul): diam-diam kembali ke Kecantikan biasa, tanpa menutup app.
+  // Syarat gpuWhy terisi mencegah salah baca saat Beauty baru dipilih dan kamera belum dimulai ulang.
   useEffect(() => {
-    if (useGpu && agora.ready && !agora.gpuActive) {
-      setGpuPref(false);
-      Alert.alert('Beauty tidak bisa dipakai', 'Fitur Beauty hanya untuk HP kelas atas. Aplikasi kembali ke Kecantikan biasa.');
-    }
+    if (useGpu && agora.ready && !agora.gpuActive && agora.gpuWhy) setGpuPref(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [useGpu, agora.ready, agora.gpuActive]);
+  }, [useGpu, agora.ready, agora.gpuActive, agora.gpuWhy]);
   const useAgora = agoraWanted && agora.available;
   const room = useLiveRoom(nativeAvail ? cur?.id ?? null : null);
 
