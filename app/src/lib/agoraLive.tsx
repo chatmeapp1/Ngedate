@@ -104,6 +104,15 @@ const SNAP_DIR = '/data/user/0/app.amora.chat/cache';
  * Pemancar host. Resolusi 480x848 (<= 409.600 piksel) supaya masuk kelas SD yang lebih murah.
  * appId null = belum dipakai (provider lain / belum diketahui).
  */
+/** true bila APK memuat modul GPUPixel dan HP menyatakan mampu menjalankannya */
+export const gpuSupported = (): boolean => {
+  try {
+    return !!gpuBeauty()?.isAvailable();
+  } catch {
+    return false;
+  }
+};
+
 export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpupixel' = 'agora') {
   const [gp, setGp] = useState(false); // true = kamera & beauty dipegang GPUPixel (frame didorong ke Agora)
   const [front, setFront] = useState(true);

@@ -11,7 +11,7 @@ import type { Gift } from '@/lib/types';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const PK_ICON = require('../../assets/pk/pk-icon.webp');
 
-type View_ = 'main' | 'beauty' | 'res' | 'edit' | 'note' | 'lock' | 'share';
+type View_ = 'main' | 'beauty' | 'gpu' | 'res' | 'edit' | 'note' | 'lock' | 'share';
 
 /** Aplikasi tujuan bagikan: tautan disalin lebih dulu, lalu app langsung dibuka (skema dicoba berurutan). */
 const SHARE_TARGETS: { key: string; label: string; note: string; icon: keyof typeof Ionicons.glyphMap; color: string; urls: string[] }[] = [
@@ -80,6 +80,10 @@ interface Props {
   gpuWanted?: boolean;
   gpuWhy?: string;
   gpuStatus?: () => string;
+  /** admin mengizinkan menu Beauty (GPUPixel) */
+  gpuAllowed?: boolean;
+  /** pindah mode: true = Beauty (GPUPixel), false = Kecantikan biasa. Mengembalikan false bila ditolak (sudah memberi tahu host). */
+  onGpuMode?: (on: boolean) => boolean;
   onBeauty: (b: Beauty) => void;
   res: ResolutionKey;
   onRes: (r: ResolutionKey) => void;
@@ -107,12 +111,16 @@ export function LiveHostMenu(p: Props) {
   const [sel, setSel] = useState<keyof Beauty>('smooth');
   const [diag, setDiag] = useState('');
   useEffect(() => {
-    if (view !== 'beauty' || !p.gpu || !p.gpuStatus) return;
+    if (view !== 'gpu' || !p.gpu || !p.gpuStatus) return;
     const f = () => setDiag(p.gpuStatus?.() ?? '');
     f();
     const i = setInterval(f, 1500);
     return () => clearInterval(i);
   }, [view, p.gpu, p.gpuStatus]);
+  // Beauty gagal jalan di HP ini dan kembali ke mode biasa: tutup panelnya
+  useEffect(() => {
+    if (view === 'gpu' && !p.gpu && !p.gpuWanted) setView('main');
+  }, [view, p.gpu, p.gpuWanted]);
   const [noteDraft, setNoteDraft] = useState('');
   const [gifts, setGifts] = useState<Gift[] | null>(null);
 
@@ -220,7 +228,26 @@ export function LiveHostMenu(p: Props) {
                 p.onClose();
               }}
             />
-            {p.agoraTools ? <Item icon="sparkles-outline" label="Kecantikan" onPress={() => setView('beauty')} /> : null}
+            {p.agoraTools ? (
+              <Item
+                icon="sparkles-outline"
+                label="Kecantikan"
+                onPress={() => {
+                  if (p.gpu && !p.onGpuMode?.(false)) return;
+                  setView('beauty');
+                }}
+              />
+            ) : null}
+            {p.agoraTools && p.gpuAllowed ? (
+              <Item
+                icon="color-wand-outline"
+                label="Beauty"
+                onPress={() => {
+                  if (!p.gpu && !p.onGpuMode?.(true)) return;
+                  setView('gpu');
+                }}
+              />
+            ) : null}
             {p.agoraTools ? <Item icon="contrast-outline" label="Resolusi" onPress={() => setView('res')} /> : null}
             {p.previewOnly ? null : <Item icon={p.ticket ? 'lock-closed' : 'lock-open-outline'} label={p.ticket ? 'Room terkunci' : 'Kunci room'} onPress={openLock} />}
             {p.onPk ? <Item icon="flash-outline" image={PK_ICON} label="Battle PK" onPress={() => { p.onClose(); p.onPk?.(); }} /> : null}
@@ -232,15 +259,17 @@ export function LiveHostMenu(p: Props) {
           <View style={{ gap: 14 }}>
             <Pressable onPress={() => setView('main')} style={s.back} hitSlop={8}>
               <Ionicons name="chevron-back" size={18} color="#fff" />
-              <Text style={s.title}>{view === 'beauty' ? 'Kecantikan' : view === 'res' ? 'Resolusi' : view === 'note' ? 'Pengumuman' : view === 'lock' ? 'Kunci room' : view === 'share' ? 'Bagikan live' : 'Edit ruang'}</Text>
+              <Text style={s.title}>{view === 'beauty' ? 'Kecantikan' : view === 'gpu' ? 'Beauty' : view === 'res' ? 'Resolusi' : view === 'note' ? 'Pengumuman' : view === 'lock' ? 'Kunci room' : view === 'share' ? 'Bagikan live' : 'Edit ruang'}</Text>
             </Pressable>
 
-            {view === 'beauty' ? (
+            {view === 'beauty' || view === 'gpu' ? (
               <>
-                <Text style={s.engine}>
-                  {p.gpu ? 'Mesin beauty: GPUPixel' : p.gpuWanted ? 'Mesin beauty: Agora (GPUPixel diminta tapi tidak jalan: ' + (p.gpuWhy || 'sebab tidak diketahui') + ')' : 'Mesin beauty: Agora'}
-                  {p.gpu && diag ? '\n' + diag : ''}
-                </Text>
+                {view === 'gpu' ? (
+                  <Text style={s.engine}>
+                    {p.gpu ? 'Beauty aktif (untuk HP kelas atas)' : 'Menyiapkan Beauty…'}
+                    {p.gpu && diag ? '\n' + diag : ''}
+                  </Text>
+                ) : null}
                 {!p.beautyOk ? <Text style={s.warn}>Efek kecantikan belum didukung di HP atau versi app ini.</Text> : null}
                 {/* Paket siap pakai */}
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -265,7 +294,7 @@ export function LiveHostMenu(p: Props) {
                     </View>
                     <Text style={s.toolLabel}>Reset</Text>
                   </Pressable>
-                  {BEAUTY_ROWS.filter((r) => (r.gpu ? p.gpu : r.agora ? !p.gpu : true)).map((r) => (
+                  {BEAUTY_ROWS.filter((r) => (r.gpu ? view === 'gpu' : r.agora ? view !== 'gpu' : true)).map((r) => (
                     <Pressable key={r.key} onPress={() => setSel(r.key)} style={s.toolItem}>
                       <View style={[s.toolIcon, sel === r.key && { backgroundColor: 'rgba(139,92,246,0.45)' }]}>
                         <Ionicons name={r.icon} size={22} color={sel === r.key ? '#C4B5FD' : '#fff'} />

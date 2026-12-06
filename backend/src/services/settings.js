@@ -53,7 +53,7 @@ const DEFAULTS = {
   announce_lucky_min: 5000,
   // Kemenangan Lucky Gift yang tampil sebagai baris di obrolan live: minimal koin (0 = semua kemenangan)
   lucky_chat_min: 5000,
-  // Mesin beauty kamera host: 0 = bawaan Agora, 1 = GPUPixel (butuh APK dengan modul GPUPixel; APK lama tetap memakai Agora)
+  // Menu Beauty (GPUPixel) untuk host: 0 = sembunyi, 1 = tampil sebagai menu terpisah dari Kecantikan Agora (HP/APK tanpa dukungan tetap memakai Agora)
   beauty_gpupixel: 0,
   live_bots: process.env.NODE_ENV === 'test' ? 0 : 10, // 10 bot per room; tes lain mengandalkan hitungan penonton asli
   // Kemenangan Lucky kecil (>= lucky_ticker_min dan < lucky_chat_min) tampil sebagai pil sementara di layar, bukan baris obrolan (0 = semua kemenangan)
