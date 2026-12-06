@@ -100,7 +100,7 @@ function renderApp() {
     h('a', { href: '#' + k, class: k === (PAGES[key] ? key : 'ringkasan') ? 'on' : '', onclick: () => { menuOpen = false; } }, h('span', {}, icon + '  ' + title))));
   const side = h('aside', { class: 'side' + (menuOpen ? ' open' : '') },
     h('div', { class: 'logo' }, h('i'), 'Agency'), nav,
-    h('div', { class: 'foot' }, h('button', { class: 'btn sm', onclick: signOut }, 'Keluar')));
+    h('div', { class: 'foot' }, h('a', { href: '/agency-policy', target: '_blank', rel: 'noopener', style: 'display:block;margin-bottom:8px;font-size:12px' }, 'Kebijakan agency'), h('button', { class: 'btn sm', onclick: signOut }, 'Keluar')));
   const content = h('main', { class: 'main' });
   $app.replaceChildren(h('div', { class: 'shell' },
     side, menuOpen ? h('div', { class: 'scrim', onclick: () => { menuOpen = false; renderApp(); } }) : null,

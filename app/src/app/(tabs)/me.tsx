@@ -278,6 +278,7 @@ export default function Me() {
       </View>
 
       <View style={s.group}>
+        {isHost ? <Item icon="document-text-outline" label="Kebijakan host" onPress={() => router.push('/host-policy')} /> : null}
         <Item icon="settings-outline" label="Pengaturan sistem" onPress={() => router.push('/settings')} />
       </View>
       <Text style={s.version}>{versionLabel(Constants.expoConfig?.version)}</Text>
