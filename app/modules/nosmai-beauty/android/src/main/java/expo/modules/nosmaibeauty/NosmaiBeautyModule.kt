@@ -204,7 +204,8 @@ class NosmaiBeautyModule : Module() {
   private fun processFrame(img: Image, sensor: Int) {
     if (!running) return
     val now = System.currentTimeMillis()
-    if (now - lastFrameAt < 45) return // maksimal ~22 fps: hemat CPU, panas, dan memori
+    // Maksimal ~20 fps, dan melambat otomatis bila pemrosesan satu frame lama (hemat CPU, panas, dan memori)
+    if (now - lastFrameAt < maxOf(50L, lastMs * 3 / 2)) return
     lastFrameAt = now
     try {
       toI420(img)
@@ -586,7 +587,12 @@ class NosmaiBeautyModule : Module() {
     }
 
     Function("clearFilter") {
+      // Filter cloud berupa paket efek AR: butuh clearAREffect (clearFilter saja hanya menghapus filter warna biasa)
       try { NosmaiSDK.clearFilter() } catch (_: Throwable) {}
+      try { NosmaiSDK.clearAREffect() } catch (_: Throwable) {}
+      // Efek AR dan beauty saling meniadakan di SDK: kirim ulang semua nilai beauty setelah efek dihapus
+      synchronized(lock) { dirty = true }
+      applied = FloatArray(PARAMS) { -1f }
     }
 
     Function("switchCamera") { camera?.switchCamera() }
