@@ -145,7 +145,20 @@ export default function LiveHost() {
   // Beauty (Nosmai) terpisah dari Kecantikan biasa: admin mengizinkan (beautyEngine) dan host memilih sendiri
   const [useGpu, setUseGpu] = useState(false);
   useEffect(() => {
-    storage.get('amora.live.gpu').then((v) => setUseGpu(v === '1')).catch(() => {});
+    // Pengaman putaran crash: 'amora.live.try' = 1 selama Beauty belum terbukti stabil. Bila masih 1 saat app dibuka,
+    // berarti app mati ketika Beauty menyala, jadi Beauty dimatikan dulu supaya app bisa dipakai.
+    Promise.all([storage.get('amora.live.gpu'), storage.get('amora.live.try')])
+      .then(([v, t]) => {
+        if (v === '1' && t === '1') {
+          storage.set('amora.live.gpu', '0').catch(() => {});
+          storage.set('amora.live.try', '0').catch(() => {});
+          setUseGpu(false);
+          Alert.alert('Beauty dimatikan', 'Aplikasi sempat mati saat Beauty menyala. Beauty dimatikan dulu; nyalakan lagi lewat tab Beauty bila perlu.');
+        } else {
+          setUseGpu(v === '1');
+        }
+      })
+      .catch(() => {});
   }, []);
   const gpuAllowed = beautyEngine !== 'agora';
   const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, gpuAllowed && useGpu ? beautyEngine : 'agora');
@@ -171,6 +184,19 @@ export default function LiveHost() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useGpu, agora.ready, agora.gpuActive, agora.gpuWhy]);
+  // Tandai "sedang dicoba" selama Beauty menyala sampai stabil 4 detik; keluar layar dengan normal juga menghapus tandanya
+  useEffect(() => {
+    if (!(gpuAllowed && useGpu)) {
+      storage.set('amora.live.try', '0').catch(() => {});
+      return;
+    }
+    storage.set('amora.live.try', '1').catch(() => {});
+    const t = agora.gpuActive ? setTimeout(() => storage.set('amora.live.try', '0').catch(() => {}), 4000) : null;
+    return () => {
+      if (t) clearTimeout(t);
+    };
+  }, [gpuAllowed, useGpu, agora.gpuActive]);
+  useEffect(() => () => { storage.set('amora.live.try', '0').catch(() => {}); }, []); // keluar layar normal = bukan crash
   const useAgora = agoraWanted && agora.available;
   const room = useLiveRoom(nativeAvail ? cur?.id ?? null : null);
 

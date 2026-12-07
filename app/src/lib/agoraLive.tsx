@@ -179,7 +179,9 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       }
       let usedGp = false;
       let why = '';
-      const want = targetRef.current; // pilihan terbaru saat mesin disiapkan
+      // Selalu mulai dari kamera Agora; pindah ke mesin beauty lewat jalur ganti-mesin di bawah (sama dengan ketukan manual,
+      // yang terbukti aman). Memulai Nosmai bersamaan dengan pembuatan mesin Agora membuat app crash saat dibuka ulang.
+      const want = 'agora' as BeautyEngine;
       const g = extModule(want);
       if (want !== 'agora' && g) {
         // Kamera dipegang Nosmai; Agora hanya menerima frame lewat sumber video eksternal
