@@ -211,6 +211,7 @@ class NosmaiBeautyModule : Module() {
         applied = FloatArray(PARAMS) { -1f }
       }
       applyPending()
+      if (processed % 30L == 0L) featInfo()
       val t0 = System.nanoTime()
       // Aplikasi dikunci portrait: putaran = orientasi sensor (depan maupun belakang). Tanpa mirror.
       val out = NosmaiSDK.processExternalI420Sync(yBuf, uBuf, vBuf, w, h, w, w / 2, w / 2, sensor, false)
@@ -258,11 +259,29 @@ class NosmaiBeautyModule : Module() {
       // Dokumentasi resmi: siapkan model beauty setelah pipeline siap (di luar thread utama)
       val prepared = try { NosmaiBeauty.prepareBeautyModels() } catch (e: Throwable) { false }
       readyInfo = "siap=${NosmaiSDK.isPipelineReadyFlag()} model=$prepared"
+      featInfo()
     } catch (e: Throwable) {
       readyInfo = "siap gagal: ${e.javaClass.simpleName}: ${e.message}"
       lastError = readyInfo
     }
   }
+
+  /** Diagnosis: apakah lisensi mengizinkan beauty, dan apakah SDK mencatat filter beauty aktif */
+  private fun featInfo() {
+    try {
+      val c = Class.forName("com.nosmai.effect.internal.Nosmai")
+      val on = try { c.getMethod("isBeautyEnabled").invoke(null) } catch (_: Throwable) { null }
+      val act = try {
+        val f = c.getDeclaredField("sHasActiveBeautyFilters")
+        f.isAccessible = true
+        f.getBoolean(null)
+      } catch (_: Throwable) { null }
+      featText = "fitur_beauty=$on aktif_beauty=$act"
+    } catch (e: Throwable) {
+      featText = "fitur? ${e.javaClass.simpleName}"
+    }
+  }
+  @Volatile private var featText = "-"
 
   private var rotBuf = ByteArray(0)
 
@@ -375,7 +394,7 @@ class NosmaiBeautyModule : Module() {
     }
 
     Function("status") {
-      "kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed ms=$lastMs hasil=$lastResult lisensi=$licenseInfo ${NosmaiSDK.getLicenseStatus()} $readyInfo" +
+      "kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed ms=$lastMs hasil=$lastResult lisensi=$licenseInfo ${NosmaiSDK.getLicenseStatus()} $readyInfo $featText" +
         (if (lastError.isNotEmpty()) "\nkesalahan: $lastError" else "")
     }
 
