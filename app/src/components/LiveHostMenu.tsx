@@ -242,18 +242,7 @@ export function LiveHostMenu(p: Props) {
                 icon="sparkles-outline"
                 label="Kecantikan"
                 onPress={() => {
-                  if (p.gpu && !p.onGpuMode?.(false)) return;
-                  setView('beauty');
-                }}
-              />
-            ) : null}
-            {p.agoraTools && p.gpuAllowed ? (
-              <Item
-                icon="color-wand-outline"
-                label="Beauty"
-                onPress={() => {
-                  if (!p.gpu && !p.onGpuMode?.(true)) return;
-                  setView('gpu');
+                  setView(p.gpuAllowed && p.gpu ? 'gpu' : 'beauty');
                 }}
               />
             ) : null}
@@ -268,11 +257,28 @@ export function LiveHostMenu(p: Props) {
           <View style={{ gap: 14 }}>
             <Pressable onPress={() => setView('main')} style={s.back} hitSlop={8}>
               <Ionicons name="chevron-back" size={18} color="#fff" />
-              <Text style={s.title}>{view === 'beauty' ? 'Kecantikan' : view === 'gpu' ? 'Beauty' : view === 'res' ? 'Resolusi' : view === 'note' ? 'Pengumuman' : view === 'lock' ? 'Kunci room' : view === 'share' ? 'Bagikan live' : 'Edit ruang'}</Text>
+              <Text style={s.title}>{view === 'beauty' || view === 'gpu' ? 'Kecantikan' : view === 'res' ? 'Resolusi' : view === 'note' ? 'Pengumuman' : view === 'lock' ? 'Kunci room' : view === 'share' ? 'Bagikan live' : 'Edit ruang'}</Text>
             </Pressable>
 
             {view === 'beauty' || view === 'gpu' ? (
               <>
+                {p.gpuAllowed ? (
+                  <View style={s.tabs}>
+                    {([['beauty', 'Kecantikan'], ['gpu', 'Beauty']] as const).map(([k, label]) => (
+                      <Pressable
+                        key={k}
+                        style={[s.tab, view === k && s.tabOn]}
+                        onPress={() => {
+                          if (view === k) return;
+                          if (!p.onGpuMode?.(k === 'gpu')) return;
+                          setView(k);
+                        }}
+                      >
+                        <Text style={[s.tabText, view === k && { color: '#fff' }]}>{label}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
                 {view === 'gpu' ? (
                   <Pressable onPress={() => setShowDiag((v) => !v)} hitSlop={6}>
                     <Text style={s.engine} numberOfLines={showDiag ? undefined : 1}>
@@ -431,6 +437,10 @@ const s = StyleSheet.create({
   label: { color: '#fff', fontSize: 11, fontWeight: '400', textAlign: 'center' },
   back: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   title: { color: '#fff', fontSize: 14, fontWeight: '500' },
+  tabs: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+  tab: { paddingHorizontal: 16, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
+  tabOn: { backgroundColor: '#8B5CF6' },
+  tabText: { color: '#C4B5FD', fontSize: 13, fontWeight: '600' },
   engine: { color: 'rgba(255,255,255,0.6)', fontSize: 11, fontWeight: '400', marginBottom: 8 },
   warn: { color: '#FCD34D', fontSize: 12, fontWeight: '400' },
   presetChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.12)' },
