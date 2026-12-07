@@ -125,8 +125,8 @@ export function LiveHostMenu(p: Props) {
   const [sel, setSel] = useState<keyof Beauty>('smooth');
   useEffect(() => { if (!fx) { setSel('smooth'); setCat('skin'); } }, [fx]);
   const [showDiag, setShowDiag] = useState(false);
-  useEffect(() => { setShowDiag(false); }, [view, cat]); // info diagnosa selalu ringkas saat panel/tab berganti
   const [cat, setCat] = useState<'skin' | 'shape' | 'filter'>('skin');
+  useEffect(() => { setShowDiag(false); }, [view, cat]); // info diagnosa selalu ringkas saat panel/tab berganti
   const [fl, setFl] = useState<{ id: string; name: string; thumb: string; downloaded: boolean }[] | null>(null);
   const [flBusy, setFlBusy] = useState('');
   const [flOn, setFlOn] = useState('');
