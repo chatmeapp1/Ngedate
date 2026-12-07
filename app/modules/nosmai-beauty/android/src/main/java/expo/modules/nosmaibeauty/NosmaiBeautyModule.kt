@@ -4,12 +4,15 @@ import android.media.Image
 import android.util.Log
 import com.facebook.react.bridge.ReactContext
 import com.nosmai.effect.api.NosmaiBeauty
+import com.nosmai.effect.api.NosmaiCloud
 import com.nosmai.effect.api.NosmaiSDK
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import io.agora.rtc.ng.react.AgoraRtcNgModule
 import org.json.JSONObject
 import java.nio.ByteBuffer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Beauty Nosmai Effects untuk siaran Agora. Kamera dipegang modul ini (Camera2); tiap frame diubah ke I420,
@@ -340,6 +343,49 @@ class NosmaiBeautyModule : Module() {
       pipelineW = 0; pipelineH = 0
       applied = FloatArray(PARAMS) { -1f }
       dirty = true
+    }
+
+    /** Daftar filter cloud dari proyek Nosmai (butuh internet). Tiap item: id, name, thumb, downloaded. Kosong + kesalahan di lastError bila gagal. */
+    AsyncFunction("filters") {
+      try {
+        if (!NosmaiSDK.isInitialized()) return@AsyncFunction emptyList<Map<String, Any?>>()
+        NosmaiCloud.fetch()
+        val list = NosmaiCloud.list() ?: NosmaiCloud.cachedList() ?: emptyList()
+        if (list.isEmpty()) lastError = "filter cloud kosong: ${NosmaiCloud.lastError()}"
+        list.map { mapOf("id" to it.id, "name" to it.name, "thumb" to (it.thumbnailUrl ?: ""), "downloaded" to it.isDownloaded) }
+      } catch (e: Throwable) {
+        lastError = "filters: ${e.javaClass.simpleName}: ${e.message}"
+        emptyList<Map<String, Any?>>()
+      }
+    }
+
+    /** Pasang filter cloud (diunduh dulu bila perlu). Hasil '' = berhasil, selain itu pesan kesalahan. */
+    AsyncFunction("applyFilter") { id: String ->
+      try {
+        if (!NosmaiSDK.isInitialized() || !running) return@AsyncFunction "Beauty belum aktif"
+        val item = (NosmaiCloud.cachedList() ?: emptyList()).firstOrNull { it.id == id } ?: return@AsyncFunction "filter tidak ditemukan"
+        var path: String? = if (item.isDownloaded) item.localPath else null
+        if (path.isNullOrEmpty()) {
+          val latch = CountDownLatch(1)
+          var err = ""
+          NosmaiCloud.download(id) { _, ok, local, error ->
+            if (ok) path = local else err = error ?: "unduh gagal"
+            latch.countDown()
+          }
+          if (!latch.await(60, TimeUnit.SECONDS)) return@AsyncFunction "unduh filter terlalu lama"
+          if (err.isNotEmpty()) return@AsyncFunction err
+        }
+        val p = path
+        if (p.isNullOrEmpty()) return@AsyncFunction "lokasi filter kosong"
+        if (NosmaiSDK.applyEffect(p)) "" else "applyEffect ditolak SDK"
+      } catch (e: Throwable) {
+        lastError = "applyFilter: ${e.javaClass.simpleName}: ${e.message}"
+        "${e.javaClass.simpleName}: ${e.message}"
+      }
+    }
+
+    Function("clearFilter") {
+      try { NosmaiSDK.clearFilter() } catch (_: Throwable) {}
     }
 
     Function("switchCamera") { camera?.switchCamera() }

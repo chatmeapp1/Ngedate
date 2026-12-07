@@ -520,6 +520,9 @@ export default function LiveHost() {
           gpuEngine="nosmai"
           gpuWhy={agora.gpuWhy}
           gpuStatus={agora.gpuStatus}
+          filterList={agora.filterList}
+          filterApply={agora.filterApply}
+          filterClear={agora.filterClear}
           gpuAllowed={gpuAllowed}
           onGpuMode={gpuMode}
           onBeauty={(b) => {
@@ -670,6 +673,9 @@ export default function LiveHost() {
             gpuEngine="nosmai"
             gpuWhy={agora.gpuWhy}
             gpuStatus={agora.gpuStatus}
+          filterList={agora.filterList}
+          filterApply={agora.filterApply}
+          filterClear={agora.filterClear}
             gpuAllowed={gpuAllowed}
             onGpuMode={gpuMode}
             onBeauty={(b) => {
@@ -774,6 +780,9 @@ export default function LiveHost() {
               gpuEngine="nosmai"
           gpuWhy={agora.gpuWhy}
               gpuStatus={agora.gpuStatus}
+          filterList={agora.filterList}
+          filterApply={agora.filterApply}
+          filterClear={agora.filterClear}
               gpuAllowed={gpuAllowed}
               onGpuMode={gpuMode}
               onBeauty={(b) => {

@@ -12,6 +12,11 @@ interface NosmaiBeautyNative {
   toggleTorch(): boolean;
   setBeauty(smooth: number, white: number, blush: number, lip: number, thin: number, bigEye: number): void;
   /** gigi putih, lingkar mata, hidung kecil, dagu, rahang, tajam (semua 0..1) */
+  /** daftar filter cloud proyek Nosmai (butuh internet) */
+  filters(): Promise<{ id: string; name: string; thumb: string; downloaded: boolean }[]>;
+  /** '' = berhasil */
+  applyFilter(id: string): Promise<string>;
+  clearFilter(): void;
   setExtra(teeth: number, circle: number, nose: number, chin: number, jaw: number, sharp: number): void;
 }
 
