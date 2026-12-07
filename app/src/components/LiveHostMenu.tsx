@@ -150,10 +150,6 @@ export function LiveHostMenu(p: Props) {
     const i = setInterval(f, 1500);
     return () => clearInterval(i);
   }, [view, p.gpuStatus]);
-  // Beauty gagal jalan di HP ini dan kembali ke mode biasa: tutup panelnya
-  useEffect(() => {
-    if (view === 'gpu' && !p.gpu && !p.gpuWanted) setView('main');
-  }, [view, p.gpu, p.gpuWanted]);
   const [noteDraft, setNoteDraft] = useState('');
   const [gifts, setGifts] = useState<Gift[] | null>(null);
 
