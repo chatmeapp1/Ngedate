@@ -132,9 +132,11 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
   const [front, setFront] = useState(true);
   const gpRef = useRef(false);
   const [gpWhy, setGpWhy] = useState(''); // alasan GPUPixel tidak jalan (untuk diagnosa di menu)
-  const engRef = useRef<BeautyEngine>(beautyEngine);
-  engRef.current = beautyEngine;
   const wantGp = beautyEngine !== 'agora' && !!extModule(beautyEngine)?.isAvailable();
+  // Mesin yang SEKARANG menghasilkan video (bisa berbeda dari yang diminta sampai pergantian selesai)
+  const activeRef = useRef<BeautyEngine>('agora');
+  const targetRef = useRef<BeautyEngine>('agora');
+  targetRef.current = wantGp ? beautyEngine : 'agora';
   const lastVoiceAt = useRef(Date.now());
   const snapWait = useRef<((p: string | null) => void) | null>(null);
   const [ready, setReady] = useState(false);
@@ -171,10 +173,9 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       }
       let usedGp = false;
       let why = '';
-      const g = extModule(beautyEngine);
-      if (beautyEngine !== 'agora' && !g) why = 'modul ' + engineName(beautyEngine) + ' tidak ada di APK ini (pasang APK terbaru)';
-      else if (beautyEngine !== 'agora' && g && !g.isAvailable()) why = 'modul ' + engineName(beautyEngine) + ' menyatakan tidak tersedia' + (beautyEngine === 'nosmai' ? ' (kunci lisensi tidak ada di APK)' : '');
-      if (wantGp && g) {
+      const want = targetRef.current; // pilihan terbaru saat mesin disiapkan
+      const g = extModule(want);
+      if (want !== 'agora' && g) {
         // Kamera dipegang GPUPixel; Agora hanya menerima frame lewat sumber video eksternal
         try {
           const media = e.getMediaEngine();
@@ -202,6 +203,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       }
       setGpWhy(why);
       gpRef.current = usedGp;
+      activeRef.current = usedGp ? want : 'agora';
       setGp(usedGp);
       setFront(true);
       frontRef.current = true;
@@ -213,9 +215,10 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     return () => {
       try {
         if (gpRef.current) {
-          extModule(engRef.current)?.stop();
+          extModule(activeRef.current)?.stop();
           e.getMediaEngine().setExternalVideoSource(false, false, a.ExternalVideoSourceType.VideoFrame);
           gpRef.current = false;
+          activeRef.current = 'agora';
         }
         e.leaveChannel();
         e.stopPreview();
@@ -226,7 +229,116 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       setReady(false);
       setStreaming(false);
     };
-  }, [available, appId, wantGp, beautyEngine]);
+    // Pergantian mesin beauty ditangani efek di bawah (tanpa keluar dari channel), jadi bukan dependensi di sini
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [available, appId]);
+
+  // Ganti mesin beauty (Agora <-> GPUPixel <-> Nosmai), juga saat siaran berjalan: channel tidak diputus,
+  // hanya sumber video yang dipindah. Ada jeda gambar sekitar 1 detik saat kamera berpindah pemilik.
+  const swapBusy = useRef(false);
+  const mounted = useRef(true);
+  const [swapTick, setSwapTick] = useState(0);
+  const beautyRef = useRef<Beauty>(NO_BEAUTY);
+  const applyBeautyRef = useRef<(b: Beauty) => void>(() => {});
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    const a = agoraLib();
+    const e = engine;
+    if (!a || !e) return;
+    const to = targetRef.current;
+    if (to === activeRef.current || swapBusy.current) return;
+    swapBusy.current = true;
+    setGpWhy('');
+    const from = activeRef.current;
+    const media = e.getMediaEngine();
+    const VF = a.ExternalVideoSourceType.VideoFrame;
+    const camFront = frontRef.current;
+    const w = resRef.current === 'hd' ? 1280 : 960;
+    const h = resRef.current === 'hd' ? 720 : 540;
+    const publish = (cam: boolean) => {
+      try {
+        e.updateChannelMediaOptions({ publishCameraTrack: cam, publishCustomVideoTrack: !cam });
+      } catch {
+        /* belum join channel: pengaturan diterapkan saat join */
+      }
+    };
+    const toAgora = (why: string) => {
+      try {
+        media.setExternalVideoSource(false, false, VF);
+        e.startPreview();
+        if (!camFront) e.switchCamera();
+      } catch {
+        /* abaikan */
+      }
+      publish(true);
+      gpRef.current = false;
+      activeRef.current = 'agora';
+      setGp(false);
+      setGpWhy(why);
+    };
+    // 1) lepas sumber video lama dan kamera
+    try {
+      if (from === 'agora') {
+        publish(false);
+        e.stopPreview();
+      } else {
+        extModule(from)?.stop();
+      }
+    } catch {
+      /* abaikan */
+    }
+    // 2) beri waktu kamera dilepas, lalu pasang sumber baru
+    setTimeout(() => {
+      if (!mounted.current) {
+        swapBusy.current = false;
+        return;
+      }
+      try {
+        if (to === 'agora') {
+          toAgora('');
+          return;
+        }
+        const m = extModule(to);
+        if (!m || !m.isAvailable()) {
+          toAgora('modul ' + engineName(to) + ' tidak ada / tanpa lisensi di APK ini');
+          return;
+        }
+        const r = media.setExternalVideoSource(true, false, VF);
+        if (r < 0) {
+          toAgora('Agora menolak sumber video eksternal (kode ' + r + ')');
+          return;
+        }
+        e.startPreview(a.VideoSourceType.VideoSourceCustom);
+        const r0 = m.start(camFront, w, h);
+        if (!(r0 === '' || r0 === true)) {
+          toAgora('start gagal: ' + String(r0));
+          return;
+        }
+        publish(false);
+        gpRef.current = true;
+        activeRef.current = to;
+        setGp(true);
+        setGpWhy('');
+      } catch (err) {
+        toAgora('kesalahan: ' + (err instanceof Error ? err.message : String(err)));
+      } finally {
+        swapBusy.current = false;
+        // Terapkan lagi pilihan beauty ke mesin yang baru, lalu cek bila pilihan berubah lagi selama pergantian
+        try {
+          applyBeautyRef.current(beautyRef.current);
+        } catch {
+          /* abaikan */
+        }
+        setSwapTick((t) => t + 1);
+      }
+    }, 450);
+  }, [ready, wantGp, beautyEngine, swapTick]);
 
   // Ganti resolusi (berlaku langsung, juga saat siaran berjalan)
   const setResolution = useCallback((k: ResolutionKey) => {
@@ -237,7 +349,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     // GPUPixel: ukuran tangkapan kamera mengikuti resolusi (720p butuh kamera 1280x720), jadi kamera dimulai ulang
     if (gpRef.current && wasHd !== (k === 'hd')) {
       try {
-        const g = extModule(engRef.current);
+        const g = extModule(activeRef.current);
         g?.stop();
         g?.start(frontRef.current, k === 'hd' ? 1280 : 960, k === 'hd' ? 720 : 540);
       } catch {
@@ -258,12 +370,13 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
   // Efek kecantikan: semua 0 = dimatikan. Hasil < 0 = tidak didukung (APK lama / HP kurang kuat).
   const setBeauty = useCallback((b: Beauty) => {
     const a = agoraLib();
+    beautyRef.current = b;
     setBeautyState(b);
     if (gpRef.current) {
       // Mesin eksternal: GPUPixel tidak punya "tajam"; Nosmai punya (lewat setExtra)
-      const m = extModule(engRef.current);
+      const m = extModule(activeRef.current);
       m?.setBeauty(b.smooth, b.bright, b.red, b.lip ?? 0, b.thin ?? 0, b.eye ?? 0);
-      if (engRef.current === 'nosmai') (m as ReturnType<typeof nosmaiBeauty>)?.setExtra(b.teeth ?? 0, b.circle ?? 0, b.nose ?? 0, b.chin ?? 0, b.jaw ?? 0, b.sharp);
+      if (activeRef.current === 'nosmai') (m as ReturnType<typeof nosmaiBeauty>)?.setExtra(b.teeth ?? 0, b.circle ?? 0, b.nose ?? 0, b.chin ?? 0, b.jaw ?? 0, b.sharp);
       setBeautyOk(true);
       return;
     }
@@ -282,6 +395,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       setBeautyOk(false);
     }
   }, []);
+  applyBeautyRef.current = setBeauty;
 
   const start = useCallback(
     (j: AgoraJoin) => {
@@ -360,7 +474,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
   const switchCamera = useCallback(() => {
     try {
       if (gpRef.current) {
-        extModule(engRef.current)?.switchCamera();
+        extModule(activeRef.current)?.switchCamera();
         setFront((f) => {
           frontRef.current = !f;
           return !f;
@@ -423,7 +537,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
   }, [ready, gp, front]);
 
-  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, gpuStatus: () => extModule(engRef.current)?.status?.() ?? '' };
+  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, gpuStatus: () => extModule(activeRef.current)?.status?.() ?? '' };
 }
 
 // Penonton: saat animasi gift MP4 diputar, ambil video host kualitas rendah (stream kecil) supaya HP berspek rendah tidak

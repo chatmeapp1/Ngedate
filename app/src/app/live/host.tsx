@@ -155,10 +155,6 @@ export default function LiveHost() {
   };
   const gpuMode = (on: boolean): boolean => {
     if (on === useGpu) return true;
-    if (cur?.status === 'live') {
-      Alert.alert('Sedang live', 'Ganti antara Kecantikan dan Beauty sebelum memulai live.');
-      return false;
-    }
     if (on && !gpuSupported(beautyEngine)) {
       Alert.alert('Beauty belum didukung', 'Fitur Beauty hanya untuk HP kelas atas dengan aplikasi versi terbaru. HP ini tetap memakai Kecantikan biasa.');
       return false;
