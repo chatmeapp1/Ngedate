@@ -93,6 +93,8 @@ interface Props {
   filterClear?: () => void;
   /** admin mengizinkan menu Beauty (Nosmai) */
   gpuAllowed?: boolean;
+  fxOn?: boolean;
+  onFx?: (on: boolean) => void;
   /** pindah mode: true = Beauty (Nosmai), false = Kecantikan biasa. Mengembalikan false bila ditolak (sudah memberi tahu host). */
   onGpuMode?: (on: boolean) => boolean;
   onBeauty: (b: Beauty) => void;
@@ -119,8 +121,9 @@ export function LiveHostMenu(p: Props) {
   const [view, setView] = useState<View_>('main');
   const [draft, setDraft] = useState(p.title);
   const [saving, setSaving] = useState(false);
+  const fx = p.fxOn !== false;
   const [sel, setSel] = useState<keyof Beauty>('smooth');
-  useEffect(() => { if (!p.gpu) { setSel('smooth'); setCat('skin'); } }, [p.gpu]);
+  useEffect(() => { if (!fx) { setSel('smooth'); setCat('skin'); } }, [fx]);
   const [showDiag, setShowDiag] = useState(false);
   const [cat, setCat] = useState<'skin' | 'shape' | 'filter'>('skin');
   const [fl, setFl] = useState<{ id: string; name: string; thumb: string; downloaded: boolean }[] | null>(null);
@@ -128,13 +131,13 @@ export function LiveHostMenu(p: Props) {
   const [flOn, setFlOn] = useState('');
   const [flMsg, setFlMsg] = useState('');
   useEffect(() => {
-    if (view !== 'gpu' || cat !== 'filter' || !p.gpu || fl || !p.filterList) return;
+    if (view !== 'gpu' || cat !== 'filter' || !fx || fl || !p.filterList) return;
     let live = true;
     setFlMsg('Memuat filter…');
     p.filterList().then((r) => { if (live) { setFl(r); setFlMsg(r.length ? '' : 'Belum ada filter. Pastikan HP online dan filter sudah ditambahkan ke proyek Nosmai.'); } }).catch(() => { if (live) { setFl([]); setFlMsg('Gagal memuat filter.'); } });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, cat, p.gpu]);
+  }, [view, cat, fx]);
   const pickFilter = async (id: string) => {
     if (flBusy) return;
     if (id === flOn) { p.filterClear?.(); setFlOn(''); return; }
@@ -286,10 +289,10 @@ export function LiveHostMenu(p: Props) {
                 {view === 'gpu' ? (
                   <View style={s.toggleRow}>
                     <Text style={s.toggleLabel}>Efek kecantikan</Text>
-                    <Switch value={p.gpu} onValueChange={(v) => { p.onGpuMode?.(v); }} trackColor={{ false: 'rgba(255,255,255,0.25)', true: '#8B5CF6' }} thumbColor="#fff" />
+                    <Switch value={fx} onValueChange={(v) => { p.onFx?.(v); }} trackColor={{ false: 'rgba(255,255,255,0.25)', true: '#8B5CF6' }} thumbColor="#fff" />
                   </View>
                 ) : null}
-                {view === 'gpu' && p.gpu ? (
+                {view === 'gpu' && fx ? (
                   <View style={s.tabs}>
                     {([['skin', 'Perawatan Kulit'], ['shape', 'Bentuk Wajah'], ['filter', 'Filter']] as const).map(([k, label]) => (
                       <Pressable
@@ -306,7 +309,7 @@ export function LiveHostMenu(p: Props) {
                     ))}
                   </View>
                 ) : null}
-                {view === 'gpu' && p.gpu ? (
+                {view === 'gpu' && fx ? (
                   <Pressable onPress={() => setShowDiag((v) => !v)} hitSlop={6}>
                     <Text style={s.engine} numberOfLines={showDiag ? undefined : 1}>
                       {p.gpu ? 'Beauty aktif' : 'Menyiapkan Beauty…'}
@@ -314,7 +317,9 @@ export function LiveHostMenu(p: Props) {
                     </Text>
                   </Pressable>
                 ) : null}
-                {view === 'gpu' && p.gpu && cat === 'filter' ? (
+                {view === 'gpu' && !fx ? (
+                  <Text style={s.engine}>Efek kecantikan dimatikan. Nyalakan saklar di atas untuk memakainya.</Text>
+                ) : view === 'gpu' && cat === 'filter' ? (
                   <View>
                     {!p.gpu ? <Text style={s.engine}>Menyiapkan Beauty…</Text> : null}
                     {flMsg ? <Text style={s.engine}>{flMsg}</Text> : null}
@@ -368,7 +373,7 @@ export function LiveHostMenu(p: Props) {
                     <Text style={s.toolLabel} numberOfLines={1}>Reset</Text>
                   </Pressable>
                   {BEAUTY_ROWS.filter((r) => {
-                    const nos = view === 'gpu' && p.gpu;
+                    const nos = view === 'gpu';
                     return (r.nosmai ? nos && p.gpuEngine === 'nosmai' : r.gpu ? nos : r.agora ? !nos : true) && (!nos || r.cat === cat);
                   }).map((r) => (
                     <Pressable key={r.key} onPress={() => setSel(r.key)} style={s.toolItem}>
