@@ -1,0 +1,328 @@
+package expo.modules.nosmaibeauty
+
+import android.media.Image
+import android.util.Log
+import com.facebook.react.bridge.ReactContext
+import com.nosmai.effect.api.NosmaiBeauty
+import com.nosmai.effect.api.NosmaiSDK
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import io.agora.rtc.ng.react.AgoraRtcNgModule
+import org.json.JSONObject
+import java.nio.ByteBuffer
+
+/**
+ * Beauty Nosmai Effects untuk siaran Agora. Kamera dipegang modul ini (Camera2); tiap frame diubah ke I420,
+ * diproses SDK Nosmai (jalur "external I420"), lalu hasilnya didorong ke mesin Agora milik react-native-agora
+ * sebagai sumber video eksternal (MediaEngine_pushVideoFrame), sama seperti modul GPUPixel.
+ * JS harus lebih dulu memanggil setExternalVideoSource(true, ...) dan join dengan publishCustomVideoTrack.
+ *
+ * Kunci lisensi ditulis CI ke aset "nosmai_license.txt" (dari secret NOSMAI_LICENSE_KEY), tidak ada di repo.
+ */
+class NosmaiBeautyModule : Module() {
+  private val tag = "NosmaiBeauty"
+  private var camera: NosmaiCamera? = null
+  @Volatile private var running = false
+  @Volatile private var lastFrameAt = 0L
+  @Volatile private var lastResult = "-"
+  @Volatile private var pushed = 0L
+  @Volatile private var processed = 0L
+  @Volatile private var dropped = 0L
+  @Volatile private var licenseInfo = "-"
+  @Volatile private var lastError = ""
+  @Volatile private var lastMs = 0L
+  private var lastLog = 0L
+  private var licenseListener: NosmaiSDK.LicenseStatusListener? = null
+
+  // Buffer kerja (dipakai hanya dari thread kamera)
+  private var inW = 0
+  private var inH = 0
+  private var yBuf: ByteBuffer? = null
+  private var uBuf: ByteBuffer? = null
+  private var vBuf: ByteBuffer? = null
+  private var outBytes = ByteArray(0)
+  private var pipelineW = 0
+  private var pipelineH = 0
+
+  // Nilai beauty dari JS, diterapkan di thread kamera (sebelum frame diproses)
+  private val lock = Any()
+  private var wanted = FloatArray(PARAMS)
+  private var applied = FloatArray(PARAMS) { -1f }
+  @Volatile private var dirty = true
+
+  companion object {
+    private const val PARAMS = 12
+    // indeks: 0 mulus, 1 cerah, 2 merona, 3 lipstik, 4 tirus, 5 mata besar, 6 gigi putih, 7 lingkar mata, 8 hidung, 9 dagu, 10 rahang, 11 tajam
+    private const val LIP_SIZE = 0
+    private const val FACE_SLIM = 1
+    private const val EYE_SIZE = 2
+    private const val NOSE_SIZE = 3
+    private const val CHIN = 4
+    private const val JAW = 7
+  }
+
+  private fun iris() = (appContext.reactContext as? ReactContext)?.getNativeModule(AgoraRtcNgModule::class.java)?.irisApiEngine
+
+  private fun push(i420: ByteArray, w: Int, h: Int) {
+    val engine = iris() ?: return
+    val json = JSONObject()
+      .put("frame", JSONObject()
+        .put("type", 1) // VideoBufferRawData
+        .put("format", 1) // I420
+        .put("stride", w)
+        .put("height", h)
+        .put("cropLeft", 0).put("cropTop", 0).put("cropRight", 0).put("cropBottom", 0)
+        .put("rotation", 0)
+        .put("timestamp", System.currentTimeMillis()))
+      .put("videoTrackId", 0)
+    val empty = ByteArray(0)
+    val r = engine.callIrisApi("MediaEngine_pushVideoFrame_4e544e2", json.toString(), listOf(i420, empty, empty, empty, empty))
+    pushed++
+    lastResult = r.toString()
+    val now = System.currentTimeMillis()
+    if (now - lastLog > 5000) {
+      lastLog = now
+      Log.i(tag, "frame terkirim=$pushed ${w}x$h hasil=$r")
+    }
+  }
+
+  /** Salin plane YUV_420_888 menjadi tiga buffer I420 rapat (pixel stride 1) */
+  private fun toI420(img: Image) {
+    val w = img.width
+    val h = img.height
+    if (w != inW || h != inH || yBuf == null) {
+      inW = w; inH = h
+      yBuf = ByteBuffer.allocateDirect(w * h)
+      uBuf = ByteBuffer.allocateDirect((w / 2) * (h / 2))
+      vBuf = ByteBuffer.allocateDirect((w / 2) * (h / 2))
+    }
+    copyPlane(img.planes[0].buffer, img.planes[0].rowStride, img.planes[0].pixelStride, w, h, yBuf!!)
+    copyPlane(img.planes[1].buffer, img.planes[1].rowStride, img.planes[1].pixelStride, w / 2, h / 2, uBuf!!)
+    copyPlane(img.planes[2].buffer, img.planes[2].rowStride, img.planes[2].pixelStride, w / 2, h / 2, vBuf!!)
+  }
+
+  private var row = ByteArray(0)
+
+  private fun copyPlane(src: ByteBuffer, rowStride: Int, pixelStride: Int, w: Int, h: Int, dst: ByteBuffer) {
+    dst.clear()
+    val s = src.duplicate()
+    if (row.size < rowStride) row = ByteArray(rowStride)
+    for (y in 0 until h) {
+      val start = y * rowStride
+      if (start >= s.limit()) break
+      s.position(start)
+      val n = minOf(rowStride, s.limit() - start)
+      s.get(row, 0, n)
+      if (pixelStride == 1) {
+        dst.put(row, 0, minOf(w, n))
+      } else {
+        var x = 0
+        var p = 0
+        while (x < w && p < n) {
+          dst.put(row[p])
+          x++
+          p += pixelStride
+        }
+      }
+    }
+    dst.rewind()
+  }
+
+  private fun applyPending() {
+    if (!dirty) return
+    val w: FloatArray
+    synchronized(lock) { w = wanted.copyOf(); dirty = false }
+    fun changed(i: Int) = w[i] != applied[i]
+    try {
+      if (changed(0)) NosmaiBeauty.applySkinSmoothing(w[0])
+      if (changed(1)) NosmaiBeauty.applySkinWhitening(w[1])
+      if (changed(6)) NosmaiBeauty.applyTeethWhitening(w[6])
+      if (changed(7)) NosmaiBeauty.applyDarkCircleCorrector(w[7])
+      if (changed(11)) NosmaiBeauty.applySharpen(w[11])
+      if (changed(4)) NosmaiBeauty.setReshape(FACE_SLIM, w[4])
+      if (changed(5)) NosmaiBeauty.setReshape(EYE_SIZE, w[5])
+      if (changed(8)) NosmaiBeauty.setReshape(NOSE_SIZE, -w[8])
+      if (changed(9)) NosmaiBeauty.setReshape(CHIN, w[9])
+      if (changed(10)) NosmaiBeauty.setReshape(JAW, w[10])
+      if (changed(2)) {
+        if (w[2] > 0f) {
+          NosmaiBeauty.applyBlusherStyle(NosmaiBeauty.BLUSHER_NATURAL, 0.95f, 0.50f, 0.55f)
+          NosmaiBeauty.setMakeupIntensity(NosmaiBeauty.MAKEUP_BLUSHER, w[2])
+        } else NosmaiBeauty.removeMakeup(NosmaiBeauty.MAKEUP_BLUSHER)
+      }
+      if (changed(3)) {
+        if (w[3] > 0f) {
+          NosmaiBeauty.applyLipstickStyle(NosmaiBeauty.LIPSTICK_NATURAL, 0.85f, 0.20f, 0.35f)
+          NosmaiBeauty.setMakeupIntensity(NosmaiBeauty.MAKEUP_LIPSTICK, w[3])
+        } else NosmaiBeauty.removeMakeup(NosmaiBeauty.MAKEUP_LIPSTICK)
+      }
+      applied = w
+    } catch (e: Throwable) {
+      lastError = "beauty: ${e.javaClass.simpleName}: ${e.message}"
+      Log.e(tag, "applyPending gagal", e)
+    }
+  }
+
+  private fun onCameraFrame(img: Image, sensor: Int, front: Boolean) {
+    if (!running) return
+    val now = System.currentTimeMillis()
+    if (now - lastFrameAt < 45) return // maksimal ~22 fps: hemat CPU, panas, dan memori
+    lastFrameAt = now
+    try {
+      toI420(img)
+      val w = img.width
+      val h = img.height
+      if (pipelineW != w || pipelineH != h) {
+        if (!NosmaiSDK.initializeExternalFramePipeline(w, h)) {
+          lastError = "initializeExternalFramePipeline gagal (${w}x$h)"
+          dropped++
+          return
+        }
+        NosmaiSDK.setExternalFrameMode(true)
+        NosmaiSDK.setExternalFrameThreadMode(NosmaiSDK.ThreadMode.GL_THREAD)
+        pipelineW = w; pipelineH = h
+        dirty = true
+        applied = FloatArray(PARAMS) { -1f }
+      }
+      applyPending()
+      val t0 = System.nanoTime()
+      // Aplikasi dikunci portrait: putaran = orientasi sensor (depan maupun belakang). Tanpa mirror, sama dengan jalur GPUPixel.
+      val out = NosmaiSDK.processExternalI420Sync(yBuf, uBuf, vBuf, w, h, w, w / 2, w / 2, sensor, false)
+      lastMs = (System.nanoTime() - t0) / 1_000_000
+      if (out == null || out.yBuffer == null || out.uBuffer == null || out.vBuffer == null || out.width <= 0 || out.height <= 0) {
+        dropped++
+        return
+      }
+      val ow = out.width
+      val oh = out.height
+      val ySize = ow * oh
+      val cSize = (ow / 2) * (oh / 2)
+      val total = ySize + 2 * cSize
+      if (outBytes.size != total) outBytes = ByteArray(total)
+      out.yBuffer.duplicate().also { it.rewind() }.get(outBytes, 0, ySize)
+      out.uBuffer.duplicate().also { it.rewind() }.get(outBytes, ySize, cSize)
+      out.vBuffer.duplicate().also { it.rewind() }.get(outBytes, ySize + cSize, cSize)
+      processed++
+      push(outBytes, ow, oh)
+    } catch (e: Throwable) {
+      dropped++
+      lastError = "frame: ${e.javaClass.simpleName}: ${e.message}"
+      Log.e(tag, "frame gagal", e)
+    }
+  }
+
+  private fun readLicense(): String? {
+    val ctx = appContext.reactContext ?: return null
+    return try {
+      ctx.assets.open("nosmai_license.txt").use { String(it.readBytes(), Charsets.UTF_8).trim() }.ifEmpty { null }
+    } catch (_: Throwable) { null }
+  }
+
+  override fun definition() = ModuleDefinition {
+    Name("NosmaiBeauty")
+
+    /** true bila APK memuat kunci lisensi Nosmai (dipasang CI dari secret) */
+    Function("isAvailable") { readLicense() != null }
+
+    /** Mulai kamera + beauty dan kirim ke Agora. width/height = batas ukuran tangkapan kamera (landscape). */
+    Function("start") { front: Boolean, width: Int, height: Int ->
+      val ctx = appContext.reactContext ?: return@Function "reactContext null"
+      if (running) return@Function ""
+      val key = readLicense() ?: return@Function "kunci lisensi Nosmai tidak ada di APK ini"
+      // Pengaman: bila app mati saat Nosmai baru dimulai (HP yang tidak cocok), jangan dicoba lagi sampai app diperbarui
+      val prefs = ctx.getSharedPreferences("nosmaibeauty", android.content.Context.MODE_PRIVATE)
+      val stamp = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime } catch (_: Throwable) { 0L }
+      val code = lastExitCode()
+      val realCrash = code == -1 || code in 2..6
+      if (prefs.getBoolean("starting", false) && !realCrash) prefs.edit().putBoolean("starting", false).apply()
+      if (prefs.getBoolean("starting", false)) {
+        prefs.edit().putLong("blockedAt", stamp).putBoolean("starting", false).apply()
+      }
+      if (prefs.getLong("blockedAt", -1L) == stamp) {
+        return@Function "Nosmai dimatikan otomatis: app sempat mati saat memulainya di HP ini"
+      }
+      prefs.edit().putBoolean("starting", true).apply()
+      try {
+        lastError = ""
+        pipelineW = 0; pipelineH = 0
+        processed = 0; dropped = 0; pushed = 0
+        if (!NosmaiSDK.isInitialized()) {
+          if (licenseListener == null) {
+            licenseListener = NosmaiSDK.LicenseStatusListener { valid, msg -> licenseInfo = "valid=$valid $msg" }
+            NosmaiSDK.addLicenseStatusListener(licenseListener)
+          }
+          NosmaiSDK.initialize(ctx.applicationContext, key)
+        }
+        running = true
+        val cam = NosmaiCamera(ctx) { img, sensor, isFront ->
+          onCameraFrame(img, sensor, isFront)
+          if (processed == 8L) prefs.edit().putBoolean("starting", false).apply()
+        }
+        camera = cam
+        cam.start(front, width, height)
+        ""
+      } catch (e: Throwable) {
+        running = false
+        Log.e(tag, "start gagal", e)
+        prefs.edit().putBoolean("starting", false).apply()
+        "${e.javaClass.simpleName}: ${e.message}"
+      }
+    }
+
+    /** Ringkasan kondisi untuk ditampilkan di menu Beauty (diagnosa) */
+    Function("status") {
+      "kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed ms=$lastMs hasil=$lastResult lisensi=$licenseInfo ${NosmaiSDK.getLicenseStatus()}" +
+        (if (lastError.isNotEmpty()) "\nkesalahan: $lastError" else "")
+    }
+
+    Function("stop") {
+      running = false
+      camera?.stop()
+      camera = null
+      try {
+        NosmaiSDK.clearAllEffects()
+        NosmaiSDK.setExternalFrameMode(false)
+      } catch (_: Throwable) {}
+      pipelineW = 0; pipelineH = 0
+      applied = FloatArray(PARAMS) { -1f }
+      dirty = true
+    }
+
+    Function("switchCamera") { camera?.switchCamera() }
+
+    Function("toggleTorch") { camera?.toggleTorch() ?: false }
+
+    /** Semua 0..1: smooth (mulus), white (cerah), blush (merona), lip (lipstik), thin (wajah tirus), bigEye (mata besar) */
+    Function("setBeauty") { smooth: Double, white: Double, blush: Double, lip: Double, thin: Double, bigEye: Double ->
+      synchronized(lock) {
+        wanted[0] = smooth.toFloat(); wanted[1] = white.toFloat(); wanted[2] = blush.toFloat()
+        wanted[3] = lip.toFloat(); wanted[4] = thin.toFloat(); wanted[5] = bigEye.toFloat()
+        dirty = true
+      }
+    }
+
+    /** Tambahan khusus Nosmai, semua 0..1: teeth (gigi putih), circle (lingkar mata), nose (hidung kecil), chin (dagu), jaw (rahang), sharp (tajam) */
+    Function("setExtra") { teeth: Double, circle: Double, nose: Double, chin: Double, jaw: Double, sharp: Double ->
+      synchronized(lock) {
+        wanted[6] = teeth.toFloat(); wanted[7] = circle.toFloat(); wanted[8] = nose.toFloat()
+        wanted[9] = chin.toFloat(); wanted[10] = jaw.toFloat(); wanted[11] = sharp.toFloat()
+        dirty = true
+      }
+    }
+
+    OnDestroy {
+      running = false
+      camera?.stop()
+    }
+  }
+
+  /** Kode alasan mati proses terakhir (-1 bila tidak diketahui, mis. Android < 11) */
+  private fun lastExitCode(): Int {
+    return try {
+      if (android.os.Build.VERSION.SDK_INT < 30) return -1
+      val ctx = appContext.reactContext ?: return -1
+      val am = ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+      am.getHistoricalProcessExitReasons(ctx.packageName, 0, 1).firstOrNull()?.reason ?: -1
+    } catch (_: Throwable) { -1 }
+  }
+}

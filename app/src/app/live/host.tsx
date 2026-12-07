@@ -29,7 +29,7 @@ import { useAuth } from '@/context/auth';
 import { api, errorMessage, getServerUrl, getSiteUrl, imageForm } from '@/lib/api';
 import { pickImage } from '@/lib/pickImage';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
-import { AgoraOpponentView, gpuSupported, hasAgora, hasBeauty, NATURAL_BEAUTY, NO_BEAUTY, useAgoraHost, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
+import { AgoraOpponentView, gpuSupported, hasAgora, hasBeauty, NATURAL_BEAUTY, NO_BEAUTY, useAgoraHost, type Beauty, type BeautyEngine, type ResolutionKey } from '@/lib/agoraLive';
 import { storage } from '@/lib/storage';
 import { hasNativePublisher, NativeLive, useLivePublisher } from '@/lib/livePublisher';
 import { onRealtime } from '@/lib/realtime';
@@ -125,7 +125,7 @@ export default function LiveHost() {
   // Penyedia live dari server: 'agora' (SDK Agora) atau 'mediamtx' (RTMP). Diketahui dari /api/live/mine.
   const [provider, setProvider] = useState<'mediamtx' | 'agora' | null>(null);
   const [agoraAppId, setAgoraAppId] = useState<string | null>(null);
-  const [beautyEngine, setBeautyEngine] = useState<'agora' | 'gpupixel'>('agora');
+  const [beautyEngine, setBeautyEngine] = useState<BeautyEngine>('agora');
   const agoraWanted = provider === 'agora' && hasAgora();
   const nativeAvail = agoraWanted || (provider !== 'agora' && hasNativePublisher);
   const [micOk, setMicOk] = useState(false);
@@ -147,8 +147,8 @@ export default function LiveHost() {
   useEffect(() => {
     storage.get('amora.live.gpu').then((v) => setUseGpu(v === '1')).catch(() => {});
   }, []);
-  const gpuAllowed = beautyEngine === 'gpupixel';
-  const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, gpuAllowed && useGpu ? 'gpupixel' : 'agora');
+  const gpuAllowed = beautyEngine !== 'agora';
+  const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, gpuAllowed && useGpu ? beautyEngine : 'agora');
   const setGpuPref = (on: boolean) => {
     setUseGpu(on);
     storage.set('amora.live.gpu', on ? '1' : '0').catch(() => {});
@@ -159,7 +159,7 @@ export default function LiveHost() {
       Alert.alert('Sedang live', 'Ganti antara Kecantikan dan Beauty sebelum memulai live.');
       return false;
     }
-    if (on && !gpuSupported()) {
+    if (on && !gpuSupported(beautyEngine)) {
       Alert.alert('Beauty belum didukung', 'Fitur Beauty hanya untuk HP kelas atas dengan aplikasi versi terbaru. HP ini tetap memakai Kecantikan biasa.');
       return false;
     }
@@ -235,9 +235,9 @@ export default function LiveHost() {
 
   const load = useCallback(async () => {
     try {
-      const r = await api.get<{ current: LiveCurrent | null; provider?: 'mediamtx' | 'agora'; agoraAppId?: string | null; beautyEngine?: 'agora' | 'gpupixel' }>('/api/live/mine');
+      const r = await api.get<{ current: LiveCurrent | null; provider?: 'mediamtx' | 'agora'; agoraAppId?: string | null; beautyEngine?: BeautyEngine }>('/api/live/mine');
       setProvider(r.provider ?? 'mediamtx');
-      setBeautyEngine(r.beautyEngine === 'gpupixel' ? 'gpupixel' : 'agora');
+      setBeautyEngine(r.beautyEngine === 'gpupixel' || r.beautyEngine === 'nosmai' ? r.beautyEngine : 'agora');
       setAgoraAppId(r.agoraAppId ?? null);
       setCur(r.current);
       if (r.current?.snapshotRequested) setSnapTick((n) => n + 1);
@@ -518,6 +518,7 @@ export default function LiveHost() {
           beautyOk={agora.beautyOk}
           gpu={agora.gpuActive}
           gpuWanted={agora.gpuWanted}
+          gpuEngine={beautyEngine === 'nosmai' ? 'nosmai' : 'gpupixel'}
           gpuWhy={agora.gpuWhy}
           gpuStatus={agora.gpuStatus}
           gpuAllowed={gpuAllowed}
@@ -667,6 +668,7 @@ export default function LiveHost() {
             beautyOk={agora.beautyOk}
             gpu={agora.gpuActive}
             gpuWanted={agora.gpuWanted}
+            gpuEngine={beautyEngine === 'nosmai' ? 'nosmai' : 'gpupixel'}
             gpuWhy={agora.gpuWhy}
             gpuStatus={agora.gpuStatus}
             gpuAllowed={gpuAllowed}
@@ -770,6 +772,7 @@ export default function LiveHost() {
               beautyOk={agora.beautyOk}
               gpu={agora.gpuActive}
               gpuWanted={agora.gpuWanted}
+              gpuEngine={beautyEngine === 'nosmai' ? 'nosmai' : 'gpupixel'}
           gpuWhy={agora.gpuWhy}
               gpuStatus={agora.gpuStatus}
               gpuAllowed={gpuAllowed}
