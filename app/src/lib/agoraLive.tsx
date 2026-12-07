@@ -546,7 +546,10 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
   }, [ready, gp, front]);
 
-  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, gpuStatus: () =>
+  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, filterList: async () => extModule(activeRef.current)?.filters?.() ?? [],
+    filterApply: async (id: string) => (await extModule(activeRef.current)?.applyFilter?.(id)) ?? 'Beauty belum aktif',
+    filterClear: () => extModule(activeRef.current)?.clearFilter?.(),
+    gpuStatus: () =>
       'minta=' + beautyEngine + ' aktif=' + activeRef.current + ' modul=' + (extModule(beautyEngine) ? 'ada' : 'TIDAK ADA') + ' tersedia=' + (extModule(beautyEngine)?.isAvailable?.() ? 'ya' : 'tidak') + (gpWhy ? '\nalasan: ' + gpWhy : '') +
       (extModule(activeRef.current) ? '\n' + (extModule(activeRef.current)?.status?.() ?? '') : '') };
 }

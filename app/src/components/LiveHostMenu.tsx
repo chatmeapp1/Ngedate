@@ -11,7 +11,7 @@ import type { Gift } from '@/lib/types';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const PK_ICON = require('../../assets/pk/pk-icon.webp');
 
-type View_ = 'main' | 'beauty' | 'gpu' | 'res' | 'edit' | 'note' | 'lock' | 'share';
+type View_ = 'main' | 'beauty' | 'gpu' | 'filter' | 'res' | 'edit' | 'note' | 'lock' | 'share';
 
 /** Aplikasi tujuan bagikan: tautan disalin lebih dulu, lalu app langsung dibuka (skema dicoba berurutan). */
 const SHARE_TARGETS: { key: string; label: string; note: string; icon: keyof typeof Ionicons.glyphMap; color: string; urls: string[] }[] = [
@@ -88,6 +88,9 @@ interface Props {
   gpuEngine?: 'nosmai';
   gpuWhy?: string;
   gpuStatus?: () => string;
+  filterList?: () => Promise<{ id: string; name: string; thumb: string; downloaded: boolean }[]>;
+  filterApply?: (id: string) => Promise<string>;
+  filterClear?: () => void;
   /** admin mengizinkan menu Beauty (Nosmai) */
   gpuAllowed?: boolean;
   /** pindah mode: true = Beauty (Nosmai), false = Kecantikan biasa. Mengembalikan false bila ditolak (sudah memberi tahu host). */
@@ -118,6 +121,26 @@ export function LiveHostMenu(p: Props) {
   const [saving, setSaving] = useState(false);
   const [sel, setSel] = useState<keyof Beauty>('smooth');
   const [showDiag, setShowDiag] = useState(false);
+  const [fl, setFl] = useState<{ id: string; name: string; thumb: string; downloaded: boolean }[] | null>(null);
+  const [flBusy, setFlBusy] = useState('');
+  const [flOn, setFlOn] = useState('');
+  const [flMsg, setFlMsg] = useState('');
+  useEffect(() => {
+    if (view !== 'filter' || !p.gpu || fl || !p.filterList) return;
+    let live = true;
+    setFlMsg('Memuat filter…');
+    p.filterList().then((r) => { if (live) { setFl(r); setFlMsg(r.length ? '' : 'Belum ada filter. Pastikan HP online dan filter sudah ditambahkan ke proyek Nosmai.'); } }).catch(() => { if (live) { setFl([]); setFlMsg('Gagal memuat filter.'); } });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, p.gpu]);
+  const pickFilter = async (id: string) => {
+    if (flBusy) return;
+    if (id === flOn) { p.filterClear?.(); setFlOn(''); return; }
+    setFlBusy(id);
+    const err = (await p.filterApply?.(id)) ?? '';
+    setFlBusy('');
+    if (err) setFlMsg('Filter gagal: ' + err); else { setFlOn(id); setFlMsg(''); }
+  };
   const [diag, setDiag] = useState('');
   useEffect(() => {
     if (view !== 'gpu' || !p.gpuStatus) return;
@@ -257,20 +280,20 @@ export function LiveHostMenu(p: Props) {
           <View style={{ gap: 14 }}>
             <Pressable onPress={() => setView('main')} style={s.back} hitSlop={8}>
               <Ionicons name="chevron-back" size={18} color="#fff" />
-              <Text style={s.title}>{view === 'beauty' || view === 'gpu' ? 'Kecantikan' : view === 'res' ? 'Resolusi' : view === 'note' ? 'Pengumuman' : view === 'lock' ? 'Kunci room' : view === 'share' ? 'Bagikan live' : 'Edit ruang'}</Text>
+              <Text style={s.title}>{view === 'beauty' || view === 'gpu' || view === 'filter' ? 'Kecantikan' : view === 'res' ? 'Resolusi' : view === 'note' ? 'Pengumuman' : view === 'lock' ? 'Kunci room' : view === 'share' ? 'Bagikan live' : 'Edit ruang'}</Text>
             </Pressable>
 
-            {view === 'beauty' || view === 'gpu' ? (
+            {view === 'beauty' || view === 'gpu' || view === 'filter' ? (
               <>
                 {p.gpuAllowed ? (
                   <View style={s.tabs}>
-                    {([['beauty', 'Kecantikan'], ['gpu', 'Beauty']] as const).map(([k, label]) => (
+                    {([['beauty', 'Kecantikan'], ['gpu', 'Beauty'], ['filter', 'Filter']] as const).map(([k, label]) => (
                       <Pressable
                         key={k}
                         style={[s.tab, view === k && s.tabOn]}
                         onPress={() => {
                           if (view === k) return;
-                          if (!p.onGpuMode?.(k === 'gpu')) return;
+                          if (!p.onGpuMode?.(k !== 'beauty')) return;
                           setView(k);
                         }}
                       >
@@ -287,6 +310,35 @@ export function LiveHostMenu(p: Props) {
                     </Text>
                   </Pressable>
                 ) : null}
+                {view === 'filter' ? (
+                  <View>
+                    {!p.gpu ? <Text style={s.engine}>Menyiapkan Beauty…</Text> : null}
+                    {flMsg ? <Text style={s.engine}>{flMsg}</Text> : null}
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                      <Pressable onPress={() => { p.filterClear?.(); setFlOn(''); }} style={s.toolItem}>
+                        <View style={[s.toolIcon, !flOn && { backgroundColor: 'rgba(139,92,246,0.45)' }]}>
+                          <Ionicons name="close-circle-outline" size={22} color="#fff" />
+                        </View>
+                        <Text style={s.toolLabel} numberOfLines={1}>Asli</Text>
+                      </Pressable>
+                      {(fl ?? []).map((f) => (
+                        <Pressable key={f.id} onPress={() => pickFilter(f.id)} style={s.toolItem}>
+                          <View style={[s.toolIcon, flOn === f.id && { backgroundColor: 'rgba(139,92,246,0.45)' }]}>
+                            {flBusy === f.id ? (
+                              <ActivityIndicator color="#fff" />
+                            ) : f.thumb ? (
+                              <Image source={{ uri: f.thumb }} style={{ width: 42, height: 42, borderRadius: 21 }} contentFit="cover" />
+                            ) : (
+                              <Ionicons name="color-filter-outline" size={22} color="#fff" />
+                            )}
+                          </View>
+                          <Text style={[s.toolLabel, flOn === f.id && { color: '#C4B5FD' }]} numberOfLines={1}>{f.name}</Text>
+                        </Pressable>
+                      ))}
+                    </ScrollView>
+                  </View>
+                ) : (
+                  <>
                 {!p.beautyOk ? <Text style={s.warn}>Efek kecantikan belum didukung di HP atau versi app ini.</Text> : null}
                 {/* Paket siap pakai */}
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -321,6 +373,8 @@ export function LiveHostMenu(p: Props) {
                     </Pressable>
                   ))}
                 </ScrollView>
+                  </>
+                )}
               </>
             ) : null}
 
@@ -453,7 +507,7 @@ const s = StyleSheet.create({
   sliderThumb: { position: 'absolute', top: 7, width: 22, height: 22, borderRadius: 11, backgroundColor: '#60A5FA' },
   sliderVal: { color: '#fff', width: 30, textAlign: 'right', fontSize: 12, fontWeight: '400' },
   tools: { flexDirection: 'row', gap: 4, marginTop: 0 },
-  toolItem: { width: 62, alignItems: 'center', gap: 3 },
+  toolItem: { width: 66, alignItems: 'center', gap: 3 },
   toolIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   toolDot: { position: 'absolute', top: 4, right: 4, width: 7, height: 7, borderRadius: 4, backgroundColor: '#60A5FA' },
   toolLabel: { color: '#fff', fontSize: 11, fontWeight: '400', textAlign: 'center' },
