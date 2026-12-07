@@ -203,12 +203,43 @@ class NosmaiBeautyModule : Module() {
       out.uBuffer.duplicate().also { it.rewind() }.get(outBytes, ySize, cSize)
       out.vBuffer.duplicate().also { it.rewind() }.get(outBytes, ySize + cSize, cSize)
       processed++
-      push(outBytes, ow, oh)
+      // Bila keluaran SDK masih landscape (tidak diputar), putar sendiri searah jarum jam sebesar orientasi sensor
+      if (ow > oh && (sensor == 90 || sensor == 270)) {
+        val rot = rotateI420(outBytes, ow, oh, sensor)
+        push(rot, oh, ow)
+      } else {
+        push(outBytes, ow, oh)
+      }
     } catch (e: Throwable) {
       dropped++
       lastError = "frame: ${e.javaClass.simpleName}: ${e.message}"
       Log.e(tag, "frame gagal", e)
     }
+  }
+
+  private var rotBuf = ByteArray(0)
+
+  /** Putar I420 (w x h) searah jarum jam 90 atau 270 derajat; hasil berukuran h x w */
+  private fun rotateI420(src: ByteArray, w: Int, h: Int, deg: Int): ByteArray {
+    if (rotBuf.size != src.size) rotBuf = ByteArray(src.size)
+    val dst = rotBuf
+    fun plane(so: Int, pw: Int, ph: Int, d0: Int) {
+      // tujuan berukuran ph x pw (lebar = ph)
+      for (y in 0 until ph) {
+        val row = so + y * pw
+        for (x in 0 until pw) {
+          val v = src[row + x]
+          if (deg == 90) dst[d0 + x * ph + (ph - 1 - y)] = v
+          else dst[d0 + (pw - 1 - x) * ph + y] = v
+        }
+      }
+    }
+    val ys = w * h
+    val cs = (w / 2) * (h / 2)
+    plane(0, w, h, 0)
+    plane(ys, w / 2, h / 2, ys)
+    plane(ys + cs, w / 2, h / 2, ys + cs)
+    return dst
   }
 
   private fun readLicense(): String? {
