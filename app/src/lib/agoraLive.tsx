@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { Platform, StyleSheet } from 'react-native';
-import { gpuBeauty } from '../../modules/gpupixel-beauty';
 import { nosmaiBeauty } from '../../modules/nosmai-beauty';
 
 /**
@@ -51,7 +50,7 @@ export interface Beauty {
   bright: number; // cerah
   red: number; // merona
   sharp: number; // tajam (hanya Agora)
-  // Khusus GPUPixel
+  // Efek bentuk wajah (Nosmai)
   thin?: number; // wajah tirus
   eye?: number; // mata besar
   lip?: number; // lipstik
@@ -62,8 +61,8 @@ export interface Beauty {
   chin?: number; // dagu
   jaw?: number; // rahang
 }
-/** Mesin beauty: agora = bawaan Agora; gpupixel / nosmai = kamera dipegang modul native, frame didorong ke Agora */
-export type BeautyEngine = 'agora' | 'gpupixel' | 'nosmai';
+/** Mesin beauty: agora = bawaan Agora; nosmai = kamera dipegang modul native, frame didorong ke Agora */
+export type BeautyEngine = 'agora' | 'nosmai';
 export const NO_BEAUTY: Beauty = { smooth: 0, bright: 0, red: 0, sharp: 0, thin: 0, eye: 0, lip: 0, teeth: 0, circle: 0, nose: 0, chin: 0, jaw: 0 };
 const EXTRA_KEYS = ['teeth', 'circle', 'nose', 'chin', 'jaw'] as const;
 
@@ -114,8 +113,8 @@ const SNAP_DIR = '/data/user/0/app.amora.chat/cache';
  * Pemancar host. Resolusi 480x848 (<= 409.600 piksel) supaya masuk kelas SD yang lebih murah.
  * appId null = belum dipakai (provider lain / belum diketahui).
  */
-/** true bila APK memuat modul GPUPixel dan HP menyatakan mampu menjalankannya */
-export const gpuSupported = (engine: BeautyEngine = 'gpupixel'): boolean => {
+/** true bila APK memuat modul Nosmai dan HP menyatakan mampu menjalankannya */
+export const gpuSupported = (engine: BeautyEngine = 'nosmai'): boolean => {
   try {
     return !!extModule(engine)?.isAvailable();
   } catch {
@@ -124,14 +123,14 @@ export const gpuSupported = (engine: BeautyEngine = 'gpupixel'): boolean => {
 };
 
 /** Modul native untuk mesin beauty eksternal (null untuk agora / modul tidak ada di APK ini) */
-const extModule = (engine: BeautyEngine) => (engine === 'nosmai' ? nosmaiBeauty() : engine === 'gpupixel' ? gpuBeauty() : null);
-const engineName = (engine: BeautyEngine) => (engine === 'nosmai' ? 'Nosmai' : 'GPUPixel');
+const extModule = (engine: BeautyEngine) => (engine === 'nosmai' ? nosmaiBeauty() : null);
+const engineName = (_engine: BeautyEngine) => 'Nosmai';
 
 export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 'agora') {
-  const [gp, setGp] = useState(false); // true = kamera & beauty dipegang GPUPixel (frame didorong ke Agora)
+  const [gp, setGp] = useState(false); // true = kamera & beauty dipegang Nosmai (frame didorong ke Agora)
   const [front, setFront] = useState(true);
   const gpRef = useRef(false);
-  const [gpWhy, setGpWhy] = useState(''); // alasan GPUPixel tidak jalan (untuk diagnosa di menu)
+  const [gpWhy, setGpWhy] = useState(''); // alasan Nosmai tidak jalan (untuk diagnosa di menu)
   const wantGp = beautyEngine !== 'agora' && !!extModule(beautyEngine)?.isAvailable();
   // Mesin yang SEKARANG menghasilkan video (bisa berbeda dari yang diminta sampai pergantian selesai)
   const activeRef = useRef<BeautyEngine>('agora');
@@ -183,7 +182,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       const want = targetRef.current; // pilihan terbaru saat mesin disiapkan
       const g = extModule(want);
       if (want !== 'agora' && g) {
-        // Kamera dipegang GPUPixel; Agora hanya menerima frame lewat sumber video eksternal
+        // Kamera dipegang Nosmai; Agora hanya menerima frame lewat sumber video eksternal
         try {
           const media = e.getMediaEngine();
           const r = media.setExternalVideoSource(true, false, a.ExternalVideoSourceType.VideoFrame);
@@ -240,7 +239,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [available, appId]);
 
-  // Ganti mesin beauty (Agora <-> GPUPixel <-> Nosmai), juga saat siaran berjalan: channel tidak diputus,
+  // Ganti mesin beauty (Agora <-> Nosmai), juga saat siaran berjalan: channel tidak diputus,
   // hanya sumber video yang dipindah. Ada jeda gambar sekitar 1 detik saat kamera berpindah pemilik.
   useEffect(() => {
     if (ready && unavailableWhy) setGpWhy(unavailableWhy);
@@ -356,7 +355,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     const wasHd = resRef.current === 'hd';
     resRef.current = k;
     setResState(k);
-    // GPUPixel: ukuran tangkapan kamera mengikuti resolusi (720p butuh kamera 1280x720), jadi kamera dimulai ulang
+    // Nosmai: ukuran tangkapan kamera mengikuti resolusi (720p butuh kamera 1280x720), jadi kamera dimulai ulang
     if (gpRef.current && wasHd !== (k === 'hd')) {
       try {
         const g = extModule(activeRef.current);
@@ -383,7 +382,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     beautyRef.current = b;
     setBeautyState(b);
     if (gpRef.current) {
-      // Mesin eksternal: GPUPixel tidak punya "tajam"; Nosmai punya (lewat setExtra)
+      // Mesin eksternal: Nosmai tidak punya "tajam"; Nosmai punya (lewat setExtra)
       const m = extModule(activeRef.current);
       m?.setBeauty(b.smooth, b.bright, b.red, b.lip ?? 0, b.thin ?? 0, b.eye ?? 0);
       if (activeRef.current === 'nosmai') (m as ReturnType<typeof nosmaiBeauty>)?.setExtra(b.teeth ?? 0, b.circle ?? 0, b.nose ?? 0, b.chin ?? 0, b.jaw ?? 0, b.sharp);

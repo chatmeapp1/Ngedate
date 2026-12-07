@@ -81,16 +81,16 @@ interface Props {
   agoraTools: boolean;
   beauty: Beauty;
   beautyOk: boolean;
-  /** true = kamera & beauty memakai GPUPixel (ada efek tambahan); gpuWanted = admin menyalakannya; gpuStatus = diagnosa */
+  /** true = kamera & beauty memakai Nosmai (ada efek tambahan); gpuWanted = admin menyalakannya; gpuStatus = diagnosa */
   gpu?: boolean;
   gpuWanted?: boolean;
   /** mesin beauty eksternal yang dipakai: menampilkan slider tambahan khusus Nosmai */
-  gpuEngine?: 'gpupixel' | 'nosmai';
+  gpuEngine?: 'nosmai';
   gpuWhy?: string;
   gpuStatus?: () => string;
-  /** admin mengizinkan menu Beauty (GPUPixel) */
+  /** admin mengizinkan menu Beauty (Nosmai) */
   gpuAllowed?: boolean;
-  /** pindah mode: true = Beauty (GPUPixel), false = Kecantikan biasa. Mengembalikan false bila ditolak (sudah memberi tahu host). */
+  /** pindah mode: true = Beauty (Nosmai), false = Kecantikan biasa. Mengembalikan false bila ditolak (sudah memberi tahu host). */
   onGpuMode?: (on: boolean) => boolean;
   onBeauty: (b: Beauty) => void;
   res: ResolutionKey;

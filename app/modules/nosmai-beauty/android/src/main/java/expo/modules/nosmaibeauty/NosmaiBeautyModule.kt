@@ -14,7 +14,7 @@ import java.nio.ByteBuffer
 /**
  * Beauty Nosmai Effects untuk siaran Agora. Kamera dipegang modul ini (Camera2); tiap frame diubah ke I420,
  * diproses SDK Nosmai (jalur "external I420"), lalu hasilnya didorong ke mesin Agora milik react-native-agora
- * sebagai sumber video eksternal (MediaEngine_pushVideoFrame), sama seperti modul GPUPixel.
+ * sebagai sumber video eksternal (MediaEngine_pushVideoFrame).
  * JS harus lebih dulu memanggil setExternalVideoSource(true, ...) dan join dengan publishCustomVideoTrack.
  *
  * Kunci lisensi ditulis CI ke aset "nosmai_license.txt" (dari secret NOSMAI_LICENSE_KEY), tidak ada di repo.
@@ -186,7 +186,7 @@ class NosmaiBeautyModule : Module() {
       }
       applyPending()
       val t0 = System.nanoTime()
-      // Aplikasi dikunci portrait: putaran = orientasi sensor (depan maupun belakang). Tanpa mirror, sama dengan jalur GPUPixel.
+      // Aplikasi dikunci portrait: putaran = orientasi sensor (depan maupun belakang). Tanpa mirror.
       val out = NosmaiSDK.processExternalI420Sync(yBuf, uBuf, vBuf, w, h, w, w / 2, w / 2, sensor, false)
       lastMs = (System.nanoTime() - t0) / 1_000_000
       if (out == null || out.yBuffer == null || out.uBuffer == null || out.vBuffer == null || out.width <= 0 || out.height <= 0) {
