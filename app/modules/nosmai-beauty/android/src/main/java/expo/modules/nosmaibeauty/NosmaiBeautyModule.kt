@@ -233,13 +233,14 @@ class NosmaiBeautyModule : Module() {
       val prefs = ctx.getSharedPreferences("nosmaibeauty", android.content.Context.MODE_PRIVATE)
       val stamp = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime } catch (_: Throwable) { 0L }
       val code = lastExitCode()
-      val realCrash = code == -1 || code in 2..6
-      if (prefs.getBoolean("starting", false) && !realCrash) prefs.edit().putBoolean("starting", false).apply()
+      // Hanya CRASH (4) dan CRASH_NATIVE (5) yang dihitung. Ditutup paksa/di-swipe (SIGNALED, USER_REQUESTED) bukan kerusakan Nosmai.
       if (prefs.getBoolean("starting", false)) {
-        prefs.edit().putLong("blockedAt", stamp).putBoolean("starting", false).apply()
+        val n = prefs.getInt("crashes", 0) + if (code == 4 || code == 5) 1 else 0
+        prefs.edit().putBoolean("starting", false).putInt("crashes", n).apply()
+        if (n >= 2) prefs.edit().putLong("blockedAt", stamp).apply()
       }
       if (prefs.getLong("blockedAt", -1L) == stamp) {
-        return@Function "Nosmai dimatikan otomatis: app sempat mati saat memulainya di HP ini"
+        return@Function "Nosmai dimatikan otomatis: app mati 2x saat memulainya di HP ini (kode keluar terakhir=$code)"
       }
       prefs.edit().putBoolean("starting", true).apply()
       try {
@@ -256,7 +257,7 @@ class NosmaiBeautyModule : Module() {
         running = true
         val cam = NosmaiCamera(ctx) { img, sensor, isFront ->
           onCameraFrame(img, sensor, isFront)
-          if (processed == 8L) prefs.edit().putBoolean("starting", false).apply()
+          if (processed == 8L) prefs.edit().putBoolean("starting", false).putInt("crashes", 0).apply()
         }
         camera = cam
         cam.start(front, width, height)
@@ -277,6 +278,7 @@ class NosmaiBeautyModule : Module() {
 
     Function("stop") {
       running = false
+      appContext.reactContext?.getSharedPreferences("nosmaibeauty", android.content.Context.MODE_PRIVATE)?.edit()?.putBoolean("starting", false)?.apply()
       camera?.stop()
       camera = null
       try {
