@@ -293,3 +293,69 @@ test('kolam hadiah: tiap kiriman mengisi kolam, hadiah dibayar dari kolam, total
   assert.equal((await setSetting({ jackpot_pool_enabled: 0 })).status, 400, 'kolam mati: tabel royal melewati batas RTP lagi');
   assert.equal((await setSetting({ jackpot_table: '2:12, 3:4, 5:2, 10:0.8, 50:0.2, 100:0.04, 500:0.0048', jackpot_pool_enabled: 0 })).status, 200);
 });
+
+test('kolam per room: saldo terpisah per siaran, modal awal sekali per host per hari, saldo kembali ke kolam global saat siaran berakhir', async () => {
+  const N = 20000;
+  const base = { ...(await require('../src/services/settings').getSettings()), jackpot_pity: 0, jackpot_max_win: 0, jackpot_table: [[2, 10]] };
+  const calm = jackpot.draw(base, 100, N, 0, { balance: 1e12, hot: 0 });
+  const fresh = jackpot.draw(base, 100, N, 0, { balance: 1e12, hot: 0, novelty: true, noveltyBoost: 300 });
+  assert.ok(fresh.hits > calm.hits * 2, `room baru ${fresh.hits} vs biasa ${calm.hits}`);
+
+  assert.equal((await setSetting({ jackpot_rtp_max: 90, jackpot_pool_percent: 85, jackpot_pool_enabled: 1, jackpot_room_enabled: 1, jackpot_room_seed: 5000, jackpot_room_seed_daily: 200000, jackpot_room_global_share: 20, jackpot_room_new_minutes: 0, jackpot_room_hot: 0 })).status, 200);
+  await api('POST', '/api/admin/jackpot/pool', { token: admin, body: { amount: 50000 } });
+  const host2 = await register('hostjp2');
+  const mkStream = async (hostId) => (await db.query(
+    `INSERT INTO live_streams (host_id, title, public_id, secret_hash, status, started_at) VALUES ($1, 'uji', $2, 'x', 'live', now()) RETURNING id`,
+    [hostId, require('crypto').randomBytes(6).toString('hex')]
+  )).rows[0].id;
+  const send = async (sid, hostId, i) => {
+    const settings = await require('../src/services/settings').getSettings();
+    return db.tx((c) => jackpot.settle(c, { userId: fan.id, hostId, gift: { id: gid, price: 100 }, count: 10, total: 1000, hostDiamonds: 10, ctx: 'live', ref: { type: 'live', id: Number(sid) }, settings }));
+  };
+  const room = async (sid) => (await db.query(`SELECT * FROM jackpot_room_pool WHERE stream_id = $1`, [sid])).rows[0];
+  const glob = async () => (await db.query(`SELECT * FROM jackpot_pool WHERE id = 1`)).rows[0];
+  const invariant = async () => { const g = await glob(); assert.equal(Number(g.balance), Number(g.in_total) - Number(g.out_total) + Number(g.seed_total) - Number(g.rooms_net), 'saldo kolam global tidak sinkron'); };
+  const g0 = Number((await glob()).balance);
+
+  await db.query(`UPDATE live_streams SET status = 'ended', ended_at = now() WHERE host_id = $1 AND status <> 'ended'`, [host.id]);
+  const sA = await mkStream(host.id);
+  await send(sA, host.id, 0);
+  const a1 = await room(sA);
+  assert.equal(Number(a1.seed_total), 5000, 'modal awal room pertama');
+  assert.equal(Number(a1.in_total), 680, 'isi kolam 85% x 1000 = 850, 20% ke kolam global');
+  assert.ok(Number(a1.out_total) <= 5000 + 680, 'hadiah room tidak boleh melebihi saldo room');
+  assert.equal(Number((await glob()).rooms_net), 5000);
+  await invariant();
+
+  const sB = await mkStream(host2.id);
+  await send(sB, host2.id, 0);
+  const b1 = await room(sB);
+  assert.equal(Number(b1.seed_total), 5000, 'host lain mendapat modal awal sendiri');
+  assert.equal(Number((await glob()).rooms_net), 10000);
+  for (let i = 0; i < 5; i++) await send(sA, host.id, i);
+  assert.equal(Number((await room(sB)).in_total), 680, 'room B tidak ikut terisi dari gift di room A');
+  assert.ok(Number((await room(sA)).in_total) >= 680 * 6);
+  await invariant();
+
+  // Siaran A berakhir: saldo room kembali ke kolam global; room baru milik host yang sama hari itu tidak dapat modal lagi
+  const balA = Number((await room(sA)).balance);
+  const gBefore = Number((await glob()).balance);
+  await db.query(`UPDATE live_streams SET status = 'ended', ended_at = now() WHERE id = $1`, [sA]);
+  await jackpot.closeRoom(sA);
+  assert.equal(Number((await room(sA)).balance), 0);
+  assert.equal(Number((await glob()).balance), gBefore + balA);
+  assert.equal(Number((await glob()).rooms_net), 10000 - balA - 0, 'rooms_net berkurang sebesar saldo yang dikembalikan');
+  await invariant();
+  const sA2 = await mkStream(host.id);
+  await send(sA2, host.id, 0);
+  assert.equal(Number((await room(sA2)).seed_total), 0, 'host yang sama hanya dapat modal awal sekali per hari');
+  assert.ok(g0 >= 0);
+
+  // Chat 1-1 (bukan live) tetap memakai kolam global
+  const settings = await require('../src/services/settings').getSettings();
+  const gIn = Number((await glob()).in_total);
+  await db.tx((c) => jackpot.settle(c, { userId: fan.id, hostId: host.id, gift: { id: gid, price: 100 }, count: 10, total: 1000, hostDiamonds: 10, ctx: 'chat', ref: { type: 'message', id: 1 }, settings }));
+  assert.equal(Number((await glob()).in_total), gIn + 850);
+  await invariant();
+  await setSetting({ jackpot_room_enabled: 0, jackpot_pool_enabled: 0 });
+});

@@ -207,6 +207,7 @@ async function end(id, reason, note = null, banMinutes = 0) {
   joinBuffers.delete(Number(s.id));
   peaks.delete(Number(s.id));
   pk.onStreamEnd(Number(s.id)).catch((e) => console.error('[pk]', e.message));
+  jackpot.closeRoom(Number(s.id)).catch((e) => console.error('[jackpot]', e.message));
   kickPublisher(s.public_id);
   if (reason === 'admin') kickAgora(s.public_id, s.host_id, banMinutes || 5);
   return s;

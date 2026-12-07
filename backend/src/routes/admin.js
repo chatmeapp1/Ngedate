@@ -548,6 +548,14 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('jackpot_pool_percent', 'Persen kiriman yang masuk kolam', 1, 99);
   whole('jackpot_pool_hot', 'Saldo kolam untuk peluang naik', 0, 1e12);
   whole('jackpot_pool_boost', 'Pengali peluang saat kolam penuh (%)', 100, 1000);
+  whole('jackpot_room_enabled', 'Kolam per room', 0, 1);
+  whole('jackpot_room_global_share', 'Persen isi kolam ke kolam global', 0, 100);
+  whole('jackpot_room_seed', 'Modal awal room baru', 0, 1e9);
+  whole('jackpot_room_seed_daily', 'Batas modal awal per hari', 0, 1e10);
+  whole('jackpot_room_new_minutes', 'Menit wangi room baru', 0, 1440);
+  whole('jackpot_room_new_boost', 'Pengali peluang room baru (%)', 100, 1000);
+  whole('jackpot_room_hot', 'Saldo room untuk peluang naik', 0, 1e12);
+  for (const k of ['jackpot_room_enabled', 'jackpot_room_global_share', 'jackpot_room_seed', 'jackpot_room_seed_daily', 'jackpot_room_new_minutes', 'jackpot_room_new_boost', 'jackpot_room_hot']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   for (const k of ['jackpot_pool_enabled', 'jackpot_pool_percent', 'jackpot_pool_hot', 'jackpot_pool_boost']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   for (const k of ['jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   if (b.jackpot_table !== undefined) b.jackpot_table = jackpotSvc.tableOf({ jackpot_table: jackpotSvc.parseTable(b.jackpot_table).map((t) => [t.mult, t.chance]) }).map((t) => [t.mult, t.chance]);
