@@ -30,6 +30,7 @@ import { api, errorMessage, getServerUrl, getSiteUrl, imageForm } from '@/lib/ap
 import { pickImage } from '@/lib/pickImage';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
 import { AgoraOpponentView, gpuSupported, hasAgora, hasBeauty, NATURAL_BEAUTY, NO_BEAUTY, useAgoraHost, type Beauty, type BeautyEngine, type ResolutionKey } from '@/lib/agoraLive';
+import { nosmaiBeauty } from '../../../modules/nosmai-beauty';
 import { storage } from '@/lib/storage';
 import { hasNativePublisher, NativeLive, useLivePublisher } from '@/lib/livePublisher';
 import { onRealtime } from '@/lib/realtime';
@@ -179,7 +180,21 @@ export default function LiveHost() {
   // Syarat gpuWhy terisi mencegah salah baca saat Beauty baru dipilih dan kamera belum dimulai ulang.
   useEffect(() => {
     if (useGpu && agora.ready && !agora.gpuActive && agora.gpuWhy) {
-      Alert.alert('Beauty gagal dimulai', agora.gpuWhy + (agora.gpuStatus ? '\n\n' + agora.gpuStatus() : ''));
+      const msg = agora.gpuWhy + (agora.gpuStatus ? '\n\n' + agora.gpuStatus() : '');
+      Alert.alert('Beauty gagal dimulai', msg, [
+        { text: 'Tutup', style: 'cancel' },
+        {
+          text: 'Coba lagi',
+          onPress: () => {
+            try {
+              nosmaiBeauty()?.resetGuard?.();
+            } catch {
+              /* abaikan */
+            }
+            setGpuPref(true);
+          },
+        },
+      ]);
       setGpuPref(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

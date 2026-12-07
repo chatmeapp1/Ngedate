@@ -8,6 +8,8 @@ interface NosmaiBeautyNative {
   start(front: boolean, width: number, height: number): string | boolean;
   stop(): void;
   status(): string;
+  /** hapus blokir/hitungan crash */
+  resetGuard(): void;
   switchCamera(): void;
   toggleTorch(): boolean;
   setBeauty(smooth: number, white: number, blush: number, lip: number, thin: number, bigEye: number): void;
