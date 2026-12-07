@@ -374,8 +374,14 @@ class NosmaiBeautyModule : Module() {
       appContext.reactContext?.getSharedPreferences("nosmaibeauty", android.content.Context.MODE_PRIVATE)?.edit()?.putBoolean("starting", false)?.apply()
       camera?.stop()
       camera = null
-      // Tunggu frame yang sedang diproses selesai. Pipeline native dibiarkan hidup (tidak dibongkar) supaya start berikutnya aman.
-      synchronized(procLock) { }
+      // Urutan berhenti resmi Nosmai: sumber (kamera) sudah dihentikan di atas, lalu bersihkan efek, callback, dan mode eksternal.
+      // Dikunci terhadap pemrosesan frame supaya tidak balapan dengan thread kamera.
+      synchronized(procLock) {
+        try { NosmaiSDK.clearAllEffects() } catch (_: Throwable) {}
+        try { NosmaiSDK.setFrameCallback(null) } catch (_: Throwable) {}
+        try { NosmaiSDK.setExternalFrameMode(false) } catch (_: Throwable) {}
+        pipelineW = 0; pipelineH = 0 // start berikutnya menginisialisasi ulang pipeline (sesuai panduan)
+      }
       applied = FloatArray(PARAMS) { -1f }
       dirty = true
     }
