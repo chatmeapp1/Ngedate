@@ -119,12 +119,12 @@ export function LiveHostMenu(p: Props) {
   const [sel, setSel] = useState<keyof Beauty>('smooth');
   const [diag, setDiag] = useState('');
   useEffect(() => {
-    if (view !== 'gpu' || !p.gpu || !p.gpuStatus) return;
+    if (view !== 'gpu' || !p.gpuStatus) return;
     const f = () => setDiag(p.gpuStatus?.() ?? '');
     f();
     const i = setInterval(f, 1500);
     return () => clearInterval(i);
-  }, [view, p.gpu, p.gpuStatus]);
+  }, [view, p.gpuStatus]);
   // Beauty gagal jalan di HP ini dan kembali ke mode biasa: tutup panelnya
   useEffect(() => {
     if (view === 'gpu' && !p.gpu && !p.gpuWanted) setView('main');
@@ -275,7 +275,7 @@ export function LiveHostMenu(p: Props) {
                 {view === 'gpu' ? (
                   <Text style={s.engine}>
                     {p.gpu ? 'Beauty aktif (untuk HP kelas atas)' : 'Menyiapkan Beauty…'}
-                    {p.gpu && diag ? '\n' + diag : ''}
+                    {diag ? '\n' + diag : ''}
                   </Text>
                 ) : null}
                 {!p.beautyOk ? <Text style={s.warn}>Efek kecantikan belum didukung di HP atau versi app ini.</Text> : null}
