@@ -165,7 +165,10 @@ export default function LiveHost() {
   // Beauty benar-benar gagal dimulai (ada alasan dari modul): diam-diam kembali ke Kecantikan biasa, tanpa menutup app.
   // Syarat gpuWhy terisi mencegah salah baca saat Beauty baru dipilih dan kamera belum dimulai ulang.
   useEffect(() => {
-    if (useGpu && agora.ready && !agora.gpuActive && agora.gpuWhy) setGpuPref(false);
+    if (useGpu && agora.ready && !agora.gpuActive && agora.gpuWhy) {
+      Alert.alert('Beauty gagal dimulai', agora.gpuWhy + (agora.gpuStatus ? '\n\n' + agora.gpuStatus() : ''));
+      setGpuPref(false);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useGpu, agora.ready, agora.gpuActive, agora.gpuWhy]);
   const useAgora = agoraWanted && agora.available;
