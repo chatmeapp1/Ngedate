@@ -255,7 +255,9 @@ class NosmaiBeautyModule : Module() {
         f.setBoolean(null, true)
       }
       NosmaiSDK.notifyPipelineReady()
-      readyInfo = "siap=${NosmaiSDK.isPipelineReadyFlag()}"
+      // Dokumentasi resmi: siapkan model beauty setelah pipeline siap (di luar thread utama)
+      val prepared = try { NosmaiBeauty.prepareBeautyModels() } catch (e: Throwable) { false }
+      readyInfo = "siap=${NosmaiSDK.isPipelineReadyFlag()} model=$prepared"
     } catch (e: Throwable) {
       readyInfo = "siap gagal: ${e.javaClass.simpleName}: ${e.message}"
       lastError = readyInfo
@@ -372,8 +374,14 @@ class NosmaiBeautyModule : Module() {
       appContext.reactContext?.getSharedPreferences("nosmaibeauty", android.content.Context.MODE_PRIVATE)?.edit()?.putBoolean("starting", false)?.apply()
       camera?.stop()
       camera = null
-      // Tunggu frame yang sedang diproses selesai. Pipeline native dibiarkan hidup (tidak dibongkar) supaya start berikutnya aman.
-      synchronized(procLock) { }
+      // Urutan berhenti resmi Nosmai: sumber (kamera) sudah dihentikan di atas, lalu bersihkan efek, callback, dan mode eksternal.
+      // Dikunci terhadap pemrosesan frame supaya tidak balapan dengan thread kamera.
+      synchronized(procLock) {
+        try { NosmaiSDK.clearAllEffects() } catch (_: Throwable) {}
+        try { NosmaiSDK.setFrameCallback(null) } catch (_: Throwable) {}
+        try { NosmaiSDK.setExternalFrameMode(false) } catch (_: Throwable) {}
+        pipelineW = 0; pipelineH = 0 // start berikutnya menginisialisasi ulang pipeline (sesuai panduan)
+      }
       applied = FloatArray(PARAMS) { -1f }
       dirty = true
     }
