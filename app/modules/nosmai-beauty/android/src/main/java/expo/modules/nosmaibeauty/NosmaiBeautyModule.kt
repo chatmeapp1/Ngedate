@@ -219,6 +219,8 @@ class NosmaiBeautyModule : Module() {
         if (!modelsPrepared) {
           modelsPrepared = true
           val ok = try { NosmaiBeauty.prepareBeautyModels() } catch (e: Throwable) { false }
+          // Urutan: model siap dulu, baru beauty ditampilkan, lalu semua nilai dikirim ulang sekali
+          try { NosmaiBeauty.setBeautyVisible(true) } catch (_: Throwable) {}
           readyInfo = "preview siap model=$ok"
           dirty = true
           applied = FloatArray(PARAMS) { -1f }
