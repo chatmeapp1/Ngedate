@@ -3,7 +3,7 @@ name: Build APK (Amora)
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['app/**', '.github/workflows/build-apk.yml', '.github/scripts/build-gpupixel-aar.sh', '.github/scripts/fetch-nosmai-aar.sh']
+    paths: ['app/**', '.github/workflows/build-apk.yml', '.github/scripts/fetch-nosmai-aar.sh']
   workflow_dispatch:
 
 jobs:
@@ -25,19 +25,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Cache AAR GPUPixel
-        id: gpcache
-        uses: actions/cache@v4
-        with:
-          path: |
-            app/modules/gpupixel-beauty/android/libs/gpupixel-classes.jar
-            app/modules/gpupixel-beauty/android/src/main/jniLibs
-            app/modules/gpupixel-beauty/android/src/main/assets
-          key: gpupixel-aar-${{ hashFiles('.github/scripts/build-gpupixel-aar.sh') }}
-      - name: Build AAR GPUPixel (beauty kamera native)
-        if: steps.gpcache.outputs.cache-hit != 'true'
-        working-directory: .
-        run: .github/scripts/build-gpupixel-aar.sh app/modules/gpupixel-beauty/android
       # Nosmai Effects (beauty): AAR proprietary diunduh dari rilis resmi + diverifikasi SHA-256, tidak disimpan di repo/cache.
       # Kunci lisensi dari secret NOSMAI_LICENSE_KEY; tanpa secret APK tetap jadi tapi mesin Nosmai tidak aktif.
       - name: Pasang Nosmai Effects (AAR resmi + kunci lisensi)

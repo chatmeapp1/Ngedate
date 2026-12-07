@@ -20,7 +20,7 @@ router.get('/', wrap(async (req, res) => {
 router.get('/mine', wrap(async (req, res) => {
   if (req.user.role !== 'host') throw forbidden('Hanya host');
   const gs = await settings.getSettings();
-  res.json({ current: await live.hostCurrent(req.user.id), provider: config.liveProvider, agoraAppId: config.liveProvider === 'agora' ? config.agoraAppId : null, beautyEngine: Number(gs.beauty_gpupixel) === 1 ? 'gpupixel' : Number(gs.beauty_gpupixel) === 2 ? 'nosmai' : 'agora' });
+  res.json({ current: await live.hostCurrent(req.user.id), provider: config.liveProvider, agoraAppId: config.liveProvider === 'agora' ? config.agoraAppId : null, beautyEngine: Number(gs.beauty_gpupixel) >= 1 ? 'nosmai' : 'agora' });
 }));
 
 // Battle PK (sebelum rute '/:id' supaya 'pk' tidak dianggap id)

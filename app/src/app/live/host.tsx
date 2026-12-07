@@ -142,7 +142,7 @@ export default function LiveHost() {
   const [snapTick, setSnapTick] = useState(0);
   const [pkSheet, setPkSheet] = useState(false);
   const camOk = !!perm?.granted && (!nativeAvail || micOk);
-  // Beauty (GPUPixel) terpisah dari Kecantikan biasa: admin mengizinkan (beautyEngine) dan host memilih sendiri
+  // Beauty (Nosmai) terpisah dari Kecantikan biasa: admin mengizinkan (beautyEngine) dan host memilih sendiri
   const [useGpu, setUseGpu] = useState(false);
   useEffect(() => {
     storage.get('amora.live.gpu').then((v) => setUseGpu(v === '1')).catch(() => {});
@@ -236,7 +236,7 @@ export default function LiveHost() {
     try {
       const r = await api.get<{ current: LiveCurrent | null; provider?: 'mediamtx' | 'agora'; agoraAppId?: string | null; beautyEngine?: BeautyEngine }>('/api/live/mine');
       setProvider(r.provider ?? 'mediamtx');
-      setBeautyEngine(r.beautyEngine === 'gpupixel' || r.beautyEngine === 'nosmai' ? r.beautyEngine : 'agora');
+      setBeautyEngine(r.beautyEngine === 'nosmai' ? 'nosmai' : 'agora');
       setAgoraAppId(r.agoraAppId ?? null);
       setCur(r.current);
       if (r.current?.snapshotRequested) setSnapTick((n) => n + 1);
@@ -517,7 +517,7 @@ export default function LiveHost() {
           beautyOk={agora.beautyOk}
           gpu={agora.gpuActive}
           gpuWanted={agora.gpuWanted}
-          gpuEngine={beautyEngine === 'nosmai' ? 'nosmai' : 'gpupixel'}
+          gpuEngine="nosmai"
           gpuWhy={agora.gpuWhy}
           gpuStatus={agora.gpuStatus}
           gpuAllowed={gpuAllowed}
@@ -667,7 +667,7 @@ export default function LiveHost() {
             beautyOk={agora.beautyOk}
             gpu={agora.gpuActive}
             gpuWanted={agora.gpuWanted}
-            gpuEngine={beautyEngine === 'nosmai' ? 'nosmai' : 'gpupixel'}
+            gpuEngine="nosmai"
             gpuWhy={agora.gpuWhy}
             gpuStatus={agora.gpuStatus}
             gpuAllowed={gpuAllowed}
@@ -771,7 +771,7 @@ export default function LiveHost() {
               beautyOk={agora.beautyOk}
               gpu={agora.gpuActive}
               gpuWanted={agora.gpuWanted}
-              gpuEngine={beautyEngine === 'nosmai' ? 'nosmai' : 'gpupixel'}
+              gpuEngine="nosmai"
           gpuWhy={agora.gpuWhy}
               gpuStatus={agora.gpuStatus}
               gpuAllowed={gpuAllowed}
