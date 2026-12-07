@@ -137,6 +137,13 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
   const activeRef = useRef<BeautyEngine>('agora');
   const targetRef = useRef<BeautyEngine>('agora');
   targetRef.current = wantGp ? beautyEngine : 'agora';
+  // Mesin diminta tapi tidak bisa dipakai di APK ini: beri alasan supaya host tidak menunggu tanpa kabar
+  const unavailableWhy =
+    beautyEngine !== 'agora' && !wantGp
+      ? !extModule(beautyEngine)
+        ? 'modul ' + engineName(beautyEngine) + ' tidak ada di APK ini (pasang APK terbaru)'
+        : 'modul ' + engineName(beautyEngine) + ' menyatakan tidak tersedia' + (beautyEngine === 'nosmai' ? ' (kunci lisensi tidak ada di APK)' : '')
+      : '';
   const lastVoiceAt = useRef(Date.now());
   const snapWait = useRef<((p: string | null) => void) | null>(null);
   const [ready, setReady] = useState(false);
@@ -235,6 +242,9 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
 
   // Ganti mesin beauty (Agora <-> GPUPixel <-> Nosmai), juga saat siaran berjalan: channel tidak diputus,
   // hanya sumber video yang dipindah. Ada jeda gambar sekitar 1 detik saat kamera berpindah pemilik.
+  useEffect(() => {
+    if (ready && unavailableWhy) setGpWhy(unavailableWhy);
+  }, [ready, unavailableWhy]);
   const swapBusy = useRef(false);
   const mounted = useRef(true);
   const [swapTick, setSwapTick] = useState(0);
@@ -537,7 +547,9 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
   }, [ready, gp, front]);
 
-  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, gpuStatus: () => extModule(activeRef.current)?.status?.() ?? '' };
+  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, gpuStatus: () =>
+      'minta=' + beautyEngine + ' aktif=' + activeRef.current + ' modul=' + (extModule(beautyEngine) ? 'ada' : 'TIDAK ADA') + ' tersedia=' + (extModule(beautyEngine)?.isAvailable?.() ? 'ya' : 'tidak') + (gpWhy ? '\nalasan: ' + gpWhy : '') +
+      (extModule(activeRef.current) ? '\n' + (extModule(activeRef.current)?.status?.() ?? '') : '') };
 }
 
 // Penonton: saat animasi gift MP4 diputar, ambil video host kualitas rendah (stream kecil) supaya HP berspek rendah tidak
