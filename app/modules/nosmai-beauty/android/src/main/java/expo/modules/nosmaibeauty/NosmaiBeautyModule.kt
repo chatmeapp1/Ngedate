@@ -5,6 +5,7 @@ import android.util.Log
 import com.facebook.react.bridge.ReactContext
 import com.nosmai.effect.api.NosmaiBeauty
 import com.nosmai.effect.api.NosmaiCloud
+import com.nosmai.effect.api.NosmaiPreviewView
 import com.nosmai.effect.api.NosmaiSDK
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -38,6 +39,18 @@ class NosmaiBeautyModule : Module() {
   private var lastLog = 0L
   private var licenseListener: NosmaiSDK.LicenseStatusListener? = null
 
+  // Mode "preview" = jalur resmi Nosmai (NosmaiPreviewView + processYuvFrame) yang mendukung beauty penuh.
+  // Mode "i420" = jalur lama (hanya filter); dipakai sebagai cadangan bila jalur preview tidak menghasilkan frame.
+  @Volatile private var mode = "preview"
+  private var previewView: NosmaiPreviewView? = null
+  @Volatile private var previewReady = false
+  @Volatile private var modelsPrepared = false
+  @Volatile private var fdCount = 0L
+  @Volatile private var fdInfo = "-"
+  @Volatile private var submitted = 0L
+  @Volatile private var firstSubmitAt = 0L
+  @Volatile private var swapRb = false
+
   // Buffer kerja (dipakai hanya dari thread kamera)
   private var inW = 0
   private var inH = 0
@@ -67,12 +80,12 @@ class NosmaiBeautyModule : Module() {
 
   private fun iris() = (appContext.reactContext as? ReactContext)?.getNativeModule(AgoraRtcNgModule::class.java)?.irisApiEngine
 
-  private fun push(i420: ByteArray, w: Int, h: Int) {
+  private fun push(i420: ByteArray, w: Int, h: Int, fmt: Int = 1) {
     val engine = iris() ?: return
     val json = JSONObject()
       .put("frame", JSONObject()
         .put("type", 1) // VideoBufferRawData
-        .put("format", 1) // I420
+        .put("format", fmt) // 1 = I420, 2 = BGRA, 4 = RGBA
         .put("stride", w)
         .put("height", h)
         .put("cropLeft", 0).put("cropTop", 0).put("cropRight", 0).put("cropBottom", 0)
@@ -197,6 +210,36 @@ class NosmaiBeautyModule : Module() {
       toI420(img)
       val w = img.width
       val h = img.height
+      if (mode == "preview") {
+        val pv = previewView
+        if (pv == null || !previewReady || !pv.isPipelineReady() || !NosmaiSDK.isLicenseValid()) {
+          dropped++
+          return
+        }
+        if (!modelsPrepared) {
+          modelsPrepared = true
+          val ok = try { NosmaiBeauty.prepareBeautyModels() } catch (e: Throwable) { false }
+          readyInfo = "preview siap model=$ok"
+          dirty = true
+          applied = FloatArray(PARAMS) { -1f }
+        }
+        applyPending()
+        if (firstSubmitAt == 0L) firstSubmitAt = now
+        // Jalur preview tidak menghasilkan frame sama sekali: pakai jalur lama (hanya filter) agar siaran tetap jalan
+        if (fdCount == 0L && now - firstSubmitAt > 5000) {
+          mode = "i420"
+          lastError = "jalur preview tanpa frame hasil (diajukan=$submitted), beralih ke I420"
+          return
+        }
+        if (processed % 30L == 0L) featInfo()
+        val rot = when (sensor) { 90 -> 2; 270 -> 1; 180 -> 8; else -> 0 }
+        val t0 = System.nanoTime()
+        pv.processYuvFrame(yBuf, uBuf, vBuf, w, h, w, w / 2, w / 2, 1, 1, rot)
+        lastMs = (System.nanoTime() - t0) / 1_000_000
+        submitted++
+        processed++
+        return
+      }
       if (pipelineW != w || pipelineH != h) {
         if (!NosmaiSDK.initializeExternalFramePipeline(w, h)) {
           lastError = "initializeExternalFramePipeline gagal (${w}x$h)"
@@ -241,6 +284,80 @@ class NosmaiBeautyModule : Module() {
       dropped++
       lastError = "frame: ${e.javaClass.simpleName}: ${e.message}"
       Log.e(tag, "frame gagal", e)
+    }
+  }
+
+  /** Siapkan NosmaiPreviewView tersembunyi (jalur preview resmi). Dijalankan di thread utama; menunggu sampai 3 detik. */
+  private fun setupPreview(): String {
+    val act = appContext.currentActivity ?: return "activity tidak ada"
+    var err = ""
+    val latch = CountDownLatch(1)
+    act.runOnUiThread {
+      try {
+        var pv = previewView
+        if (pv == null) {
+          pv = NosmaiPreviewView(act)
+          pv.enableOesInput(false) // frame diumpan sebagai YUV, bukan tekstur kamera OES
+          val root = act.findViewById<android.view.ViewGroup>(android.R.id.content)
+          pv.alpha = 0f
+          root.addView(pv, android.widget.FrameLayout.LayoutParams(8, 8))
+          previewView = pv
+        }
+        previewReady = pv.isPipelineReady()
+        NosmaiSDK.setRenderMode(NosmaiSDK.RenderMode.DUAL_OUTPUT)
+        NosmaiSDK.setFrameCallback { fd -> onProcessedFrame(fd) }
+        NosmaiSDK.startProcessing(pv)
+        pv.addOnPipelineReady { previewReady = true }
+      } catch (e: Throwable) {
+        err = "preview: ${e.javaClass.simpleName}: ${e.message}"
+      } finally {
+        latch.countDown()
+      }
+    }
+    if (!latch.await(3, TimeUnit.SECONDS)) return "preview: timeout thread utama"
+    return err
+  }
+
+  /** Frame hasil pemrosesan (RGBA/BGRA atau I420) dari SDK, didorong ke Agora */
+  private fun onProcessedFrame(fd: NosmaiSDK.FrameData) {
+    if (!running || mode != "preview") return
+    val b = fd.pixelBuffer ?: return
+    val w = fd.width
+    val h = fd.height
+    if (w <= 0 || h <= 0) return
+    fdCount++
+    fdInfo = "fd=${w}x$h fmt=${fd.format} len=${b.size}"
+    try {
+      when {
+        b.size >= w * h * 4 -> {
+          // Urutan kanal tidak didokumentasikan: kulit selalu lebih merah dari biru, jadi deteksi dari bagian tengah gambar
+          var dr = 0L
+          var n = 0
+          val y0 = h / 3
+          val y1 = h * 2 / 3
+          var y = y0
+          while (y < y1) {
+            var x = w / 3
+            while (x < w * 2 / 3) {
+              val o = (y * w + x) * 4
+              dr += (b[o].toInt() and 0xff) - (b[o + 2].toInt() and 0xff)
+              n++
+              x += 7
+            }
+            y += 7
+          }
+          if (n > 0) {
+            val avg = dr / n
+            if (avg > 6) swapRb = false else if (avg < -6) swapRb = true
+          }
+          push(b, w, h, if (swapRb) 2 else 4)
+        }
+        b.size >= w * h * 3 / 2 -> push(b, w, h, 1)
+        else -> dropped++
+      }
+    } catch (e: Throwable) {
+      dropped++
+      lastError = "fd: ${e.javaClass.simpleName}: ${e.message}"
     }
   }
 
@@ -369,7 +486,14 @@ class NosmaiBeautyModule : Module() {
           }
           NosmaiSDK.initialize(ctx.applicationContext, key)
         }
-        if (pipelineW > 0) {
+        fdCount = 0; submitted = 0; firstSubmitAt = 0L; fdInfo = "-"; modelsPrepared = false
+        mode = "preview"
+        val pe = setupPreview()
+        if (pe.isNotEmpty()) {
+          mode = "i420"
+          lastError = pe
+        }
+        if (mode == "i420" && pipelineW > 0) {
           NosmaiSDK.setExternalFrameMode(true)
           NosmaiSDK.setExternalFrameThreadMode(NosmaiSDK.ThreadMode.GL_THREAD)
         }
@@ -397,7 +521,7 @@ class NosmaiBeautyModule : Module() {
     }
 
     Function("status") {
-      "kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed ms=$lastMs hasil=$lastResult lisensi=$licenseInfo ${NosmaiSDK.getLicenseStatus()} $readyInfo $featText" +
+      "mode=$mode kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed ms=$lastMs hasil=$lastResult lisensi=$licenseInfo ${NosmaiSDK.getLicenseStatus()} $readyInfo $featText $fdInfo rb=${if (swapRb) "BGRA" else "RGBA"}" +
         (if (lastError.isNotEmpty()) "\nkesalahan: $lastError" else "")
     }
 
@@ -411,7 +535,9 @@ class NosmaiBeautyModule : Module() {
       synchronized(procLock) {
         try { NosmaiSDK.clearAllEffects() } catch (_: Throwable) {}
         try { NosmaiSDK.setFrameCallback(null) } catch (_: Throwable) {}
-        try { NosmaiSDK.setExternalFrameMode(false) } catch (_: Throwable) {}
+        if (mode != "preview") {
+          try { NosmaiSDK.setExternalFrameMode(false) } catch (_: Throwable) {}
+        }
         pipelineW = 0; pipelineH = 0 // start berikutnya menginisialisasi ulang pipeline (sesuai panduan)
       }
       applied = FloatArray(PARAMS) { -1f }
