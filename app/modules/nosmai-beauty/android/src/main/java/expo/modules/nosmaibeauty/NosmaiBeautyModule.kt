@@ -255,7 +255,9 @@ class NosmaiBeautyModule : Module() {
         f.setBoolean(null, true)
       }
       NosmaiSDK.notifyPipelineReady()
-      readyInfo = "siap=${NosmaiSDK.isPipelineReadyFlag()}"
+      // Dokumentasi resmi: siapkan model beauty setelah pipeline siap (di luar thread utama)
+      val prepared = try { NosmaiBeauty.prepareBeautyModels() } catch (e: Throwable) { false }
+      readyInfo = "siap=${NosmaiSDK.isPipelineReadyFlag()} model=$prepared"
     } catch (e: Throwable) {
       readyInfo = "siap gagal: ${e.javaClass.simpleName}: ${e.message}"
       lastError = readyInfo
