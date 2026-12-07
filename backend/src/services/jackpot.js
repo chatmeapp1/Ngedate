@@ -124,8 +124,10 @@ function draw(settings, price, count, dry, pool = null) {
   const maxWin = Number(settings.jackpot_max_win) > 0 ? Number(settings.jackpot_max_win) : Infinity;
   const pity = Number(settings.jackpot_pity);
   const smallest = table[0].mult;
-  const hot = pool ? Number(settings.jackpot_pool_hot) : 0;
-  const boost = Math.max(1, Number(settings.jackpot_pool_boost) / 100 || 1);
+  // pool.hot / pool.boost / pool.novelty menimpa pengaturan kolam global (dipakai kolam per room)
+  const hot = pool ? (pool.hot !== undefined ? Number(pool.hot) : Number(settings.jackpot_pool_hot)) : 0;
+  const boost = Math.max(1, (pool && pool.boost !== undefined ? Number(pool.boost) : Number(settings.jackpot_pool_boost)) / 100 || 1);
+  const noveltyBoost = pool && pool.novelty ? Math.max(1, Number(pool.noveltyBoost) / 100 || 1) : 1;
   const amountOf = (m) => Math.min(price * m, maxWin);
   let balance = pool ? pool.balance : Infinity;
   let win = 0;
@@ -137,7 +139,7 @@ function draw(settings, price, count, dry, pool = null) {
       mult = smallest;
     } else {
       const r = (crypto.randomInt(0, 1_000_000_000) / 1_000_000_000) * 100;
-      const f = hot > 0 && balance >= hot ? boost : 1;
+      const f = Math.max(hot > 0 && balance >= hot ? boost : 1, noveltyBoost);
       let acc = 0;
       for (const t of table) {
         acc += t.chance * f;
@@ -178,17 +180,61 @@ async function settle(client, { userId, hostId, gift, count, total, hostDiamonds
   await client.query(`INSERT INTO jackpot_streaks (user_id, dry) VALUES ($1, 0) ON CONFLICT DO NOTHING`, [userId]);
   const { rows } = await client.query(`SELECT dry FROM jackpot_streaks WHERE user_id = $1 FOR UPDATE`, [userId]);
   const poolOn = Number(settings.jackpot_pool_enabled) === 1;
+  const roomMode = poolOn && Number(settings.jackpot_room_enabled) === 1 && ctx === 'live' && ref && ref.type === 'live';
   let pool = null;
   let inflow = 0;
+  let toGlobal = 0;
+  let toRoom = 0;
   if (poolOn) {
     // Kiriman ini mengisi kolam lebih dulu, lalu hadiah dibayar dari saldo kolam
     inflow = Math.floor((total * Number(settings.jackpot_pool_percent)) / 100);
     const pr = await client.query(`SELECT balance FROM jackpot_pool WHERE id = 1 FOR UPDATE`);
-    pool = { balance: Number(pr.rows[0].balance) + inflow };
+    const gBalance = Number(pr.rows[0].balance);
+    if (!roomMode) {
+      toGlobal = inflow;
+      pool = { balance: gBalance + inflow };
+    } else {
+      const streamId = Number(ref.id);
+      await client.query(`INSERT INTO jackpot_room_pool (stream_id, host_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [streamId, hostId]);
+      const rr = (await client.query(`SELECT balance, seeded FROM jackpot_room_pool WHERE stream_id = $1 FOR UPDATE`, [streamId])).rows[0];
+      let roomBalance = Number(rr.balance);
+      let seed = 0;
+      if (!rr.seeded) {
+        // Modal awal room baru: sekali per host per hari, dibatasi total harian dan saldo kolam global
+        const day = (await client.query(
+          `SELECT COALESCE(SUM(seed_total), 0)::bigint AS total, COALESCE(SUM(seed_total) FILTER (WHERE host_id = $1), 0)::bigint AS mine
+           FROM jackpot_room_pool WHERE created_at >= ${DAY_START}`,
+          [hostId]
+        )).rows[0];
+        const cap = Number(settings.jackpot_room_seed_daily) - Number(day.total);
+        if (Number(day.mine) === 0 && cap > 0) seed = Math.max(0, Math.min(Number(settings.jackpot_room_seed), gBalance, cap));
+        await client.query(`UPDATE jackpot_room_pool SET seeded = true, seed_total = seed_total + $2, balance = balance + $2 WHERE stream_id = $1`, [streamId, seed]);
+        roomBalance += seed;
+      }
+      toGlobal = Math.floor((inflow * Number(settings.jackpot_room_global_share)) / 100);
+      toRoom = inflow - toGlobal;
+      const st = (await client.query(`SELECT started_at FROM live_streams WHERE id = $1`, [streamId])).rows[0];
+      const ageMin = st && st.started_at ? (Date.now() - new Date(st.started_at).getTime()) / 60000 : 0;
+      pool = {
+        balance: roomBalance + toRoom,
+        hot: Number(settings.jackpot_room_hot),
+        boost: Number(settings.jackpot_pool_boost),
+        novelty: ageMin < Number(settings.jackpot_room_new_minutes),
+        noveltyBoost: Number(settings.jackpot_room_new_boost),
+        _stream: streamId,
+        _seed: seed,
+      };
+    }
   }
   const r = draw(settings, Number(gift.price), count, Number(rows[0].dry), pool);
-  if (poolOn) {
+  if (poolOn && !roomMode) {
     await client.query(`UPDATE jackpot_pool SET balance = $1, in_total = in_total + $2, out_total = out_total + $3, updated_at = now() WHERE id = 1`, [r.balance, inflow, r.win]);
+  } else if (roomMode) {
+    await client.query(`UPDATE jackpot_room_pool SET balance = $2, in_total = in_total + $3, out_total = out_total + $4 WHERE stream_id = $1`, [pool._stream, r.balance, toRoom, r.win]);
+    await client.query(
+      `UPDATE jackpot_pool SET balance = balance + $1 - $2, in_total = in_total + $1, rooms_net = rooms_net + $2, updated_at = now() WHERE id = 1`,
+      [toGlobal, pool._seed]
+    );
   }
   await client.query(`UPDATE jackpot_streaks SET dry = $2 WHERE user_id = $1`, [userId, r.dry]);
   if (r.win > 0) await wallet.creditCoins(client, userId, r.win, 'jackpot_win', ref);
@@ -200,10 +246,22 @@ async function settle(client, { userId, hostId, gift, count, total, hostDiamonds
   return { winCoins: r.win, hits: r.hits, bestMult: r.best };
 }
 
+/** Siaran berakhir: saldo kolam room dikembalikan ke kolam global. */
+async function closeRoom(streamId) {
+  await db.tx(async (client) => {
+    await client.query(`SELECT 1 FROM jackpot_pool WHERE id = 1 FOR UPDATE`);
+    const rr = (await client.query(`SELECT balance FROM jackpot_room_pool WHERE stream_id = $1 AND NOT closed FOR UPDATE`, [streamId])).rows[0];
+    if (!rr) return;
+    const bal = Number(rr.balance);
+    await client.query(`UPDATE jackpot_room_pool SET balance = 0, closed = true WHERE stream_id = $1`, [streamId]);
+    if (bal > 0) await client.query(`UPDATE jackpot_pool SET balance = balance + $1, rooms_net = rooms_net - $1, updated_at = now() WHERE id = 1`, [bal]);
+  });
+}
+
 /** Keadaan kolam hadiah untuk panel admin. */
 async function poolState(client = db) {
   const settings = await getSettings(client);
-  const { rows } = await client.query(`SELECT balance, in_total, out_total, seed_total FROM jackpot_pool WHERE id = 1`);
+  const { rows } = await client.query(`SELECT balance, in_total, out_total, seed_total, rooms_net FROM jackpot_pool WHERE id = 1`);
   const r = rows[0] || {};
   return {
     enabled: Number(settings.jackpot_pool_enabled) === 1,
@@ -214,6 +272,13 @@ async function poolState(client = db) {
     inTotal: Number(r.in_total || 0),
     outTotal: Number(r.out_total || 0),
     seedTotal: Number(r.seed_total || 0),
+    roomsNet: Number(r.rooms_net || 0),
+    roomMode: Number(settings.jackpot_room_enabled) === 1,
+    rooms: (await client.query(
+      `SELECT p.stream_id, p.balance, p.in_total, p.out_total, p.seed_total, u.display_name, s.started_at
+       FROM jackpot_room_pool p JOIN live_streams s ON s.id = p.stream_id JOIN users u ON u.id = p.host_id
+       WHERE s.status <> 'ended' AND NOT p.closed ORDER BY p.balance DESC LIMIT 20`
+    )).rows.map((x) => ({ streamId: Number(x.stream_id), host: x.display_name, balance: Number(x.balance), inTotal: Number(x.in_total), outTotal: Number(x.out_total), seedTotal: Number(x.seed_total), startedAt: x.started_at })),
   };
 }
 
@@ -229,4 +294,4 @@ async function poolAdjust(amount) {
   return poolState();
 }
 
-module.exports = { poolState, poolAdjust, parseTable, tableOf, rtpFor, statsOf, stats, assertSafe, config, draw, assertSpend, settle, pricesOf };
+module.exports = { closeRoom, poolState, poolAdjust, parseTable, tableOf, rtpFor, statsOf, stats, assertSafe, config, draw, assertSpend, settle, pricesOf };

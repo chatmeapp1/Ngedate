@@ -1730,6 +1730,10 @@ function poolCard(ps, rerender) {
     h('div', { class: 'row', style: 'gap:8px' }, amount, h('button', { class: 'btn sm', onclick: async () => {
       if (await act(() => post('/api/admin/jackpot/pool', { amount: Number(amount.value) }), 'Saldo kolam diubah')) rerender();
     } }, 'Tambah / kurangi saldo')),
+    ps.roomMode ? h('div', { style: 'margin-top:8px' },
+      h('b', {}, 'Room live dengan kolam sendiri (' + ps.rooms.length + ')'),
+      ps.rooms.length ? ps.rooms.map((r) => h('div', { class: 'dim', style: 'padding:2px 0' }, r.host + ' · saldo ' + fmt(r.balance) + ' · masuk ' + fmt(r.inTotal) + ' · keluar ' + fmt(r.outTotal) + (r.seedTotal ? ' · modal ' + fmt(r.seedTotal) : '')))
+        : h('div', { class: 'dim' }, 'Belum ada room dengan gift Lucky.')) : null,
     h('div', { class: 'dim', style: 'margin-top:6px' }, 'Modal awal adalah koin hadiah, bukan uang tunai. Isi supaya penonton awal tidak selalu kosong.'));
 }
 
@@ -1764,7 +1768,7 @@ const SETTING_GROUPS = {
   live: { title: 'Aturan live', keys: ['live_max_minutes', 'presence_check_minutes', 'snapshot_keep_days', 'live_note_minutes', 'live_notify_max', 'live_notify_cooldown_min', 'ticket_min_price', 'ticket_max_price', 'announce_gift_min', 'announce_lucky_min', 'lucky_ticker_min', 'lucky_chat_min', 'beauty_gpupixel', 'live_bots'] },
   situs: { title: 'Situs & unduhan', keys: ['app_download_url'] },
   pk: { title: 'Battle PK', keys: ['pk_enabled', 'pk_minutes', 'pk_invite_seconds', 'pk_reward_hours', 'pk_user_daily_limit'] },
-  lucky: { title: 'Lucky Box & Lucky Gift', keys: ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent', 'jackpot_host_share', 'jackpot_table', 'jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit', 'jackpot_pool_enabled', 'jackpot_pool_percent', 'jackpot_pool_hot', 'jackpot_pool_boost'] },
+  lucky: { title: 'Lucky Box & Lucky Gift', keys: ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent', 'jackpot_host_share', 'jackpot_table', 'jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit', 'jackpot_pool_enabled', 'jackpot_pool_percent', 'jackpot_pool_hot', 'jackpot_pool_boost', 'jackpot_room_enabled', 'jackpot_room_global_share', 'jackpot_room_seed', 'jackpot_room_seed_daily', 'jackpot_room_new_minutes', 'jackpot_room_new_boost', 'jackpot_room_hot'] },
 };
 
 /** Satu halaman pengaturan per kelompok (menu terpisah di sidebar). */
@@ -1866,6 +1870,13 @@ async function settingsGroup(gk) {
     { k: 'jackpot_pool_percent', label: 'Kolam: persen kiriman yang masuk kolam (%)', hint: 'Ini batas RTP sebenarnya (hadiah rata-rata tidak bisa melebihi persen ini). 85 = penonton paling banyak mendapat kembali 85%. Harus tidak melebihi "RTP maksimal".', min: 1, max: 99 },
     { k: 'jackpot_pool_hot', label: 'Kolam: saldo untuk "wangi" (koin)', hint: 'Saat saldo kolam sudah sebesar ini, semua peluang menang dikali pengali di bawah. 0 = tanpa efek wangi.', min: 0 },
     { k: 'jackpot_pool_boost', label: 'Kolam: pengali peluang saat wangi (%)', hint: '150 = peluang menang 1,5 kali lipat selama saldo kolam di atas batas wangi.', min: 100, max: 1000 },
+    { k: 'jackpot_room_enabled', label: 'Kolam per room (1 = aktif, 0 = kolam bersama)', hint: 'Aktif: tiap siaran punya saldo kolam sendiri. Room ramai makin wangi, room sepi makin bau, penonton bisa pindah room. Butuh "Kolam hadiah" aktif. Saldo room kembali ke kolam bersama saat siaran berakhir. Chat 1-1 tetap memakai kolam bersama.', min: 0, max: 1 },
+    { k: 'jackpot_room_global_share', label: 'Kolam per room: persen isi kolam yang ke kolam bersama (%)', hint: 'Sisanya masuk ke saldo room. Kolam bersama dipakai sebagai modal awal room baru. 20 = seperlima dari isi kolam.', min: 0, max: 100 },
+    { k: 'jackpot_room_seed', label: 'Kolam per room: modal awal room baru (koin)', hint: 'Diambil dari kolam bersama saat gift Lucky pertama di room. Sekali per host per hari. 0 = tanpa modal awal.', min: 0 },
+    { k: 'jackpot_room_seed_daily', label: 'Kolam per room: batas total modal awal per hari (koin)', hint: 'Pengaman agar modal awal tidak terkuras oleh host palsu.', min: 0 },
+    { k: 'jackpot_room_new_minutes', label: 'Kolam per room: menit pertama room baru lebih wangi', hint: '0 = tanpa efek room baru.', min: 0, max: 1440 },
+    { k: 'jackpot_room_new_boost', label: 'Kolam per room: pengali peluang room baru (%)', hint: '200 = peluang menang 2 kali lipat di menit pertama siaran.', min: 100, max: 1000 },
+    { k: 'jackpot_room_hot', label: 'Kolam per room: saldo room untuk "wangi" (koin)', hint: 'Saat saldo room sebesar ini, peluang dikali pengali kolam (di atas). 0 = tanpa efek.', min: 0 },
     { k: 'jackpot_daily_spend_limit', label: 'Lucky Gift: batas belanja per pengguna per hari (koin)', hint: '0 = tanpa batas. Reset 00:00 WIB.', min: 0 },
     { k: 'task_like_target', label: 'Tugas host: target pengguna yang disukai per hari', min: 1, max: 500 },
     { k: 'infra_agora_rp_per_min', label: 'Biaya Agora per orang per menit (Rp)', hint: 'Dihitung untuk host dan tiap penonton. Video HD sekitar US$3,99 per 1.000 menit = sekitar Rp68 per menit. Cek angka sebenarnya di konsol Agora.', min: 0 },

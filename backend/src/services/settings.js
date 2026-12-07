@@ -107,6 +107,16 @@ const DEFAULTS = {
   jackpot_pool_percent: 85,
   jackpot_pool_hot: 0,
   jackpot_pool_boost: 150,
+  // Kolam per room (butuh kolam hadiah aktif): tiap siaran punya saldo sendiri. jackpot_room_global_share (%) dari isi kolam masuk ke kolam global,
+  // sisanya ke room. Room baru mendapat modal awal jackpot_room_seed koin dari kolam global (sekali per host per hari, total per hari maks jackpot_room_seed_daily)
+  // dan selama jackpot_room_new_minutes menit pertama peluang dikali jackpot_room_new_boost (%). jackpot_room_hot = saldo room untuk peluang naik (jackpot_pool_boost).
+  jackpot_room_enabled: 0,
+  jackpot_room_global_share: 20,
+  jackpot_room_seed: 5000,
+  jackpot_room_seed_daily: 200000,
+  jackpot_room_new_minutes: 10,
+  jackpot_room_new_boost: 200,
+  jackpot_room_hot: 0,
   // Gaji pokok host: 1 = waktu dihitung saat host SIARAN LIVE, 0 = saat host online di app
   salary_require_live: 1,
   // Batas durasi SEKALI siaran live (menit). 0 = tanpa batas. Siaran diputus otomatis saat batas tercapai; host boleh langsung mulai lagi.
