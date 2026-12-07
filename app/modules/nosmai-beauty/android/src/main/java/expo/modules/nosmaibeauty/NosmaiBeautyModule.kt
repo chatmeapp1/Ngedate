@@ -169,6 +169,21 @@ class NosmaiBeautyModule : Module() {
 
   private val procLock = Any()
 
+  private fun cleanSdkState(ctx: android.content.Context) {
+    try {
+      val dirs = listOfNotNull(ctx.getExternalFilesDir(null), ctx.filesDir, ctx.cacheDir, ctx.codeCacheDir)
+      var n = 0
+      for (d in dirs) {
+        d.listFiles()?.filter { it.name.startsWith("nosmai", ignoreCase = true) }?.forEach {
+          if (it.deleteRecursively()) n++
+        }
+      }
+      readyInfo = "bersih=$n"
+    } catch (e: Throwable) {
+      Log.w(tag, "cleanSdkState gagal", e)
+    }
+  }
+
   private fun onCameraFrame(img: Image, sensor: Int, front: Boolean) {
     synchronized(procLock) { processFrame(img, sensor) }
   }
@@ -317,6 +332,9 @@ class NosmaiBeautyModule : Module() {
         processed = 0; dropped = 0; pushed = 0
         applied = FloatArray(PARAMS) { -1f }; dirty = true
         if (!NosmaiSDK.isInitialized()) {
+          // SDK menyimpan sumber daya + cache model di folder app (files/nosmai). Sisa dari proses sebelumnya membuat
+          // start berikutnya crash di sebagian HP (hanya normal lagi setelah hapus data). Bersihkan sebelum inisialisasi.
+          cleanSdkState(ctx)
           if (licenseListener == null) {
             licenseListener = NosmaiSDK.LicenseStatusListener { valid, msg -> licenseInfo = "valid=$valid $msg" }
             NosmaiSDK.addLicenseStatusListener(licenseListener)
