@@ -258,6 +258,8 @@ class NosmaiBeautyModule : Module() {
       NosmaiSDK.notifyPipelineReady()
       // Dokumentasi resmi: siapkan model beauty setelah pipeline siap (di luar thread utama)
       val prepared = try { NosmaiBeauty.prepareBeautyModels() } catch (e: Throwable) { false }
+      // Padanan setBeautyVisible di dokumentasi RN: pastikan beauty bawaan tidak tersembunyi
+      try { NosmaiBeauty.setBeautyVisible(true) } catch (_: Throwable) {}
       readyInfo = "siap=${NosmaiSDK.isPipelineReadyFlag()} model=$prepared"
       featInfo()
     } catch (e: Throwable) {
@@ -276,7 +278,8 @@ class NosmaiBeautyModule : Module() {
         f.isAccessible = true
         f.getBoolean(null)
       } catch (_: Throwable) { null }
-      featText = "fitur_beauty=$on aktif_beauty=$act"
+      val vis = try { NosmaiBeauty.isBeautyVisible() } catch (_: Throwable) { null }
+      featText = "fitur_beauty=$on aktif_beauty=$act tampil=$vis"
     } catch (e: Throwable) {
       featText = "fitur? ${e.javaClass.simpleName}"
     }
