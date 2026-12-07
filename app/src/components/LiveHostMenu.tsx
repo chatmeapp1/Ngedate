@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image, type ImageSource } from 'expo-image';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text, TextInput } from '@/components/I18nText';
 import { BEAUTY_PRESETS, NO_BEAUTY, RESOLUTIONS, sameBeauty, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
 import { api } from '@/lib/api';
@@ -20,20 +20,20 @@ const SHARE_TARGETS: { key: string; label: string; note: string; icon: keyof typ
   { key: 'wa', label: 'WhatsApp Status', note: 'Buka WhatsApp, tempel tautan di Status', icon: 'logo-whatsapp', color: '#25D366', urls: ['whatsapp://'] },
 ];
 const NOTE_PRESETS = ['🚻 Ke toilet sebentar', '☕ Istirahat sebentar', '⏳ Segera kembali', '🥤 Minum dulu ya', '📶 Sinyal kurang bagus', '🙏 Terima kasih sudah mampir'];
-const BEAUTY_ROWS: { key: keyof Beauty; label: string; icon: keyof typeof Ionicons.glyphMap; gpu?: boolean; agora?: boolean; nosmai?: boolean }[] = [
-  { key: 'smooth', label: 'Mulus', icon: 'water-outline' },
-  { key: 'bright', label: 'Cerah', icon: 'sunny-outline' },
-  { key: 'red', label: 'Merona', icon: 'heart-outline' },
-  { key: 'sharp', label: 'Tajam', icon: 'triangle-outline', agora: true },
-  { key: 'thin', label: 'Tirus', icon: 'ellipse-outline', gpu: true },
-  { key: 'eye', label: 'Mata besar', icon: 'eye-outline', gpu: true },
-  { key: 'lip', label: 'Lipstik', icon: 'color-palette-outline', gpu: true },
+const BEAUTY_ROWS: { key: keyof Beauty; label: string; icon: keyof typeof Ionicons.glyphMap; gpu?: boolean; agora?: boolean; nosmai?: boolean; cat?: 'skin' | 'shape' }[] = [
+  { key: 'smooth', label: 'Mulus', icon: 'water-outline', cat: 'skin' },
+  { key: 'bright', label: 'Cerah', icon: 'sunny-outline', cat: 'skin' },
+  { key: 'red', label: 'Merona', icon: 'heart-outline', cat: 'skin' },
+  { key: 'sharp', label: 'Tajam', icon: 'triangle-outline', cat: 'skin' },
+  { key: 'thin', label: 'Tirus', icon: 'ellipse-outline', cat: 'shape', gpu: true },
+  { key: 'eye', label: 'Mata besar', icon: 'eye-outline', cat: 'shape', gpu: true },
+  { key: 'lip', label: 'Lipstik', icon: 'color-palette-outline', cat: 'skin', gpu: true },
   // Khusus mesin Nosmai
-  { key: 'teeth', label: 'Gigi putih', icon: 'happy-outline', gpu: true, nosmai: true },
-  { key: 'circle', label: 'Lingkar mata', icon: 'contrast-outline', gpu: true, nosmai: true },
-  { key: 'nose', label: 'Hidung', icon: 'triangle-outline', gpu: true, nosmai: true },
-  { key: 'chin', label: 'Dagu', icon: 'chevron-down-circle-outline', gpu: true, nosmai: true },
-  { key: 'jaw', label: 'Rahang', icon: 'remove-circle-outline', gpu: true, nosmai: true },
+  { key: 'teeth', label: 'Gigi putih', icon: 'happy-outline', cat: 'skin', gpu: true, nosmai: true },
+  { key: 'circle', label: 'Lingkar mata', icon: 'contrast-outline', cat: 'skin', gpu: true, nosmai: true },
+  { key: 'nose', label: 'Hidung', icon: 'triangle-outline', cat: 'shape', gpu: true, nosmai: true },
+  { key: 'chin', label: 'Dagu', icon: 'chevron-down-circle-outline', cat: 'shape', gpu: true, nosmai: true },
+  { key: 'jaw', label: 'Rahang', icon: 'remove-circle-outline', cat: 'shape', gpu: true, nosmai: true },
 ];
 
 /** Slider 0..1: ketuk atau geser. */
@@ -121,18 +121,19 @@ export function LiveHostMenu(p: Props) {
   const [saving, setSaving] = useState(false);
   const [sel, setSel] = useState<keyof Beauty>('smooth');
   const [showDiag, setShowDiag] = useState(false);
+  const [cat, setCat] = useState<'skin' | 'shape' | 'filter'>('skin');
   const [fl, setFl] = useState<{ id: string; name: string; thumb: string; downloaded: boolean }[] | null>(null);
   const [flBusy, setFlBusy] = useState('');
   const [flOn, setFlOn] = useState('');
   const [flMsg, setFlMsg] = useState('');
   useEffect(() => {
-    if (view !== 'filter' || !p.gpu || fl || !p.filterList) return;
+    if (view !== 'gpu' || cat !== 'filter' || !p.gpu || fl || !p.filterList) return;
     let live = true;
     setFlMsg('Memuat filter…');
     p.filterList().then((r) => { if (live) { setFl(r); setFlMsg(r.length ? '' : 'Belum ada filter. Pastikan HP online dan filter sudah ditambahkan ke proyek Nosmai.'); } }).catch(() => { if (live) { setFl([]); setFlMsg('Gagal memuat filter.'); } });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, p.gpu]);
+  }, [view, cat, p.gpu]);
   const pickFilter = async (id: string) => {
     if (flBusy) return;
     if (id === flOn) { p.filterClear?.(); setFlOn(''); return; }
@@ -158,7 +159,7 @@ export function LiveHostMenu(p: Props) {
 
   useEffect(() => {
     if (p.visible) {
-      setView(p.startView ?? 'main');
+      setView(p.startView === 'beauty' && p.gpuAllowed ? 'gpu' : p.startView ?? 'main');
       setDraft(p.title);
       setNoteDraft('');
     }
@@ -265,7 +266,7 @@ export function LiveHostMenu(p: Props) {
                 icon="sparkles-outline"
                 label="Kecantikan"
                 onPress={() => {
-                  setView(p.gpuAllowed && p.gpu ? 'gpu' : 'beauty');
+                  setView(p.gpuAllowed ? 'gpu' : 'beauty');
                 }}
               />
             ) : null}
@@ -285,19 +286,25 @@ export function LiveHostMenu(p: Props) {
 
             {view === 'beauty' || view === 'gpu' || view === 'filter' ? (
               <>
-                {p.gpuAllowed ? (
+                {view === 'gpu' ? (
+                  <View style={s.toggleRow}>
+                    <Text style={s.toggleLabel}>Efek kecantikan</Text>
+                    <Switch value={p.gpu} onValueChange={(v) => { p.onGpuMode?.(v); }} trackColor={{ false: 'rgba(255,255,255,0.25)', true: '#8B5CF6' }} thumbColor="#fff" />
+                  </View>
+                ) : null}
+                {view === 'gpu' ? (
                   <View style={s.tabs}>
-                    {([['beauty', 'Kecantikan'], ['gpu', 'Beauty'], ['filter', 'Filter']] as const).map(([k, label]) => (
+                    {([['skin', 'Perawatan Kulit'], ['shape', 'Bentuk Wajah'], ['filter', 'Filter']] as const).map(([k, label]) => (
                       <Pressable
                         key={k}
-                        style={[s.tab, view === k && s.tabOn]}
+                        style={[s.tab, cat === k && s.tabOn]}
                         onPress={() => {
-                          if (view === k) return;
-                          if (!p.onGpuMode?.(k !== 'beauty')) return;
-                          setView(k);
+                          setCat(k);
+                          if (k === 'skin') setSel('smooth');
+                          if (k === 'shape') setSel('thin');
                         }}
                       >
-                        <Text style={[s.tabText, view === k && { color: '#fff' }]}>{label}</Text>
+                        <Text style={[s.tabText, cat === k && { color: '#fff' }]}>{label}</Text>
                       </Pressable>
                     ))}
                   </View>
@@ -310,7 +317,9 @@ export function LiveHostMenu(p: Props) {
                     </Text>
                   </Pressable>
                 ) : null}
-                {view === 'filter' ? (
+                {view === 'gpu' && !p.gpu ? (
+                  <Text style={s.engine}>Nyalakan "Efek kecantikan" di atas untuk memakai fitur ini.</Text>
+                ) : view === 'gpu' && cat === 'filter' ? (
                   <View>
                     {!p.gpu ? <Text style={s.engine}>Menyiapkan Beauty…</Text> : null}
                     {flMsg ? <Text style={s.engine}>{flMsg}</Text> : null}
@@ -363,7 +372,7 @@ export function LiveHostMenu(p: Props) {
                     </View>
                     <Text style={s.toolLabel} numberOfLines={1}>Reset</Text>
                   </Pressable>
-                  {BEAUTY_ROWS.filter((r) => (r.nosmai ? view === 'gpu' && p.gpuEngine === 'nosmai' : r.gpu ? view === 'gpu' : r.agora ? view !== 'gpu' : true)).map((r) => (
+                  {BEAUTY_ROWS.filter((r) => (r.nosmai ? view === 'gpu' && p.gpuEngine === 'nosmai' : r.gpu ? view === 'gpu' : r.agora ? view !== 'gpu' : true) && (view !== 'gpu' || r.cat === cat)).map((r) => (
                     <Pressable key={r.key} onPress={() => setSel(r.key)} style={s.toolItem}>
                       <View style={[s.toolIcon, sel === r.key && { backgroundColor: 'rgba(139,92,246,0.45)' }]}>
                         <Ionicons name={r.icon} size={22} color={sel === r.key ? '#C4B5FD' : '#fff'} />
@@ -491,6 +500,8 @@ const s = StyleSheet.create({
   label: { color: '#fff', fontSize: 11, fontWeight: '400', textAlign: 'center' },
   back: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   title: { color: '#fff', fontSize: 14, fontWeight: '500' },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
+  toggleLabel: { color: '#fff', fontSize: 14, fontWeight: '600' },
   tabs: { flexDirection: 'row', gap: 8, marginBottom: 10 },
   tab: { paddingHorizontal: 16, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
   tabOn: { backgroundColor: '#8B5CF6' },

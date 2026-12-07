@@ -311,6 +311,10 @@ class NosmaiBeautyModule : Module() {
       val prefs = ctx.getSharedPreferences("nosmaibeauty", android.content.Context.MODE_PRIVATE)
       val stamp = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime } catch (_: Throwable) { 0L }
       val code = lastExitCode()
+      // APK diperbarui: hitungan crash dan blokir lama tidak berlaku lagi
+      if (prefs.getLong("crashStamp", -1L) != stamp) {
+        prefs.edit().putLong("crashStamp", stamp).putInt("crashes", 0).putBoolean("starting", false).remove("blockedAt").remove("crashInfo").apply()
+      }
       // Hanya CRASH (4) dan CRASH_NATIVE (5) yang dihitung. Ditutup paksa/di-swipe (SIGNALED, USER_REQUESTED) bukan kerusakan Nosmai.
       if (prefs.getBoolean("starting", false)) {
         val n = prefs.getInt("crashes", 0) + if (code == 4 || code == 5) 1 else 0
@@ -321,8 +325,8 @@ class NosmaiBeautyModule : Module() {
         }
         if (n >= 2) prefs.edit().putLong("blockedAt", stamp).putLong("blockedTime", System.currentTimeMillis()).apply()
       }
-      // Blokir hanya 30 menit supaya HP bisa mencoba lagi tanpa pasang ulang
-      val blocked = prefs.getLong("blockedAt", -1L) == stamp && System.currentTimeMillis() - prefs.getLong("blockedTime", 0L) < 30 * 60 * 1000L
+      // Blokir hanya 10 menit supaya HP bisa mencoba lagi tanpa pasang ulang
+      val blocked = prefs.getLong("blockedAt", -1L) == stamp && System.currentTimeMillis() - prefs.getLong("blockedTime", 0L) < 10 * 60 * 1000L
       if (blocked) {
         return@Function "Nosmai dimatikan sementara: app mati 2x saat memulainya (kode keluar=$code)\n" + (prefs.getString("crashInfo", "") ?: "")
       }
@@ -364,6 +368,12 @@ class NosmaiBeautyModule : Module() {
     }
 
     /** Ringkasan kondisi untuk ditampilkan di menu Beauty (diagnosa) */
+    /** Hapus blokir/hitungan crash (tombol "Coba lagi") */
+    Function("resetGuard") {
+      appContext.reactContext?.getSharedPreferences("nosmaibeauty", android.content.Context.MODE_PRIVATE)?.edit()
+        ?.putBoolean("starting", false)?.putInt("crashes", 0)?.remove("blockedAt")?.remove("crashInfo")?.apply()
+    }
+
     Function("status") {
       "kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed ms=$lastMs hasil=$lastResult lisensi=$licenseInfo ${NosmaiSDK.getLicenseStatus()} $readyInfo" +
         (if (lastError.isNotEmpty()) "\nkesalahan: $lastError" else "")
@@ -465,10 +475,20 @@ class NosmaiBeautyModule : Module() {
       val am = ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
       val info = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 1).firstOrNull() ?: return ""
       val sb = StringBuilder(info.description ?: "")
-      val txt = info.traceInputStream?.use { String(it.readBytes().take(60000).toByteArray(), Charsets.ISO_8859_1) } ?: ""
-      val keep = txt.lines().filter { it.contains("signal ") || it.contains("Abort message") || Regex("^\\s+#0[0-5] pc").containsMatchIn(it) }.take(8)
-      keep.forEach { sb.append("\n").append(it.trim().take(160)) }
-      sb.toString().take(900)
+      val raw = info.traceInputStream?.use { it.readBytes() } ?: ByteArray(0)
+      sb.append(" bytes=").append(raw.size)
+      // Tombstone Android 12+ berupa protobuf: ambil untaian teks yang terbaca (nama pustaka/fungsi/sinyal)
+      val runs = ArrayList<String>()
+      val cur = StringBuilder()
+      for (byte in raw) {
+        val c = byte.toInt() and 0xff
+        if (c in 32..126) cur.append(c.toChar()) else { if (cur.length >= 5) runs.add(cur.toString()); cur.setLength(0) }
+      }
+      if (cur.length >= 5) runs.add(cur.toString())
+      val keep = runs.filter { it.contains(".so") || it.contains("SIG", true) || it.contains("abort", true) || it.contains("nosmai", true) || it.contains("Fatal", true) || it.contains("signal", true) }
+        .distinct().take(12)
+      keep.forEach { sb.append("\n").append(it.take(140)) }
+      sb.toString().take(1400)
     } catch (_: Throwable) { "" }
   }
 
