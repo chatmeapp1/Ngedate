@@ -154,14 +154,18 @@ export default function LiveHost() {
           storage.set('amora.live.gpu', '0').catch(() => {});
           storage.set('amora.live.try', '0').catch(() => {});
           setUseGpu(false);
-          Alert.alert('Beauty dimatikan', 'Aplikasi sempat mati saat Beauty menyala. Beauty dimatikan dulu; nyalakan lagi lewat tab Beauty bila perlu.');
+          Alert.alert('Beauty dimatikan', 'Aplikasi sempat mati saat Beauty menyala. Beauty dimatikan dulu untuk siaran ini.');
         } else {
-          setUseGpu(v === '1');
+          // Mesin ditentukan admin (beautyEngine), bukan pilihan host: tanpa pengaman yang terpicu, Nosmai langsung dipakai
+          setUseGpu(true);
         }
       })
       .catch(() => {});
   }, []);
   const gpuAllowed = beautyEngine !== 'agora';
+  // Saklar "Efek kecantikan": hanya menghidup/matikan efek. Mesin tetap sesuai admin, kamera tidak diganti.
+  const [fxOn, setFxOn] = useState(true);
+  const fxSaved = useRef<Beauty | null>(null);
   const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, gpuAllowed && useGpu ? beautyEngine : 'agora');
   const setGpuPref = (on: boolean) => {
     setUseGpu(on);
@@ -212,6 +216,17 @@ export default function LiveHost() {
     };
   }, [gpuAllowed, useGpu, agora.gpuActive]);
   useEffect(() => () => { storage.set('amora.live.try', '0').catch(() => {}); }, []); // keluar layar normal = bukan crash
+  const setFx = (on: boolean) => {
+    if (on === fxOn) return;
+    setFxOn(on);
+    if (!on) {
+      fxSaved.current = agora.beauty;
+      agora.setBeauty(NO_BEAUTY);
+      try { agora.filterClear?.(); } catch { /* abaikan */ }
+    } else if (fxSaved.current) {
+      agora.setBeauty(fxSaved.current);
+    }
+  };
   const useAgora = agoraWanted && agora.available;
   const room = useLiveRoom(nativeAvail ? cur?.id ?? null : null);
 
@@ -564,7 +579,9 @@ export default function LiveHost() {
           filterList={agora.filterList}
           filterApply={agora.filterApply}
           filterClear={agora.filterClear}
-          gpuAllowed={gpuAllowed}
+          gpuAllowed={gpuAllowed && useGpu}
+          fxOn={fxOn}
+          onFx={setFx}
           onGpuMode={gpuMode}
           onBeauty={(b) => {
             agora.setBeauty(b);
@@ -717,7 +734,9 @@ export default function LiveHost() {
           filterList={agora.filterList}
           filterApply={agora.filterApply}
           filterClear={agora.filterClear}
-            gpuAllowed={gpuAllowed}
+            gpuAllowed={gpuAllowed && useGpu}
+            fxOn={fxOn}
+            onFx={setFx}
             onGpuMode={gpuMode}
             onBeauty={(b) => {
               agora.setBeauty(b);
@@ -824,7 +843,9 @@ export default function LiveHost() {
           filterList={agora.filterList}
           filterApply={agora.filterApply}
           filterClear={agora.filterClear}
-              gpuAllowed={gpuAllowed}
+              gpuAllowed={gpuAllowed && useGpu}
+              fxOn={fxOn}
+              onFx={setFx}
               onGpuMode={gpuMode}
               onBeauty={(b) => {
                 agora.setBeauty(b);
