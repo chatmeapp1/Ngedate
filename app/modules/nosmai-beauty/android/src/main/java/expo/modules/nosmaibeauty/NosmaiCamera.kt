@@ -54,7 +54,7 @@ class NosmaiCamera(private val context: Context, private val onFrame: (img: andr
     running = false
     close()
     thread?.quitSafely()
-    try { thread?.join(500) } catch (_: InterruptedException) {}
+    try { thread?.join(2000) } catch (_: InterruptedException) {}
     thread = null
     handler = null
   }

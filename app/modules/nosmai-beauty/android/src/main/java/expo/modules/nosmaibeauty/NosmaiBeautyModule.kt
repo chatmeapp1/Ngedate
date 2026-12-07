@@ -167,7 +167,13 @@ class NosmaiBeautyModule : Module() {
     }
   }
 
+  private val procLock = Any()
+
   private fun onCameraFrame(img: Image, sensor: Int, front: Boolean) {
+    synchronized(procLock) { processFrame(img, sensor) }
+  }
+
+  private fun processFrame(img: Image, sensor: Int) {
     if (!running) return
     val now = System.currentTimeMillis()
     if (now - lastFrameAt < 45) return // maksimal ~22 fps: hemat CPU, panas, dan memori
@@ -292,22 +298,34 @@ class NosmaiBeautyModule : Module() {
       if (prefs.getBoolean("starting", false)) {
         val n = prefs.getInt("crashes", 0) + if (code == 4 || code == 5) 1 else 0
         prefs.edit().putBoolean("starting", false).putInt("crashes", n).apply()
-        if (n >= 2) prefs.edit().putLong("blockedAt", stamp).apply()
+        if (code == 4 || code == 5) {
+          val d = crashDetail()
+          if (d.isNotEmpty()) prefs.edit().putString("crashInfo", d).apply()
+        }
+        if (n >= 2) prefs.edit().putLong("blockedAt", stamp).putLong("blockedTime", System.currentTimeMillis()).apply()
       }
-      if (prefs.getLong("blockedAt", -1L) == stamp) {
-        return@Function "Nosmai dimatikan otomatis: app mati 2x saat memulainya di HP ini (kode keluar terakhir=$code)"
+      // Blokir hanya 30 menit supaya HP bisa mencoba lagi tanpa pasang ulang
+      val blocked = prefs.getLong("blockedAt", -1L) == stamp && System.currentTimeMillis() - prefs.getLong("blockedTime", 0L) < 30 * 60 * 1000L
+      if (blocked) {
+        return@Function "Nosmai dimatikan sementara: app mati 2x saat memulainya (kode keluar=$code)\n" + (prefs.getString("crashInfo", "") ?: "")
       }
+      if (prefs.getLong("blockedAt", -1L) == stamp) prefs.edit().remove("blockedAt").putInt("crashes", 0).apply()
       prefs.edit().putBoolean("starting", true).apply()
       try {
         lastError = ""
-        pipelineW = 0; pipelineH = 0
+        // pipeline native TIDAK dibuat ulang bila ukurannya sama (membuat ulang setelah dihentikan memicu crash di HP tertentu)
         processed = 0; dropped = 0; pushed = 0
+        applied = FloatArray(PARAMS) { -1f }; dirty = true
         if (!NosmaiSDK.isInitialized()) {
           if (licenseListener == null) {
             licenseListener = NosmaiSDK.LicenseStatusListener { valid, msg -> licenseInfo = "valid=$valid $msg" }
             NosmaiSDK.addLicenseStatusListener(licenseListener)
           }
           NosmaiSDK.initialize(ctx.applicationContext, key)
+        }
+        if (pipelineW > 0) {
+          NosmaiSDK.setExternalFrameMode(true)
+          NosmaiSDK.setExternalFrameThreadMode(NosmaiSDK.ThreadMode.GL_THREAD)
         }
         running = true
         val cam = NosmaiCamera(ctx) { img, sensor, isFront ->
@@ -336,11 +354,8 @@ class NosmaiBeautyModule : Module() {
       appContext.reactContext?.getSharedPreferences("nosmaibeauty", android.content.Context.MODE_PRIVATE)?.edit()?.putBoolean("starting", false)?.apply()
       camera?.stop()
       camera = null
-      try {
-        NosmaiSDK.clearAllEffects()
-        NosmaiSDK.setExternalFrameMode(false)
-      } catch (_: Throwable) {}
-      pipelineW = 0; pipelineH = 0
+      // Tunggu frame yang sedang diproses selesai. Pipeline native dibiarkan hidup (tidak dibongkar) supaya start berikutnya aman.
+      synchronized(procLock) { }
       applied = FloatArray(PARAMS) { -1f }
       dirty = true
     }
@@ -414,6 +429,21 @@ class NosmaiBeautyModule : Module() {
       running = false
       camera?.stop()
     }
+  }
+
+  /** Ringkasan crash native terakhir (signal + beberapa frame teratas) dari tombstone, bila Android menyediakannya */
+  private fun crashDetail(): String {
+    return try {
+      if (android.os.Build.VERSION.SDK_INT < 30) return ""
+      val ctx = appContext.reactContext ?: return ""
+      val am = ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+      val info = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 1).firstOrNull() ?: return ""
+      val sb = StringBuilder(info.description ?: "")
+      val txt = info.traceInputStream?.use { String(it.readBytes().take(60000).toByteArray(), Charsets.ISO_8859_1) } ?: ""
+      val keep = txt.lines().filter { it.contains("signal ") || it.contains("Abort message") || Regex("^\\s+#0[0-5] pc").containsMatchIn(it) }.take(8)
+      keep.forEach { sb.append("\n").append(it.trim().take(160)) }
+      sb.toString().take(900)
+    } catch (_: Throwable) { "" }
   }
 
   /** Kode alasan mati proses terakhir (-1 bila tidak diketahui, mis. Android < 11) */
