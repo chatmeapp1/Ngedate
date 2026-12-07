@@ -534,6 +534,8 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('announce_gift_min', 'Pengumuman gift besar (koin)', 0, 1e10);
   whole('announce_lucky_min', 'Pengumuman menang Lucky (koin)', 0, 1e10);
   whole('beauty_gpupixel', 'Mesin beauty kamera host', 0, 2);
+  // Hanya dua pilihan: 0 = Agora (bawaan), 1 = Nosmai. Nilai lama 2 (Nosmai) disamakan menjadi 1.
+  if (b.beauty_gpupixel !== undefined) b.beauty_gpupixel = Number(b.beauty_gpupixel) >= 1 ? 1 : 0;
   whole('live_bots', 'Penonton bot per room live', 0, 50);
   whole('lucky_chat_min', 'Kemenangan Lucky di obrolan (koin)', 0, 1e10);
   whole('lucky_ticker_min', 'Kemenangan Lucky di pil sementara (koin)', 0, 1e10);
