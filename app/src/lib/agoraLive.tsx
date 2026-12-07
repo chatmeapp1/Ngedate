@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { Platform, StyleSheet } from 'react-native';
 import { gpuBeauty } from '../../modules/gpupixel-beauty';
+import { nosmaiBeauty } from '../../modules/nosmai-beauty';
 
 /**
  * Live lewat Agora (react-native-agora). Modul native baru ada di APK terbaru, jadi semuanya dimuat malas
@@ -54,8 +55,17 @@ export interface Beauty {
   thin?: number; // wajah tirus
   eye?: number; // mata besar
   lip?: number; // lipstik
+  // Khusus Nosmai
+  teeth?: number; // gigi putih
+  circle?: number; // hilangkan lingkar mata
+  nose?: number; // hidung kecil
+  chin?: number; // dagu
+  jaw?: number; // rahang
 }
-export const NO_BEAUTY: Beauty = { smooth: 0, bright: 0, red: 0, sharp: 0, thin: 0, eye: 0, lip: 0 };
+/** Mesin beauty: agora = bawaan Agora; gpupixel / nosmai = kamera dipegang modul native, frame didorong ke Agora */
+export type BeautyEngine = 'agora' | 'gpupixel' | 'nosmai';
+export const NO_BEAUTY: Beauty = { smooth: 0, bright: 0, red: 0, sharp: 0, thin: 0, eye: 0, lip: 0, teeth: 0, circle: 0, nose: 0, chin: 0, jaw: 0 };
+const EXTRA_KEYS = ['teeth', 'circle', 'nose', 'chin', 'jaw'] as const;
 
 /** Paket kecantikan siap pakai. Nilai awal untuk host baru: Natural. */
 export const BEAUTY_PRESETS: { key: string; label: string; icon: 'sparkles-outline' | 'leaf-outline' | 'sunny-outline' | 'diamond-outline' | 'water-outline'; values: Beauty }[] = [
@@ -65,9 +75,9 @@ export const BEAUTY_PRESETS: { key: string; label: string; icon: 'sparkles-outli
   { key: 'mulus', label: 'Mulus', icon: 'water-outline', values: { smooth: 0.9, bright: 0.5, red: 0.15, sharp: 0.3 } },
 ];
 export const NATURAL_BEAUTY = BEAUTY_PRESETS[0].values;
-export const hasBeauty = (b: Beauty) => b.smooth > 0 || b.bright > 0 || b.red > 0 || b.sharp > 0 || (b.thin ?? 0) > 0 || (b.eye ?? 0) > 0 || (b.lip ?? 0) > 0;
+export const hasBeauty = (b: Beauty) => b.smooth > 0 || b.bright > 0 || b.red > 0 || b.sharp > 0 || (b.thin ?? 0) > 0 || (b.eye ?? 0) > 0 || (b.lip ?? 0) > 0 || EXTRA_KEYS.some((k) => (b[k] ?? 0) > 0);
 export const sameBeauty = (a: Beauty, b: Beauty) =>
-  a.smooth === b.smooth && a.bright === b.bright && a.red === b.red && a.sharp === b.sharp && (a.thin ?? 0) === (b.thin ?? 0) && (a.eye ?? 0) === (b.eye ?? 0) && (a.lip ?? 0) === (b.lip ?? 0);
+  a.smooth === b.smooth && a.bright === b.bright && a.red === b.red && a.sharp === b.sharp && (a.thin ?? 0) === (b.thin ?? 0) && (a.eye ?? 0) === (b.eye ?? 0) && (a.lip ?? 0) === (b.lip ?? 0) && EXTRA_KEYS.every((k) => (a[k] ?? 0) === (b[k] ?? 0));
 
 export interface AgoraJoin {
   appId: string;
@@ -105,20 +115,26 @@ const SNAP_DIR = '/data/user/0/app.amora.chat/cache';
  * appId null = belum dipakai (provider lain / belum diketahui).
  */
 /** true bila APK memuat modul GPUPixel dan HP menyatakan mampu menjalankannya */
-export const gpuSupported = (): boolean => {
+export const gpuSupported = (engine: BeautyEngine = 'gpupixel'): boolean => {
   try {
-    return !!gpuBeauty()?.isAvailable();
+    return !!extModule(engine)?.isAvailable();
   } catch {
     return false;
   }
 };
 
-export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpupixel' = 'agora') {
+/** Modul native untuk mesin beauty eksternal (null untuk agora / modul tidak ada di APK ini) */
+const extModule = (engine: BeautyEngine) => (engine === 'nosmai' ? nosmaiBeauty() : engine === 'gpupixel' ? gpuBeauty() : null);
+const engineName = (engine: BeautyEngine) => (engine === 'nosmai' ? 'Nosmai' : 'GPUPixel');
+
+export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 'agora') {
   const [gp, setGp] = useState(false); // true = kamera & beauty dipegang GPUPixel (frame didorong ke Agora)
   const [front, setFront] = useState(true);
   const gpRef = useRef(false);
   const [gpWhy, setGpWhy] = useState(''); // alasan GPUPixel tidak jalan (untuk diagnosa di menu)
-  const wantGp = beautyEngine === 'gpupixel' && !!gpuBeauty()?.isAvailable();
+  const engRef = useRef<BeautyEngine>(beautyEngine);
+  engRef.current = beautyEngine;
+  const wantGp = beautyEngine !== 'agora' && !!extModule(beautyEngine)?.isAvailable();
   const lastVoiceAt = useRef(Date.now());
   const snapWait = useRef<((p: string | null) => void) | null>(null);
   const [ready, setReady] = useState(false);
@@ -155,9 +171,9 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
       }
       let usedGp = false;
       let why = '';
-      const g = gpuBeauty();
-      if (beautyEngine === 'gpupixel' && !g) why = 'modul GPUPixel tidak ada di APK ini (pasang APK terbaru)';
-      else if (beautyEngine === 'gpupixel' && g && !g.isAvailable()) why = 'modul GPUPixel menyatakan tidak tersedia';
+      const g = extModule(beautyEngine);
+      if (beautyEngine !== 'agora' && !g) why = 'modul ' + engineName(beautyEngine) + ' tidak ada di APK ini (pasang APK terbaru)';
+      else if (beautyEngine !== 'agora' && g && !g.isAvailable()) why = 'modul ' + engineName(beautyEngine) + ' menyatakan tidak tersedia' + (beautyEngine === 'nosmai' ? ' (kunci lisensi tidak ada di APK)' : '');
       if (wantGp && g) {
         // Kamera dipegang GPUPixel; Agora hanya menerima frame lewat sumber video eksternal
         try {
@@ -197,7 +213,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
     return () => {
       try {
         if (gpRef.current) {
-          gpuBeauty()?.stop();
+          extModule(engRef.current)?.stop();
           e.getMediaEngine().setExternalVideoSource(false, false, a.ExternalVideoSourceType.VideoFrame);
           gpRef.current = false;
         }
@@ -210,7 +226,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
       setReady(false);
       setStreaming(false);
     };
-  }, [available, appId, wantGp]);
+  }, [available, appId, wantGp, beautyEngine]);
 
   // Ganti resolusi (berlaku langsung, juga saat siaran berjalan)
   const setResolution = useCallback((k: ResolutionKey) => {
@@ -221,7 +237,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
     // GPUPixel: ukuran tangkapan kamera mengikuti resolusi (720p butuh kamera 1280x720), jadi kamera dimulai ulang
     if (gpRef.current && wasHd !== (k === 'hd')) {
       try {
-        const g = gpuBeauty();
+        const g = extModule(engRef.current);
         g?.stop();
         g?.start(frontRef.current, k === 'hd' ? 1280 : 960, k === 'hd' ? 720 : 540);
       } catch {
@@ -244,8 +260,10 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
     const a = agoraLib();
     setBeautyState(b);
     if (gpRef.current) {
-      // GPUPixel: mulus, cerah, merona. Parameter "tajam" tidak ada di GPUPixel
-      gpuBeauty()?.setBeauty(b.smooth, b.bright, b.red, b.lip ?? 0, b.thin ?? 0, b.eye ?? 0);
+      // Mesin eksternal: GPUPixel tidak punya "tajam"; Nosmai punya (lewat setExtra)
+      const m = extModule(engRef.current);
+      m?.setBeauty(b.smooth, b.bright, b.red, b.lip ?? 0, b.thin ?? 0, b.eye ?? 0);
+      if (engRef.current === 'nosmai') (m as ReturnType<typeof nosmaiBeauty>)?.setExtra(b.teeth ?? 0, b.circle ?? 0, b.nose ?? 0, b.chin ?? 0, b.jaw ?? 0, b.sharp);
       setBeautyOk(true);
       return;
     }
@@ -342,7 +360,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
   const switchCamera = useCallback(() => {
     try {
       if (gpRef.current) {
-        gpuBeauty()?.switchCamera();
+        extModule(engRef.current)?.switchCamera();
         setFront((f) => {
           frontRef.current = !f;
           return !f;
@@ -405,7 +423,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: 'agora' | 'gpup
     return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
   }, [ready, gp, front]);
 
-  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine === 'gpupixel', gpuWhy: gpWhy, gpuStatus: () => gpuBeauty()?.status?.() ?? '' };
+  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, gpuStatus: () => extModule(engRef.current)?.status?.() ?? '' };
 }
 
 // Penonton: saat animasi gift MP4 diputar, ambil video host kualitas rendah (stream kecil) supaya HP berspek rendah tidak

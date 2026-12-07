@@ -1,0 +1,25 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.amora.nosmaibeauty'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.nosmaibeauty"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+}
+
+// classes.jar, .so, aset, dan aturan proguard Nosmai dibongkar dari AAR resmi oleh CI (lihat .github/scripts/fetch-nosmai-aar.sh).
+dependencies {
+  implementation files('libs/nosmai-classes.jar')
+  // Modul Agora milik react-native-agora: dipakai untuk mendorong frame ke mesin Agora yang sama
+  compileOnly project(':react-native-agora')
+  implementation 'com.facebook.react:react-android'
+  implementation 'androidx.core:core-ktx:1.13.1'
+}

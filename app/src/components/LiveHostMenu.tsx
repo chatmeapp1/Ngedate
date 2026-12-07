@@ -20,7 +20,7 @@ const SHARE_TARGETS: { key: string; label: string; note: string; icon: keyof typ
   { key: 'wa', label: 'WhatsApp Status', note: 'Buka WhatsApp, tempel tautan di Status', icon: 'logo-whatsapp', color: '#25D366', urls: ['whatsapp://'] },
 ];
 const NOTE_PRESETS = ['🚻 Ke toilet sebentar', '☕ Istirahat sebentar', '⏳ Segera kembali', '🥤 Minum dulu ya', '📶 Sinyal kurang bagus', '🙏 Terima kasih sudah mampir'];
-const BEAUTY_ROWS: { key: keyof Beauty; label: string; icon: keyof typeof Ionicons.glyphMap; gpu?: boolean; agora?: boolean }[] = [
+const BEAUTY_ROWS: { key: keyof Beauty; label: string; icon: keyof typeof Ionicons.glyphMap; gpu?: boolean; agora?: boolean; nosmai?: boolean }[] = [
   { key: 'smooth', label: 'Mulus', icon: 'water-outline' },
   { key: 'bright', label: 'Cerah', icon: 'sunny-outline' },
   { key: 'red', label: 'Merona', icon: 'heart-outline' },
@@ -28,6 +28,12 @@ const BEAUTY_ROWS: { key: keyof Beauty; label: string; icon: keyof typeof Ionico
   { key: 'thin', label: 'Tirus', icon: 'ellipse-outline', gpu: true },
   { key: 'eye', label: 'Mata besar', icon: 'eye-outline', gpu: true },
   { key: 'lip', label: 'Lipstik', icon: 'color-palette-outline', gpu: true },
+  // Khusus mesin Nosmai
+  { key: 'teeth', label: 'Gigi putih', icon: 'happy-outline', gpu: true, nosmai: true },
+  { key: 'circle', label: 'Lingkar mata', icon: 'contrast-outline', gpu: true, nosmai: true },
+  { key: 'nose', label: 'Hidung', icon: 'triangle-outline', gpu: true, nosmai: true },
+  { key: 'chin', label: 'Dagu', icon: 'chevron-down-circle-outline', gpu: true, nosmai: true },
+  { key: 'jaw', label: 'Rahang', icon: 'remove-circle-outline', gpu: true, nosmai: true },
 ];
 
 /** Slider 0..1: ketuk atau geser. */
@@ -78,6 +84,8 @@ interface Props {
   /** true = kamera & beauty memakai GPUPixel (ada efek tambahan); gpuWanted = admin menyalakannya; gpuStatus = diagnosa */
   gpu?: boolean;
   gpuWanted?: boolean;
+  /** mesin beauty eksternal yang dipakai: menampilkan slider tambahan khusus Nosmai */
+  gpuEngine?: 'gpupixel' | 'nosmai';
   gpuWhy?: string;
   gpuStatus?: () => string;
   /** admin mengizinkan menu Beauty (GPUPixel) */
@@ -294,7 +302,7 @@ export function LiveHostMenu(p: Props) {
                     </View>
                     <Text style={s.toolLabel}>Reset</Text>
                   </Pressable>
-                  {BEAUTY_ROWS.filter((r) => (r.gpu ? view === 'gpu' : r.agora ? view !== 'gpu' : true)).map((r) => (
+                  {BEAUTY_ROWS.filter((r) => (r.nosmai ? view === 'gpu' && p.gpuEngine === 'nosmai' : r.gpu ? view === 'gpu' : r.agora ? view !== 'gpu' : true)).map((r) => (
                     <Pressable key={r.key} onPress={() => setSel(r.key)} style={s.toolItem}>
                       <View style={[s.toolIcon, sel === r.key && { backgroundColor: 'rgba(139,92,246,0.45)' }]}>
                         <Ionicons name={r.icon} size={22} color={sel === r.key ? '#C4B5FD' : '#fff'} />
