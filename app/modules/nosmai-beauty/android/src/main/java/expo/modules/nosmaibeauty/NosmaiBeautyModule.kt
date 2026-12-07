@@ -499,19 +499,113 @@ class NosmaiBeautyModule : Module() {
       val sb = StringBuilder(info.description ?: "")
       val raw = info.traceInputStream?.use { it.readBytes() } ?: ByteArray(0)
       sb.append(" bytes=").append(raw.size)
-      // Tombstone Android 12+ berupa protobuf: ambil untaian teks yang terbaca (nama pustaka/fungsi/sinyal)
-      val runs = ArrayList<String>()
-      val cur = StringBuilder()
-      for (byte in raw) {
-        val c = byte.toInt() and 0xff
-        if (c in 32..126) cur.append(c.toChar()) else { if (cur.length >= 5) runs.add(cur.toString()); cur.setLength(0) }
+      // Tombstone Android 12+ berupa protobuf: baca thread yang benar-benar crash (sinyal, alamat, tumpukan)
+      val parsed = try { parseTombstone(raw) } catch (_: Throwable) { "" }
+      if (parsed.isNotEmpty()) {
+        sb.append("\n").append(parsed)
+      } else {
+        val runs = ArrayList<String>()
+        val cur = StringBuilder()
+        for (byte in raw) {
+          val c = byte.toInt() and 0xff
+          if (c in 32..126) cur.append(c.toChar()) else { if (cur.length >= 5) runs.add(cur.toString()); cur.setLength(0) }
+        }
+        if (cur.length >= 5) runs.add(cur.toString())
+        runs.filter { it.contains(".so") || it.contains("SIG", true) || it.contains("abort", true) }
+          .distinct().take(8).forEach { sb.append("\n").append(it.take(120)) }
       }
-      if (cur.length >= 5) runs.add(cur.toString())
-      val keep = runs.filter { it.contains(".so") || it.contains("SIG", true) || it.contains("abort", true) || it.contains("nosmai", true) || it.contains("Fatal", true) || it.contains("signal", true) }
-        .distinct().take(12)
-      keep.forEach { sb.append("\n").append(it.take(140)) }
       sb.toString().take(1400)
     } catch (_: Throwable) { "" }
+  }
+
+  // ---- pembaca protobuf minimal untuk tombstone (tanpa pustaka tambahan) ----
+  private class Pb(val b: ByteArray) {
+    fun varint(pos: IntArray): Long {
+      var r = 0L; var sh = 0
+      while (pos[0] < b.size) {
+        val x = b[pos[0]++].toInt() and 0xff
+        r = r or ((x and 0x7f).toLong() shl sh)
+        if (x and 0x80 == 0) break
+        sh += 7
+      }
+      return r
+    }
+    /** cb(field, wire, nilai, mulai, akhir) untuk setiap field dalam rentang [s, e) */
+    fun each(s: Int, e: Int, cb: (Int, Int, Long, Int, Int) -> Unit) {
+      val pos = intArrayOf(s)
+      while (pos[0] < e) {
+        val tag = varint(pos).toInt()
+        val f = tag ushr 3
+        when (tag and 7) {
+          0 -> cb(f, 0, varint(pos), 0, 0)
+          1 -> { cb(f, 1, 0, pos[0], pos[0] + 8); pos[0] += 8 }
+          2 -> { val n = varint(pos).toInt(); cb(f, 2, 0, pos[0], pos[0] + n); pos[0] += n }
+          5 -> { cb(f, 5, 0, pos[0], pos[0] + 4); pos[0] += 4 }
+          else -> return
+        }
+      }
+    }
+    fun str(s: Int, e: Int) = String(b, s, e - s, Charsets.UTF_8)
+  }
+
+  private fun parseTombstone(raw: ByteArray): String {
+    if (raw.isEmpty()) return ""
+    val pb = Pb(raw)
+    var tid = -1L
+    var sig = ""
+    var abort = ""
+    val causes = ArrayList<String>()
+    val threads = ArrayList<IntArray>()
+    pb.each(0, raw.size) { f, w, v, s, e ->
+      when {
+        f == 6 && w == 0 -> tid = v
+        f == 10 && w == 2 -> {
+          var nm = ""; var cn = ""; var addr = 0L; var hasAddr = false
+          pb.each(s, e) { f2, w2, v2, s2, e2 ->
+            if (f2 == 2 && w2 == 2) nm = pb.str(s2, e2)
+            if (f2 == 4 && w2 == 2) cn = pb.str(s2, e2)
+            if (f2 == 9 && w2 == 0) { addr = v2; hasAddr = true }
+          }
+          sig = "$nm $cn" + (if (hasAddr) " addr=0x" + java.lang.Long.toHexString(addr) else "")
+        }
+        f == 14 && w == 2 -> abort = pb.str(s, e)
+        f == 15 && w == 2 -> pb.each(s, e) { f2, w2, _, s2, e2 -> if (f2 == 1 && w2 == 2) causes.add(pb.str(s2, e2)) }
+        f == 16 && w == 2 -> threads.add(intArrayOf(s, e))
+      }
+    }
+    val out = StringBuilder()
+    out.append(sig.trim())
+    if (abort.isNotEmpty()) out.append("\nabort: ").append(abort.take(160))
+    causes.take(2).forEach { out.append("\n").append(it.take(160)) }
+    // cari thread yang crash (id == tid)
+    for (t in threads) {
+      var thr: IntArray? = null
+      pb.each(t[0], t[1]) { f, w, _, s, e -> if (f == 2 && w == 2) thr = intArrayOf(s, e) }
+      val th = thr ?: continue
+      var id = -1L; var name = ""
+      val frames = ArrayList<String>()
+      pb.each(th[0], th[1]) { f, w, v, s, e ->
+        if (f == 1 && w == 0) id = v
+        if (f == 2 && w == 2) name = pb.str(s, e)
+        if (f == 4 && w == 2) {
+          var fn = ""; var off = 0L; var file = ""
+          pb.each(s, e) { f2, w2, v2, s2, e2 ->
+            if (f2 == 4 && w2 == 2) fn = pb.str(s2, e2)
+            if (f2 == 5 && w2 == 0) off = v2
+            if (f2 == 6 && w2 == 2) file = pb.str(s2, e2)
+          }
+          val base = file.substringAfterLast('/')
+          frames.add("#${frames.size} " + (if (fn.isNotEmpty()) "$fn+$off " else "") + base)
+        }
+      }
+      if (id == tid) {
+        out.append("\nthread ").append(name).append(" tid=").append(id)
+        frames.take(10).forEach { out.append("\n").append(it.take(110)) }
+        return out.toString()
+      }
+    }
+    out.append("\n(thread crash tid=").append(tid).append(" tidak ditemukan; thread=").append(threads.size).append(")")
+    return out.toString()
   }
 
   /** Kode alasan mati proses terakhir (-1 bila tidak diketahui, mis. Android < 11) */
