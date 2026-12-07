@@ -30,6 +30,7 @@ class NosmaiBeautyModule : Module() {
   @Volatile private var dropped = 0L
   @Volatile private var licenseInfo = "-"
   @Volatile private var lastError = ""
+  @Volatile private var readyInfo = "-"
   @Volatile private var lastMs = 0L
   private var lastLog = 0L
   private var licenseListener: NosmaiSDK.LicenseStatusListener? = null
@@ -180,6 +181,7 @@ class NosmaiBeautyModule : Module() {
         }
         NosmaiSDK.setExternalFrameMode(true)
         NosmaiSDK.setExternalFrameThreadMode(NosmaiSDK.ThreadMode.GL_THREAD)
+        markReady()
         pipelineW = w; pipelineH = h
         dirty = true
         applied = FloatArray(PARAMS) { -1f }
@@ -214,6 +216,25 @@ class NosmaiBeautyModule : Module() {
       dropped++
       lastError = "frame: ${e.javaClass.simpleName}: ${e.message}"
       Log.e(tag, "frame gagal", e)
+    }
+  }
+
+  /**
+   * Jalur frame eksternal tidak punya layar pratinjau, jadi SDK tidak pernah menandai pipeline "siap" dan semua
+   * perintah beauty (NosmaiBeauty.*) menunggu selamanya di antrean. Kita tandai siap sendiri lalu kosongkan antrean.
+   */
+  private fun markReady() {
+    try {
+      if (!NosmaiSDK.isPipelineReadyFlag()) {
+        val f = NosmaiSDK::class.java.getDeclaredField("sPipelineReady")
+        f.isAccessible = true
+        f.setBoolean(null, true)
+      }
+      NosmaiSDK.notifyPipelineReady()
+      readyInfo = "siap=${NosmaiSDK.isPipelineReadyFlag()}"
+    } catch (e: Throwable) {
+      readyInfo = "siap gagal: ${e.javaClass.simpleName}: ${e.message}"
+      lastError = readyInfo
     }
   }
 
@@ -303,7 +324,7 @@ class NosmaiBeautyModule : Module() {
 
     /** Ringkasan kondisi untuk ditampilkan di menu Beauty (diagnosa) */
     Function("status") {
-      "kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed ms=$lastMs hasil=$lastResult lisensi=$licenseInfo ${NosmaiSDK.getLicenseStatus()}" +
+      "kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed ms=$lastMs hasil=$lastResult lisensi=$licenseInfo ${NosmaiSDK.getLicenseStatus()} $readyInfo" +
         (if (lastError.isNotEmpty()) "\nkesalahan: $lastError" else "")
     }
 
