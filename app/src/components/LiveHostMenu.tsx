@@ -126,6 +126,7 @@ export function LiveHostMenu(p: Props) {
   useEffect(() => { if (!fx) { setSel('smooth'); setCat('skin'); } }, [fx]);
   const [showDiag, setShowDiag] = useState(false);
   const [cat, setCat] = useState<'skin' | 'shape' | 'filter'>('skin');
+  useEffect(() => { setShowDiag(false); }, [view, cat]); // info diagnosa selalu ringkas saat panel/tab berganti
   const [fl, setFl] = useState<{ id: string; name: string; thumb: string; downloaded: boolean }[] | null>(null);
   const [flBusy, setFlBusy] = useState('');
   const [flOn, setFlOn] = useState('');
@@ -349,7 +350,7 @@ export function LiveHostMenu(p: Props) {
                 ) : (
                   <>
                 {!p.beautyOk ? <Text style={s.warn}>Efek kecantikan belum didukung di HP atau versi app ini.</Text> : null}
-                {/* Paket siap pakai */}
+                {view !== 'gpu' ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                   {[{ key: 'off', label: 'Mati', icon: 'close-circle-outline' as const, values: NO_BEAUTY }, ...BEAUTY_PRESETS].map((pr) => {
                     const on = sameBeauty(p.beauty, pr.values);
@@ -361,6 +362,7 @@ export function LiveHostMenu(p: Props) {
                     );
                   })}
                 </ScrollView>
+                ) : null}
                 <View style={s.sliderRow}>
                   <Slider value={p.beauty[sel] ?? 0} onChange={(v) => p.onBeauty({ ...p.beauty, [sel]: v })} />
                   <Text style={s.sliderVal}>{Math.round((p.beauty[sel] ?? 0) * 100)}</Text>
