@@ -10,6 +10,8 @@ interface NosmaiBeautyNative {
   status(): string;
   /** hapus blokir/hitungan crash */
   resetGuard(): void;
+  /** jeda kirim frame ke Agora (ms); tidak ada di APK lama */
+  pause?(ms: number): void;
   switchCamera(): void;
   toggleTorch(): boolean;
   setBeauty(smooth: number, white: number, blush: number, lip: number, thin: number, bigEye: number): void;

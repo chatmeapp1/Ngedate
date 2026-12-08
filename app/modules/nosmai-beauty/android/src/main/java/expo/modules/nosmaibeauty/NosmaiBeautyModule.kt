@@ -87,8 +87,12 @@ class NosmaiBeautyModule : Module() {
   private val ring = Array(8) { ByteArray(0) }
   private var ringI = 0
 
+  // Jeda kirim saat Agora sedang transisi (join, ganti opsi publish, kualitas jaringan berubah)
+  @Volatile private var pausedUntil = 0L
+
   @Synchronized
   private fun push(data: ByteArray, w: Int, h: Int, fmt: Int = 1) {
+    if (System.currentTimeMillis() < pausedUntil) return
     val engine = iris() ?: return
     val need = if (fmt == 1) w * h * 3 / 2 else w * h * 4
     if (w <= 0 || h <= 0 || data.size < need) { dropped++; return } // jangan sampai Agora membaca melewati ujung buffer
@@ -220,7 +224,7 @@ class NosmaiBeautyModule : Module() {
     if (!running) return
     val now = System.currentTimeMillis()
     // Maksimal ~20 fps, dan melambat otomatis bila pemrosesan satu frame lama (hemat CPU, panas, dan memori)
-    if (now - lastFrameAt < maxOf(50L, lastMs * 3 / 2)) return
+    if (now - lastFrameAt < maxOf(66L, lastMs * 3 / 2)) return
     lastFrameAt = now
     try {
       toI420(img)
@@ -611,6 +615,9 @@ class NosmaiBeautyModule : Module() {
       synchronized(lock) { dirty = true }
       applied = FloatArray(PARAMS) { -1f }
     }
+
+    /** Hentikan pengiriman frame ke Agora selama ms milidetik (transisi Agora) */
+    Function("pause") { ms: Int -> pausedUntil = System.currentTimeMillis() + ms.coerceIn(0, 5000) }
 
     Function("switchCamera") { camera?.switchCamera() }
 

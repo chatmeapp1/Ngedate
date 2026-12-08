@@ -168,7 +168,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       e.setClientRole(a.ClientRoleType.ClientRoleBroadcaster);
       e.setVideoEncoderConfiguration({
         dimensions: { width: RESOLUTIONS[res].width, height: RESOLUTIONS[res].height },
-        frameRate: 24,
+        frameRate: 15,
         orientationMode: a.OrientationMode.OrientationModeFixedPortrait,
       });
       try {
@@ -247,6 +247,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     if (ready && unavailableWhy) setGpWhy(unavailableWhy);
   }, [ready, unavailableWhy]);
   const swapBusy = useRef(false);
+  const lastTx = useRef(-1);
   const mounted = useRef(true);
   const [swapTick, setSwapTick] = useState(0);
   const beautyRef = useRef<Beauty>(NO_BEAUTY);
@@ -274,6 +275,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     const h = resRef.current === 'hd' ? 720 : 540;
     const publish = (cam: boolean) => {
       try {
+        nosmaiBeauty()?.pause?.(1500);
         e.updateChannelMediaOptions({ publishCameraTrack: cam, publishCustomVideoTrack: !cam });
       } catch {
         /* belum join channel: pengaturan diterapkan saat join */
@@ -370,7 +372,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     try {
       engine?.setVideoEncoderConfiguration({
         dimensions: { width: RESOLUTIONS[k].width, height: RESOLUTIONS[k].height },
-        frameRate: 24,
+        frameRate: 15,
         orientationMode: a!.OrientationMode.OrientationModeFixedPortrait,
       });
     } catch {
@@ -425,7 +427,11 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
         },
         // uid 0 = kualitas sambungan host sendiri (kirim)
         onNetworkQuality: (c: { channelId?: string }, uid: number, tx: number) => {
-          if (isMain(c) && uid === 0) setNetQuality(tx);
+          if (isMain(c) && uid === 0) {
+            if (tx !== lastTx.current) nosmaiBeauty()?.pause?.(800);
+            lastTx.current = tx;
+            setNetQuality(tx);
+          }
         },
         // Volume suara host sendiri (uid 0): dipakai untuk mendeteksi host yang sunyi
         onAudioVolumeIndication: (_c: unknown, speakers: { uid?: number; volume?: number }[], _n: number, total: number) => {
@@ -439,6 +445,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
         },
         onConnectionStateChanged: (c: { channelId?: string }, state: number) => {
           if (!isMain(c)) return;
+          nosmaiBeauty()?.pause?.(1500);
           if (state === a.ConnectionStateType.ConnectionStateConnected) {
             setStreaming(true);
             setReconnecting(false);
