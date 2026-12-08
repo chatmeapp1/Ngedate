@@ -212,11 +212,6 @@ export default function LiveRoom() {
         <Pressable onPress={() => router.back()} hitSlop={10} style={s.close}>
           <Ionicons name="close" size={22} color="#fff" />
         </Pressable>
-        {!ended ? (
-          <Pressable onPress={() => setToolsOpen(true)} hitSlop={10} style={s.close}>
-            <Ionicons name="ellipsis-vertical" size={19} color="#fff" />
-          </Pressable>
-        ) : null}
       </View>
 
       <LiveStatsRow stats={stats} top={insets.top + 54} />
@@ -250,7 +245,7 @@ export default function LiveRoom() {
 
       {!ended ? <LiveNotePill note={d?.note} top={insets.top + 140} /> : null}
       {!ended && !tools.noNotify ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
-      {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
+      {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setToolsOpen(true)} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
       {!ended && !tools.noNotify ? <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} /> : null}
       {!ended && quick && !giftOpen ? <LiveQuickGift key={quick.at} liveId={liveId} gift={quick.gift} step={quick.count} bottom={insets.bottom + 235} onGone={() => setQuick(null)} /> : null}
       </Animated.View>
