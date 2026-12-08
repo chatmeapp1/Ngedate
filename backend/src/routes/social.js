@@ -66,7 +66,13 @@ router.post('/:id/like', wrap(async (req, res) => {
   // Pengguna menyukai host; host boleh menyukai pengguna. Pengguna ke pengguna tidak.
   if (t.role !== 'host' && req.user.role !== 'host') throw badRequest('Hanya host yang bisa disukai');
   await db.query(`INSERT INTO likes (user_id, target_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [req.user.id, id]);
-  res.json({ isLiked: true, ...(await counts(id)) });
+  // Cocok: host yang kamu sukai juga pernah menyukaimu
+  let matched = false;
+  if (t.role === 'host' && req.user.role !== 'host') {
+    const { rows } = await db.query(`SELECT 1 FROM likes WHERE user_id = $1 AND target_id = $2`, [id, req.user.id]);
+    matched = rows.length > 0;
+  }
+  res.json({ isLiked: true, matched, ...(await counts(id)) });
 }));
 
 router.delete('/:id/like', wrap(async (req, res) => {
