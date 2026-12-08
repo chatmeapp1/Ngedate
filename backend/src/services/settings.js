@@ -53,7 +53,7 @@ const DEFAULTS = {
   lucky_warn_percent: 25,
   lucky_max_percent: 35,
   // Pengumuman global di semua ruang live: gift bernilai >= announce_gift_min koin, atau menang Lucky >= announce_lucky_min koin (0 = nonaktif)
-  announce_gift_min: 200000,
+  announce_gift_min: 50000,
   announce_lucky_min: 5000,
   // Kemenangan Lucky Gift yang tampil sebagai baris di obrolan live: minimal koin (0 = semua kemenangan)
   lucky_chat_min: 5000,
