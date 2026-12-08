@@ -310,7 +310,7 @@ export default function HostProfileScreen() {
               <View>
                 <Text style={s.msgTitle}>Kirim Pesan</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  {host.chatPrice > 0 ? (
+                  {host.chatPrice > 0 && !(user?.role === 'host' && user?.verified && host.verified) ? (
                     <>
                       <Coin size={13} />
                       <Text style={s.msgPrice}>{number(host.chatPrice)} / pesan</Text>

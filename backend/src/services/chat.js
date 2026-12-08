@@ -108,12 +108,21 @@ function waLink(number) {
 // Percakapan
 // ---------------------------------------------------------------------------
 
+/** Sesama host yang sudah verifikasi akun: chat gratis, tanpa gift/koin/media berbayar */
+async function isHostPair(client, conv) {
+  const { rows } = await client.query(
+    `SELECT COUNT(*)::int AS n FROM users WHERE id = ANY($1::bigint[]) AND role = 'host' AND verified = true AND status = 'active'`,
+    [[conv.user_id, conv.host_id]]
+  );
+  return rows[0].n === 2;
+}
+
 async function getOrCreateConversation(userId, hostIdRaw) {
   const hostId = v.id(hostIdRaw, 'hostId');
   if (hostId === userId) throw badRequest('Tidak bisa chat dengan diri sendiri');
 
   const { rows: people } = await db.query(
-    `SELECT id, role, status, host_status FROM users WHERE id = ANY($1::bigint[])`,
+    `SELECT id, role, status, host_status, verified FROM users WHERE id = ANY($1::bigint[])`,
     [[userId, hostId]]
   );
   const me = people.find((p) => Number(p.id) === userId);
@@ -121,8 +130,21 @@ async function getOrCreateConversation(userId, hostIdRaw) {
   if (!host || host.role !== 'host' || host.status !== 'active' || host.host_status !== 'approved') {
     throw notFound('Host tidak ditemukan');
   }
-  if (!me || me.role !== 'user') throw forbidden('Hanya user yang bisa memulai chat dengan host');
+  // Sesama host yang sudah verifikasi akun boleh saling chat (gratis)
+  const pair = me && me.role === 'host' && me.status === 'active' && me.host_status === 'approved' && me.verified && host.verified;
+  if (!me || (me.role !== 'user' && !pair)) {
+    throw forbidden(me && me.role === 'host' ? 'Chat sesama host hanya untuk host yang sudah verifikasi akun' : 'Hanya user yang bisa memulai chat dengan host');
+  }
   await safety.assertNotBlocked(db, userId, hostId);
+
+  if (pair) {
+    // Satu percakapan saja untuk dua host, siapa pun yang memulai
+    const { rows: ex } = await db.query(
+      `SELECT id FROM conversations WHERE (user_id = $1 AND host_id = $2) OR (user_id = $2 AND host_id = $1) ORDER BY id LIMIT 1`,
+      [userId, hostId]
+    );
+    if (ex.length) return getConversation(userId, ex[0].id);
+  }
 
   const { rows } = await db.query(
     `INSERT INTO conversations (user_id, host_id) VALUES ($1, $2)
@@ -295,8 +317,10 @@ async function sendText(senderId, convIdRaw, bodyRaw) {
       throw new ApiError(422, 'CONTACT_BLOCKED', 'Dilarang membagikan nomor HP, link, atau akun sosial media lewat chat');
     }
 
+    const hostPair = await isHostPair(client, conv);
+
     // Host boleh menyapa duluan (gratis), tapi tidak menumpuk pesan tanpa balasan dari user
-    if (!senderIsUser) {
+    if (!senderIsUser && !hostPair) {
       const { rows: tail } = await client.query(
         `SELECT COUNT(*)::int AS n FROM messages
          WHERE conversation_id = $1 AND type = 'text' AND sender_id = $2
@@ -309,7 +333,7 @@ async function sendText(senderId, convIdRaw, bodyRaw) {
     }
 
     let price = 0;
-    if (senderIsUser) {
+    if (senderIsUser && !hostPair) {
       const { rows } = await client.query(`SELECT chat_price FROM host_profiles WHERE user_id = $1`, [conv.host_id]);
       price = rows.length ? Number(rows[0].chat_price) : 0;
     }
@@ -317,7 +341,7 @@ async function sendText(senderId, convIdRaw, bodyRaw) {
     // Kartu pesan gratis (VIP): pesan ke host berbayar tanpa potong koin, host dibayar app
     let freeCard = false;
     let freeCardSource = null;
-    if (senderIsUser && price > 0) {
+    if (senderIsUser && !hostPair && price > 0) {
       await client.query(`SELECT id FROM users WHERE id = $1 FOR UPDATE`, [senderId]); // cegah balapan penghitungan kartu
       const m = await membership.summary(client, senderId, settings);
       freeCard = m.freeCardsLeft > 0;
@@ -371,6 +395,7 @@ async function sendMedia(senderId, convIdRaw, req) {
   const check = await db.tx(async (client) => {
     const conv = await lockConversation(client, convId, senderId);
     if (Number(conv.user_id) !== senderId) throw forbidden('Hanya pengguna VIP yang bisa mengirim foto/video');
+    if (await isHostPair(client, conv)) throw forbidden('Chat sesama host hanya untuk pesan teks gratis');
     await safety.assertNotBlocked(client, senderId, Number(conv.host_id));
     const settings = await getSettings(client);
     const m = await membership.summary(client, senderId, settings);
@@ -460,6 +485,7 @@ async function sendPrivateMedia(senderId, convIdRaw, req) {
     return await db.tx(async (client) => {
       const conv = await lockConversation(client, convId, senderId);
       if (Number(conv.host_id) !== senderId) throw forbidden('Hanya host yang bisa mengirim foto/video privat');
+      if (await isHostPair(client, conv)) throw forbidden('Chat sesama host hanya untuk pesan teks gratis');
       await safety.assertNotBlocked(client, senderId, Number(conv.user_id));
       const { rows: cnt } = await client.query(
         `SELECT COUNT(*)::int AS n FROM messages WHERE sender_id = $1 AND media_private AND created_at >= ${membership.DAY_START_SQL}`,
@@ -531,6 +557,7 @@ async function sendGift(senderId, convIdRaw, giftIdRaw, countRaw, requestIdRaw, 
   return db.tx(async (client) => {
     const conv = await lockConversation(client, convId, senderId);
     if (Number(conv.user_id) !== senderId) throw forbidden('Hanya user yang bisa mengirim gift ke host');
+    if (await isHostPair(client, conv)) throw forbidden('Chat sesama host hanya untuk pesan teks gratis');
     await safety.assertNotBlocked(client, senderId, Number(conv.host_id));
     if (lucky) await require('./lucky').consume(client, senderId, Number(conv.host_id), 'chat', lucky);
 
@@ -616,6 +643,7 @@ async function sendGiftRequest(hostId, convIdRaw, giftIdRaw) {
   return db.tx(async (client) => {
     const conv = await lockConversation(client, convId, hostId);
     if (Number(conv.host_id) !== hostId) throw forbidden('Hanya host yang bisa meminta gift');
+    if (await isHostPair(client, conv)) throw forbidden('Chat sesama host hanya untuk pesan teks gratis');
     await safety.assertNotBlocked(client, hostId, Number(conv.user_id));
     const { rows } = await client.query(`SELECT * FROM gifts WHERE id = $1 AND active`, [giftId]);
     if (!rows.length) throw notFound('Gift tidak ditemukan');
