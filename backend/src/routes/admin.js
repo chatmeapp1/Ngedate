@@ -631,6 +631,7 @@ router.get('/stats', wrap(async (req, res) => {
        (SELECT COUNT(*) FROM users WHERE pending_avatar_url IS NOT NULL)::int AS pending_avatars,
        (SELECT COUNT(*) FROM reports WHERE status = 'pending')::int AS pending_reports,
        (SELECT COUNT(*) FROM moments WHERE status = 'pending')::int AS pending_moments,
+       (SELECT COUNT(*) FROM feedback WHERE status = 'open')::int AS pending_feedback,
        ((SELECT COUNT(*) FROM withdrawals WHERE status = 'pending') + (SELECT COUNT(*) FROM agency_withdrawals WHERE status = 'pending'))::int AS pending_withdrawals,
        ((SELECT COALESCE(SUM(net), 0) FROM withdrawals WHERE status = 'pending' AND currency = 'IDR') + (SELECT COALESCE(SUM(net), 0) FROM agency_withdrawals WHERE status = 'pending' AND currency = 'IDR'))::bigint AS pending_withdraw_idr,
        ((SELECT COALESCE(SUM(net), 0) FROM withdrawals WHERE status = 'pending' AND currency = 'USD') + (SELECT COALESCE(SUM(net), 0) FROM agency_withdrawals WHERE status = 'pending' AND currency = 'USD'))::bigint AS pending_withdraw_usd_cents,
@@ -651,6 +652,7 @@ router.get('/stats', wrap(async (req, res) => {
       avatars: x.pending_avatars,
       reports: x.pending_reports,
       moments: x.pending_moments,
+      feedback: x.pending_feedback,
       withdrawals: x.pending_withdrawals,
     },
     pendingWithdrawIdr: Number(x.pending_withdraw_idr),
@@ -1363,5 +1365,34 @@ router.post('/users/:id/live-unban', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+
+// ---------------------------------------------------------------------------
+// Umpan balik pengguna
+// ---------------------------------------------------------------------------
+router.get('/feedback', wrap(async (req, res) => {
+  const status = v.str(req.query.status ?? 'open', 'status', { pattern: /^(open|replied)$/ });
+  const { rows } = await db.query(
+    `SELECT f.*, u.username, u.display_name, u.avatar_url, u.role
+     FROM feedback f JOIN users u ON u.id = f.user_id
+     WHERE f.status = $1 ORDER BY f.id DESC LIMIT 100`, [status]);
+  res.json(rows.map((r) => ({
+    id: Number(r.id), category: r.category, message: r.message, status: r.status,
+    reply: r.reply, repliedAt: r.replied_at, createdAt: r.created_at,
+    user: { id: Number(r.user_id), username: r.username, displayName: r.display_name, avatarUrl: r.avatar_url, role: r.role },
+  })));
+}));
+
+router.post('/feedback/:id/reply', wrap(async (req, res) => {
+  const id = v.id(req.params.id);
+  const reply = v.str(req.body.reply, 'Balasan', { min: 2, max: 1000 });
+  const { rows } = await db.query(
+    `UPDATE feedback SET reply = $2, status = 'replied', replied_by = $3, replied_at = now(), user_seen = false
+     WHERE id = $1 RETURNING user_id`, [id, reply, req.user.id]);
+  if (!rows.length) throw notFound('Umpan balik tidak ditemukan');
+  const uid = Number(rows[0].user_id);
+  await notify(uid, 'feedback', 'Admin membalas umpan balik Anda', reply.slice(0, 120), { feedbackId: id });
+  require('../services/push').notifyLater(uid, { title: 'Admin membalas umpan balik Anda', body: reply, data: { type: 'feedback' } });
+  res.json({ ok: true });
+}));
 
 module.exports = router;

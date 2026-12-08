@@ -99,6 +99,7 @@ function createApp() {
   app.use('/api/account', authenticate, require('./routes/account'));
   app.use('/api/blocks', authenticate, require('./routes/safety').blocks);
   app.use('/api/reports', authenticate, require('./routes/safety').reports);
+  app.use('/api/feedback', authenticate, require('./routes/feedback'));
   app.use('/api/users', authenticate, require('./routes/social'));
   app.use('/api/host/challenges', authenticate, requireRole('host'), require('./routes/challenges'));
   app.use('/api/host/settings', authenticate, requireRole('host'), require('./routes/hostSettings'));
