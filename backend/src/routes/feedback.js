@@ -4,7 +4,7 @@ const v = require('../lib/validate');
 const { wrap, badRequest } = require('../lib/errors');
 
 const router = express.Router();
-const CATEGORIES = ['bug', 'suggestion', 'payment', 'other'];
+const CATEGORIES = ['payment', 'video', 'account', 'report', 'bug', 'suggestion', 'other'];
 
 const map = (r) => ({
   id: Number(r.id),

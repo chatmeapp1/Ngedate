@@ -60,6 +60,10 @@ test('umpan balik: kirim, admin membalas, pengguna melihat balasan & notifikasi,
   assert.equal((await api('POST', '/api/feedback', { token: u.token, body: { message: 'halo admin tolong', category: 'ngawur' } })).status, 400);
   assert.equal((await api('POST', '/api/feedback', { body: { message: 'tanpa login' } })).status, 401);
 
+  for (const cat of ['payment', 'video', 'account', 'report', 'suggestion']) {
+    const ok = await api('POST', '/api/feedback', { token: other.token, body: { message: 'uji kategori ' + cat, category: cat } });
+    assert.equal(ok.status, 201, cat);
+  }
   const c = await api('POST', '/api/feedback', { token: u.token, body: { message: 'Tombol live agak lambat', category: 'bug' } });
   assert.equal(c.status, 201);
   assert.equal(c.body.status, 'open');
@@ -81,7 +85,7 @@ test('umpan balik: kirim, admin membalas, pengguna melihat balasan & notifikasi,
   assert.equal(mine[0].reply, 'Sudah kami perbaiki, terima kasih.');
   assert.equal(mine[0].unread, true);
   // pengguna lain tidak melihat milik orang
-  assert.equal((await api('GET', '/api/feedback', { token: other.token })).body.length, 0);
+  assert.equal((await api('GET', '/api/feedback', { token: other.token })).body.every((x) => x.message.startsWith('uji kategori')), true);
 
   const notes = (await api('GET', '/api/notifications', { token: u.token })).body;
   assert.ok(JSON.stringify(notes).includes('membalas umpan balik'));
