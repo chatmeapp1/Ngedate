@@ -81,8 +81,22 @@ class NosmaiBeautyModule : Module() {
 
   private fun iris() = (appContext.reactContext as? ReactContext)?.getNativeModule(AgoraRtcNgModule::class.java)?.irisApiEngine
 
-  private fun push(i420: ByteArray, w: Int, h: Int, fmt: Int = 1) {
+  // Agora menyalin frame di thread internalnya (aosl_main) SETELAH panggilan kembali. Bila array yang kita kirim sudah
+  // dibuang/dipakai ulang, thread itu membaca memori yang sudah hilang (SIGSEGV di memcpy). Maka frame disalin ke
+  // cincin buffer tetap yang tetap hidup dan baru ditimpa setelah beberapa frame.
+  private val ring = Array(8) { ByteArray(0) }
+  private var ringI = 0
+
+  @Synchronized
+  private fun push(data: ByteArray, w: Int, h: Int, fmt: Int = 1) {
     val engine = iris() ?: return
+    val need = if (fmt == 1) w * h * 3 / 2 else w * h * 4
+    if (w <= 0 || h <= 0 || data.size < need) { dropped++; return } // jangan sampai Agora membaca melewati ujung buffer
+    var slot = ring[ringI]
+    if (slot.size != need) { slot = ByteArray(need); ring[ringI] = slot }
+    System.arraycopy(data, 0, slot, 0, need)
+    ringI = (ringI + 1) % ring.size
+    val i420 = slot
     val json = JSONObject()
       .put("frame", JSONObject()
         .put("type", 1) // VideoBufferRawData
