@@ -17,10 +17,11 @@ type Announce = {
 
 const PLATES = {
   lucky: require('../../assets/announce-gold-bar.webp'),
-  gift: require('../../assets/announce-blue-bar.webp'),
+  gift: require('../../assets/announce-pink-bar.webp'),
 } as const;
-const PLATE_W = 420; // ukuran tetap sesuai rasio gambar asli (1000 x 60)
-const PLATE_ASPECT = 60;
+const PLATE_W = 420; // lebar tetap; tinggi mengikuti rasio gambar asli (1000 x tinggi)
+// tinggi gambar (dari 1000 lebar) dan sisi kiri/kanan area teks (porsi lebar) yang bebas dari sayap hiasan
+const PLATE_DIM = { gold: { aspect: 67, l: 0.17, r: 0.19 }, pink: { aspect: 83, l: 0.2, r: 0.09 } } as const;
 const MARQUEE_SPEED = 55; // dp per detik
 const LUCKY_SWEEP_SPEED = 85; // dp per detik: pelat meluncur dari kanan layar sampai keluar di kiri
 
@@ -67,7 +68,8 @@ export function LiveAnnounce({ top }: { top: number }) {
 /** Pengumuman besar (gift besar / kemenangan Lucky besar): pelat meluncur dari kanan layar ke kiri; teks di dalamnya berjalan (marquee) satu baris. */
 function Plate({ a, winW, onDone }: { a: Announce; winW: number; onDone: (key: string) => void }) {
   const w = PLATE_W;
-  const h = Math.round((w * PLATE_ASPECT) / 1000);
+  const dim = PLATE_DIM[a.kind === 'gift' ? 'pink' : 'gold'];
+  const h = Math.round((w * dim.aspect) / 1000);
   const x = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const travel = winW + w;
@@ -81,7 +83,7 @@ function Plate({ a, winW, onDone }: { a: Announce; winW: number; onDone: (key: s
   return (
     <Animated.View style={{ width: w, height: h, transform: [{ translateX }] }}>
       <ImageBackground source={PLATES[a.kind]} resizeMode="stretch" style={{ width: w, height: h }}>
-        <View style={[s.plateBody, { paddingTop: h * 0.1, paddingBottom: h * 0.06, paddingHorizontal: w * 0.085 }]}>
+        <View style={[s.plateBody, { paddingTop: h * 0.1, paddingBottom: h * 0.1, paddingLeft: w * dim.l, paddingRight: w * dim.r }]}>
           <Marquee a={a} />
         </View>
       </ImageBackground>
