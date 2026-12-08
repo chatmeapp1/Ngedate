@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { LiveBars } from '@/components/LiveBars';
 import { TopGlow } from '@/components/TopGlow';
-import { Avatar, Coin } from '@/components/ui';
+import { Avatar } from '@/components/ui';
 import { Verified } from '@/components/Verified';
 import { countryName, flag } from '@/lib/countries';
 import { compact } from '@/lib/format';
@@ -102,18 +102,7 @@ function HostCardBase({ host, online, onPress, onMessage, liveMode, small }: { h
             <Text style={s.liveTitleText} numberOfLines={1}>
               {host.liveTitle || 'Live'}
             </Text>
-          ) : (
-          <View style={s.price}>
-            {host.chatPrice > 0 ? (
-              <>
-                <Coin size={15} />
-                <Text style={s.priceText}>{compact(host.chatPrice)}/pesan</Text>
-              </>
-            ) : (
-              <Text style={s.priceText}>Gratis</Text>
-            )}
-          </View>
-          )}
+          ) : null}
         </View>
         {liveMode ? null : (
           <Pressable onPress={onMessage} hitSlop={8}>
@@ -179,7 +168,5 @@ const s = StyleSheet.create({
   titleText: { color: '#fff', fontSize: 11.5, fontWeight: '500' },
   name: { color: '#fff', fontSize: 17, fontWeight: '800' },
   age: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.85)' },
-  price: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  priceText: { color: '#fff', fontSize: 13, fontWeight: '700' },
   msgBtn: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
 });
