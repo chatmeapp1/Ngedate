@@ -42,11 +42,32 @@ router.get('/users', wrap(async (req, res) => {
     where.push(`u.status = $${params.length}`);
   }
   const { rows } = await db.query(
-    `SELECT u.*, a.name AS agency_name FROM users u LEFT JOIN agencies a ON a.id = u.agency_id
+    `SELECT u.*, a.name AS agency_name,
+            CASE WHEN u.last_device_id IS NULL THEN 0 ELSE
+              (SELECT COUNT(DISTINCT e.user_id)::int FROM login_events e WHERE e.device_id = u.last_device_id AND e.user_id <> u.id) END AS device_others
+     FROM users u LEFT JOIN agencies a ON a.id = u.agency_id
      ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY u.id DESC LIMIT 100`,
     params
   );
-  res.json(rows.map((u) => publicUser(u, { self: true })));
+  res.json(rows.map((u) => ({
+    ...publicUser(u, { self: true }),
+    lastIp: u.last_ip, lastDeviceId: u.last_device_id, lastLoginAt: u.last_login_at, deviceOthers: u.device_others,
+  })));
+}));
+
+// Riwayat login (IP & device ID) satu pengguna, plus akun lain yang pernah memakai perangkat/IP yang sama
+router.get('/users/:id/logins', wrap(async (req, res) => {
+  const id = v.id(req.params.id);
+  const { rows } = await db.query(`SELECT ip, device_id, created_at FROM login_events WHERE user_id = $1 ORDER BY id DESC LIMIT 30`, [id]);
+  const { rows: same } = await db.query(
+    `SELECT DISTINCT u.id, u.username, u.display_name, u.status
+     FROM login_events e JOIN users u ON u.id = e.user_id
+     WHERE e.user_id <> $1 AND e.device_id IN (SELECT device_id FROM login_events WHERE user_id = $1 AND device_id IS NOT NULL)
+     ORDER BY u.id DESC LIMIT 20`, [id]);
+  res.json({
+    logins: rows.map((r) => ({ ip: r.ip, deviceId: r.device_id, at: r.created_at })),
+    sameDevice: same.map((u) => ({ id: Number(u.id), username: u.username, displayName: u.display_name, status: u.status })),
+  });
 }));
 
 // ----- Banner beranda -----

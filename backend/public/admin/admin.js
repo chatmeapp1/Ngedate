@@ -744,7 +744,12 @@ async function pageUsers(param) {
         !u.profileCompleted && !isAdmin ? h('span', { class: 'pill amber' }, 'Profil belum lengkap') : null),
       h('dl', { class: 'kv' },
         h('dt', {}, 'Koin'), h('dd', {}, fmt(u.coins)),
-        h('dt', {}, 'Diamond'), h('dd', {}, fmt(u.diamonds))),
+        h('dt', {}, 'Diamond'), h('dd', {}, fmt(u.diamonds)),
+        h('dt', {}, 'IP terakhir'), h('dd', {}, u.lastIp || '-'),
+        h('dt', {}, 'Device ID'), h('dd', { style: 'word-break:break-all;font-size:12px' }, u.lastDeviceId || '-'),
+        h('dt', {}, 'Login terakhir'), h('dd', {}, u.lastLoginAt ? ago(u.lastLoginAt) : '-')),
+      u.deviceOthers ? h('div', { class: 'pill amber', style: 'margin-top:6px' }, '⚠ ' + u.deviceOthers + ' akun lain memakai device ini') : null,
+      h('div', { style: 'margin-top:8px' }, h('button', { class: 'btn sm', onclick: () => showLogins(u) }, 'Riwayat login')),
       isAdmin ? null : h('div', { class: 'row wrap', style: 'margin-top:12px;gap:6px' },
         h('a', { class: 'btn sm', href: '#topup/' + u.id, style: 'text-decoration:none' }, '💰 Top up koin'),
         h('button', { class: 'btn sm', onclick: async () => {
@@ -765,6 +770,18 @@ async function pageUsers(param) {
   }
   root.append(grid);
   return root;
+}
+
+async function showLogins(u) {
+  const r = await get('/api/admin/users/' + u.id + '/logins');
+  await formModal({
+    title: 'Riwayat login ' + u.displayName,
+    submit: 'Tutup',
+    fields: [
+      { name: 'l', label: 'Login terakhir (IP · device ID)', type: 'textarea', value: r.logins.length ? r.logins.map((x) => ago(x.at) + ' · ' + (x.ip || '-') + ' · ' + (x.deviceId || '-')).join('\n') : 'Belum ada catatan' },
+      { name: 's', label: 'Akun lain di device yang sama', type: 'textarea', value: r.sameDevice.length ? r.sameDevice.map((x) => '#' + x.id + ' @' + x.username + ' (' + x.displayName + ')' + (x.status !== 'active' ? ' [' + x.status + ']' : '')).join('\n') : 'Tidak ada' },
+    ],
+  });
 }
 
 // ----- Agency -----
