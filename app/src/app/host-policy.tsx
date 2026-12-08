@@ -18,7 +18,7 @@ export default function HostPolicy() {
         },
         {
                 "title": "Interaksi dengan pengguna",
-                "body": "Perlakukan pengguna dengan hormat. Dilarang memaksa atau memanipulasi pengguna agar mengirim gift atau koin, meminta uang di luar aplikasi, menjanjikan hubungan atau pertemuan berbayar, memeras, atau mengancam. Dilarang mengajak pengguna pindah ke aplikasi lain untuk menghindari sistem Amora, kecuali lewat fitur WhatsApp host yang tersedia di dalam aplikasi. Jangan membagikan data pribadi pengguna ke pihak mana pun."
+                "body": "Perlakukan pengguna dengan hormat. Dilarang pertemuan berbayar, memeras, atau mengancam. Dilarang mengajak pengguna pindah ke aplikasi lain untuk menghindari sistem Amora, kecuali lewat fitur WhatsApp host yang tersedia di dalam aplikasi. Jangan membagikan data pribadi pengguna ke pihak mana pun."
         },
         {
                 "title": "Pesan berbayar",
