@@ -433,7 +433,7 @@ export function GiftBanner({ b, onGone }: { b: BannerData; onGone: (id: string, 
     >
       <ImageBackground source={require('../../assets/announce-send-plate.webp')} resizeMode="stretch" style={s.banner}>
         <View style={s.avatar}>
-          <Avatar uri={b.fromAvatar} name={b.from} size={30} />
+          <Avatar uri={b.fromAvatar} name={b.from} size={22} />
         </View>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -442,7 +442,7 @@ export function GiftBanner({ b, onGone }: { b: BannerData; onGone: (id: string, 
             </Text>
             {b.income ? (
               <Text style={s.income} numberOfLines={1}>
-                +{compact(b.income)} <Diamond size={14} />
+                +{compact(b.income)} <Diamond size={10} />
               </Text>
             ) : null}
           </View>
@@ -450,7 +450,7 @@ export function GiftBanner({ b, onGone }: { b: BannerData; onGone: (id: string, 
             mengirim {b.name}
           </Text>
         </View>
-        <GiftIcon icon={b.icon} imageUrl={b.imageUrl} size={30} />
+        <GiftIcon icon={b.icon} imageUrl={b.imageUrl} size={22} />
         <Animated.Text style={[s.count, { transform: [{ scale: pop }] }]}>x{number(b.count)}</Animated.Text>
       </ImageBackground>
     </Animated.View>
@@ -458,10 +458,10 @@ export function GiftBanner({ b, onGone }: { b: BannerData; onGone: (id: string, 
 }
 
 const s = StyleSheet.create({
-  banner: { width: 268, height: 66, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 17, paddingRight: 20, alignSelf: 'flex-start' },
-  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#FDE9A8', borderWidth: 2, borderColor: '#F5C451', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  from: { color: '#FDE9A8', fontWeight: '600', fontSize: 11.5 },
-  sub: { color: 'rgba(255,255,255,0.9)', fontSize: 10, fontWeight: '400' },
-  income: { color: '#FDE68A', fontSize: 10, fontWeight: '600' },
-  count: { color: '#FCD34D', fontWeight: '800', fontSize: 20, fontStyle: 'italic', textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
+  banner: { width: 190, height: 46, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 12, paddingRight: 14, alignSelf: 'flex-start' },
+  avatar: { width: 25, height: 25, borderRadius: 13, backgroundColor: '#FDE9A8', borderWidth: 1.5, borderColor: '#F5C451', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  from: { color: '#FDE9A8', fontWeight: '600', fontSize: 9.5 },
+  sub: { color: 'rgba(255,255,255,0.9)', fontSize: 8.5, fontWeight: '400' },
+  income: { color: '#FDE68A', fontSize: 8.5, fontWeight: '600' },
+  count: { color: '#FCD34D', fontWeight: '800', fontSize: 15, fontStyle: 'italic', textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
 });
