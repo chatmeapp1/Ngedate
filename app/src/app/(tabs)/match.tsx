@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Modal, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HostLevelBadge } from '@/components/Badges';
@@ -11,12 +11,13 @@ import { Coin, Empty, Loading } from '@/components/ui';
 import { Verified } from '@/components/Verified';
 import { api } from '@/lib/api';
 import { countryName, flag } from '@/lib/countries';
+import { openChat } from '@/lib/openChat';
 import { DarkStatus } from '@/components/DarkStatus';
 import { usePalette, type Palette } from '@/lib/palette';
 import { gradients } from '@/lib/theme';
 import type { Host } from '@/lib/types';
 
-type Card = Host & { photos?: string[] };
+type Card = Host & { photos?: string[]; liveTitle?: string | null };
 
 const SWIPE = 110;
 
@@ -28,6 +29,7 @@ export default function Match() {
   const { width, height } = useWindowDimensions();
   const [deck, setDeck] = useState<Card[] | null>(null);
   const [liked, setLiked] = useState<number | null>(null);
+  const [matched, setMatched] = useState<Card | null>(null);
   const fetching = useRef(false);
   const seen = useRef(new Set<number>());
   const pos = useRef(new Animated.ValueXY()).current;
@@ -66,7 +68,12 @@ export default function Match() {
         if (deckRef.current.length <= 4) load();
       });
       if (dir === 1) {
-        api.post(`/api/users/${top.id}/like`).catch(() => {});
+        api
+          .post<{ matched?: boolean }>(`/api/users/${top.id}/like`)
+          .then((r) => {
+            if (r?.matched) setMatched(top);
+          })
+          .catch(() => {});
         setLiked(top.id);
       } else {
         api.post(`/api/match/${top.id}/skip`).catch(() => {});
@@ -182,6 +189,12 @@ export default function Match() {
               <Animated.View pointerEvents="none" style={[s.stamp, s.stampSkip, { opacity: skipOp }]}>
                 <Text style={[s.stampText, { color: colors.danger }]}>LEWATI</Text>
               </Animated.View>
+              {top.liveId ? (
+                <Pressable onPress={() => router.push({ pathname: '/live/[id]', params: { id: String(top.liveId) } })} style={s.liveBadge}>
+                  <View style={s.liveDot} />
+                  <Text style={s.liveText}>LIVE · Tonton</Text>
+                </Pressable>
+              ) : null}
             </Animated.View>
           </View>
 
@@ -189,12 +202,40 @@ export default function Match() {
             <Pressable onPress={() => decide(-1)} style={s.pill}>
               <Ionicons name="close" size={34} color="#fff" />
             </Pressable>
+            <Pressable onPress={() => openChat(top.id)} style={s.pill}>
+              <Ionicons name="chatbubble-ellipses" size={28} color={colors.primary} />
+            </Pressable>
             <Pressable onPress={() => decide(1)} style={s.pill}>
               <Ionicons name="heart" size={32} color="#FF3B5C" />
             </Pressable>
           </View>
         </View>
       )}
+
+      <Modal visible={!!matched} transparent animationType="fade" onRequestClose={() => setMatched(null)}>
+        <View style={s.modalBg}>
+          <View style={s.modalCard}>
+            <Text style={s.matchTitle}>Cocok! 🎉</Text>
+            <View style={s.matchAvatar}>
+              {matched && photoOf(matched) ? <Image source={{ uri: photoOf(matched)! }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <LinearGradient colors={gradients.brand} style={StyleSheet.absoluteFill} />}
+            </View>
+            <Text style={s.matchSub}>{matched ? `${matched.displayName} juga menyukaimu` : ''}</Text>
+            <Pressable
+              onPress={() => {
+                const id = matched?.id;
+                setMatched(null);
+                if (id) openChat(id);
+              }}
+              style={s.matchBtn}
+            >
+              <Text style={s.reloadText}>Kirim pesan</Text>
+            </Pressable>
+            <Pressable onPress={() => setMatched(null)} hitSlop={8}>
+              <Text style={s.matchLater}>Lanjut geser</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       {liked !== null ? (
         <View pointerEvents="none" style={s.toast}>
@@ -223,6 +264,16 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   pill: { flex: 1, height: 58, borderRadius: 29, backgroundColor: 'rgba(60,45,80,0.55)', alignItems: 'center', justifyContent: 'center' },
   toast: { position: 'absolute', alignSelf: 'center', top: 110, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(17,10,30,0.75)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18 },
   toastText: { color: '#fff', fontWeight: '600' },
+  liveBadge: { position: 'absolute', top: 16, left: 16, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#EF2D6B', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' },
+  liveText: { color: '#fff', fontSize: 12, fontWeight: '800' },
+  modalBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  modalCard: { width: '100%', maxWidth: 340, backgroundColor: colors.surface, borderRadius: 24, padding: 24, alignItems: 'center', gap: 12 },
+  matchTitle: { color: colors.text, fontSize: 26, fontWeight: '800' },
+  matchAvatar: { width: 120, height: 120, borderRadius: 60, overflow: 'hidden', backgroundColor: colors.surfaceAlt },
+  matchSub: { color: colors.textSub, fontSize: 14, textAlign: 'center' },
+  matchBtn: { alignSelf: 'stretch', height: 46, borderRadius: 23, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  matchLater: { color: colors.textDim, fontSize: 13, marginTop: 2 },
   reload: { alignSelf: 'center', marginTop: 8, paddingHorizontal: 22, height: 40, borderRadius: 20, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   reloadText: { color: '#fff', fontWeight: '600' },
 });
