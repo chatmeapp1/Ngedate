@@ -3,7 +3,7 @@ import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { LevelBadge, VipBadge } from '@/components/Badges';
 import { FramedAvatar } from '@/components/FramedAvatar';
 import { Text } from '@/components/I18nText';
-import { Avatar } from '@/components/ui';
+import { Avatar, Diamond } from '@/components/ui';
 import { compact } from '@/lib/format';
 import { LiveMiniProfile } from '@/components/LiveMiniProfile';
 import type { LiveViewer } from '@/lib/types';
@@ -53,7 +53,7 @@ export function LiveViewers({ liveId, count, list, unit = 'coin' }: { liveId: nu
                   </View>
                   <View style={s.contrib}>
                     <Text style={s.contribText}>{compact(item.contribution ?? 0)}</Text>
-                    <Text style={s.contribUnit}>{unit === 'diamond' ? '💎' : 'koin'}</Text>
+                    <Text style={s.contribUnit}>{unit === 'diamond' ? <Diamond size={12} /> : 'koin'}</Text>
                   </View>
                 </Pressable>
               )}
@@ -62,7 +62,7 @@ export function LiveViewers({ liveId, count, list, unit = 'coin' }: { liveId: nu
             <Text style={s.empty}>Belum ada penonton</Text>
           )}
           <LiveMiniProfile liveId={liveId} userId={sel} onClose={() => setSel(null)} canOpenFull={unit === 'diamond'} />
-          <Text style={s.foot}>{unit === 'diamond' ? 'Angka 💎 adalah diamond yang kamu terima dari tiap penonton di siaran ini.' : 'Peringkat berdasarkan koin gift di siaran ini.'}</Text>
+          <Text style={s.foot}>{unit === 'diamond' ? 'Angka ini adalah diamond yang kamu terima dari tiap penonton di siaran ini.' : 'Peringkat berdasarkan koin gift di siaran ini.'}</Text>
         </View>
       </Modal>
     </>

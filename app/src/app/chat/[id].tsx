@@ -15,7 +15,7 @@ import { MediaBubble } from '@/components/ChatMedia';
 import { LockedMedia, PrivateMediaSheet } from '@/components/PrivateMedia';
 import { GiftSheet } from '@/components/GiftSheet';
 import { SafetyMenu } from '@/components/SafetyMenu';
-import { Avatar, Coin } from '@/components/ui';
+import { Avatar, Coin, Diamond } from '@/components/ui';
 import { Verified } from '@/components/Verified';
 import { useAuth } from '@/context/auth';
 import { useRealtime } from '@/context/realtime';
@@ -491,7 +491,7 @@ export default function ChatRoom() {
       {/* Host: pengingat penghasilan */}
       {!isUser && heldForHost > 0 ? (
         <View style={s.hostHint}>
-          <Ionicons name="diamond" size={16} color={colors.primary} />
+          <Diamond size={16} />
           <Text style={s.hostHintText}>Balas sekarang untuk menerima bagian dari {number(heldForHost)} koin</Text>
         </View>
       ) : null}
@@ -743,7 +743,7 @@ function Bubble({
             {hostView ? (
               m.hostIncome != null ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Text style={{ fontSize: 12 }}>💎</Text>
+                  <Diamond size={14} />
                   <Text style={s.giftPrice}>{number(m.hostIncome)}</Text>
                 </View>
               ) : null

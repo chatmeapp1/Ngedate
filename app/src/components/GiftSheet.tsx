@@ -7,7 +7,7 @@ import { ActivityIndicator, Alert, Animated, Easing, Image, Modal, Pressable, Sc
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftIcon } from '@/components/GiftIcon';
-import { Coin } from '@/components/ui';
+import { Coin, Diamond } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { compact, number } from '@/lib/format';
@@ -432,7 +432,7 @@ export function GiftSheet({
                     {g.name}
                   </Text>
                   <View style={s.priceRow}>
-                    {asHost ? <Text style={{ fontSize: 10 }}>💎</Text> : <Coin size={11} />}
+                    {asHost ? <Diamond size={11} /> : <Coin size={11} />}
                     <Text style={s.price}>{compact(asHost ? g.hostIncome ?? 0 : g.price)}</Text>
                   </View>
                 </Pressable>
@@ -467,7 +467,7 @@ export function GiftSheet({
         ) : null}
 
         {viewOnly ? (
-          <Text style={[s.hint, { textAlign: 'center', marginTop: 8 }]}>Angka 💎 adalah diamond yang kamu terima dari tiap gift. Gift dikirim oleh penonton.</Text>
+          <Text style={[s.hint, { textAlign: 'center', marginTop: 8 }]}>Angka ini adalah diamond yang kamu terima dari tiap gift. Gift dikirim oleh penonton.</Text>
         ) : (
         <View style={s.footer}>
           {asHost ? (

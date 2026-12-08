@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/I18nText';
-import { Avatar } from '@/components/ui';
+import { Avatar, Diamond } from '@/components/ui';
 import { api } from '@/lib/api';
 import { compact } from '@/lib/format';
 
@@ -86,7 +86,7 @@ export function LiveSummary({ liveId, onClose }: { liveId: number; onClose: () =
           </View>
 
           <View style={[s.card, s.row3]}>
-            <Stat value={compact(d.giftDiamonds)} label="Pendapatan hadiah" icon="💎" />
+            <Stat value={compact(d.giftDiamonds)} label="Pendapatan hadiah" diamond />
             <Stat value={String(d.viewers)} label="Penonton" />
             <Stat value={String(d.peakViewers)} label="Penonton tertinggi" />
           </View>
@@ -114,12 +114,12 @@ export function LiveSummary({ liveId, onClose }: { liveId: number; onClose: () =
   );
 }
 
-function Stat({ value, label, icon }: { value: string; label: string; icon?: string }) {
+function Stat({ value, label, diamond }: { value: string; label: string; diamond?: boolean }) {
   return (
     <View style={{ flex: 1, alignItems: 'center', gap: 4 }}>
       <Text style={s.num}>
         {value}
-        {icon ? ` ${icon}` : ''}
+        {diamond ? <> <Diamond size={14} /></> : null}
       </Text>
       <Text style={[s.label, { textAlign: 'center' }]}>{label}</Text>
     </View>

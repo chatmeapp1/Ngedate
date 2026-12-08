@@ -1,4 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { Diamond } from '@/components/ui';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -441,7 +442,7 @@ export function GiftBanner({ b, onGone }: { b: BannerData; onGone: (id: string, 
             </Text>
             {b.income ? (
               <Text style={s.income} numberOfLines={1}>
-                +{compact(b.income)} 💎
+                +{compact(b.income)} <Diamond size={14} />
               </Text>
             ) : null}
           </View>

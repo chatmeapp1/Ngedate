@@ -5,7 +5,7 @@ import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleShee
 import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Chip, Field, GradientButton, Loading, ScreenHeader } from '@/components/ui';
+import { Chip, Field, GradientButton, Loading, ScreenHeader, Diamond } from '@/components/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { number } from '@/lib/format';
 import { onRealtime } from '@/lib/realtime';
@@ -174,14 +174,14 @@ export default function Withdraw() {
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, gap: 16 }} keyboardShouldPersistTaps="handled">
           {/* Saldo */}
           <View style={s.balance}>
-            <Text style={{ fontSize: 30 }}>💎</Text>
+            <Diamond size={30} />
             <View style={{ flex: 1 }}>
               <Text style={s.balanceLabel}>Diamond yang bisa ditarik</Text>
               <Text style={s.balanceValue}>{number(opt.diamonds)}</Text>
             </View>
           </View>
           <Text style={s.rateText}>
-            {number(opt.diamondsPerUsd)} 💎 = US$ 1{isUsdt ? '' : ` (${rp(opt.usdIdr)})`} · minimal {number(opt.minDiamonds)} 💎 ({usdValue(opt.minDiamonds)})
+            {number(opt.diamondsPerUsd)} <Diamond size={13} /> = US$ 1{isUsdt ? '' : ` (${rp(opt.usdIdr)})`} · minimal {number(opt.minDiamonds)} <Diamond size={13} /> ({usdValue(opt.minDiamonds)})
             {opt.feePercent > 0 ? ` · biaya ${opt.feePercent}%` : ''}
           </Text>
           <Text style={s.methodNote}>
@@ -213,7 +213,7 @@ export default function Withdraw() {
               </View>
               <Text style={s.bigRp}>{money(opt.pending.currency, opt.pending.net)}</Text>
               <Text style={s.sub}>
-                {number(opt.pending.diamonds)} 💎 → {opt.pending.provider} {opt.pending.accountNumber}
+                {number(opt.pending.diamonds)} <Diamond size={13} /> → {opt.pending.provider} {opt.pending.accountNumber}
               </Text>
               <Text style={s.sub}>Diajukan {when(opt.pending.createdAt)} · biasanya 1–3 hari kerja</Text>
               <Pressable onPress={() => cancel(opt.pending!)} style={s.cancelBtn}>
@@ -326,7 +326,7 @@ export default function Withdraw() {
                 <View style={s.preview}>
                   <View style={s.rowBetween}>
                     <Text style={s.sub}>
-                      {number(diamonds)} 💎 = {usdValue(diamonds)}
+                      {number(diamonds)} <Diamond size={13} /> = {usdValue(diamonds)}
                     </Text>
                     <Text style={s.previewVal}>{money(opt.currency, gross)}</Text>
                   </View>
@@ -361,7 +361,7 @@ export default function Withdraw() {
                   <Pill status={w.status} />
                 </View>
                 <Text style={s.sub}>
-                  {number(w.diamonds)} 💎 · {w.provider} {w.accountNumber}
+                  {number(w.diamonds)} <Diamond size={13} /> · {w.provider} {w.accountNumber}
                 </Text>
                 <Text style={s.hint}>{when(w.createdAt)}</Text>
                 {w.status === 'paid' && w.transferRef ? <Text style={s.hint}>{w.currency === 'USD' ? 'TXID' : 'Ref transfer'}: {w.transferRef}</Text> : null}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, useMemo } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
-import { Empty, Loading, ScreenHeader } from '@/components/ui';
+import { Empty, Loading, ScreenHeader, Diamond } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
 import { number } from '@/lib/format';
@@ -125,7 +125,7 @@ export default function Salary() {
             </View>
 
             <View style={s.rewardRow}>
-              <Ionicons name="diamond" size={20} color="#38BDF8" />
+              <Diamond size={20} />
               <Text style={s.rewardText}>+{number(st.reward ?? 0)}</Text>
               <View style={{ flex: 1 }} />
               <View style={[s.chip, st.paid ? { backgroundColor: 'rgba(34,197,94,0.2)' } : st.met ? { backgroundColor: 'rgba(14,165,233,0.2)' } : null]}>

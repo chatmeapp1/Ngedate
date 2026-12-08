@@ -1,4 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
+import type { ReactNode } from 'react';
+import { Diamond } from '@/components/ui';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
@@ -97,7 +99,7 @@ export function LiveMiniProfile({ liveId, userId, onClose, canOpenFull }: { live
               <View style={s.div} />
               <Stat value={compact(d.following)} label="Mengikuti" />
               <View style={s.div} />
-              <Stat value={`${compact(d.contribution)} ${d.unit === 'diamond' ? '💎' : 'koin'}`} label="Kontribusi di live ini" gold />
+              <Stat value={<>{compact(d.contribution)} {d.unit === 'diamond' ? <Diamond size={14} /> : 'koin'}</>} label="Kontribusi di live ini" gold />
             </View>
 
             {canOpenFull && !d.bot ? (
@@ -119,7 +121,7 @@ export function LiveMiniProfile({ liveId, userId, onClose, canOpenFull }: { live
   );
 }
 
-function Stat({ value, label, gold }: { value: string; label: string; gold?: boolean }) {
+function Stat({ value, label, gold }: { value: ReactNode; label: string; gold?: boolean }) {
   return (
     <View style={{ flex: 1, alignItems: 'center', gap: 3 }}>
       <Text style={[s.statNum, gold && { color: '#FDE047' }]}>{value}</Text>

@@ -4,7 +4,7 @@ import { useCallback, useState, useMemo } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
-import { Loading, ScreenHeader } from '@/components/ui';
+import { Loading, ScreenHeader, Diamond } from '@/components/ui';
 import { api } from '@/lib/api';
 import { number } from '@/lib/format';
 import { usePalette, type Palette } from '@/lib/palette';
@@ -84,7 +84,7 @@ export default function EarningsScreen() {
             <View style={{ flex: 1 }}>
               <Text style={s.balLabel}>Saldo diamond</Text>
               <View style={s.balRow}>
-                <Ionicons name="diamond" size={22} color="#38BDF8" />
+                <Diamond size={22} />
                 <Text style={s.balValue}>{number(data.balance)}</Text>
               </View>
             </View>
@@ -104,7 +104,7 @@ export default function EarningsScreen() {
           <View style={s.card}>
             <Text style={s.cardLabel}>{PERIODS.find((p) => p.key === period)!.title}</Text>
             <View style={s.balRow}>
-              <Ionicons name="diamond" size={20} color="#38BDF8" />
+              <Diamond size={20} />
               <Text style={s.big}>{number(data[period])}</Text>
             </View>
             <View style={{ gap: 12, marginTop: 6 }}>

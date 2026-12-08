@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, useMemo } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
-import { Coin, Loading, ScreenHeader } from '@/components/ui';
+import { Coin, Loading, ScreenHeader, Diamond } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
 import { number } from '@/lib/format';
@@ -91,7 +91,7 @@ export default function Tasks() {
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={s.title}>{t.title}</Text>
             <View style={s.reward}>
-              {t.currency === 'coin' ? <Coin size={12} /> : <Ionicons name="diamond" size={12} color="#38BDF8" />}
+              {t.currency === 'coin' ? <Coin size={12} /> : <Diamond size={12} />}
               <Text style={s.rewardText}>+{number(t.reward)}{t.currency === 'coin' ? ' koin' : ''}</Text>
             </View>
             {t.custom ? (

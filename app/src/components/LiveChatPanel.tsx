@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Diamond } from '@/components/ui';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -117,7 +118,7 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
               <View style={[s.bubble, s.bubbleBox]}>
                 <Text style={s.boxText}>
                   Selamat! <Text style={s.boxName}>{u.displayName}</Text> mendapatkan <Text style={s.boxGift}>{item.boxInfo.gift.name} x1</Text> senilai{' '}
-                  <Text style={s.boxGift}>{item.boxInfo.hostIncome != null ? `💎${number(item.boxInfo.hostIncome)}` : number(item.boxInfo.value)}</Text> dari <Text style={s.boxGift}>Lucky Box</Text> untuk host!
+                  <Text style={s.boxGift}>{item.boxInfo.hostIncome != null ? <><Diamond size={12} />{number(item.boxInfo.hostIncome)}</> : number(item.boxInfo.value)}</Text> dari <Text style={s.boxGift}>Lucky Box</Text> untuk host!
                 </Text>
               </View>
             );

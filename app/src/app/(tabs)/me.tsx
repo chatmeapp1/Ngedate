@@ -8,7 +8,7 @@ import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HostLevelBadge, LevelBadge, VipBadge } from '@/components/Badges';
 import { FramedAvatar } from '@/components/FramedAvatar';
-import { Avatar, Coin } from '@/components/ui';
+import { Avatar, Coin, Diamond } from '@/components/ui';
 import { Verified } from '@/components/Verified';
 import { versionLabel } from '@/components/UpdateWatcher';
 import * as Clipboard from 'expo-clipboard';
@@ -102,18 +102,18 @@ function HostHeader({ top }: { top: number }) {
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8 }}>
               <Text style={s.earnValue}>{number(m?.earnedToday ?? 0)}</Text>
-              <Text style={{ fontSize: 15 }}>💎</Text>
+              <Diamond size={18} />
             </View>
             <Text style={s.earnSub}>Penghasilan hari ini [WIB]</Text>
             {m ? (
               <Text style={s.earnSub7}>
-                7 hari: {number(m.topupTotal)} 💎 ·{' '}
+                7 hari: {number(m.topupTotal)} <Diamond size={14} /> ·{' '}
                 {m.nextLevelAt === null ? 'level tertinggi' : `${number(Math.max(0, m.nextLevelAt - m.topupTotal))} lagi ke Lv ${m.level + 1}`}
               </Text>
             ) : null}
           </Pressable>
           <Pressable style={s.earnBalance} onPress={() => router.push('/wallet')}>
-            <Text style={{ fontSize: 19 }}>💎</Text>
+            <Diamond size={22} />
             <Text style={s.earnBalanceValue}>{number(user.diamonds ?? 0)}</Text>
             <Text style={s.earnBalanceLabel}>Saldo diamond</Text>
             <View style={{ flex: 1 }} />
@@ -192,7 +192,7 @@ export default function Me() {
                   {m.nextLevelAt === null
                     ? 'Tingkat tertinggi 👑'
                     : isHost
-                      ? `Dapatkan ${number(m.nextLevelAt - m.topupTotal)} 💎 lagi (7 hari terakhir) untuk Lv ${m.level + 1}`
+                      ? <>Dapatkan {number(m.nextLevelAt - m.topupTotal)} <Diamond size={13} /> lagi (7 hari terakhir) untuk Lv {m.level + 1}</>
                       : `Top up ${number(m.nextLevelAt - m.topupTotal)} koin lagi untuk Lv ${m.level + 1}`}
                 </Text>
                 <View style={s.track}>
@@ -240,7 +240,7 @@ export default function Me() {
                   <Text style={[s.balanceAction, { color: '#1E40AF' }]}>Dompet ›</Text>
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={{ fontSize: 15 }}>💎</Text>
+                  <Diamond size={18} />
                   <Text style={s.balanceValue}>{number(user.diamonds ?? 0)}</Text>
                 </View>
               </LinearGradient>

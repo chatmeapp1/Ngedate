@@ -8,7 +8,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, u
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftIcon } from '@/components/GiftIcon';
-import { Avatar, Coin } from '@/components/ui';
+import { Avatar, Coin, Diamond } from '@/components/ui';
 import { Verified } from '@/components/Verified';
 import { api } from '@/lib/api';
 import { number } from '@/lib/format';
@@ -49,7 +49,7 @@ const BG_COLOR = '#3A0493'; // warna dasar gambar latar
 function Score({ kind, value, size = 14 }: { kind: Kind; value: number; size?: number }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      {kind === 'hosts' ? <Text style={{ fontSize: size }}>💎</Text> : <Coin size={size + 1} />}
+      {kind === 'hosts' ? <Diamond size={size} /> : <Coin size={size + 1} />}
       <Text style={[s.score, { fontSize: size }]}>{number(value)}</Text>
     </View>
   );
