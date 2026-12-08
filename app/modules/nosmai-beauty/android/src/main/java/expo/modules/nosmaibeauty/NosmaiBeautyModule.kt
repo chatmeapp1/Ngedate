@@ -50,6 +50,7 @@ class NosmaiBeautyModule : Module() {
   @Volatile private var submitted = 0L
   @Volatile private var firstSubmitAt = 0L
   @Volatile private var swapRb = false
+  @Volatile private var exitText = ""
 
   // Buffer kerja (dipakai hanya dari thread kamera)
   private var inW = 0
@@ -204,7 +205,8 @@ class NosmaiBeautyModule : Module() {
   private fun processFrame(img: Image, sensor: Int) {
     if (!running) return
     val now = System.currentTimeMillis()
-    if (now - lastFrameAt < 45) return // maksimal ~22 fps: hemat CPU, panas, dan memori
+    // Maksimal ~20 fps, dan melambat otomatis bila pemrosesan satu frame lama (hemat CPU, panas, dan memori)
+    if (now - lastFrameAt < maxOf(50L, lastMs * 3 / 2)) return
     lastFrameAt = now
     try {
       toI420(img)
@@ -219,6 +221,8 @@ class NosmaiBeautyModule : Module() {
         if (!modelsPrepared) {
           modelsPrepared = true
           val ok = try { NosmaiBeauty.prepareBeautyModels() } catch (e: Throwable) { false }
+          // Urutan: model siap dulu, baru beauty ditampilkan, lalu semua nilai dikirim ulang sekali
+          try { NosmaiBeauty.setBeautyVisible(true) } catch (_: Throwable) {}
           readyInfo = "preview siap model=$ok"
           dirty = true
           applied = FloatArray(PARAMS) { -1f }
@@ -450,6 +454,7 @@ class NosmaiBeautyModule : Module() {
       val prefs = ctx.getSharedPreferences("nosmaibeauty", android.content.Context.MODE_PRIVATE)
       val stamp = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime } catch (_: Throwable) { 0L }
       val code = lastExitCode()
+      exitText = exitHistory()
       // APK diperbarui: hitungan crash dan blokir lama tidak berlaku lagi
       if (prefs.getLong("crashStamp", -1L) != stamp) {
         prefs.edit().putLong("crashStamp", stamp).putInt("crashes", 0).putBoolean("starting", false).remove("blockedAt").remove("crashInfo").apply()
@@ -522,6 +527,7 @@ class NosmaiBeautyModule : Module() {
 
     Function("status") {
       "mode=$mode kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed ms=$lastMs hasil=$lastResult lisensi=$licenseInfo ${NosmaiSDK.getLicenseStatus()} $readyInfo $featText $fdInfo rb=${if (swapRb) "BGRA" else "RGBA"}" +
+        (if (exitText.isNotEmpty()) "\nriwayat tutup app: $exitText" else "") +
         (if (lastError.isNotEmpty()) "\nkesalahan: $lastError" else "")
     }
 
@@ -584,7 +590,12 @@ class NosmaiBeautyModule : Module() {
     }
 
     Function("clearFilter") {
+      // Filter cloud berupa paket efek AR: butuh clearAREffect (clearFilter saja hanya menghapus filter warna biasa)
       try { NosmaiSDK.clearFilter() } catch (_: Throwable) {}
+      try { NosmaiSDK.clearAREffect() } catch (_: Throwable) {}
+      // Efek AR dan beauty saling meniadakan di SDK: kirim ulang semua nilai beauty setelah efek dihapus
+      synchronized(lock) { dirty = true }
+      applied = FloatArray(PARAMS) { -1f }
     }
 
     Function("switchCamera") { camera?.switchCamera() }
@@ -732,6 +743,34 @@ class NosmaiBeautyModule : Module() {
     }
     out.append("\n(thread crash tid=").append(tid).append(" tidak ditemukan; thread=").append(threads.size).append(")")
     return out.toString()
+  }
+
+  /**
+   * Riwayat 6 penutupan proses terakhir (alasan, waktu, memori) dan rincian crash terbaru dari tombstone.
+   * Crash di tengah live tidak tercatat oleh pengaman "starting", jadi dibaca dari sini.
+   */
+  private fun exitHistory(): String {
+    return try {
+      if (android.os.Build.VERSION.SDK_INT < 30) return ""
+      val ctx = appContext.reactContext ?: return ""
+      val am = ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+      val list = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 6)
+      val fmt = java.text.SimpleDateFormat("dd/HH:mm:ss", java.util.Locale.US)
+      val sb = StringBuilder()
+      var shown = false
+      for (i in list) {
+        sb.append("\n").append(fmt.format(java.util.Date(i.timestamp))).append(" alasan=").append(i.reason)
+          .append(" rss=").append(i.rss / 1024).append("MB")
+          .append(" ").append((i.description ?: "").take(60))
+        if (!shown && (i.reason == 4 || i.reason == 5)) {
+          shown = true
+          val raw = i.traceInputStream?.use { it.readBytes() } ?: ByteArray(0)
+          val t = try { parseTombstone(raw) } catch (_: Throwable) { "" }
+          if (t.isNotEmpty()) sb.append("\n").append(t.take(700))
+        }
+      }
+      sb.toString().take(1600)
+    } catch (_: Throwable) { "" }
   }
 
   /** Kode alasan mati proses terakhir (-1 bila tidak diketahui, mis. Android < 11) */
