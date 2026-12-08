@@ -61,7 +61,9 @@ export default function ChatRoom() {
   const myId = user?.id;
   const peerName = useRef<string | undefined>(undefined);
   peerName.current = conv?.peer?.displayName;
-  const isUser = conv?.role === 'user';
+  // Sesama host terverifikasi: chat gratis, diperlakukan seperti sisi host di kedua arah
+  const hostPair = !!(user?.role === 'host' && user?.verified && conv?.peer?.role === 'host' && conv?.peer?.verified);
+  const isUser = conv?.role === 'user' && !hostPair;
   const isUserRef = useRef(isUser);
   isUserRef.current = isUser;
   const price = isUser ? host?.chatPrice ?? 0 : 0;
