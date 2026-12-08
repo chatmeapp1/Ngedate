@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { Empty, Loading, ScreenHeader } from '@/components/ui';
 import { useRealtime } from '@/context/realtime';
@@ -50,6 +50,24 @@ export default function Notifications() {
     }
   }, [refreshNotifUnread]);
 
+  const clearAll = () =>
+    Alert.alert('Bersihkan semua?', 'Semua notifikasi akan dihapus dan tidak bisa dikembalikan.', [
+      { text: 'Batal', style: 'cancel' },
+      {
+        text: 'Hapus semua',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await api.del('/api/notifications');
+            setItems([]);
+            refreshNotifUnread();
+          } catch {
+            Alert.alert('Gagal', 'Tidak bisa menghapus notifikasi. Coba lagi.');
+          }
+        },
+      },
+    ]);
+
   useFocusEffect(
     useCallback(() => {
       load();
@@ -60,7 +78,15 @@ export default function Notifications() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <DarkStatus />
-      <ScreenHeader dark={colors.dark} title="Notifikasi" />
+      <ScreenHeader
+        dark={colors.dark}
+        title="Notifikasi"
+        right={items && items.length > 0 ? (
+          <Pressable hitSlop={10} onPress={clearAll}>
+            <Ionicons name="trash-outline" size={22} color={colors.dark ? '#fff' : colors.text} />
+          </Pressable>
+        ) : undefined}
+      />
       {items === null ? (
         <Loading />
       ) : (

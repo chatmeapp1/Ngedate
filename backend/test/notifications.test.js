@@ -94,4 +94,13 @@ test('top up admin, foto album, foto profil, dan momen menghasilkan notifikasi; 
   await api('POST', '/api/notifications/read', { token: host.token });
   assert.equal((await api('GET', '/api/notifications/unread-count', { token: host.token })).body.total, 0);
   assert.equal((await api('GET', '/api/notifications')).status, 401);
+
+  // bersihkan semua: hanya milik sendiri
+  const mineBefore = (await notes(host)).length;
+  assert.ok(mineBefore > 0);
+  const cl = await api('DELETE', '/api/notifications', { token: host.token });
+  assert.equal(cl.status, 200);
+  assert.equal(cl.body.deleted, mineBefore);
+  assert.equal((await notes(host)).length, 0);
+  assert.equal((await api('DELETE', '/api/notifications')).status, 401);
 });

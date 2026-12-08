@@ -22,4 +22,10 @@ router.post('/read', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Hapus semua notifikasi milikku ("Bersihkan semua")
+router.delete('/', wrap(async (req, res) => {
+  const r = await db.query(`DELETE FROM notifications WHERE user_id = $1`, [req.user.id]);
+  res.json({ ok: true, deleted: r.rowCount });
+}));
+
 module.exports = router;
