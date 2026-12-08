@@ -176,11 +176,11 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
             blurOnSubmit={false}
           />
           <Pressable onPress={send} disabled={!text.trim() || sending} style={[s.sendBtn, !text.trim() && { opacity: 0.45 }]}>
-            <Ionicons name="send" size={18} color="#fff" />
+            <Ionicons name="send" size={15} color="#fff" />
           </Pressable>
           <Pressable onPress={() => setMsgOpen(true)} style={s.msgBtn} hitSlop={6}>
             <LinearGradient colors={['rgba(139,92,246,0.9)', 'rgba(236,72,153,0.9)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.msgGrad}>
-              <Ionicons name="chatbubble-ellipses" size={20} color="#fff" />
+              <Ionicons name="chatbubble-ellipses" size={16} color="#fff" />
             </LinearGradient>
             {unread > 0 ? (
               <View style={s.msgBadge}>
@@ -190,12 +190,12 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
           </Pressable>
           {onGift ? (
             <Pressable onPress={onGift} style={s.giftBtn} hitSlop={6}>
-              <Image source={GIFT_ICON} style={{ width: 40, height: 40 }} contentFit="contain" />
+              <Image source={GIFT_ICON} style={{ width: 32, height: 32 }} contentFit="contain" />
             </Pressable>
           ) : null}
           {onMore ? (
             <Pressable onPress={onMore} style={s.moreBtn} hitSlop={6}>
-              <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
+              <Ionicons name="ellipsis-vertical" size={16} color="#fff" />
             </Pressable>
           ) : null}
         </View>
@@ -231,13 +231,13 @@ const s = StyleSheet.create({
   msg: { alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.38)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5, marginBottom: 4, maxWidth: '85%' },
   msgText: { color: '#fff', fontSize: 11.5, lineHeight: 16, fontWeight: '400' },
   msgName: { color: '#C4B5FD', fontSize: 11, fontWeight: '400' },
-  composer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: { flex: 1, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.45)', color: '#fff', paddingHorizontal: 16, fontSize: 13, fontWeight: '400' },
-  msgBtn: { width: 42, height: 42 },
-  msgGrad: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)' },
+  composer: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  input: { flex: 1, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.45)', color: '#fff', paddingHorizontal: 16, fontSize: 13, fontWeight: '400' },
+  msgBtn: { width: 34, height: 34 },
+  msgGrad: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)' },
   msgBadge: { position: 'absolute', top: -3, right: -3, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 1.5, borderColor: '#fff' },
   msgBadgeText: { color: '#fff', fontSize: 9, fontWeight: '700' },
-  giftBtn: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
-  moreBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
-  sendBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#8B5CF6', alignItems: 'center', justifyContent: 'center' },
+  giftBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  moreBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
+  sendBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#8B5CF6', alignItems: 'center', justifyContent: 'center' },
 });
