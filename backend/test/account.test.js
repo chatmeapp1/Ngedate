@@ -114,7 +114,8 @@ test('login via akun memakai ID pengguna + password', async () => {
   assert.equal((await api('POST', '/api/auth/login', { body: { login: String(u.id), password: 'salah-salah' } })).status, 401);
   assert.equal((await api('POST', '/api/auth/login', { body: { login: '99999999', password: 'rahasia123' } })).status, 401, 'ID tak dikenal sama seperti password salah');
   // akun lama / admin tetap bisa lewat username
-  assert.equal((await api('POST', '/api/auth/login', { body: { login: 'masukid', password: 'rahasia123' } })).status, 200);
+  const again = await api('POST', '/api/auth/login', { body: { login: 'masukid', password: 'rahasia123' } });
+  assert.equal(again.status, 200);
   // username semua angka ditolak supaya tidak bentrok dengan ID orang lain
   const numeric = await api('POST', '/api/auth/register', { body: { username: '12345678', password: 'rahasia123' } });
   assert.equal(numeric.status, 400);
@@ -122,13 +123,14 @@ test('login via akun memakai ID pengguna + password', async () => {
   const q = await quick('i'.repeat(40));
   assert.equal((await api('POST', '/api/auth/login', { body: { login: String(q.id), password: 'apa-saja-123' } })).status, 401);
   // endpoint ubah username sudah tidak ada
-  assert.equal((await api('POST', '/api/account/username', { token: u.token, body: { username: 'baru.baru' } })).status, 404);
+  assert.equal((await api('POST', '/api/account/username', { token: again.body.accessToken, body: { username: 'baru.baru' } })).status, 404);
 });
 
 test('keluar dari semua perangkat mencabut semua refresh token', async () => {
   const u = await register('banyakhp');
   const second = await api('POST', '/api/auth/login', { body: { login: 'banyakhp', password: 'rahasia123' } });
-  assert.equal((await api('POST', '/api/account/logout-all', { token: u.token })).status, 200);
+  // login kedua mengeluarkan perangkat pertama; logout-all memakai sesi yang aktif
+  assert.equal((await api('POST', '/api/account/logout-all', { token: second.body.accessToken })).status, 200);
   assert.equal((await api('POST', '/api/auth/refresh', { body: { refreshToken: u.refresh } })).status, 401);
   assert.equal((await api('POST', '/api/auth/refresh', { body: { refreshToken: second.body.refreshToken } })).status, 401);
 });

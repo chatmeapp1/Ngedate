@@ -137,9 +137,10 @@ function attach(httpServer) {
   io.use(async (socket, next) => {
     try {
       const token = socket.handshake.auth && socket.handshake.auth.token;
-      const { id } = verifyAccessToken(token);
-      const { rows } = await db.query(`SELECT id, status FROM users WHERE id = $1`, [id]);
+      const { id, sid } = verifyAccessToken(token);
+      const { rows } = await db.query(`SELECT id, status, session_sid FROM users WHERE id = $1`, [id]);
       if (!rows.length || rows[0].status !== 'active') return next(new Error('UNAUTHORIZED'));
+      if (rows[0].session_sid && sid !== rows[0].session_sid) return next(new Error('UNAUTHORIZED')); // login di perangkat lain
       socket.data.userId = id;
       next();
     } catch (e) {

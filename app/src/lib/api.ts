@@ -1,8 +1,11 @@
 import { storage } from '@/lib/storage';
 import Constants from 'expo-constants';
+import * as Crypto from 'expo-crypto';
+import { Alert } from 'react-native';
 
 const KEY_SERVER = 'amora.server';
 const KEY_SESSION = 'amora.session';
+const KEY_DEVICE_ID = 'amora.deviceId';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -20,7 +23,31 @@ let session: Session | null = null;
 let refreshing: Promise<boolean> | null = null;
 const logoutListeners = new Set<() => void>();
 
+// ID perangkat (acak, bukan rahasia) dikirim di header agar admin bisa mengenali perangkat. Terpisah dari kunci login cepat.
+let deviceId: string | null = null;
+async function ensureDeviceId() {
+  try {
+    let id = await storage.get(KEY_DEVICE_ID);
+    if (!id) {
+      id = Array.from(Crypto.getRandomBytes(12), (b) => b.toString(16).padStart(2, '0')).join('');
+      await storage.set(KEY_DEVICE_ID, id);
+    }
+    deviceId = id;
+  } catch {
+    deviceId = null;
+  }
+}
+
+/** Akun dipakai login di perangkat lain: bersihkan sesi di sini dan beri tahu pengguna */
+async function sessionReplaced() {
+  if (!session) return;
+  await setSession(null);
+  logoutListeners.forEach((fn) => fn());
+  Alert.alert('Keluar otomatis', 'Akun ini sedang dipakai login di perangkat lain, jadi perangkat ini dikeluarkan.');
+}
+
 export async function loadStoredState() {
+  await ensureDeviceId();
   const stored = await storage.get(KEY_SESSION);
   // Alamat server kini tertanam di build. Hapus sisa alamat manual dari versi lama supaya tidak menimpanya.
   storage.remove(KEY_SERVER).catch(() => {});
@@ -57,19 +84,28 @@ export function onForcedLogout(fn: () => void) {
 async function refreshSession(): Promise<boolean> {
   if (!session) return false;
   refreshing ??= (async () => {
+    let replaced = false;
     try {
       const res = await fetch(`${serverUrl}/api/auth/refresh`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...(deviceId ? { 'x-device-id': deviceId } : {}) },
         body: JSON.stringify({ refreshToken: session!.refreshToken }),
       });
-      if (!res.ok) throw new Error('refresh gagal');
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        if (err?.error?.code === 'SESSION_REPLACED') replaced = true;
+        throw new Error('refresh gagal');
+      }
       const data = (await res.json()) as Session;
       await setSession({ accessToken: data.accessToken, refreshToken: data.refreshToken });
       return true;
     } catch {
-      await setSession(null);
-      logoutListeners.forEach((fn) => fn());
+      if (replaced) {
+        await sessionReplaced();
+      } else {
+        await setSession(null);
+        logoutListeners.forEach((fn) => fn());
+      }
       return false;
     } finally {
       refreshing = null;
@@ -83,6 +119,7 @@ type Body = Record<string, unknown> | FormData | undefined;
 async function request<T>(method: string, path: string, body?: Body, retry = true): Promise<T> {
   if (!serverUrl) throw new ApiError(0, 'NO_SERVER', 'Alamat server belum diatur');
   const headers: Record<string, string> = {};
+  if (deviceId) headers['x-device-id'] = deviceId;
   if (session) headers.authorization = `Bearer ${session.accessToken}`;
   let payload: BodyInit | undefined;
   if (body instanceof FormData) payload = body;
@@ -107,6 +144,7 @@ async function request<T>(method: string, path: string, body?: Body, retry = tru
     await setSession(null);
     logoutListeners.forEach((fn) => fn());
   }
+  if (code === 'SESSION_REPLACED') await sessionReplaced();
   if (res.status === 401 && code === 'TOKEN_EXPIRED' && retry && (await refreshSession())) {
     return request<T>(method, path, body, false);
   }

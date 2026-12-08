@@ -14,11 +14,32 @@ const router = express.Router();
 // Batasi percobaan login/daftar supaya tidak bisa ditebak paksa
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
 
-async function issueSession(user) {
+// IP dan device ID (header X-Device-Id dari app) untuk catatan admin
+function clientMeta(req, fallbackDevice) {
+  const raw = String(req.headers['x-device-id'] || '');
+  const device = /^[A-Za-z0-9_-]{8,128}$/.test(raw) ? raw : fallbackDevice || null;
+  return { ip: String(req.ip || '').replace(/^::ffff:/, '').slice(0, 64) || null, device };
+}
+
+/**
+ * Sesi baru. Satu perangkat aktif per akun: sesi lama (perangkat lain) langsung tidak berlaku.
+ * Admin dikecualikan supaya bisa membuka panel dari beberapa peramban.
+ */
+async function issueSession(user, req, fallbackDevice) {
+  const meta = clientMeta(req, fallbackDevice);
+  const sid = user.role === 'admin' ? null : crypto.randomBytes(16).toString('hex');
+  await db.query(
+    `UPDATE users SET session_sid = $2, last_ip = $3, last_device_id = $4, last_login_at = now() WHERE id = $1`,
+    [user.id, sid, meta.ip, meta.device]
+  );
+  await db.query(`INSERT INTO login_events (user_id, ip, device_id) VALUES ($1, $2, $3)`, [user.id, meta.ip, meta.device]);
+  await db.query(`DELETE FROM login_events WHERE user_id = $1 AND id NOT IN (SELECT id FROM login_events WHERE user_id = $1 ORDER BY id DESC LIMIT 30)`, [user.id]);
+  if (sid) require('../realtime').disconnectUser(user.id); // socket perangkat lama putus; token lamanya ditolak
+  const fresh = { ...user, session_sid: sid };
   return {
-    accessToken: tokens.signAccessToken(user),
-    refreshToken: await tokens.issueRefreshToken(user.id),
-    user: publicUser(user, { self: true }),
+    accessToken: tokens.signAccessToken(fresh),
+    refreshToken: await tokens.issueRefreshToken(user.id, db, sid),
+    user: publicUser(fresh, { self: true }),
   };
 }
 
@@ -43,7 +64,7 @@ router.post('/register', limiter, wrap(async (req, res) => {
     if (e.code === '23505') throw conflict('Username atau email sudah dipakai', 'ALREADY_EXISTS');
     throw e;
   }
-  res.status(201).json(await issueSession(user));
+  res.status(201).json(await issueSession(user, req));
 }));
 
 router.post('/login', limiter, wrap(async (req, res) => {
@@ -59,7 +80,7 @@ router.post('/login', limiter, wrap(async (req, res) => {
     throw unauthorized('ID atau password salah', 'INVALID_CREDENTIALS');
   }
   if (user.status !== 'active') throw forbidden('Akun ditangguhkan', 'SUSPENDED');
-  res.json(await issueSession(user));
+  res.json(await issueSession(user, req));
 }));
 
 // Lupa password: ID + kode pemulihan + password baru. Dibatasi percobaan; galat sama untuk semua kegagalan.
@@ -121,7 +142,7 @@ router.post('/quick', limiter, wrap(async (req, res) => {
   });
 
   if (!user || user.status !== 'active') throw forbidden('Akun ditangguhkan', 'SUSPENDED');
-  res.status(isNew ? 201 : 200).json({ ...(await issueSession(user)), isNew });
+  res.status(isNew ? 201 : 200).json({ ...(await issueSession(user, req, 'dk-' + deviceHash.slice(0, 16))), isNew });
 }));
 
 // Login Google: app mengirim ID token; server memverifikasinya lalu masuk ke akun yang tertaut
@@ -168,15 +189,17 @@ router.post('/google', limiter, wrap(async (req, res) => {
   });
 
   if (user.status !== 'active') throw forbidden('Akun ditangguhkan', 'SUSPENDED');
-  res.status(isNew ? 201 : 200).json({ ...(await issueSession(user)), isNew });
+  res.status(isNew ? 201 : 200).json({ ...(await issueSession(user, req)), isNew });
 }));
 
 router.post('/refresh', wrap(async (req, res) => {
   const token = v.str(req.body.refreshToken, 'refreshToken', { max: 200 });
   const rotated = await tokens.rotateRefreshToken(token);
   if (!rotated) throw unauthorized('Sesi habis, silakan login lagi', 'REFRESH_INVALID');
+  if (rotated.replaced) throw unauthorized('Akun ini dipakai di perangkat lain', 'SESSION_REPLACED');
   const { rows } = await db.query(`SELECT * FROM users WHERE id = $1`, [rotated.userId]);
   if (!rows.length || rows[0].status !== 'active') throw forbidden('Akun ditangguhkan', 'SUSPENDED');
+  db.query(`UPDATE users SET last_ip = $2 WHERE id = $1`, [rows[0].id, clientMeta(req).ip]).catch(() => {});
   res.json({ accessToken: tokens.signAccessToken(rows[0]), refreshToken: rotated.refreshToken });
 }));
 

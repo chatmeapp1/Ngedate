@@ -123,8 +123,9 @@ test('percobaan salah dibatasi: 5 kali salah mengunci 1 jam; pesan sama untuk ak
 
 test('admin mengatur ulang password: password sementara, wajib diganti, sesi lama keluar, admin tidak bisa direset', async () => {
   const u = await register('mintaadmin');
-  const refreshOld = (await login(u.id, 'rahasia123')).body.refreshToken;
-  assert.equal((await api('POST', `/api/admin/users/${u.id}/reset-password`, { token: u.token })).status, 403, 'hanya admin');
+  const first = (await login(u.id, 'rahasia123')).body; // login menggantikan token dari register (satu perangkat aktif)
+  const refreshOld = first.refreshToken;
+  assert.equal((await api('POST', `/api/admin/users/${u.id}/reset-password`, { token: first.accessToken })).status, 403, 'hanya admin');
   const r = await api('POST', `/api/admin/users/${u.id}/reset-password`, { token: admin });
   assert.equal(r.status, 200);
   assert.match(r.body.tempPassword, /^[A-HJKMNP-Z2-9]{10}$/);
