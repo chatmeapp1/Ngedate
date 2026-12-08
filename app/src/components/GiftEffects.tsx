@@ -1,8 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { Diamond } from '@/components/ui';
+import { Avatar, Diamond } from '@/components/ui';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, ImageBackground, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { GiftIcon } from '@/components/GiftIcon';
 import { holdLowQuality } from '@/lib/agoraLive';
@@ -391,6 +391,7 @@ export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done
 export interface BannerData {
   id: string;
   from: string;
+  fromAvatar?: string | null;
   name: string;
   icon: string | null;
   imageUrl: string | null;
@@ -430,12 +431,11 @@ export function GiftBanner({ b, onGone }: { b: BannerData; onGone: (id: string, 
         transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [-280, 0] }) }],
       }}
     >
-      <LinearGradient colors={['rgba(32,16,64,0.94)', 'rgba(92,30,120,0.94)', 'rgba(32,16,64,0.94)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.banner}>
-        <View style={s.shine} />
+      <ImageBackground source={require('../../assets/announce-send-plate.webp')} resizeMode="stretch" style={s.banner}>
         <View style={s.avatar}>
-          <Text style={s.avatarText}>{(b.from || '?').trim().charAt(0).toUpperCase()}</Text>
+          <Avatar uri={b.fromAvatar} name={b.from} size={30} />
         </View>
-        <View style={{ maxWidth: 138 }}>
+        <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={[s.from, { flexShrink: 1 }]} numberOfLines={1}>
               {b.from}
@@ -452,16 +452,14 @@ export function GiftBanner({ b, onGone }: { b: BannerData; onGone: (id: string, 
         </View>
         <GiftIcon icon={b.icon} imageUrl={b.imageUrl} size={30} />
         <Animated.Text style={[s.count, { transform: [{ scale: pop }] }]}>x{number(b.count)}</Animated.Text>
-      </LinearGradient>
+      </ImageBackground>
     </Animated.View>
   );
 }
 
 const s = StyleSheet.create({
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: 4, paddingRight: 12, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start', borderWidth: 1.2, borderColor: '#F5C451', overflow: 'hidden', shadowColor: '#F5C451', shadowOpacity: 0.55, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
-  shine: { position: 'absolute', left: 0, right: 0, top: 0, height: '45%', backgroundColor: 'rgba(255,255,255,0.09)' },
-  avatar: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#FDE9A8', borderWidth: 1.5, borderColor: '#F5C451', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontWeight: '700', color: '#5B2A86', fontSize: 13 },
+  banner: { width: 268, height: 66, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 17, paddingRight: 20, alignSelf: 'flex-start' },
+  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#FDE9A8', borderWidth: 2, borderColor: '#F5C451', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   from: { color: '#FDE9A8', fontWeight: '600', fontSize: 11.5 },
   sub: { color: 'rgba(255,255,255,0.9)', fontSize: 10, fontWeight: '400' },
   income: { color: '#FDE68A', fontSize: 10, fontWeight: '600' },

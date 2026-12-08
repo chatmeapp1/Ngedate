@@ -16,6 +16,7 @@ import {
   type BannerData,
   type GiftItem,
 } from '@/components/GiftEffects';
+import { useAuth } from '@/context/auth';
 import { GiftIcon } from '@/components/GiftIcon';
 import { compact, number } from '@/lib/format';
 import { setGiftFxListener, type GiftFx } from '@/lib/giftFx';
@@ -30,6 +31,9 @@ const COMBO_WINDOW_MS = 4500; // jeda maksimal antar gift agar dihitung combo
  *  - Efek layar penuh: diputar satu per satu (antrean)
  */
 export function GiftOverlay() {
+  const { user: me } = useAuth();
+  const myAvatar = useRef<string | null>(null);
+  myAvatar.current = me?.avatarUrl ?? null;
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
   const [queue, setQueue] = useState<GiftFx[]>([]);
@@ -49,6 +53,7 @@ export function GiftOverlay() {
           const next: BannerData = {
             id,
             from: fx.from ?? 'Kamu',
+            fromAvatar: fx.from ? fx.fromAvatar ?? null : myAvatar.current,
             name: fx.name,
             icon: fx.icon,
             imageUrl: fx.imageUrl,

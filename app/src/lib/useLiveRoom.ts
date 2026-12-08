@@ -72,7 +72,7 @@ export function useLiveRoom(liveId: number | null) {
   const gotCount = useRef(false); // hitungan dari event socket lebih baru daripada hasil load()
 
   // Tampilkan sebuah gift: pil pemberitahuan di layar live + animasi global (kecuali gift milik sendiri; pengirim sudah memutarnya)
-  const showGift = (key: string, fromId: number, fromName: string, g: GiftInfo & { count: number }, hostIncome: number) => {
+  const showGift = (key: string, fromId: number, fromName: string, g: GiftInfo & { count: number }, hostIncome: number, fromAvatar?: string | null) => {
     if (seenGifts.current.has(`shown:${key}`)) return;
     seenGifts.current.add(`shown:${key}`);
     seenGifts.current.add(key);
@@ -82,6 +82,7 @@ export function useLiveRoom(liveId: number | null) {
     if (fromId === myId) return;
     playGift({
       messageId: `live${key}`,
+      fromAvatar,
       giftId: g.id,
       name: g.name,
       icon: g.icon,
@@ -121,7 +122,7 @@ export function useLiveRoom(liveId: number | null) {
       if (!firstLoad.current) {
         for (const m of missed.filter((x) => Date.now() - new Date(x.at).getTime() < 10 * 60_000).slice(-5)) {
           const gi = m.giftInfo!;
-          showGift(m.id, m.user.id, m.user.displayName, gi, gi.hostIncome ?? 0);
+          showGift(m.id, m.user.id, m.user.displayName, gi, gi.hostIncome ?? 0, m.user.avatarUrl);
         }
       }
       // Yang bergabung saat koneksi terputus (mis. app host dikecilkan): tampilkan sekarang bila masih baru
@@ -225,9 +226,9 @@ export function useLiveRoom(liveId: number | null) {
       onRealtime<{ id: number; note: { text: string; until: string | null } | null }>('live:note', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, note: e.note } : d))),
       onRealtime<{ id: number; title: string }>('live:title', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, title: e.title } : d))),
       // Gift dari penonton lain: animasi ikut diputar di layar semua orang di room (pengirim sudah memutarnya sendiri)
-      onRealtime<{ id: number; key: string; from: { id: number; displayName: string }; count: number; hostIncome: number; gift: GiftInfo }>('live:gift', (e) => {
+      onRealtime<{ id: number; key: string; from: { id: number; displayName: string; avatarUrl?: string | null }; count: number; hostIncome: number; gift: GiftInfo }>('live:gift', (e) => {
         if (e.id !== liveId) return;
-        showGift(e.key, e.from.id, e.from.displayName, { ...e.gift, count: e.count }, e.hostIncome);
+        showGift(e.key, e.from.id, e.from.displayName, { ...e.gift, count: e.count }, e.hostIncome, e.from.avatarUrl);
       }),
       // Penonton bergabung: baris "Nama bergabung" di obrolan; pengguna VIP juga memicu efek masuk
       onRealtime<{ id: number; key: string } & Pick<LiveJoinEvent, 'user'>>('live:joined', (e) => {
