@@ -215,6 +215,7 @@ async function listConversations(viewerId, { before } = {}) {
      FROM conversations c
      JOIN users p ON p.id = CASE WHEN c.user_id = $1 THEN c.host_id ELSE c.user_id END
      WHERE (c.user_id = $1 OR c.host_id = $1) AND c.last_message_at IS NOT NULL AND ${safety.notBlockedSql('p', 1)} ${cursor}
+       AND c.last_message_at > COALESCE(CASE WHEN c.user_id = $1 THEN c.user_cleared_at ELSE c.host_cleared_at END, '-infinity'::timestamptz)
      ORDER BY c.last_message_at DESC
      LIMIT 50`,
     params
@@ -706,24 +707,44 @@ async function listMessages(viewerId, convIdRaw, { before, limit } = {}) {
   const convId = v.id(convIdRaw, 'conversationId');
   const n = v.int(limit ?? 30, 'limit', { min: 1, max: 100 });
   const { rows: c } = await db.query(
-    `SELECT host_id FROM conversations WHERE id = $1 AND (user_id = $2 OR host_id = $2)`,
+    `SELECT host_id, CASE WHEN user_id = $2 THEN user_cleared_at ELSE host_cleared_at END AS cleared_at
+     FROM conversations WHERE id = $1 AND (user_id = $2 OR host_id = $2)`,
     [convId, viewerId]
   );
   if (!c.length) throw notFound('Percakapan tidak ditemukan');
   // Host melihat semua mediannya (termasuk yang menunggu/ditolak); pengguna hanya yang sudah disetujui
   const visible = Number(c[0].host_id) === viewerId ? '' : 'AND (NOT m.media_private OR m.review_status = \'approved\')';
 
-  const params = [convId, n];
+  const params = [convId, n, c[0].cleared_at || new Date(0)];
   let cursor = '';
   if (before) {
     params.push(v.id(before, 'before'));
-    cursor = 'AND m.id < $3';
+    cursor = 'AND m.id < $4';
   }
   const { rows } = await db.query(
-    `${MESSAGE_SELECT} WHERE m.conversation_id = $1 ${cursor} ${visible} ORDER BY m.id DESC LIMIT $2`,
+    `${MESSAGE_SELECT} WHERE m.conversation_id = $1 AND m.created_at > $3 ${cursor} ${visible} ORDER BY m.id DESC LIMIT $2`,
     params
   );
   return rows.reverse().map(mapMessage);
+}
+
+/**
+ * Hapus (sembunyikan) semua percakapan yang sudah dibaca. Percakapan dengan pesan berbayar yang masih ditahan
+ * tidak ikut dihapus. Pesan baru memunculkan percakapan lagi, tanpa riwayat lama.
+ */
+async function clearRead(viewerId) {
+  const { rowCount } = await db.query(
+    `UPDATE conversations c
+     SET user_cleared_at = CASE WHEN c.user_id = $1 THEN now() ELSE c.user_cleared_at END,
+         host_cleared_at = CASE WHEN c.host_id = $1 AND c.user_id <> $1 THEN now() ELSE c.host_cleared_at END
+     WHERE (c.user_id = $1 OR c.host_id = $1)
+       AND c.last_message_at IS NOT NULL
+       AND c.last_message_at > COALESCE(CASE WHEN c.user_id = $1 THEN c.user_cleared_at ELSE c.host_cleared_at END, '-infinity'::timestamptz)
+       AND (CASE WHEN c.user_id = $1 THEN c.user_unread ELSE c.host_unread END) = 0
+       AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.payment_status = 'held')`,
+    [viewerId]
+  );
+  return rowCount;
 }
 
 async function markRead(viewerId, convIdRaw) {
@@ -788,6 +809,7 @@ async function refundExpired() {
 module.exports = {
   getOrCreateConversation,
   getOrCreateConversationAsHost,
+  clearRead,
   getConversation,
   listConversations,
   sendText,

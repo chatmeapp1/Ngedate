@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, Empty, Loading } from '@/components/ui';
@@ -135,6 +135,24 @@ export default function Messages() {
     }, [load])
   );
 
+  const clearRead = () =>
+    Alert.alert('Hapus pesan yang sudah dibaca?', 'Obrolan yang sudah dibaca disembunyikan dari daftar. Obrolan yang belum dibaca atau masih ada pesan berbayar tertahan tidak dihapus. Pesan baru akan memunculkan obrolan lagi.', [
+      { text: 'Batal', style: 'cancel' },
+      {
+        text: 'Hapus',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const r = await api.post<{ cleared: number }>('/api/conversations/clear-read');
+            await load();
+            Alert.alert('Selesai', r.cleared > 0 ? `${r.cleared} obrolan dihapus.` : 'Tidak ada obrolan yang bisa dihapus.');
+          } catch (e) {
+            Alert.alert('Gagal', errorMessage(e));
+          }
+        },
+      },
+    ]);
+
   useEffect(() => onBlockChange(() => load()), [load]);
 
   // Socket tersambung ulang (mis. kembali dari latar belakang): muat ulang daftar supaya tidak ada pesan yang terlewat
@@ -154,7 +172,14 @@ export default function Messages() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <DarkStatus />
       <LinearGradient colors={colors.header} style={[s.hero, { paddingTop: insets.top + 12 }]}>
-        <Text style={s.title}>Pesan</Text>
+        <View style={s.titleRow}>
+          <Text style={[s.title, { marginBottom: 0, flex: 1 }]}>Pesan</Text>
+          {tab === 'chats' && list && list.length > 0 ? (
+            <Pressable hitSlop={10} onPress={clearRead} style={s.trash}>
+              <Ionicons name="trash-outline" size={22} color={colors.text} />
+            </Pressable>
+          ) : null}
+        </View>
         <OnlineStrip hosts={online} />
       </LinearGradient>
       {isHost ? (
@@ -311,6 +336,8 @@ export default function Messages() {
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
   hero: { paddingBottom: 6 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, paddingRight: 16 },
+  trash: { padding: 6 },
   title: { fontSize: 22, fontWeight: '800', color: colors.text, letterSpacing: -0.3, paddingHorizontal: 16, marginBottom: 10 },
   stripWrap: { marginBottom: 6 },
   stripHead: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, marginBottom: 8 },

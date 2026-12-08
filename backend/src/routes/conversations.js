@@ -58,6 +58,11 @@ router.post('/', wrap(async (req, res) => {
   res.json(await chat.getOrCreateConversation(req.user.id, req.body.hostId));
 }));
 
+// Hapus semua percakapan yang sudah dibaca (disembunyikan dari daftar milikku)
+router.post('/clear-read', wrap(async (req, res) => {
+  res.json({ ok: true, cleared: await chat.clearRead(req.user.id) });
+}));
+
 router.get('/:id', wrap(async (req, res) => {
   res.json(await chat.getConversation(req.user.id, req.params.id));
 }));
