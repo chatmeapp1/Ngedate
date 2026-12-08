@@ -16,9 +16,12 @@ type Announce = {
 };
 
 const PLATES = {
-  lucky: require('../../assets/announce-lucky-plate.webp'),
-  gift: require('../../assets/announce-gift-plate.webp'),
+  lucky: require('../../assets/announce-gold-bar.webp'),
+  gift: require('../../assets/announce-blue-bar.webp'),
 } as const;
+const PLATE_W = 420; // ukuran tetap sesuai rasio gambar asli (1000 x 60)
+const PLATE_ASPECT = 60;
+const MARQUEE_SPEED = 55; // dp per detik
 const LUCKY_SWEEP_SPEED = 85; // dp per detik: pelat meluncur dari kanan layar sampai keluar di kiri
 
 /**
@@ -61,10 +64,10 @@ export function LiveAnnounce({ top }: { top: number }) {
   );
 }
 
-/** Pengumuman besar (gift besar / kemenangan Lucky besar): pelat bergambar meluncur dari kanan layar ke kiri, lalu keluar. */
+/** Pengumuman besar (gift besar / kemenangan Lucky besar): pelat meluncur dari kanan layar ke kiri; teks di dalamnya berjalan (marquee) satu baris. */
 function Plate({ a, winW, onDone }: { a: Announce; winW: number; onDone: (key: string) => void }) {
-  const h = 56; // setinggi pil Lucky di bawah, dibuat agak memanjang
-  const w = Math.min(winW - 40, 290);
+  const w = PLATE_W;
+  const h = Math.round((w * PLATE_ASPECT) / 1000);
   const x = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const travel = winW + w;
@@ -78,26 +81,46 @@ function Plate({ a, winW, onDone }: { a: Announce; winW: number; onDone: (key: s
   return (
     <Animated.View style={{ width: w, height: h, transform: [{ translateX }] }}>
       <ImageBackground source={PLATES[a.kind]} resizeMode="stretch" style={{ width: w, height: h }}>
-        <View style={[s.plateBody, { paddingTop: h * 0.22, paddingBottom: h * 0.14, paddingHorizontal: w * 0.12 }]}>
-          <Text style={s.plateName} numberOfLines={1}>
-            {a.from.displayName}
-          </Text>
-          <View style={s.plateRow}>
-            <Text style={s.plateText} numberOfLines={1}>
-              {a.kind === 'gift' ? `send gift ${a.gift.name}` : `get lucky ${a.coins} coin`}
-            </Text>
-            <GiftIcon icon={a.gift.icon} imageUrl={a.gift.imageUrl} size={14} />
-          </View>
+        <View style={[s.plateBody, { paddingTop: h * 0.1, paddingBottom: h * 0.06, paddingHorizontal: w * 0.085 }]}>
+          <Marquee a={a} />
         </View>
       </ImageBackground>
     </Animated.View>
   );
 }
 
+/** Teks satu baris yang berjalan dari kanan ke kiri di dalam pelat (diulang). */
+function Marquee({ a }: { a: Announce }) {
+  const [boxW, setBoxW] = useState(0);
+  const [textW, setTextW] = useState(0);
+  const x = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!boxW || !textW) return;
+    x.setValue(boxW);
+    const anim = Animated.loop(Animated.timing(x, { toValue: -textW, duration: ((boxW + textW) / MARQUEE_SPEED) * 1000, easing: Easing.linear, useNativeDriver: true }));
+    anim.start();
+    return () => anim.stop();
+  }, [boxW, textW, x]);
+  return (
+    <View style={s.marqueeBox} onLayout={(e) => setBoxW(e.nativeEvent.layout.width)}>
+      <Animated.View style={[s.marqueeRow, { transform: [{ translateX: x }], opacity: boxW && textW ? 1 : 0 }]} onLayout={(e) => setTextW(e.nativeEvent.layout.width)}>
+        <Text style={s.plateName} numberOfLines={1}>
+          {a.from.displayName}
+        </Text>
+        <Text style={s.plateText} numberOfLines={1}>
+          {a.kind === 'gift' ? ` send gift ${a.gift.name}` : ` get lucky ${a.coins} coin`}
+        </Text>
+        <GiftIcon icon={a.gift.icon} imageUrl={a.gift.imageUrl} size={15} />
+      </Animated.View>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
-  plateBody: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
-  plateName: { color: '#fff', fontSize: 11, fontWeight: '600', textShadowColor: 'rgba(60,0,90,.85)', textShadowRadius: 3 },
-  plateRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 0 },
-  plateText: { color: '#FDE047', fontSize: 12, fontWeight: '700', textShadowColor: 'rgba(60,0,90,.85)', textShadowRadius: 3 },
+  plateBody: { ...StyleSheet.absoluteFillObject, justifyContent: 'center' },
+  marqueeBox: { overflow: 'hidden', justifyContent: 'center', height: '100%' },
+  marqueeRow: { position: 'absolute', left: 0, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  plateName: { color: '#fff', fontSize: 11, fontWeight: '700', textShadowColor: 'rgba(0,0,0,.7)', textShadowRadius: 3 },
+  plateText: { color: '#FFF3B0', fontSize: 11, fontWeight: '700', textShadowColor: 'rgba(0,0,0,.7)', textShadowRadius: 3 },
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 50 },
 });
