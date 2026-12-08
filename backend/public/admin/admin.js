@@ -1103,6 +1103,44 @@ async function pageReports() {
   return root;
 }
 
+// ----- Umpan balik -----
+let fbTab = 'open';
+async function pageFeedback() {
+  const list = await get('/api/admin/feedback?status=' + fbTab);
+  const root = h('div');
+  const CAT = { bug: 'Masalah / bug', suggestion: 'Saran', payment: 'Pembayaran', other: 'Lainnya' };
+  root.append(
+    ...pageHead('Umpan balik', 'Pesan dari pengguna dan host. Balasan Anda tampil di aplikasi dan dikirim sebagai notifikasi.'),
+    h('div', { class: 'tabs' }, [['open', 'Menunggu'], ['replied', 'Sudah dibalas']].map(([k, l]) =>
+      h('button', { class: 'tab' + (fbTab === k ? ' on' : ''), onclick: () => { fbTab = k; render(); } }, l)))
+  );
+  if (!list.length) root.append(empty('Tidak ada umpan balik'));
+  const grid = h('div', { class: 'grid', style: 'grid-template-columns:repeat(auto-fill,minmax(340px,1fr))' });
+  for (const f of list) {
+    grid.append(h('div', { class: 'card' },
+      h('div', { class: 'row wrap', style: 'gap:6px;margin-bottom:10px' },
+        h('span', { class: 'pill amber' }, CAT[f.category] || f.category),
+        h('span', { class: 'pill' }, f.user.role === 'host' ? 'Host' : 'Pengguna'),
+        h('span', { class: 'sp' }),
+        h('span', { class: 'dim' }, ago(f.createdAt))),
+      h('div', { class: 'row', style: 'min-width:0' },
+        avatar(f.user.avatarUrl, f.user.displayName, 38),
+        h('div', { style: 'min-width:0' }, h('b', {}, f.user.displayName), h('div', { class: 'dim' }, '@' + f.user.username + ' · ID ' + f.user.id))),
+      h('div', { class: 'quote', style: 'white-space:pre-wrap' }, f.message),
+      f.reply ? h('div', { class: 'quote', style: 'white-space:pre-wrap;border-color:var(--primary)' }, h('b', {}, 'Balasan: '), f.reply) : null,
+      h('div', { class: 'row wrap', style: 'gap:6px;margin-top:6px' },
+        h('button', { class: 'btn sm ok', onclick: () => reply(f) }, f.reply ? 'Ubah balasan' : 'Balas'),
+        h('a', { class: 'btn sm', href: '#pengguna/' + f.user.id, style: 'text-decoration:none' }, 'Lihat pengguna'))));
+  }
+  root.append(grid);
+  async function reply(f) {
+    const r = await formModal({ title: 'Balas ' + f.user.displayName, submit: 'Kirim balasan',
+      fields: [{ name: 'reply', label: 'Balasan (maks 1000 karakter)', type: 'textarea', value: f.reply || '' }] });
+    if (r && await act(() => post('/api/admin/feedback/' + f.id + '/reply', { reply: r.reply }), 'Balasan terkirim')) render();
+  }
+  return root;
+}
+
 // ----- Live stream -----
 let liveTimer = null;
 async function pageLive() {
@@ -1932,6 +1970,7 @@ const pages = {
   penarikan: { title: 'Penarikan', icon: '💸', fn: pageWithdrawals, badge: () => stats && stats.pending.withdrawals },
   live: { title: 'Live stream', icon: '📡', fn: pageLive },
   laporan: { title: 'Laporan', icon: '🚩', fn: pageReports, badge: () => stats && stats.pending.reports },
+  umpanbalik: { title: 'Umpan balik', icon: '💬', fn: pageFeedback, badge: () => stats && stats.pending.feedback },
   agency: { title: 'Agency', icon: '🏢', fn: pageAgency },
   gift: { title: 'Gift', icon: '🎁', fn: pageGifts },
   vipfx: { title: 'Efek masuk VIP', icon: '👑', fn: pageVipFx },

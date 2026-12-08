@@ -63,7 +63,8 @@ export default function SystemSettings() {
         </View>
         <Row icon="shield-outline" label="Pengaturan akun" onPress={() => router.push('/account-settings')} />
         <Row icon="ban-outline" label="Daftar hitam" onPress={() => router.push('/blocked')} />
-        <Row icon="help-circle-outline" label="Bantuan & umpan balik" onPress={help} />
+        <Row icon="chatbubble-ellipses-outline" label="Umpan balik ke admin" onPress={() => router.push('/feedback')} />
+        <Row icon="help-circle-outline" label="Bantuan (WhatsApp admin)" onPress={help} />
       </ScrollView>
       <View style={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 16 }}>
         <Pressable onPress={confirmLogout} style={({ pressed }) => [s.logout, pressed && { opacity: 0.7 }]}>

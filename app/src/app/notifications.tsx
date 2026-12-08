@@ -21,6 +21,7 @@ const META: Record<string, { icon: React.ComponentProps<typeof Ionicons>['name']
   salary: { icon: 'wallet', color: '#F59E0B' },
   media: { icon: 'lock-closed', color: '#8B5CF6' },
   live: { icon: 'videocam', color: '#EF4444' },
+  feedback: { icon: 'chatbubble-ellipses', color: '#8B5CF6' },
   rank: { icon: 'trophy', color: '#F59E0B' },
 };
 
@@ -82,11 +83,12 @@ export default function Notifications() {
           renderItem={({ item }) => {
             const m = META[item.type] ?? { icon: 'notifications' as const, color: colors.primary };
             const liveId = item.type === 'live' ? item.data?.liveId : undefined;
+            const toFeedback = item.type === 'feedback';
             return (
               <Pressable
-                disabled={!liveId}
-                onPress={() => liveId && router.push({ pathname: '/live/[id]', params: { id: String(liveId) } })}
-                style={({ pressed }) => [s.row, pressed && !!liveId && { backgroundColor: colors.surfaceAlt }]}
+                disabled={!liveId && !toFeedback}
+                onPress={() => (toFeedback ? router.push('/feedback') : liveId && router.push({ pathname: '/live/[id]', params: { id: String(liveId) } }))}
+                style={({ pressed }) => [s.row, pressed && (!!liveId || toFeedback) && { backgroundColor: colors.surfaceAlt }]}
               >
                 <View style={[s.icon, { backgroundColor: m.color + '22' }]}>
                   <Ionicons name={m.icon} size={22} color={m.color} />
