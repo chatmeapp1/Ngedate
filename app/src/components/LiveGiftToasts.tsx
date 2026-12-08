@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { Diamond } from '@/components/ui';
 import { Text } from '@/components/I18nText';
 import { GiftIcon } from '@/components/GiftIcon';
 import { compact } from '@/lib/format';
@@ -16,7 +17,7 @@ export function LiveGiftToasts({ notes, top }: { notes: GiftNote[]; top: number 
               {n.from}
             </Text>
             <Text style={s.sub} numberOfLines={1}>
-              {'diamonds' in n.value ? `+${compact(n.value.diamonds)} 💎` : `${compact(n.value.coins)} koin`}
+              {'diamonds' in n.value ? <>+{compact(n.value.diamonds)} <Diamond size={13} /></> : `${compact(n.value.coins)} koin`}
             </Text>
           </View>
           <GiftIcon icon={n.icon} imageUrl={n.imageUrl} size={34} />

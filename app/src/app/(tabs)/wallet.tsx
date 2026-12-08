@@ -6,7 +6,7 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-nat
 import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Coin, Empty } from '@/components/ui';
+import { Coin, Empty, Diamond } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
 import { number } from '@/lib/format';
@@ -103,7 +103,7 @@ export default function WalletScreen() {
                 <View style={s.glowA} />
                 <View style={s.glowB} />
                 <View style={s.diamondIcon}>
-                  <Text style={{ fontSize: 22 }}>💎</Text>
+                  <Diamond size={26} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.diamondLabel}>Penghasilan (diamond)</Text>
@@ -127,7 +127,7 @@ export default function WalletScreen() {
             </View>
             <Text style={[s.amount, { color: item.amount > 0 ? colors.online : colors.text }]}>
               {item.amount > 0 ? '+' : ''}
-              {number(item.amount)} {item.currency === 'coin' ? 'koin' : '💎'}
+              {number(item.amount)} {item.currency === 'coin' ? 'koin' : <Diamond size={14} />}
             </Text>
           </View>
         )}

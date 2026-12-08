@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Diamond } from '@/components/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Linking, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -230,7 +231,7 @@ function LuxuryGift({ fx, onDone }: { fx: GiftItem; onDone: (key: string) => voi
             </Text>
             <Text style={s.luxSub}>
               {fx.from ? `dari ${fx.from} · ` : ''}
-              {fx.hostIncome != null ? `+${compact(fx.hostIncome)} 💎` : `${compact(fx.price * fx.count)} koin`}
+              {fx.hostIncome != null ? <>+{compact(fx.hostIncome)} <Diamond size={16} /></> : `${compact(fx.price * fx.count)} koin`}
             </Text>
           </LinearGradient>
         </Animated.View>

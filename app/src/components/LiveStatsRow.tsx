@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { Diamond } from '@/components/ui';
 import { Text } from '@/components/I18nText';
 import { compact } from '@/lib/format';
 import type { LiveStats } from '@/lib/types';
@@ -12,7 +13,7 @@ export function LiveStatsRow({ stats, top, left = 12 }: { stats: LiveStats | nul
         <Text style={s.text}>🏅 {stats.hourRank ? `Peringkat ${stats.hourRank}` : 'Per jam –'}</Text>
       </View>
       <View style={s.chip}>
-        <Text style={s.text}>💎 {compact(stats.giftDiamonds)}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}><Diamond size={13} /><Text style={s.text}>{compact(stats.giftDiamonds)}</Text></View>
       </View>
     </View>
   );

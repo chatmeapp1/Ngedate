@@ -53,6 +53,10 @@ export function GhostButton({ title, onPress, danger }: { title: string; onPress
 }
 
 // ---------- Koin ----------
+export function Diamond({ size = 14 }: { size?: number }) {
+  return <Image source={require('../../assets/diamond.webp')} style={{ width: size * 1.3, height: size }} contentFit="contain" />;
+}
+
 export function Coin({ size = 14 }: { size?: number }) {
   return (
     <View style={[s.coin, { width: size, height: size, borderRadius: size / 2 }]}>

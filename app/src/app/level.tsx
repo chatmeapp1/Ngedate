@@ -7,7 +7,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HostLevelBadge, LevelBadge, levelStyle } from '@/components/Badges';
-import { Loading } from '@/components/ui';
+import { Loading, Diamond } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { number } from '@/lib/format';
 import { radius } from '@/lib/theme';
@@ -27,7 +27,7 @@ export default function LevelScreen() {
   if (!user || !m) return <Loading />;
   const next = m.nextLevelAt;
   const isHost = m.kind === 'host';
-  const unit = isHost ? '💎' : 'koin';
+  const unit = isHost ? <Diamond size={12} /> : 'koin';
   const t = hs; // host dan pengguna: huruf kecil dan latar gambar
 
   return (
@@ -49,13 +49,13 @@ export default function LevelScreen() {
             {next === null
               ? 'Kamu sudah di tingkat tertinggi 👑'
               : isHost
-                ? `Dapatkan ${number(next - m.topupTotal)} 💎 lagi untuk naik ke Lv ${m.level + 1}`
+                ? <>Dapatkan {number(next - m.topupTotal)} <Diamond size={14} /> lagi untuk naik ke Lv {m.level + 1}</>
                 : `Top up ${number(next - m.topupTotal)} koin lagi untuk naik ke Lv ${m.level + 1}`}
           </Text>
           <View style={s.track}>
             <View style={[s.fill, { width: `${Math.round(m.levelProgress * 100)}%` }]} />
           </View>
-          <Text style={t.heroSub}>{isHost ? `Penghasilan 7 hari terakhir: ${number(m.topupTotal)} 💎` : `Total top up: ${number(m.topupTotal)} koin`}</Text>
+          <Text style={t.heroSub}>{isHost ? <>Penghasilan 7 hari terakhir: {number(m.topupTotal)} <Diamond size={13} /></> : `Total top up: ${number(m.topupTotal)} koin`}</Text>
         </LinearGradient>
 
         <Text style={t.hint}>{isHost ? 'Level host dibagi berdasarkan total penghasilan diamond dalam 7 hari terakhir (bergulir). Menarik diamond tidak menurunkan level.' : 'Level naik otomatis dari total koin yang kamu top up dan tidak turun.'}</Text>

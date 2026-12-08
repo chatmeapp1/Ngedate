@@ -5,7 +5,7 @@ import { useCallback, useState, useMemo } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
-import { Avatar, Empty, Loading, ScreenHeader } from '@/components/ui';
+import { Avatar, Empty, Loading, ScreenHeader, Diamond } from '@/components/ui';
 import { api } from '@/lib/api';
 import { compact, number } from '@/lib/format';
 import { radius } from '@/lib/theme';
@@ -190,7 +190,7 @@ function Row({ item }: { item: Item }) {
                 <Text style={s.gifterName} numberOfLines={1}>
                   {g.user.displayName}
                 </Text>
-                <Text style={s.gifterVal}>{number(g.diamonds)} 💎</Text>
+                <Text style={s.gifterVal}>{number(g.diamonds)} <Diamond size={13} /></Text>
               </View>
             ))
           )}
@@ -207,7 +207,7 @@ function TotalCol({ label, t }: { label: string; t: Total }) {
     <View style={{ flex: 1 }}>
       <Text style={s.totLabel}>{label}</Text>
       <Text style={s.totMain}>{t.count} siaran</Text>
-      <Text style={s.totSub}>{hours(t.seconds)} · {compact(t.giftDiamonds)} 💎</Text>
+      <Text style={s.totSub}>{hours(t.seconds)} · {compact(t.giftDiamonds)} <Diamond size={13} /></Text>
     </View>
   );
 }
