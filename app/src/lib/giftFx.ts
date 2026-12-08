@@ -1,4 +1,5 @@
 import { api } from './api';
+import { getLiveTools } from './liveTools';
 import { playGiftSound } from './giftSound';
 import type { Conversation, Message } from './types';
 
@@ -50,6 +51,11 @@ function push(fx: GiftFx) {
   if (played.has(fx.key)) return;
   played.add(fx.key);
   if (played.size > 300) played.delete(played.values().next().value as string);
+  // Menu ruang live: efek gift dimatikan, hanya banner (tanpa animasi layar penuh dan tanpa suara)
+  if (fx.kind === 'gift' && getLiveTools().giftFxOff) {
+    listener?.({ ...fx, bannerOnly: true });
+    return;
+  }
   listener?.(fx);
   // Suara diputar setelah animasi dimulai dan tidak boleh mengganggunya
   if (fx.kind === 'gift' && fx.soundUrl) setTimeout(() => playGiftSound(fx.soundUrl), 50);
