@@ -23,6 +23,9 @@ import { LiveViewers } from '@/components/LiveViewers';
 import { LiveStatsRow } from '@/components/LiveStatsRow';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
 import { LiveHostBar } from '@/components/LiveHostBar';
+import { LiveRoomTools } from '@/components/LiveRoomTools';
+import { setViewerMuted, setViewerSaveData } from '@/lib/agoraLive';
+import { useLiveTools } from '@/lib/liveTools';
 import { useAuth } from '@/context/auth';
 import { AgoraOpponentView, AgoraRemoteView, hasAgora } from '@/lib/agoraLive';
 import { PkOverlay } from '@/components/PkStage';
@@ -54,6 +57,8 @@ export default function LiveRoom() {
   const [kbShown, setKbShown] = useState(false);
   const [agoraVideo, setAgoraVideo] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const tools = useLiveTools();
   const [pick, setPick] = useState<{ giftId: number; requestId: number } | null>(null);
   const [quick, setQuick] = useState<{ gift: Gift; count: number; at: number } | null>(null);
 
@@ -121,6 +126,27 @@ export default function LiveRoom() {
     p.play();
   });
 
+  // Alat ruangan: suara & hemat data (Agora lewat modul, HLS lewat pemutar)
+  useEffect(() => {
+    setViewerMuted(tools.muted);
+    try {
+      player.muted = tools.muted;
+    } catch {
+      /* pemutar belum siap */
+    }
+  }, [tools.muted, player, url]);
+  useEffect(() => {
+    setViewerSaveData(tools.saveData);
+  }, [tools.saveData]);
+  // Keluar dari ruangan: kembalikan ke normal supaya tidak terbawa ke siaran/app lain
+  useEffect(
+    () => () => {
+      setViewerMuted(false);
+      setViewerSaveData(false);
+    },
+    []
+  );
+
   useEffect(() => {
     if (!url) return;
     const sub = player.addListener('statusChange', (e: { status: string }) => setHlsReady(e.status === 'readyToPlay'));
@@ -186,6 +212,11 @@ export default function LiveRoom() {
         <Pressable onPress={() => router.back()} hitSlop={10} style={s.close}>
           <Ionicons name="close" size={22} color="#fff" />
         </Pressable>
+        {!ended ? (
+          <Pressable onPress={() => setToolsOpen(true)} hitSlop={10} style={s.close}>
+            <Ionicons name="ellipsis-vertical" size={19} color="#fff" />
+          </Pressable>
+        ) : null}
       </View>
 
       <LiveStatsRow stats={stats} top={insets.top + 54} />
@@ -218,13 +249,14 @@ export default function LiveRoom() {
       ) : null}
 
       {!ended ? <LiveNotePill note={d?.note} top={insets.top + 140} /> : null}
-      {!ended ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
+      {!ended && !tools.noNotify ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
       {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
-      {!ended ? <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} /> : null}
+      {!ended && !tools.noNotify ? <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} /> : null}
       {!ended && quick && !giftOpen ? <LiveQuickGift key={quick.at} liveId={liveId} gift={quick.gift} step={quick.count} bottom={insets.bottom + 235} onGone={() => setQuick(null)} /> : null}
       </Animated.View>
       {!ended ? <LuckyWinFx /> : null}
       {!ended ? <LuckyBoxReveal /> : null}
+      <LiveRoomTools visible={toolsOpen} onClose={() => setToolsOpen(false)} hostId={d?.host.id} hostName={d?.host.displayName} onClearScreen={() => setCleanTo(true)} />
       <GiftSheet visible={giftOpen} onClose={() => { setGiftOpen(false); setPick(null); }} preselect={pick} liveId={liveId} hostName={d?.host.displayName} onQuickGift={(gift, count) => setQuick({ gift, count, at: Date.now() })} />
     </KeyboardAvoidingView>
   );

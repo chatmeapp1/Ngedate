@@ -567,6 +567,8 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
 // harus mendekode dua video sekaligus. Kembali ke kualitas normal setelah animasi selesai.
 let viewerTarget: { appId: string; uid: number } | null = null;
 let lowHolds = 0;
+let viewerSaveData = false; // pilihan penonton: selalu kualitas rendah
+let viewerMuted = false; // pilihan penonton: suara dibisukan
 
 function applyViewerQuality() {
   const a = agoraLib();
@@ -574,10 +576,32 @@ function applyViewerQuality() {
   try {
     const e = getEngine(viewerTarget.appId);
     const T = (a as any).VideoStreamType;
-    (e as any)?.setRemoteVideoStreamType?.(viewerTarget.uid, lowHolds > 0 ? (T?.VideoStreamLow ?? 1) : (T?.VideoStreamHigh ?? 0));
+    (e as any)?.setRemoteVideoStreamType?.(viewerTarget.uid, lowHolds > 0 || viewerSaveData ? (T?.VideoStreamLow ?? 1) : (T?.VideoStreamHigh ?? 0));
   } catch {
     /* abaikan */
   }
+}
+
+function applyViewerMute() {
+  if (!viewerTarget) return;
+  try {
+    const e = getEngine(viewerTarget.appId);
+    (e as any)?.adjustPlaybackSignalVolume?.(viewerMuted ? 0 : 100);
+  } catch {
+    /* abaikan */
+  }
+}
+
+/** Menu ruang live: bisukan / nyalakan suara siaran. */
+export function setViewerMuted(on: boolean) {
+  viewerMuted = on;
+  applyViewerMute();
+}
+
+/** Menu ruang live: hemat data = video host kualitas rendah. */
+export function setViewerSaveData(on: boolean) {
+  viewerSaveData = on;
+  applyViewerQuality();
 }
 
 /** Minta stream kecil selama dipakai; panggil fungsi yang dikembalikan untuk melepas. */
@@ -638,6 +662,7 @@ export function AgoraRemoteView({ join, hostUid, onVideo }: { join: AgoraJoin; h
         if (uid !== hostUid) return;
         viewerTarget = { appId: join.appId, uid };
         applyViewerQuality();
+        applyViewerMute();
         setRemote(uid);
       },
       onUserOffline: (_c: unknown, uid: number) => {

@@ -12,6 +12,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, errorMessage } from '@/lib/api';
 import { number } from '@/lib/format';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
+import { useLiveTools } from '@/lib/liveTools';
+import { TranslateLink } from '@/components/TranslateLink';
 import type { LiveChatMessage } from '@/lib/types';
 
 /** Obrolan live: pemberitahuan pembuka, daftar komentar, dan kolom ketik. Dipakai penonton dan host. */
@@ -27,6 +29,7 @@ function vipBubble(vip?: number) {
 }
 
 export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore, onGift, footer, kbListMax, listMax }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void; onGift?: () => void; footer?: ReactNode; kbListMax?: number; listMax?: number }) {
+  const translateOn = useLiveTools().translate;
   const listRef = useRef<FlatList<LiveChatMessage>>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -154,6 +157,7 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
                 </Text>
                 {item.body}
               </Text>
+              {translateOn && item.body ? <TranslateLink text={item.body} light /> : null}
             </View>
           );
         }}
