@@ -292,6 +292,7 @@ test('socket.io: tanpa token ditolak, dengan token menerima pesan realtime', asy
 
   // token host mungkin sudah lewat 15 menit? tidak, test cepat. Login ulang untuk aman.
   const login = await api('POST', '/api/auth/login', { body: { login: 'sari', password: 'rahasia123' } });
+  host.token = login.body.accessToken; // satu perangkat aktif per akun: login baru menggantikan token lama
   const sock = ioClient(base, { auth: { token: login.body.accessToken }, transports: ['websocket'], reconnection: false });
   await new Promise((resolve, reject) => {
     sock.on('connect', resolve);
@@ -338,6 +339,7 @@ test('jumlah belum dibaca & info lawan bicara', async () => {
 
 test('socket: user diberi tahu saat pesannya dibayar (host membalas)', async () => {
   const login = await api('POST', '/api/auth/login', { body: { login: 'budi', password: 'rahasia123' } });
+  user.token = login.body.accessToken; // satu perangkat aktif per akun
   const sock = ioClient(base, { auth: { token: login.body.accessToken }, transports: ['websocket'], reconnection: false });
   await new Promise((resolve, reject) => {
     sock.on('connect', resolve);
