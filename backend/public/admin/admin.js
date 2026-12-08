@@ -1125,7 +1125,7 @@ let fbTab = 'open';
 async function pageFeedback() {
   const list = await get('/api/admin/feedback?status=' + fbTab);
   const root = h('div');
-  const CAT = { bug: 'Masalah / bug', suggestion: 'Saran', payment: 'Pembayaran', other: 'Lainnya' };
+  const CAT = { payment: 'Masalah pembayaran', video: 'Masalah video/live', account: 'Masalah akun', report: 'Lapor pengguna', bug: 'Error aplikasi', suggestion: 'Saran', other: 'Lainnya' };
   root.append(
     ...pageHead('Umpan balik', 'Pesan dari pengguna dan host. Balasan Anda tampil di aplikasi dan dikirim sebagai notifikasi.'),
     h('div', { class: 'tabs' }, [['open', 'Menunggu'], ['replied', 'Sudah dibalas']].map(([k, l]) =>
