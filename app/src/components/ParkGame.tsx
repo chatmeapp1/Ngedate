@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useRef } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { Text } from '@/components/I18nText';
 import { api, getAccessToken, getServerUrl } from '@/lib/api';
@@ -9,6 +10,7 @@ import { api, getAccessToken, getServerUrl } from '@/lib/api';
 /** Game Taman (HTML5): setengah layar di ruang live. Halaman dimuat dari server; data lewat /api/park dengan token pengguna. */
 export function ParkGame({ liveId, onClose, game = 'park' }: { liveId?: number; onClose: () => void; game?: 'park' | 'gem' }) {
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const web = useRef<WebView>(null);
   const token = getAccessToken() ?? '';
 
@@ -30,7 +32,7 @@ export function ParkGame({ liveId, onClose, game = 'park' }: { liveId?: number; 
   };
 
   return (
-    <View style={[s.wrap, { height: Math.round(height * 0.5) }]}>
+    <View style={[s.wrap, { height: Math.round(height * 0.5) + insets.bottom, paddingBottom: insets.bottom + 6 }]}>
       <Pressable onPress={onClose} hitSlop={10} style={s.close}>
         <Ionicons name="close" size={18} color="#fff" />
       </Pressable>
