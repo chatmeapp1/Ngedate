@@ -685,7 +685,7 @@ async function sendChat(userId, id, bodyRaw) {
 
 /** Penonton baru masuk room: umumkan ke seisi room (nama + tingkat VIP 0-5 untuk efek masuk). */
 /**
- * Kemenangan game Taman: satu baris di obrolan dan satu pil hijau, HANYA di room tempat pemain bermain.
+ * Kemenangan game Taman: satu baris di obrolan HANYA di room tempat pemain bermain, dan satu pil hijau di semua room live.
  * n = { roundId, liveId, userId, displayName, avatarUrl, coins }
  */
 function postParkWin(n) {
@@ -703,7 +703,11 @@ function postParkWin(n) {
   if (buf.length > CHAT_KEEP) buf.shift();
   chatBuffers.set(id, buf);
   realtime.emitLive(id, 'live:chat', { id, message });
-  realtime.emitLive(id, 'live:announce', { key: message.id, kind: 'park', liveId: id, from: { id: n.userId, displayName: n.displayName }, coins: n.coins, gift: { name: 'Gready Park', icon: null, imageUrl: null } });
+  // Pil hijau tampil di SEMUA room live (seperti pengumuman gift besar); baris obrolan di atas hanya di room tempat bermain
+  const announce = { key: message.id, kind: 'park', liveId: id, from: { id: n.userId, displayName: n.displayName }, coins: n.coins, gift: { name: 'Gready Park', icon: null, imageUrl: null } };
+  db.query(`SELECT DISTINCT host_id FROM live_streams WHERE status = 'live'`)
+    .then(({ rows }) => realtime.emitAllLive('live:announce', announce, rows.map((r) => Number(r.host_id))))
+    .catch((e) => console.error('park announce', e.message));
 }
 
 async function announceJoin(id, userId) {

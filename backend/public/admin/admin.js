@@ -1892,7 +1892,7 @@ async function settingsGroup(gk) {
     { k: 'park_min_level', label: 'Game Taman: level minimal penonton', hint: 'Bawaan 5. Level dihitung dari total top up.', min: 0, max: 10 },
     { k: 'park_bet_seconds', label: 'Game Taman: lama taruhan per ronde (detik)', hint: 'Ditambah sekitar 10 detik untuk putar roda dan tampil hasil. Bawaan 25.', min: 10, max: 120 },
     { k: 'park_max_bet_round', label: 'Game Taman: batas taruhan per pengguna per ronde (koin)', min: 500 },
-    { k: 'park_win_notify_min', label: 'Game Taman: kemenangan yang diumumkan di room (koin)', hint: 'Kemenangan sebesar ini atau lebih tampil sebagai baris obrolan dan pil hijau, hanya di room tempat pemain bermain. 0 = nonaktif.', min: 0 },
+    { k: 'park_win_notify_min', label: 'Game Taman: kemenangan yang diumumkan (koin)', hint: 'Kemenangan sebesar ini atau lebih tampil sebagai baris obrolan (hanya di room tempat pemain bermain) dan pil hijau (di semua room live). 0 = nonaktif.', min: 0 },
     { k: 'park_max_exposure', label: 'Game Taman: batas pembayaran per slot per ronde (koin)', hint: 'Taruhan ditolak bila total kemenangan yang harus dibayar di satu slot melebihi angka ini. Pengaman supaya app tidak rugi besar.', min: 10000 },
     { k: 'announce_gift_min', label: 'Pengumuman global: gift bernilai minimal (koin)', hint: 'Gift live sebesar ini atau lebih muncul sebagai pil berjalan di SEMUA ruang live. 0 = nonaktif.', min: 0 },
     { k: 'weekly_rank_enabled', label: 'Hadiah peringkat mingguan: aktif (1) atau mati (0)', hint: 'Setiap Senin pagi (WIB), 3 pengirim gift terbesar dan 3 host berpenghasilan terbesar minggu lalu mendapat hadiah otomatis.', min: 0, max: 1 },
