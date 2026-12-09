@@ -14,8 +14,8 @@ const { ApiError, badRequest } = require('../lib/errors');
 const SLOTS = [
   { key: 'sheep', mult: 45 },
   { key: 'boar', mult: 25 },
-  { key: 'squirrel', mult: 15 },
-  { key: 'rabbit', mult: 10 },
+  { key: 'cat', mult: 15 },
+  { key: 'dog', mult: 10 },
   { key: 'sunflower', mult: 5 },
   { key: 'clover', mult: 5 },
   { key: 'hibiscus', mult: 5 },
