@@ -132,6 +132,12 @@ const DEFAULTS = {
   patti_max_bet_round: 200000,
   patti_max_exposure: 5000000,
   patti_win_notify_min: 5000,
+  luck_enabled: 1,
+  luck_min_level: 5,
+  luck_bet_seconds: 25,
+  luck_max_bet_round: 200000,
+  luck_max_exposure: 5000000,
+  luck_win_notify_min: 5000,
   // Game Lucky Gem (slot): aktif, level minimal, kemenangan maksimal per putaran (koin; sisanya dipotong), kemenangan yang diumumkan di room (koin, 0 = nonaktif)
   gem_enabled: 1,
   gem_min_level: 5,
