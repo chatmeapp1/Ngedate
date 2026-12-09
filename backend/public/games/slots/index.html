@@ -29,7 +29,8 @@
   #machine > img { position: absolute; inset: 0; width: 100%; height: 100%; }
   #marq { position: absolute; left: 100px; width: 180px; top: 20px; height: 34px; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900; letter-spacing: 2px; white-space: nowrap;
     color: #fff3a8; background: linear-gradient(#fff3a8, #ffb400 60%, #ff8a00); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; -webkit-text-stroke: 1px #7a1d00; filter: drop-shadow(0 2px 0 #4a0f00) drop-shadow(0 0 6px rgba(255,200,60,.8)); }
-  #reels { position: absolute; left: 54px; top: 84px; width: 273px; height: 124px; overflow: hidden; border-radius: 4px; display: flex; }
+  #reels { position: absolute; left: 54px; top: 84px; width: 273px; height: 124px; overflow: hidden; border-radius: 4px; }
+  #cv { position: absolute; left: 0; top: 0; width: 273px; height: 124px; }
   .reel { position: relative; width: 91px; height: 124px; overflow: hidden; }
   .strip { position: absolute; left: 0; top: 0; width: 100%; will-change: transform; }
   .cell { width: 91px; height: 41.33px; display: flex; align-items: center; justify-content: center; }
@@ -119,7 +120,7 @@
     <div class="abs" id="machine">
       <img src="img/box.webp" alt="">
       <div id="marq">SLOT 77</div>
-      <div id="reels"></div>
+      <div id="reels"><canvas id="cv"></canvas></div>
       <div id="shade"></div>
       <div id="line"></div>
       <div id="gain" class="txt"></div>
@@ -217,35 +218,66 @@
   function layout() {
     var w = window.innerWidth, h = window.innerHeight, k = Math.min(w / 400, h / 392), sc = $('scene');
     sc.style.transform = 'translate(' + ((w - 400 * k) / 2) + 'px,' + ((h - 392 * k) / 2) + 'px) scale(' + k + ')';
+    if (typeof sizeCanvas === 'function' && $('cv')) sizeCanvas();
   }
   window.addEventListener('resize', layout);
 
-  // ---------- gulungan ----------
-  function cellHtml(s, w) { return '<div class="cell' + (w ? ' w' : '') + '"><img src="img/' + SYM[s] + '.webp" alt=""></div>'; }
+  // ---------- gulungan (kanvas, gerak turun halus) ----------
+  var IM = {}, cv = null, cx = null, cscale = 1, V = 18, raf = 0, lastT = 0, hlCells = null, result = null, spinT0 = 0, onAllStopped = null;
+  var reels = [0, 1, 2].map(function (i) { return { C: [cur[i][2], cur[i][1], cur[i][0]], o: 0, st: 'idle', v: 0, plan: null }; });
   function rnd() { return Math.floor(Math.random() * SYM.length); }
-  function buildReels() {
-    var h = '';
-    for (var i = 0; i < 3; i++) h += '<div class="reel" id="r' + i + '"><div class="strip" id="st' + i + '">' + cur[i].map(function (s) { return cellHtml(s); }).join('') + '</div></div>';
-    $('reels').innerHTML = h;
+  function sizeCanvas() {
+    cv = $('cv'); var k = parseFloat((document.getElementById('scene').style.transform.match(/scale\(([\d.]+)\)/) || [0, 1])[1]) || 1;
+    var dpr = Math.min(3, window.devicePixelRatio || 1); cscale = k * dpr;
+    cv.width = Math.round(273 * cscale); cv.height = Math.round(124 * cscale); cx = cv.getContext('2d'); draw(performance.now());
   }
-  function setReel(i, cells, winMid) {
-    cur[i] = cells;
-    $('st' + i).style.transition = 'none'; $('st' + i).style.transform = 'translateY(0)';
-    $('st' + i).innerHTML = cells.map(function (s, k) { return cellHtml(s, winMid && k === 1); }).join('');
+  function cellAt(r, m) { while (r.C.length <= m) r.C.push(rnd()); return r.C[m]; }
+  function drawSym(s, x, y, scale, glow) {
+    var im = IM[SYM[s]]; if (!im || !im.complete || !im.naturalWidth) return;
+    var mw = 72, mh = 36, sc = Math.min(mw / im.naturalWidth, mh / im.naturalHeight) * scale, w = im.naturalWidth * sc, h = im.naturalHeight * sc;
+    if (glow) { cx.shadowColor = '#fff176'; cx.shadowBlur = 14 * cscale; }
+    cx.drawImage(im, x - w / 2, y - h / 2, w, h);
+    if (glow) { cx.shadowBlur = 0; }
   }
-  function spinReel(i, target, dur, cb) {
-    var N = 14 + i * 4, cells = cur[i].slice(), k;
-    for (k = 0; k < N; k++) cells.push(rnd());
-    var fin = [rnd(), target, rnd()];
-    cells = cells.concat(fin);
-    var st = $('st' + i);
-    st.innerHTML = cells.map(function (s) { return cellHtml(s); }).join('');
-    st.style.transition = 'none'; st.style.transform = 'translateY(0)';
-    void st.offsetHeight;
-    st.style.transition = 'transform ' + dur + 's cubic-bezier(.2,.75,.25,1)';
-    st.style.transform = 'translateY(' + (-(cells.length - 3) * CH) + 'px)';
-    setTimeout(function () { setReel(i, fin); SFX.stop(); cb && cb(); }, dur * 1000 + 30);
+  function draw(now) {
+    if (!cx) return;
+    cx.setTransform(cscale, 0, 0, cscale, 0, 0); cx.clearRect(0, 0, 273, 124);
+    var pulse = 1 + 0.1 * Math.sin(now / 130);
+    for (var i = 0; i < 3; i++) {
+      var r = reels[i], x = i * 91 + 45.5, fast = r.st === 'run' || (r.st === 'stop' && r.vel > 10);
+      var mLo = Math.max(0, Math.floor(r.o - 1)), mHi = Math.ceil(r.o + 3);
+      for (var m = mLo; m <= mHi; m++) {
+        var y = 2 - m + r.o; if (y < -1 || y > 3) continue;
+        var s = cellAt(r, m), cy = (y + 0.5) * CH, hl = hlCells && hlCells[i] && r.st === 'idle' && Math.abs(y - 1) < 0.01;
+        if (fast) { cx.globalAlpha = 0.22; drawSym(s, x, cy - 7, 1); drawSym(s, x, cy + 7, 1); cx.globalAlpha = 1; }
+        drawSym(s, x, cy, hl ? pulse : 1, hl);
+      }
+    }
   }
+  function tick(now) {
+    var dt = Math.min(0.05, (now - lastT) / 1000 || 0.016); lastT = now; var busy = false, i, r;
+    var vmax = turbo ? 26 : V;
+    for (i = 0; i < 3; i++) {
+      r = reels[i];
+      if (r.st === 'run') {
+        r.v = Math.min(vmax, r.v + vmax * dt / 0.14); r.o += r.v * dt; r.vel = r.v; busy = true;
+        if (result && now >= result.stopAt + i * result.gap) {
+          var o0 = r.o, T = Math.ceil(o0) + 6, R = T - o0;
+          cellAt(r, T + 2); r.C[T + 2] = result.reels[i][0]; r.C[T + 1] = result.reels[i][1]; r.C[T] = result.reels[i][2];
+          r.plan = { o0: o0, T: T, v: r.v, Td: 2 * R / r.v, tau: 0 }; r.st = 'stop';
+        }
+      } else if (r.st === 'stop') {
+        busy = true; var pl = r.plan; pl.tau += dt;
+        if (pl.tau >= pl.Td) {
+          r.o = 0; r.C = [result.reels[i][2], result.reels[i][1], result.reels[i][0]]; r.st = 'idle'; r.v = 0; r.vel = 0; cur[i] = result.reels[i].slice(); SFX.stop();
+          if (reels.every(function (q) { return q.st === 'idle'; }) && onAllStopped) { var f = onAllStopped; onAllStopped = null; f(); }
+        } else { r.o = pl.o0 + pl.v * pl.tau - pl.v * pl.tau * pl.tau / (2 * pl.Td); r.vel = pl.v * (1 - pl.tau / pl.Td); }
+      }
+    }
+    draw(now);
+    if (busy || hlCells) raf = requestAnimationFrame(tick); else raf = 0;
+  }
+  function kick() { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(tick); } }
 
   // ---------- tampilan ----------
   function paint() {
@@ -289,23 +321,23 @@
     if (S.coins < bet) { toast('Koin tidak cukup'); post({ type: 'topup' }); return; }
     spinning = true; paint(); ac();
     $('line').classList.remove('win'); $('gain').className = 'txt';
-    Array.prototype.forEach.call(document.querySelectorAll('.cell.w'), function (e) { e.classList.remove('w'); });
+    hlCells = null; result = null; spinT0 = performance.now();
+    reels.forEach(function (r) { r.st = 'run'; r.v = 0; r.o = 0; r.C = [cur[reels.indexOf(r)][2], cur[reels.indexOf(r)][1], cur[reels.indexOf(r)][0]]; r.plan = null; }); kick();
     var prev = S.coins; S.coins -= bet; paint(); SFX.start();
     req('POST', '/api/slots/spin', { bet: bet, liveId: window.AMORA_LIVE || undefined }).then(function (r) {
       if (r.status !== 201) {
-        S.coins = prev; spinning = false; paint();
+        reels.forEach(function (q) { q.st = 'idle'; q.o = 0; }); S.coins = prev; spinning = false; paint();
         if (r.status === 401) post({ type: 'need-token' });
         else if (r.status === 402) { toast('Koin tidak cukup'); post({ type: 'topup' }); }
         else toast(errMsg(r));
         return;
       }
-      var res = r.body, base = turbo ? 0.45 : 1.0, gap = turbo ? 0.12 : 0.28, left = 3;
-      [0, 1, 2].forEach(function (i) {
-        spinReel(i, res.reels[i], base + i * gap, function () {
-          if (--left === 0) endSpin(res, bet);
-        });
-      });
-    }).catch(function () { S.coins = prev; spinning = false; paint(); toast('Koneksi terputus'); });
+      var res = r.body, base = turbo ? 0.5 : 1.0, gap = turbo ? 0.12 : 0.3, now = performance.now();
+      var rr = res.reels.map(function (s) { return [rnd(), s, rnd()]; });
+      result = { reels: rr, stopAt: Math.max(spinT0 + base * 1000, now + 80), gap: gap * 1000 };
+      onAllStopped = function () { endSpin(res, bet); };
+      kick();
+    }).catch(function () { reels.forEach(function (q) { q.st = 'idle'; q.o = 0; }); S.coins = prev; spinning = false; paint(); toast('Koneksi terputus'); kick(); });
   }
   // ---------- Kemenangan besar (Big / Mega / Super Win) ----------
   // Batas = kelipatan taruhan: Big >= 10x, Mega >= 20x, Super >= 70x.
@@ -350,10 +382,10 @@
     S.coins = res.coins; todayWin += res.win; spinning = false;
     hist = [{ bet: bet, win: res.win }].concat(hist); paintHist();
     if (res.win > 0) {
-      for (var i = 0; i < 3; i++) setReel(i, cur[i], true);
+      var i;
       // sel yang ikut menang menyala: tiga sama / BAR campuran = semua, pasangan = dua kiri
       var cnt = res.kind === 'pair' ? 2 : 3;
-      for (i = 0; i < 3; i++) { var c = $('st' + i).children[1]; if (i >= cnt) c.classList.remove('w'); }
+      hlCells = [0, 1, 2].map(function (q) { return q < cnt; }); kick(); setTimeout(function () { if (!spinning) { hlCells = null; draw(performance.now()); } }, 4000);
       $('line').classList.add('win');
       var g = $('gain'); g.textContent = '+' + fmt(res.win); g.className = 'txt on'; $('marq').style.visibility = 'hidden'; setTimeout(function () { $('marq').style.visibility = ''; }, 1800);
       var T = tierOf(res.mult);
@@ -378,13 +410,13 @@
     $('lfill').style.width = p + '%'; $('ltxt').textContent = 'Mengunduh aset… ' + p + '%';
     if (done >= total && !hidden) { hidden = true; setTimeout(function () { $('load').classList.add('off'); setTimeout(function () { $('load').style.display = 'none'; }, 450); }, Math.max(0, 700 - (Date.now() - started))); }
   }
-  ASSETS.forEach(function (n) { var im = new Image(); im.onload = im.onerror = function () { loaded++; loadProgress(); }; im.src = 'img/' + n + '.webp'; });
+  ASSETS.forEach(function (n) { var im = new Image(); IM[n] = im; im.onload = function () { loaded++; loadProgress(); draw(performance.now()); }; im.onerror = function () { loaded++; loadProgress(); }; im.src = 'img/' + n + '.webp'; });
   setTimeout(function () { if (!hidden) { loaded = ASSETS.length; if (!S) S = {}; loadProgress(); } }, 15000);
 
   var sp = '', i;
   for (i = 0; i < 14; i++) sp += '<i class="sp" style="left:' + (Math.random() * 96 + 2).toFixed(0) + '%;top:' + (Math.random() * 90 + 3).toFixed(0) + '%;animation-delay:' + (Math.random() * 3).toFixed(1) + 's;animation-duration:' + (2 + Math.random() * 2).toFixed(1) + 's"></i>';
   $('sparks').innerHTML = sp;
-  buildReels(); paytable(); paint(); layout();
+  paytable(); paint(); layout();
   if (token) poll(); else post({ type: 'need-token' });
 })();
 </script>
