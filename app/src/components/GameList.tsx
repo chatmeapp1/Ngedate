@@ -1,0 +1,57 @@
+import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/components/I18nText';
+
+const GAMES = [{ key: 'park', name: 'Gready Park', icon: require('../../assets/game-gready-park.webp'), tint: ['#34D399', '#2563EB'] as const }];
+
+/** Daftar game di ruang live: setengah layar bawah. Pilih game untuk membukanya. */
+export function GameList({ onClose, onPick }: { onClose: () => void; onPick: (key: string) => void }) {
+  const { height } = useWindowDimensions();
+  return (
+    <View style={[s.wrap, { height: Math.round(height * 0.5) }]}>
+      <LinearGradient colors={['#241E55', '#14112F']} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={['rgba(139,92,246,0.30)', 'rgba(139,92,246,0)']} style={s.glow} pointerEvents="none" />
+      <View style={s.handle} />
+      <View style={s.head}>
+        <View style={s.titleRow}>
+          <Ionicons name="game-controller" size={18} color="#A78BFA" />
+          <Text style={s.title}>Game</Text>
+        </View>
+        <Pressable onPress={onClose} hitSlop={10} style={s.close}>
+          <Ionicons name="close" size={18} color="#E5E0F5" />
+        </Pressable>
+      </View>
+      <Text style={s.section}>Pilih game</Text>
+      <View style={s.grid}>
+        {GAMES.map((g) => (
+          <Pressable key={g.key} onPress={() => onPick(g.key)} style={s.item}>
+            <LinearGradient colors={g.tint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.tile}>
+              <Image source={g.icon} style={s.icon} contentFit="contain" />
+            </LinearGradient>
+            <Text style={s.name} numberOfLines={1}>
+              {g.name}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden', zIndex: 40, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.12)' },
+  glow: { position: 'absolute', top: 0, left: 0, right: 0, height: 150 },
+  handle: { alignSelf: 'center', width: 38, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.22)', marginTop: 8 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 10 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  close: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
+  section: { color: 'rgba(255,255,255,0.55)', fontSize: 12.5, fontWeight: '500', paddingHorizontal: 18, marginTop: 18, marginBottom: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12 },
+  item: { width: '25%', alignItems: 'center', paddingHorizontal: 6, marginBottom: 14 },
+  tile: { width: '100%', aspectRatio: 1, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
+  icon: { width: '86%', height: '86%' },
+  name: { color: '#fff', fontSize: 11.5, fontWeight: '500', marginTop: 7 },
+});
