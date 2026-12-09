@@ -99,6 +99,21 @@
   #wptr { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 0; height: 0; border-left: 13px solid transparent; border-right: 13px solid transparent; border-top: 30px solid #ef4444; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); z-index: 2; }
   #wres { min-height: 56px; text-align: center; font-size: 28px; }
   #wres small { display: block; font-size: 13px; color: #fff; }
+  #bigwin { z-index: 35; flex-direction: column; background: radial-gradient(ellipse at 50% 45%, rgba(60,10,30,.8), rgba(8,0,4,.92)); overflow: hidden; }
+  #bigwin.on { animation: fin .25s ease-out; }
+  #bwcv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #bwrays { position: absolute; left: 50%; top: 46%; width: 520px; height: 520px; margin: -260px 0 0 -260px; border-radius: 50%; background: repeating-conic-gradient(rgba(255,226,120,.42) 0 9deg, rgba(255,226,120,0) 9deg 18deg); -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 68%); mask-image: radial-gradient(circle, #000 12%, transparent 68%); animation: bwspin 9s linear infinite; }
+  #bigwin.mega #bwrays { background: repeating-conic-gradient(rgba(216,120,255,.45) 0 9deg, rgba(216,120,255,0) 9deg 18deg); }
+  #bigwin.super #bwrays { background: repeating-conic-gradient(rgba(120,255,170,.45) 0 9deg, rgba(120,255,170,0) 9deg 18deg); animation-duration: 6s; }
+  @keyframes bwspin { to { transform: rotate(360deg); } }
+  #bwimg { position: relative; width: min(94vw, 400px); filter: drop-shadow(0 6px 14px rgba(0,0,0,.6)) drop-shadow(0 0 18px rgba(255,200,60,.55)); animation: bwpop .85s cubic-bezier(.2,.9,.3,1.2) both, bwpulse 1.1s ease-in-out .85s infinite alternate; }
+  @keyframes bwpop { 0% { transform: scale(.1) rotate(-10deg); opacity: 0; } 55% { transform: scale(1.22) rotate(3deg); opacity: 1; } 78% { transform: scale(.94) rotate(-1deg); } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+  @keyframes bwpulse { from { transform: scale(1); } to { transform: scale(1.05); } }
+  #bwnum { position: relative; margin-top: 4px; font-size: 40px; font-weight: 900; color: #ffe27a; letter-spacing: 1px; text-shadow: 0 3px 0 #7a3b00, 0 0 12px rgba(255,190,40,.9), 0 0 2px #000; animation: bwnum .5s ease-out .5s both; }
+  #bwnum.count { animation: bwnum .5s ease-out .5s both, bwbeat .22s ease-in-out 1s infinite alternate; }
+  @keyframes bwnum { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes bwbeat { from { transform: scale(1); } to { transform: scale(1.09); } }
+  #bwtap { position: relative; margin-top: 8px; font-size: 11px; opacity: .6; font-weight: 700; }
   #msg { position: absolute; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgba(30,4,10,.92); font-weight: 800; font-size: 15px; line-height: 1.4; }
   #toast { position: absolute; left: 50%; top: 340px; transform: translateX(-50%); z-index: 25; background: rgba(0,0,0,.75); border: 1px solid #e8b13a; border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 800; display: none; white-space: nowrap; }
   #load { position: absolute; inset: 0; z-index: 50; background: #1a0a05 url(img/bg.webp) center top / cover no-repeat; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; transition: opacity .4s; }
@@ -167,6 +182,8 @@
     <div id="wres" class="gold"></div>
   </div>
 
+  <div class="ov" id="bigwin"><canvas id="bwcv"></canvas><div id="bwrays"></div><img id="bwimg" src="" alt=""><div id="bwnum" class="gold">0</div><div id="bwtap" class="gold">Ketuk untuk lanjut</div></div>
+
   <div id="toast"></div>
   <div id="msg"></div>
   <div id="load"><div id="lbar"><div id="lfill"></div></div><div id="ltxt" class="gold">Mengunduh aset…</div></div>
@@ -213,6 +230,25 @@
     big: function () { [392, 523, 659, 784, 1047, 1319, 1568].forEach(function (f, i) { tone(f, 0.3, 'triangle', 0.2, i * 0.09); }); tone(2093, 0.6, 'sine', 0.1, 0.65); },
     wheel: function () { tone(500 + rnd(400), 0.05, 'square', 0.06); },
     lose: function () { tone(280, 0.2, 'sine', 0.1); }
+  };
+  function noise(d, vol, delay) {
+    if (!sfxOn) return; var c = ac(); if (!c) return;
+    var n = Math.floor(c.sampleRate * d), b = c.createBuffer(1, n, c.sampleRate), a = b.getChannelData(0);
+    for (var i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    var s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter();
+    s.buffer = b; g.gain.value = vol; f.type = 'highpass'; f.frequency.value = 5000;
+    s.connect(f); f.connect(g); g.connect(c.destination); s.start(c.currentTime + (delay || 0));
+  }
+  /** Fanfare kemenangan besar: makin tinggi tingkatnya, makin panjang dan ramai. */
+  SFX.bw = function (k) {
+    var seq = k === 'super' ? [330, 392, 523, 659, 784, 1047, 1319, 1568, 2093] : k === 'mega' ? [392, 523, 659, 784, 1047, 1319] : [523, 659, 784, 1047];
+    var clinks = k === 'super' ? 24 : k === 'mega' ? 15 : 9;
+    tone(110, 0.7, 'sine', 0.32, 0, 50); noise(0.6, 0.16, 0);
+    seq.forEach(function (f, i) { tone(f, 0.32, 'triangle', 0.2, 0.05 + i * 0.11); tone(f * 2, 0.2, 'sine', 0.05, 0.05 + i * 0.11); });
+    var end = 0.1 + seq.length * 0.11;
+    [523, 659, 784, 1047].forEach(function (f) { tone(f, 1.3, 'triangle', 0.11, end); });
+    noise(0.8, 0.14, end);
+    for (var j = 0; j < clinks; j++) tone(1700 + rnd(1000), 0.12, 'sine', 0.07, 0.35 + j * 0.17);
   };
   var NOTES = [262, 330, 392, 523, 392, 330, 294, 349, 440, 587, 440, 349];
   function music() {
@@ -376,6 +412,16 @@
     }
     var ring = $('ring'); if (hit || isWheel) ring.className = 'abs hit';
     function settle() {
+      var T = d.win > 0 ? tierOf(d) : null;
+      if (T) {
+        if (d.capped) toast('Kemenangan mencapai batas maksimum');
+        S.history = [{ id: d.id, bet: d.bet, extra: d.extra, win: d.win }].concat(S.history || []).slice(0, 10);
+        showBigWin(d, T, function () {
+          shown = d.coins; paint(); countTo(d.win, '');
+          later(function () { busy = false; if (auto) later(function () { if (auto) doSpin(); }, fast ? 500 : 900); }, fast ? 600 : 1000);
+        });
+        return;
+      }
       shown = d.coins; paint();
       var m = !isWheel && d.mult > 1 ? 'x' + d.mult : '';
       countTo(d.win, m);
@@ -387,6 +433,45 @@
     }
     if (isWheel && d.wheel) later(function () { runWheel(d, settle); }, 700);
     else if (hit) { SFX.win(); later(settle, 450); } else settle();
+  }
+
+  // ---------- Kemenangan besar (Big / Mega / Super Win) ----------
+  // Batas = kelipatan taruhan: Big >= 15x, Mega >= 40x, Super >= 100x.
+  var TIERS = [{ k: 'super', min: 100, img: 'super_win', dur: 4800, coins: 150 }, { k: 'mega', min: 40, img: 'mega_win', dur: 3900, coins: 100 }, { k: 'big', min: 15, img: 'big_win', dur: 3100, coins: 60 }];
+  function tierOf(d) { var x = d.win / d.bet; for (var i = 0; i < TIERS.length; i++) if (x >= TIERS[i].min) return TIERS[i]; return null; }
+  function showBigWin(d, T, done) {
+    var ov = $('bigwin'), num = $('bwnum'), cv = $('bwcv'), ctx = cv.getContext('2d');
+    var k = fast ? 0.65 : 1, dur = T.dur * k, t0 = performance.now(), last = t0, finished = false, closed = false, raf = 0, parts = [], carry = 0, ct = 0;
+    var w = ov.clientWidth || 390, h = ov.clientHeight || 400, dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var img = $('bwimg'); img.src = 'img/' + T.img + '.webp';
+    ov.className = 'ov on ' + T.k; num.className = 'gold count'; num.textContent = '0';
+    SFX.bw(T.k);
+    function spawn(x, y, vx, vy) { parts.push({ x: x, y: y, vx: vx, vy: vy, r: 7 + Math.random() * 8, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.3, fl: Math.random() * 6.28, vf: 0.12 + Math.random() * 0.2 }); }
+    for (var i = 0; i < 30; i++) { var a = Math.random() * 6.28, sp = 3 + Math.random() * 6; spawn(w / 2, h * 0.42, Math.cos(a) * sp, Math.sin(a) * sp - 4); }
+    function coin(p) {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(Math.max(0.12, Math.abs(Math.cos(p.fl))), 1);
+      var g = ctx.createRadialGradient(-p.r * 0.3, -p.r * 0.3, 1, 0, 0, p.r);
+      g.addColorStop(0, '#fff6b0'); g.addColorStop(0.6, '#ffc928'); g.addColorStop(1, '#c2780b');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 6.28); ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = '#8a4b00'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, p.r * 0.62, 0, 6.28); ctx.strokeStyle = 'rgba(138,75,0,.7)'; ctx.stroke();
+      ctx.restore();
+    }
+    function close() { if (closed) return; closed = true; cancelAnimationFrame(raf); ov.classList.remove('on'); ov.onclick = null; done(); }
+    function finish() { if (finished) return; finished = true; num.className = 'gold'; num.textContent = fmt(d.win); later(close, 1300 * k); }
+    ov.onclick = function () { if (!finished) finish(); else close(); };
+    (function loop(now) {
+      if (closed) return;
+      var dt = Math.min(40, now - last) / 16.7; last = now;
+      var p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      if (!finished) { num.textContent = fmt(d.win * e); if (p >= 1) finish(); }
+      if (now - t0 < dur * 0.85) { carry += T.coins * (now - t0 > 0 ? (dt * 16.7) / 1000 : 0); while (carry >= 1) { carry--; spawn(Math.random() * w, -12, (Math.random() - 0.5) * 1.5, 2 + Math.random() * 3); } }
+      ctx.clearRect(0, 0, w, h);
+      parts = parts.filter(function (q) { return q.y < h + 20; });
+      parts.forEach(function (q) { q.vy += 0.22 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.vr * dt; q.fl += q.vf * dt; coin(q); });
+      ct += dt; raf = requestAnimationFrame(loop);
+    })(t0);
   }
 
   // ---------- Lucky Wheel ----------
@@ -489,6 +574,8 @@
     if (done >= total && !hidden) { hidden = true; setTimeout(function () { $('load').classList.add('off'); setTimeout(function () { $('load').style.display = 'none'; }, 450); }, Math.max(0, 700 - (Date.now() - started))); }
   }
   ASSETS.forEach(function (n) { var im = new Image(); im.onload = im.onerror = function () { loaded++; loadProgress(); }; im.src = 'img/' + n + '.webp'; });
+  function preloadBig() { ['big_win', 'mega_win', 'super_win'].forEach(function (n) { var im = new Image(); im.src = 'img/' + n + '.webp'; }); }
+  setTimeout(preloadBig, 4000);
   setTimeout(function () { if (!hidden) { loaded = ASSETS.length; if (!S) S = {}; loadProgress(); } }, 15000);
 
   build(); layout(); paint(); music();
