@@ -126,6 +126,12 @@ const DEFAULTS = {
   park_max_exposure: 5000000,
   // Kemenangan Taman >= nilai ini (koin) diumumkan: baris obrolan di room tempat bermain + pil hijau di semua room live (0 = nonaktif)
   park_win_notify_min: 5000,
+  patti_enabled: 1,
+  patti_min_level: 5,
+  patti_bet_seconds: 25,
+  patti_max_bet_round: 200000,
+  patti_max_exposure: 5000000,
+  patti_win_notify_min: 5000,
   // Game Lucky Gem (slot): aktif, level minimal, kemenangan maksimal per putaran (koin; sisanya dipotong), kemenangan yang diumumkan di room (koin, 0 = nonaktif)
   gem_enabled: 1,
   gem_min_level: 5,
