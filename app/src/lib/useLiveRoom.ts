@@ -55,6 +55,7 @@ export function useLiveRoom(liveId: number | null) {
   const [ended, setEnded] = useState<string | null>(null);
   const [viewers, setViewers] = useState(0);
   const [chat, setChat] = useState<LiveChatMessage[]>([]);
+  const oldChat = useRef(new Set<LiveChatMessage['id']>());
   const [tick, setTick] = useState(0);
   const [viewerList, setViewerList] = useState<LiveViewer[]>([]);
   const [viewerUnit, setViewerUnit] = useState<'coin' | 'diamond'>('coin');
@@ -115,7 +116,10 @@ export function useLiveRoom(liveId: number | null) {
       const r = await api.get<LiveDetail>(`/api/live/${liveId}`);
       setDetail(r);
       setViewers((v) => (gotCount.current ? v : r.viewers));
-      setChat(r.chat);
+      // Pesan lama (sebelum kita masuk) tidak ditampilkan: obrolan mulai bersih. Host tetap melihat semuanya.
+      const isHost = r.host?.id === myId;
+      if (firstLoad.current && !isHost) for (const m of r.chat) oldChat.current.add(m.id);
+      setChat(isHost ? r.chat : r.chat.filter((m) => !oldChat.current.has(m.id)));
       // Gift yang terlewat saat koneksi terputus (app dikecilkan lalu dibuka lagi): tampilkan sekarang
       const missed = r.chat.filter((m) => m.giftInfo && !seenGifts.current.has(m.id));
       for (const m of r.chat) seenGifts.current.add(m.id);

@@ -134,7 +134,7 @@ function Plaque({ ev, onDone, bottom }: { ev: LiveJoinEvent; onDone: (key: strin
 }
 
 const s = StyleSheet.create({
-  wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'flex-start', paddingLeft: 12, overflow: 'visible' },
+  wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'flex-start', paddingLeft: 12, overflow: 'visible', zIndex: 30, elevation: 30 },
   shine: { position: 'absolute', top: -10, width: 28, backgroundColor: 'rgba(255,255,255,0.45)' },
   content: { ...StyleSheet.absoluteFillObject, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: '9%' },
   text: { color: '#fff', fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.55)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 }, flexShrink: 1 },
