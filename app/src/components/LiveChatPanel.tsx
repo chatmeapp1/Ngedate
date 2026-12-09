@@ -190,12 +190,14 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
             onSubmitEditing={send}
             blurOnSubmit={false}
           />
-          <Pressable onPress={send} disabled={!text.trim() || sending} style={[s.sendBtn, !text.trim() && { opacity: 0.45 }]}>
-            <Ionicons name="send" size={15} color="#fff" />
+          <Pressable onPress={send} disabled={!text.trim() || sending} style={s.btn} hitSlop={6}>
+            <LinearGradient colors={text.trim() ? ['#6366F1', '#A855F7'] : ['rgba(99,102,241,0.38)', 'rgba(168,85,247,0.38)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.grad}>
+              <Ionicons name="paper-plane" size={18} color={text.trim() ? '#fff' : 'rgba(255,255,255,0.6)'} style={{ marginLeft: -1, marginTop: 1 }} />
+            </LinearGradient>
           </Pressable>
-          <Pressable onPress={() => setMsgOpen(true)} style={s.msgBtn} hitSlop={6}>
-            <LinearGradient colors={['rgba(139,92,246,0.9)', 'rgba(236,72,153,0.9)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.msgGrad}>
-              <Ionicons name="chatbubble-ellipses" size={16} color="#fff" />
+          <Pressable onPress={() => setMsgOpen(true)} style={s.btn} hitSlop={6}>
+            <LinearGradient colors={['#EC4899', '#F97316']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.grad}>
+              <Ionicons name="chatbubble-ellipses" size={19} color="#fff" />
             </LinearGradient>
             {unread > 0 ? (
               <View style={s.msgBadge}>
@@ -204,18 +206,18 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
             ) : null}
           </Pressable>
           {onGift ? (
-            <Pressable onPress={onGift} style={s.giftBtn} hitSlop={6}>
-              <Image source={GIFT_ICON} style={{ width: 32, height: 32 }} contentFit="contain" />
+            <Pressable onPress={onGift} style={s.btn} hitSlop={6}>
+              <Image source={GIFT_ICON} style={{ width: 36, height: 36 }} contentFit="contain" />
             </Pressable>
           ) : null}
           {onGame ? (
-            <Pressable onPress={onGame} style={s.moreBtn} hitSlop={6}>
-              <Ionicons name="game-controller" size={17} color="#86EFAC" />
+            <Pressable onPress={onGame} style={[s.btn, s.dark]} hitSlop={6}>
+              <Ionicons name="game-controller" size={20} color="#86EFAC" />
             </Pressable>
           ) : null}
           {onMore ? (
-            <Pressable onPress={onMore} style={s.moreBtn} hitSlop={6}>
-              <Ionicons name="ellipsis-vertical" size={16} color="#fff" />
+            <Pressable onPress={onMore} style={[s.btn, s.dark]} hitSlop={6}>
+              <Ionicons name="ellipsis-vertical" size={18} color="#fff" />
             </Pressable>
           ) : null}
         </View>
@@ -254,11 +256,9 @@ const s = StyleSheet.create({
   msgName: { color: '#C4B5FD', fontSize: 11, fontWeight: '400' },
   composer: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   input: { flex: 1, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.45)', color: '#fff', paddingHorizontal: 16, fontSize: 13, fontWeight: '400' },
-  msgBtn: { width: 34, height: 34 },
-  msgGrad: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.55)' },
+  btn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  dark: { backgroundColor: 'rgba(0,0,0,0.45)' },
+  grad: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   msgBadge: { position: 'absolute', top: -3, right: -3, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 1.5, borderColor: '#fff' },
   msgBadgeText: { color: '#fff', fontSize: 9, fontWeight: '700' },
-  giftBtn: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  moreBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
-  sendBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#8B5CF6', alignItems: 'center', justifyContent: 'center' },
 });
