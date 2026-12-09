@@ -130,6 +130,8 @@ test('Luck 77: hasil diundi, pemenang dibayar sesuai pengali, taruhan ditutup', 
   assert.equal(s.my.bet, 1500);
   assert.equal(s.my.payout, pay);
   assert.equal(s.winners.length >= 1, true);
+  assert.ok(s.winners.every((w) => w.bet > 0 && w.payout > 0));
+  assert.ok(s.me.displayName);
   assert.equal(s.winners[0].payout >= s.my.payout || s.winners[0].id !== u.id, true);
   const bets = (await db.query(`SELECT slot, payout FROM luck_bets WHERE user_id = $1`, [u.id])).rows;
   assert.equal(bets.filter((b) => Number(b.payout) > 0).length, wins.length);
