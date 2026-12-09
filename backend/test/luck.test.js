@@ -122,14 +122,17 @@ test('Luck 77: hasil diundi, pemenang dibayar sesuai pengali, taruhan ditutup', 
   assert.ok(['spin', 'result'].includes(s.round.phase));
   const result = s.round.result;
   assert.ok(result >= 0 && result < 3);
-  // tepat satu slot menang: 500 x pengali
-  assert.equal(await coinsOf(u.id), start - 1500 + Math.floor(500 * luck.SLOTS[result].mult));
+  // kotak menang (utama + bonus bila ada): 500 x pengali masing-masing
+  const wins = [result, ...s.round.bonus];
+  const pay = wins.reduce((a, i) => a + Math.floor(500 * luck.SLOTS[i].mult), 0);
+  assert.ok(s.round.bonus.length === 0 || result === 2, 'bonus hanya saat 77 menang');
+  assert.equal(await coinsOf(u.id), start - 1500 + pay);
   assert.equal(s.my.bet, 1500);
-  assert.equal(s.my.payout, Math.floor(500 * luck.SLOTS[result].mult));
+  assert.equal(s.my.payout, pay);
   assert.equal(s.winners.length >= 1, true);
   assert.equal(s.winners[0].payout >= s.my.payout || s.winners[0].id !== u.id, true);
   const bets = (await db.query(`SELECT slot, payout FROM luck_bets WHERE user_id = $1`, [u.id])).rows;
-  assert.equal(bets.filter((b) => Number(b.payout) > 0).length, 1);
+  assert.equal(bets.filter((b) => Number(b.payout) > 0).length, wins.length);
   // ronde baru dimulai setelah ronde ini selesai; hasil ronde lalu muncul di "last"
   await db.query(`UPDATE luck_rounds SET ends_at = now() - interval '1 second'`);
   const s2 = (await api('GET', '/api/luck/state', { token: u.token })).body;
@@ -137,28 +140,32 @@ test('Luck 77: hasil diundi, pemenang dibayar sesuai pengali, taruhan ditutup', 
   assert.notEqual(s2.round.id, s.round.id);
   assert.equal(s2.last.result, result);
   assert.equal(s2.last.bet, 1500);
-  assert.equal(s2.last.payout, Math.floor(500 * luck.SLOTS[result].mult));
+  assert.equal(s2.last.payout, pay);
   assert.equal(s2.history[0], result);
   // riwayat saldo tercatat
   const led = (await db.query(`SELECT reason, amount FROM ledger WHERE user_id = $1 AND reason LIKE 'luck_%' ORDER BY id`, [u.id])).rows;
   assert.equal(led.filter((l) => l.reason === 'luck_bet').length, 3);
-  assert.equal(led.filter((l) => l.reason === 'luck_win').length, 1);
+  assert.equal(led.filter((l) => l.reason === 'luck_win').length, wins.length);
 });
 
 test('Luck 77: batas pembayaran per slot', async () => {
   await db.query(`UPDATE luck_rounds SET ends_at = now() - interval '1 second'`);
   await setSetting('luck_max_exposure', 20000);
   const u = await asMain('exposure');
-  // kotak 77 (x8): 10.000 x 8 = 80.000 > 20.000 ditolak; plum (x2): 1.000 x 2 = 2.000 aman
+  // kotak 77 (x5): 10.000 x 5 = 50.000 > 20.000 ditolak; plum (x2): 1.000 x 2 = 2.000 aman
   assert.equal((await api('POST', '/api/luck/bet', { token: u.token, body: { slot: 2, amount: 10000 } })).body.error.code, 'SLOT_FULL');
   assert.equal((await api('POST', '/api/luck/bet', { token: u.token, body: { slot: 0, amount: 1000 } })).status, 201);
   await setSetting('luck_max_exposure', 5000000);
 });
 
-test('Luck 77: peluang sebanding 1/pengali, RTP 96% di semua kotak', () => {
-  const sum = luck.SLOTS.reduce((a, s) => a + 1 / s.mult, 0);
-  const rtp = 1 / sum;
-  assert.ok(Math.abs(rtp - 0.96) < 1e-9);
+test('Luck 77: RTP 96% di semua kotak (termasuk bonus 77)', () => {
+  const total = luck.OUTCOMES.reduce((a, o) => a + o.w, 0);
+  assert.equal(total, 10000);
+  for (let i = 0; i < 3; i++) {
+    const p = luck.OUTCOMES.filter((o) => o.result === i || o.bonus.includes(i)).reduce((a, o) => a + o.w, 0) / total;
+    assert.ok(Math.abs(p * luck.SLOTS[i].mult - 0.96) < 1e-9, `kotak ${i}`);
+  }
+  assert.ok(luck.OUTCOMES.every((o) => o.bonus.length === 0 || o.result === 2));
 });
 
 test('Luck 77: kemenangan diumumkan hanya di room tempat pemain bermain', async () => {
@@ -187,7 +194,7 @@ test('Luck 77: kemenangan diumumkan hanya di room tempat pemain bermain', async 
   for (let slot = 0; slot < 3; slot++) assert.equal((await api('POST', '/api/luck/bet', { token: u.token, body: { slot, amount: 500, liveId: liveA } })).status, 201);
   await closeBetting();
   const s = (await api('GET', '/api/luck/state', { token: u.token })).body;
-  const win = Math.floor(500 * luck.SLOTS[s.round.result].mult);
+  const win = [s.round.result, ...s.round.bonus].reduce((a, i) => a + Math.floor(500 * luck.SLOTS[i].mult), 0);
   const chatA = (await api('GET', `/api/live/${liveA}`, { token: u.token })).body.chat || [];
   const chatB = (await api('GET', `/api/live/${liveB}`, { token: u.token })).body.chat || [];
   const line = chatA.find((m) => m.parkWin);

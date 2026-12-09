@@ -6,45 +6,57 @@ const { levelOf } = require('./membership');
 const { ApiError, badRequest } = require('../lib/errors');
 
 /**
- * Game "Luck 77": roda 8 segmen (4 plum, 3 semangka, 1 angka 77) dengan 3 kotak taruhan. Ronde bergulir global: taruhan dibuka
+ * Game "Luck 77": roda 8 segmen (3 plum, 3 semangka, 2 angka 77) dengan 3 kotak taruhan. Ronde bergulir global: taruhan dibuka
  * luck_bet_seconds detik, lalu roda berputar (SPIN_SECONDS) dan hasil tampil (RESULT_SECONDS). Hasil diundi server saat taruhan ditutup.
- * Peluang tiap kotak sebanding dengan 1/pengali, jadi nilai kembali (RTP) sama di semua kotak: 1 / sum(1/pengali) = 96,0%
- * (plum x2 = 48%, semangka x2,4 = 40%, 77 x8 = 12%). Ronde dihitung malas (dari waktu di database): tidak ada pengatur waktu yang harus berjalan.
+ * Bila 77 menang, bisa ada bonus: plum, semangka, atau keduanya ikut menang (tiap kotak dibayar sesuai pengalinya sendiri).
+ * Peluang (per 10.000) dipilih agar RTP tiap kotak sama persis 96,0%:
+ *   plum x2 : 4.440 + 288 + 72 = 4.800   semangka x2,4 : 3.640 + 288 + 72 = 4.000   77 x5 : 1.272 + 288 + 288 + 72 = 1.920
+ * Ronde dihitung malas (dari waktu di database): tidak ada pengatur waktu yang harus berjalan.
  */
 const SLOTS = [
   { key: 'plum', mult: 2 },
   { key: 'melon', mult: 2.4 },
-  { key: 'seven', mult: 8 },
+  { key: 'seven', mult: 5 },
 ];
 // Letak simbol di roda (8 segmen searah jarum jam dari atas); tampilan memilih segmen dengan simbol hasil
-const WHEEL = ['plum', 'melon', 'plum', 'seven', 'plum', 'melon', 'plum', 'melon'];
+const WHEEL = ['plum', 'melon', 'seven', 'plum', 'melon', 'plum', 'seven', 'melon'];
 const CHIPS = [100, 500, 1000, 10000, 30000, 50000];
 const SPIN_SECONDS = 5;
 const RESULT_SECONDS = 5;
 const LOCK_KEY = 7210003;
 
-const WEIGHTS = SLOTS.map((s) => 1 / s.mult);
-const WEIGHT_SUM = WEIGHTS.reduce((a, b) => a + b, 0);
+// Hasil yang mungkin: kotak utama (result) + kotak bonus. Bobot per 10.000.
+const OUTCOMES = [
+  { result: 0, bonus: [], w: 4440 },
+  { result: 1, bonus: [], w: 3640 },
+  { result: 2, bonus: [], w: 1272 },
+  { result: 2, bonus: [0], w: 288 },
+  { result: 2, bonus: [1], w: 288 },
+  { result: 2, bonus: [0, 1], w: 72 },
+];
+const TOTAL_W = OUTCOMES.reduce((a, o) => a + o.w, 0);
 
 function draw() {
-  const r = (crypto.randomInt(0, 1_000_000_000) / 1_000_000_000) * WEIGHT_SUM;
-  let acc = 0;
-  for (let i = 0; i < SLOTS.length; i++) {
-    acc += WEIGHTS[i];
-    if (r < acc) return i;
+  let r = crypto.randomInt(0, TOTAL_W);
+  for (const o of OUTCOMES) {
+    if (r < o.w) return o;
+    r -= o.w;
   }
-  return SLOTS.length - 1;
+  return OUTCOMES[0];
 }
+const maskOf = (bonus) => bonus.reduce((m, s) => m | (1 << s), 0);
+const bonusOf = (mask) => SLOTS.map((_, i) => i).filter((i) => i !== 2 && (mask & (1 << i)));
 
 /** Selesaikan ronde yang taruhannya sudah ditutup (undi hasil, bayar pemenang). Aman dipanggil berulang. */
 async function settleDue(client, settings, notices) {
   const { rows } = await client.query(`SELECT id FROM luck_rounds WHERE NOT settled AND bet_until <= now() ORDER BY id FOR UPDATE`);
   for (const r of rows) {
-    const result = draw();
-    await client.query(`UPDATE luck_rounds SET result = $2, settled = true WHERE id = $1`, [r.id, result]);
-    const { rows: wins } = await client.query(`SELECT id, user_id, amount FROM luck_bets WHERE round_id = $1 AND slot = $2`, [r.id, result]);
+    const o = draw();
+    const winSlots = [o.result, ...o.bonus];
+    await client.query(`UPDATE luck_rounds SET result = $2, bonus = $3, settled = true WHERE id = $1`, [r.id, o.result, maskOf(o.bonus)]);
+    const { rows: wins } = await client.query(`SELECT id, user_id, amount, slot FROM luck_bets WHERE round_id = $1 AND slot = ANY($2::int[])`, [r.id, winSlots]);
     for (const w of wins) {
-      const payout = Math.floor(Number(w.amount) * SLOTS[result].mult);
+      const payout = Math.floor(Number(w.amount) * SLOTS[Number(w.slot)].mult);
       await wallet.lockUsers(client, [w.user_id]);
       await wallet.creditCoins(client, Number(w.user_id), payout, 'luck_win', { type: 'luck', id: Number(r.id) });
       await client.query(`UPDATE luck_bets SET payout = $2 WHERE id = $1`, [w.id, payout]);
@@ -142,6 +154,7 @@ async function state(userId) {
         spinLeft: Math.max(0, Math.ceil((betUntil + SPIN_SECONDS * 1000 - now) / 1000)),
         endsLeft: Math.max(0, Math.ceil((endsAt - now) / 1000)),
         result: phase === 'bet' ? null : round.result,
+        bonus: phase === 'bet' ? [] : bonusOf(round.bonus || 0),
       },
       winners,
       my,
@@ -181,8 +194,12 @@ async function bet(userId, slot, amount, liveId) {
     await wallet.lockUsers(client, [userId]);
     const { rows: mine } = await client.query(`SELECT COALESCE(SUM(amount), 0)::bigint AS total FROM luck_bets WHERE round_id = $1 AND user_id = $2`, [round.id, userId]);
     if (Number(mine[0].total) + amount > Number(settings.luck_max_bet_round)) throw new ApiError(409, 'BET_LIMIT', 'Batas taruhan ronde ini tercapai');
-    const { rows: slotTotal } = await client.query(`SELECT COALESCE(SUM(amount), 0)::bigint AS total FROM luck_bets WHERE round_id = $1 AND slot = $2`, [round.id, slot]);
-    if (Math.floor((Number(slotTotal[0].total) + amount) * SLOTS[slot].mult) > Number(settings.luck_max_exposure)) throw new ApiError(409, 'SLOT_FULL', 'Kotak ini penuh untuk ronde ini, pilih kotak lain');
+    const { rows: totals } = await client.query(`SELECT slot, SUM(amount)::bigint AS total FROM luck_bets WHERE round_id = $1 GROUP BY slot`, [round.id]);
+    const tot = SLOTS.map((_, i) => Number((totals.find((x) => Number(x.slot) === i) || {}).total || 0));
+    tot[slot] += amount;
+    // pembayaran terburuk bagi bandar: hasil terberat di antara semua kemungkinan (termasuk bonus)
+    const worst = Math.max(...OUTCOMES.map((o) => [o.result, ...o.bonus].reduce((a, s) => a + Math.floor(tot[s] * SLOTS[s].mult), 0)));
+    if (worst > Number(settings.luck_max_exposure)) throw new ApiError(409, 'SLOT_FULL', 'Kotak ini penuh untuk ronde ini, pilih kotak lain');
     const coins = await wallet.debitCoins(client, userId, amount, 'luck_bet', { type: 'luck', id: Number(round.id) });
     // room live tempat bermain (opsional; hanya dipakai untuk pengumuman kemenangan)
     let live = null;
@@ -197,4 +214,4 @@ async function bet(userId, slot, amount, liveId) {
   return out;
 }
 
-module.exports = { SLOTS, WHEEL, CHIPS, state, bet };
+module.exports = { SLOTS, WHEEL, CHIPS, OUTCOMES, state, bet };
