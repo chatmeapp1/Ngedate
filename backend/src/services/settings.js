@@ -117,6 +117,13 @@ const DEFAULTS = {
   jackpot_room_new_minutes: 10,
   jackpot_room_new_boost: 200,
   jackpot_room_hot: 0,
+  // Game Taman (roda 8 slot): aktif, level minimal, lama taruhan per ronde (detik), batas taruhan per pengguna per ronde (koin),
+  // dan batas total pembayaran maksimal per slot per ronde (koin; taruhan ditolak bila melebihi, supaya app tidak rugi besar)
+  park_enabled: 1,
+  park_min_level: 5,
+  park_bet_seconds: 25,
+  park_max_bet_round: 200000,
+  park_max_exposure: 5000000,
   // Gaji pokok host: 1 = waktu dihitung saat host SIARAN LIVE, 0 = saat host online di app
   salary_require_live: 1,
   // Batas durasi SEKALI siaran live (menit). 0 = tanpa batas. Siaran diputus otomatis saat batas tercapai; host boleh langsung mulai lagi.

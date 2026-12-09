@@ -24,6 +24,7 @@ import { LiveStatsRow } from '@/components/LiveStatsRow';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
 import { LiveHostBar } from '@/components/LiveHostBar';
 import { LiveRoomTools } from '@/components/LiveRoomTools';
+import { ParkGame } from '@/components/ParkGame';
 import { setViewerMuted, setViewerSaveData } from '@/lib/agoraLive';
 import { useLiveTools } from '@/lib/liveTools';
 import { useAuth } from '@/context/auth';
@@ -36,6 +37,9 @@ import { useLiveRoom } from '@/lib/useLiveRoom';
 import { closeMiniLive, openMiniLive } from '@/lib/miniLive';
 
 /** Pemutar siaran: video LL-HLS di belakang, obrolan live di depan. */
+// Level minimal penonton untuk melihat tombol game Taman (server juga memeriksa; angka di panel admin: park_min_level)
+const PARK_MIN_LEVEL = 5;
+
 export default function LiveRoom() {
   useKeepScreenOn();
   const { id, avatar } = useLocalSearchParams<{ id: string; avatar?: string }>();
@@ -58,6 +62,7 @@ export default function LiveRoom() {
   const [agoraVideo, setAgoraVideo] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [gameOpen, setGameOpen] = useState(false);
   const tools = useLiveTools();
   const [pick, setPick] = useState<{ giftId: number; requestId: number } | null>(null);
   const [quick, setQuick] = useState<{ gift: Gift; count: number; at: number } | null>(null);
@@ -245,12 +250,13 @@ export default function LiveRoom() {
 
       {!ended ? <LiveNotePill note={d?.note} top={insets.top + 140} /> : null}
       {!ended && !tools.noNotify ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
-      {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setToolsOpen(true)} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
+      {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setToolsOpen(true)} onGame={user?.role === 'user' && (user.membership?.level ?? 0) >= PARK_MIN_LEVEL ? () => setGameOpen(true) : undefined} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
       {!ended && !tools.noNotify ? <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} /> : null}
       {!ended && quick && !giftOpen ? <LiveQuickGift key={quick.at} liveId={liveId} gift={quick.gift} step={quick.count} bottom={insets.bottom + 235} onGone={() => setQuick(null)} /> : null}
       </Animated.View>
       {!ended ? <LuckyWinFx /> : null}
       {!ended ? <LuckyBoxReveal /> : null}
+      {gameOpen && !ended ? <ParkGame onClose={() => setGameOpen(false)} /> : null}
       <LiveRoomTools visible={toolsOpen} onClose={() => setToolsOpen(false)} hostId={d?.host.id} hostName={d?.host.displayName} onClearScreen={() => setCleanTo(true)} />
       <GiftSheet visible={giftOpen} onClose={() => { setGiftOpen(false); setPick(null); }} preselect={pick} liveId={liveId} hostName={d?.host.displayName} onQuickGift={(gift, count) => setQuick({ gift, count, at: Date.now() })} />
     </KeyboardAvoidingView>

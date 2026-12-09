@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Taman Beruntung</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  body { background: linear-gradient(180deg, #7ed3ff 0%, #b9ecff 28%, #a8e063 62%, #56ab2f 100%); color: #3b2a14; }
+  #app { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; }
+  .bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 0; font-size: 12px; font-weight: 700; height: 30px; }
+  .title { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.45); font-size: 14px; letter-spacing: .3px; }
+  .pill { background: rgba(255,255,255,.85); border-radius: 999px; padding: 3px 10px; color: #7a4a00; }
+  #stage { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  #wheel { position: relative; border-radius: 50%; }
+  #wheel::before { content: ''; position: absolute; inset: 9%; border-radius: 50%; border: 6px solid rgba(255,196,77,.85); box-shadow: 0 0 0 3px rgba(150,90,20,.35) inset, 0 6px 14px rgba(0,0,0,.18); background: radial-gradient(circle, rgba(255,255,255,.35), rgba(255,255,255,.08)); }
+  .slot { position: absolute; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 35% 30%, #fff7e0, #ffd98a 70%, #e6a23c); border: 3px solid #b9761f; box-shadow: 0 3px 6px rgba(0,0,0,.28); transition: transform .12s, filter .2s, opacity .2s; cursor: pointer; }
+  .slot .em { line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+  .slot .mult { position: absolute; bottom: -9px; left: 50%; transform: translateX(-50%); background: #7a3b0c; color: #ffe08a; border-radius: 999px; font-weight: 800; padding: 1px 7px; font-size: 10px; white-space: nowrap; }
+  .slot .mine { position: absolute; top: -7px; right: -7px; background: #ef4444; color: #fff; border: 2px solid #fff; border-radius: 999px; font-size: 9px; font-weight: 800; padding: 1px 5px; display: none; }
+  .slot.hot { transform: scale(1.14); filter: brightness(1.15) drop-shadow(0 0 8px #fff176); border-color: #fff176; }
+  .slot.win { animation: pop .5s ease-in-out infinite alternate; border-color: #fff176; box-shadow: 0 0 0 4px rgba(255,241,118,.7), 0 0 18px 6px rgba(255,214,0,.8); z-index: 3; }
+  .dim .slot:not(.win) { opacity: .5; filter: grayscale(.4); }
+  @keyframes pop { from { transform: scale(1.08); } to { transform: scale(1.25); } }
+  #center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #86efac, #16a34a); border: 5px solid #ffd54f; box-shadow: 0 4px 10px rgba(0,0,0,.3); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-align: center; }
+  #center .big { font-size: 30px; font-weight: 900; text-shadow: 0 2px 3px rgba(0,0,0,.4); line-height: 1; }
+  #center .sm { font-size: 10px; font-weight: 700; margin-top: 3px; opacity: .95; }
+  #toast { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); background: #16a34a; color: #fff; font-weight: 800; border-radius: 999px; padding: 6px 16px; font-size: 14px; box-shadow: 0 4px 12px rgba(0,0,0,.3); display: none; z-index: 5; white-space: nowrap; }
+  #toast.lose { background: #475569; }
+  #chips { display: flex; justify-content: center; gap: 8px; padding: 4px 8px; }
+  .chip { width: 44px; height: 44px; border-radius: 50%; border: 3px dashed rgba(255,255,255,.9); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); box-shadow: 0 3px 6px rgba(0,0,0,.3); cursor: pointer; transition: transform .12s; }
+  .chip.sel { transform: translateY(-5px) scale(1.12); box-shadow: 0 0 0 3px #fff176, 0 5px 10px rgba(0,0,0,.35); }
+  .c0 { background: #14b8a6; } .c1 { background: #3b82f6; } .c2 { background: #f59e0b; } .c3 { background: #ec4899; } .c4 { background: #8b5cf6; }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 10px 8px; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  #hist { display: flex; gap: 3px; flex: 1; overflow: hidden; background: rgba(0,0,0,.25); border-radius: 999px; padding: 2px 8px; min-height: 22px; align-items: center; font-size: 14px; }
+  #net { white-space: nowrap; }
+  #msg { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgba(20,60,20,.85); color: #fff; font-weight: 700; font-size: 14px; z-index: 9; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bar"><span class="title">🌼 Taman Beruntung</span><span class="pill">🪙 <span id="coins">0</span></span></div>
+  <div id="stage"><div id="wheel"><div id="center"><div class="big" id="cbig">…</div><div class="sm" id="csm">Memuat</div></div></div><div id="toast"></div></div>
+  <div id="chips"></div>
+  <div class="foot"><div id="hist"></div><div id="net">Hari ini: 0</div></div>
+  <div id="msg"></div>
+</div>
+<script>
+(function () {
+  var EM = { sheep: '🐑', boar: '🐗', squirrel: '🐿️', rabbit: '🐰', sunflower: '🌻', clover: '🍀', hibiscus: '🌺', lily: '🌼' };
+  var API = location.origin;
+  var token = (window.AMORA_TOKEN || (location.hash.match(/token=([^&]+)/) || [])[1] || '');
+  var S = null, chip = 500, lastFetch = 0, animRound = 0, hot = -1, winSlot = -1, busy = false, toastTimer = 0;
+  var $ = function (id) { return document.getElementById(id); };
+  var wheel = $('wheel'), slotEls = [];
+  function fmt(n) { n = Number(n) || 0; return String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function short(n) { return n >= 1000 ? (n / 1000) + 'K' : String(n); }
+  function post(o) { try { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(o)); } catch (e) {} }
+  window.setToken = function (t) { token = t; fetchState(); };
+
+  function req(method, path, body) {
+    return fetch(API + path, { method: method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; }); });
+  }
+  function block(text) { var m = $('msg'); m.textContent = text; m.style.display = 'flex'; }
+
+  function layout() {
+    var st = $('stage'), w = st.clientWidth, h = st.clientHeight;
+    var size = Math.max(150, Math.min(w * 0.96, h * 0.98));
+    wheel.style.width = wheel.style.height = size + 'px';
+    var t = size * 0.25, r = (size - t) / 2 - 4;
+    slotEls.forEach(function (el, i) {
+      var a = (i * 45 - 90) * Math.PI / 180;
+      el.style.width = el.style.height = t + 'px';
+      el.style.left = (size / 2 + r * Math.cos(a) - t / 2) + 'px';
+      el.style.top = (size / 2 + r * Math.sin(a) - t / 2) + 'px';
+      el.querySelector('.em').style.fontSize = (t * 0.52) + 'px';
+    });
+    var c = size * 0.3;
+    $('center').style.width = $('center').style.height = c + 'px';
+    $('cbig').style.fontSize = (c * 0.34) + 'px';
+  }
+
+  function build() {
+    S.slots.forEach(function (s, i) {
+      var el = document.createElement('div');
+      el.className = 'slot';
+      el.innerHTML = '<span class="em">' + (EM[s.key] || '⭐') + '</span><span class="mult">x' + s.mult + '</span><span class="mine"></span>';
+      el.onclick = function () { place(i); };
+      wheel.appendChild(el); slotEls.push(el);
+    });
+    var cw = $('chips');
+    S.chips.forEach(function (c, i) {
+      var d = document.createElement('div');
+      d.className = 'chip c' + (i % 5) + (c === chip ? ' sel' : '');
+      d.textContent = short(c);
+      d.onclick = function () { chip = c; Array.prototype.forEach.call(cw.children, function (x) { x.classList.remove('sel'); }); d.classList.add('sel'); };
+      cw.appendChild(d);
+    });
+    layout();
+  }
+
+  function showToast(text, lose) {
+    var t = $('toast'); t.textContent = text; t.className = lose ? 'lose' : ''; t.style.display = 'block';
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.style.display = 'none'; }, 3500);
+  }
+
+  function paint() {
+    if (!S) return;
+    $('coins').textContent = fmt(S.coins);
+    $('net').textContent = 'Hari ini: ' + (S.todayNet >= 0 ? '+' : '-') + fmt(S.todayNet);
+    $('hist').textContent = S.history.map(function (r) { return EM[S.slots[r].key]; }).join(' ');
+    var mine = {}; S.mine.forEach(function (m) { mine[m.slot] = m.amount; });
+    slotEls.forEach(function (el, i) {
+      var b = el.querySelector('.mine');
+      if (mine[i]) { b.style.display = 'block'; b.textContent = short(mine[i]); } else b.style.display = 'none';
+      el.classList.toggle('hot', i === hot);
+      el.classList.toggle('win', i === winSlot);
+    });
+    wheel.classList.toggle('dim', winSlot >= 0);
+  }
+
+  // waktu lokal yang disinkronkan dari server
+  function left(key) { return Math.max(0, S.round[key] - (Date.now() - lastFetch) / 1000); }
+
+  function tick() {
+    if (!S) return;
+    var r = S.round, el = (Date.now() - lastFetch) / 1000;
+    var betLeft = r.betLeft - el;
+    var phase = r.phase;
+    if (phase === 'bet' && betLeft <= 0) phase = 'wait'; // menunggu hasil dari server
+    if (phase === 'bet') {
+      $('cbig').textContent = Math.ceil(betLeft); $('csm').textContent = 'Pasang taruhan';
+      hot = -1; winSlot = -1;
+    } else if (phase === 'wait') {
+      $('cbig').textContent = '…'; $('csm').textContent = 'Roda berputar';
+      if (Date.now() - lastFetch > 700) fetchState();
+    } else if (phase === 'spin') {
+      $('cbig').textContent = '🎡'; $('csm').textContent = 'Roda berputar';
+      if (animRound !== r.id) { animRound = r.id; spin(r.result, Math.max(1.2, r.spinLeft - el)); }
+    } else {
+      animRound = r.id; hot = -1; winSlot = r.result;
+      var win = 0; S.mine.forEach(function (m) { if (m.slot === r.result) win += m.amount * S.slots[r.result].mult; });
+      var bet = S.mine.reduce(function (a, m) { return a + m.amount; }, 0);
+      $('cbig').textContent = EM[S.slots[r.result].key]; $('csm').textContent = 'x' + S.slots[r.result].mult;
+      if (bet > 0 && S.shownResult !== r.id) { S.shownResult = r.id; showToast(win > 0 ? 'Menang +' + fmt(win) + ' 🪙' : 'Belum beruntung', win === 0); }
+    }
+    paint();
+    if (r.endsLeft - el <= 0 && Date.now() - lastFetch > 700) fetchState();
+  }
+
+  // sorot berputar melambat sampai berhenti di hasil
+  var spinTimer = 0;
+  function spin(result, secs) {
+    clearTimeout(spinTimer); winSlot = -1;
+    var n = S.slots.length, cur = hot < 0 ? 0 : hot, dist = (result - cur + n) % n, steps = n * 2 + dist, i = 0;
+    var w = [], sum = 0, k;
+    for (k = 1; k <= steps; k++) { var x = 1 + 5 * Math.pow(k / steps, 3); w.push(x); sum += x; }
+    var unit = Math.max(0.9, secs - 0.4) * 1000 / sum;
+    (function next() {
+      cur = (cur + 1) % n; hot = cur; paint();
+      if (++i >= steps) { hot = -1; winSlot = result; paint(); return; }
+      spinTimer = setTimeout(next, Math.max(30, unit * w[i]));
+    })();
+  }
+
+  function fetchState() {
+    if (busy || !token) return; busy = true;
+    req('GET', '/api/park/state').then(function (r) {
+      busy = false;
+      if (r.status === 401) { post({ type: 'need-token' }); return; }
+      if (r.status !== 200) { block((r.body && r.body.error && r.body.error.message) || 'Game tidak tersedia'); return; }
+      var shown = S && S.shownResult;
+      var first = !S; S = r.body; S.shownResult = shown; lastFetch = Date.now();
+      if (first) build(); paint(); tick();
+    }).catch(function () { busy = false; });
+  }
+
+  function place(i) {
+    if (!S || S.round.phase !== 'bet' || S.round.betLeft - (Date.now() - lastFetch) / 1000 <= 0) return;
+    req('POST', '/api/park/bet', { slot: i, amount: chip }).then(function (r) {
+      if (r.status === 201) { S.coins = r.body.coins; var m = S.mine.filter(function (x) { return x.slot === i; })[0]; if (m) m.amount += chip; else S.mine.push({ slot: i, amount: chip }); paint(); }
+      else if (r.status === 401) post({ type: 'need-token' });
+      else if (r.status === 402) { showToast('Koin tidak cukup', true); post({ type: 'topup' }); }
+      else showToast((r.body && r.body.error && r.body.error.message) || 'Gagal memasang taruhan', true);
+    });
+  }
+
+  window.addEventListener('resize', layout);
+  setInterval(tick, 200);
+  setInterval(function () { if (S && Date.now() - lastFetch > 2500) fetchState(); }, 700);
+  fetchState();
+})();
+</script>
+</body>
+</html>

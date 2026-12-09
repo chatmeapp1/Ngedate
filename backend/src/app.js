@@ -75,6 +75,14 @@ function createApp() {
     })
   );
 
+  // Game HTML5 yang dimuat di dalam app (WebView); data lewat /api/park dengan token pengguna
+  app.use(
+    '/games',
+    express.static(require('path').join(__dirname, '..', 'public', 'games'), {
+      setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache'),
+    })
+  );
+
   // Panel agency web (/agency): halaman statis; data lewat /api/agency dengan login agency
   app.use(
     '/agency',
@@ -108,6 +116,7 @@ function createApp() {
   app.use('/api/banners', authenticate, require('./routes/banners'));
   app.use('/api/lucky', authenticate, require('./routes/lucky'));
   app.use('/api/jackpot', authenticate, require('./routes/jackpot'));
+  app.use('/api/park', authenticate, require('./routes/park'));
   app.use('/api/referral', authenticate, require('./routes/referral'));
   app.use('/api/rankings', authenticate, require('./routes/rankings'));
   app.use('/api/presence', authenticate, require('./routes/presence'));
