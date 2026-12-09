@@ -29,7 +29,7 @@ function vipBubble(vip?: number) {
   return { backgroundColor: c + '73', borderWidth: 1.5, borderColor: c } as const;
 }
 
-export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore, onGift, footer, kbListMax, listMax }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void; onGift?: () => void; footer?: ReactNode; kbListMax?: number; listMax?: number }) {
+export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore, onGift, onGame, footer, kbListMax, listMax }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void; onGift?: () => void; onGame?: () => void; footer?: ReactNode; kbListMax?: number; listMax?: number }) {
   const translateOn = useLiveTools().translate;
   const listRef = useRef<FlatList<LiveChatMessage>>(null);
   const [text, setText] = useState('');
@@ -192,6 +192,11 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
           {onGift ? (
             <Pressable onPress={onGift} style={s.giftBtn} hitSlop={6}>
               <Image source={GIFT_ICON} style={{ width: 32, height: 32 }} contentFit="contain" />
+            </Pressable>
+          ) : null}
+          {onGame ? (
+            <Pressable onPress={onGame} style={s.moreBtn} hitSlop={6}>
+              <Ionicons name="game-controller" size={17} color="#86EFAC" />
             </Pressable>
           ) : null}
           {onMore ? (

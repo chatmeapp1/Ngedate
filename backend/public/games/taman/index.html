@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Taman Beruntung</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  body { background: #56ab2f url(img/bg.webp) center 62% / cover no-repeat; color: #3b2a14; }
+  #app { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; }
+  .bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 0; font-size: 12px; font-weight: 700; height: 30px; }
+  .title { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.45); font-size: 14px; letter-spacing: .3px; }
+  .pill { background: rgba(255,255,255,.85); border-radius: 999px; padding: 3px 10px; color: #7a4a00; }
+  #stage { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  #wheel { position: relative; border-radius: 50%; }
+  #wheel::before { content: ''; position: absolute; inset: 9%; border-radius: 50%; border: 6px solid rgba(255,196,77,.85); box-shadow: 0 0 0 3px rgba(150,90,20,.35) inset, 0 6px 14px rgba(0,0,0,.18); background: radial-gradient(circle, rgba(255,255,255,.35), rgba(255,255,255,.08)); }
+  .slot { position: absolute; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 30%, #8c5a3b, #3f2416 85%); border: 3px solid #e0a95c; box-shadow: 0 3px 6px rgba(0,0,0,.28); transition: transform .12s, filter .2s, opacity .2s; cursor: pointer; }
+  .slot .art { width: 86%; height: 86%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+  .slot .mult { position: absolute; bottom: -9px; left: 50%; transform: translateX(-50%); background: #7a3b0c; color: #ffe08a; border-radius: 999px; font-weight: 800; padding: 1px 7px; font-size: 10px; white-space: nowrap; }
+  .slot .mine { position: absolute; top: -7px; right: -7px; background: #ef4444; color: #fff; border: 2px solid #fff; border-radius: 999px; font-size: 9px; font-weight: 800; padding: 1px 5px; display: none; }
+  .slot.hot { transform: scale(1.14); filter: brightness(1.15) drop-shadow(0 0 8px #fff176); border-color: #fff176; }
+  .slot.win { animation: pop .5s ease-in-out infinite alternate; border-color: #fff176; box-shadow: 0 0 0 4px rgba(255,241,118,.7), 0 0 18px 6px rgba(255,214,0,.8); z-index: 3; }
+  .dim .slot:not(.win) { opacity: .5; filter: grayscale(.4); }
+  @keyframes pop { from { transform: scale(1.08); } to { transform: scale(1.25); } }
+  #center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 50% 30%, #bbf7d0, #22a152 80%); border: 5px solid #ffd54f; box-shadow: 0 4px 10px rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center; overflow: visible; }
+  #cimg { width: 88%; height: 88%; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,.3)); }
+  #cbig { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); background: linear-gradient(#ffe27a, #f0a800); color: #6b3a00; border: 2px solid #fff; border-radius: 999px; font-weight: 900; font-size: 15px; padding: 1px 12px; min-width: 44px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.35); white-space: nowrap; }
+  #toast { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); background: #16a34a; color: #fff; font-weight: 800; border-radius: 999px; padding: 6px 16px; font-size: 14px; box-shadow: 0 4px 12px rgba(0,0,0,.3); display: none; z-index: 5; white-space: nowrap; }
+  #toast.lose { background: #475569; }
+  #chips { display: flex; justify-content: center; gap: 8px; padding: 4px 8px; }
+  .chip { width: 46px; height: 46px; cursor: pointer; transition: transform .12s, filter .12s; filter: drop-shadow(0 3px 3px rgba(0,0,0,.35)); }
+  .chip img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .chip.sel { transform: translateY(-6px) scale(1.15); filter: drop-shadow(0 0 6px #fff176) drop-shadow(0 4px 4px rgba(0,0,0,.35)); }
+  #hist img { width: 20px; height: 20px; object-fit: contain; }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 10px 8px; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  #hist { display: flex; gap: 3px; flex: 1; overflow: hidden; background: rgba(0,0,0,.25); border-radius: 999px; padding: 2px 8px; min-height: 22px; align-items: center; font-size: 14px; }
+  #net { white-space: nowrap; }
+  #res { position: absolute; inset: 0; z-index: 15; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.28); }
+  #res.on { display: flex; animation: fin .25s ease-out; }
+  @keyframes fin { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+  .rf { position: relative; height: 99%; aspect-ratio: 2 / 3; background: url(img/result_frame.webp) center / 100% 100% no-repeat; color: #4a3410; -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
+  .rf .ttl { position: absolute; left: 17%; right: 17%; top: 19.8%; height: 5.6%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 900; font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.55); }
+  .rf .cnt { position: absolute; left: 22%; right: 22%; top: 87.3%; height: 5%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 12px; text-shadow: 0 1px 2px rgba(0,0,0,.55); }
+  .rf .body { position: absolute; left: 7%; right: 7%; top: 27.5%; bottom: 15%; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 700; overflow: hidden; }
+  .rf .win { display: flex; align-items: center; gap: 6px; }
+  .rf .win img { width: 52px; height: 52px; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,.3)); }
+  .rf .win b { font-size: 18px; color: #c2410c; }
+  .rf .sum { width: 100%; background: linear-gradient(#7cc02a, #4d9a12); border-radius: 12px; padding: 4px 10px; color: #fff; font-size: 11px; text-shadow: 0 1px 1px rgba(0,0,0,.35); }
+  .rf .sum div { display: flex; justify-content: space-between; }
+  .rf .sum .gain { color: #ffe27a; }
+  .rf .rk { width: 100%; flex: 1; min-height: 0; text-align: center; }
+  .rf .rk h4 { margin: 2px 0 3px; font-size: 11px; color: #3f7d12; }
+  .rf .row { display: flex; align-items: center; gap: 6px; padding: 2px 6px; background: rgba(120,190,40,.16); border-radius: 10px; margin-bottom: 3px; text-align: left; }
+  .rf .row .no { width: 14px; font-weight: 900; color: #c2410c; }
+  .rf .row img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; background: #fff; border: 1.5px solid #f6c453; }
+  .rf .row span.nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+  .rf .row em { font-style: normal; color: #b45309; font-weight: 900; }
+  .rf .none { font-size: 11px; opacity: .65; margin-top: 8px; }
+  #load { position: absolute; inset: 0; z-index: 20; background: #56ab2f url(img/loading.webp) center top / cover no-repeat; display: flex; align-items: flex-end; justify-content: center; transition: opacity .4s; }
+  #load.off { opacity: 0; pointer-events: none; }
+  #lbox { width: 62%; margin-bottom: 18%; text-align: center; color: #fff; font-weight: 800; font-size: 12px; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  #lbar { height: 14px; border-radius: 999px; background: #8a4b12; border: 2px solid #f6c453; overflow: hidden; margin-bottom: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+  #lfill { height: 100%; width: 0; background: linear-gradient(#7CFC3C, #1fb800); transition: width .15s; }
+  #msg { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgba(20,60,20,.85); color: #fff; font-weight: 700; font-size: 14px; z-index: 9; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bar"><span class="title">🌼 Taman Beruntung</span><span class="pill">🪙 <span id="coins">0</span></span></div>
+  <div id="stage"><div id="wheel"><div id="center"><img id="cimg" src="img/girl.webp" alt=""><div id="cbig">…</div></div></div><div id="toast"></div></div>
+  <div id="chips"></div>
+  <div class="foot"><div id="hist"></div><div id="net">Hari ini: 0</div></div>
+  <div id="msg"></div>
+  <div id="res"><div class="rf"><div class="ttl" id="rttl"></div><div class="body" id="rbody"></div><div class="cnt" id="rcnt"></div></div></div>
+  <div id="load"><div id="lbox"><div id="lbar"><div id="lfill"></div></div><div id="ltxt">Mengunduh aset…</div></div></div>
+</div>
+<script>
+(function () {
+  function art(key) { return 'img/' + key + '.webp'; }
+  var CHIPIMG = { 500: 'chip_500', 1000: 'chip_1k', 5000: 'chip_5k', 10000: 'chip_10k', 50000: 'chip_50k' };
+  var API = location.origin;
+  var token = (window.AMORA_TOKEN || (location.hash.match(/token=([^&]+)/) || [])[1] || '');
+  var S = null, chip = 500, lastFetch = 0, animRound = 0, hot = -1, winSlot = -1, busy = false, toastTimer = 0;
+  var $ = function (id) { return document.getElementById(id); };
+  var wheel = $('wheel'), slotEls = [];
+  function fmt(n) { n = Number(n) || 0; return String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function short(n) { return n >= 1000 ? (n / 1000) + 'K' : String(n); }
+  function post(o) { try { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(o)); } catch (e) {} }
+  window.setToken = function (t) { token = t; fetchState(); };
+
+  function req(method, path, body) {
+    return fetch(API + path, { method: method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; }); });
+  }
+  function block(text) { var m = $('msg'); m.textContent = text; m.style.display = 'flex'; }
+
+  function layout() {
+    var st = $('stage'), w = st.clientWidth, h = st.clientHeight;
+    var size = Math.max(150, Math.min(w * 0.96, h * 0.98));
+    wheel.style.width = wheel.style.height = size + 'px';
+    var t = size * 0.25, r = (size - t) / 2 - 4;
+    slotEls.forEach(function (el, i) {
+      var a = (i * 45 - 90) * Math.PI / 180;
+      el.style.width = el.style.height = t + 'px';
+      el.style.left = (size / 2 + r * Math.cos(a) - t / 2) + 'px';
+      el.style.top = (size / 2 + r * Math.sin(a) - t / 2) + 'px';
+    });
+    var c = size * 0.3;
+    $('center').style.width = $('center').style.height = c + 'px';
+  }
+
+  var ASSETS = ['sheep','boar','cat','dog','sunflower','clover','hibiscus','lily','girl','chip_500','chip_1k','chip_5k','chip_10k','chip_50k','bg','result_frame'].map(function (n) { return 'img/' + n + '.webp'; });
+  var assetsDone = 0, assetsReady = false, started = Date.now(), hidden = false;
+  function loadProgress() {
+    var total = ASSETS.length + 1; // +1 = data ronde dari server
+    var done = assetsDone + (S ? 1 : 0);
+    $('lfill').style.width = Math.round(done / total * 100) + '%';
+    $('ltxt').textContent = 'Mengunduh aset… ' + Math.round(done / total * 100) + '%';
+    if (done >= total && !hidden) {
+      hidden = true;
+      setTimeout(function () { $('load').classList.add('off'); setTimeout(function () { $('load').style.display = 'none'; }, 450); }, Math.max(0, 700 - (Date.now() - started)));
+    }
+  }
+  ASSETS.forEach(function (src) {
+    var im = new Image();
+    im.onload = im.onerror = function () { assetsDone++; loadProgress(); };
+    im.src = src;
+  });
+  // jaga-jaga: bila jaringan lambat atau gagal, tutup layar muat setelah 15 detik
+  setTimeout(function () { if (!hidden) { assetsDone = ASSETS.length; if (!S) { hidden = true; $('load').classList.add('off'); } else loadProgress(); } }, 15000);
+
+  function build() {
+    S.slots.forEach(function (s, i) {
+      var el = document.createElement('div');
+      el.className = 'slot';
+      el.innerHTML = '<img class="art" src="' + art(s.key) + '" alt=""><span class="mult">x' + s.mult + '</span><span class="mine"></span>';
+      el.onclick = function () { place(i); };
+      wheel.appendChild(el); slotEls.push(el);
+    });
+    var cw = $('chips');
+    S.chips.forEach(function (c, i) {
+      var d = document.createElement('div');
+      d.className = 'chip' + (c === chip ? ' sel' : '');
+      d.innerHTML = '<img src="img/' + (CHIPIMG[c] || 'chip_500') + '.webp" alt="">';
+      d.onclick = function () { chip = c; Array.prototype.forEach.call(cw.children, function (x) { x.classList.remove('sel'); }); d.classList.add('sel'); };
+      cw.appendChild(d);
+    });
+    layout();
+  }
+
+  // Hasil ronde: tampil 3 detik lalu menutup sendiri
+  var resShown = 0, resTimer = 0, resTick = 0;
+  function pic(u) { return u ? (u.charAt(0) === '/' ? API + u : u) : 'img/girl.webp'; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function showResult() {
+    var r = S.round, sl = S.slots[r.result], my = S.my || { bet: 0, payout: 0 };
+    $('rttl').textContent = 'Hasil Putaran ' + r.id;
+    var h = '<div class="win"><img src="' + art(sl.key) + '" alt=""><b>x' + sl.mult + '</b></div>' +
+      '<div class="sum"><div><span>Penghasilan ronde ini:</span><span class="gain">🪙 ' + fmt(my.payout) + '</span></div><div><span>Taruhan ronde ini:</span><span>🪙 ' + fmt(my.bet) + '</span></div></div>' +
+      '<div class="rk"><h4>Peringkat putaran ini</h4>';
+    if (!S.winners || !S.winners.length) h += '<div class="none">Tidak ada pemenang</div>';
+    else S.winners.slice(0, 3).forEach(function (w, i) { h += '<div class="row"><span class="no">' + (i + 1) + '</span><img src="' + esc(pic(w.avatarUrl)) + '" alt=""><span class="nm">' + esc(w.displayName) + '</span><em>🪙 ' + fmt(w.payout) + '</em></div>'; });
+    $('rbody').innerHTML = h + '</div>';
+    var left = 3; $('rcnt').textContent = '(' + left + 's)'; $('res').classList.add('on');
+    clearInterval(resTick);
+    resTick = setInterval(function () { left--; if (left <= 0) { clearInterval(resTick); $('res').classList.remove('on'); } else $('rcnt').textContent = '(' + left + 's)'; }, 1000);
+  }
+
+  function showToast(text, lose) {
+    var t = $('toast'); t.textContent = text; t.className = lose ? 'lose' : ''; t.style.display = 'block';
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.style.display = 'none'; }, 3500);
+  }
+
+  function paint() {
+    if (!S) return;
+    $('coins').textContent = fmt(S.coins);
+    $('net').textContent = 'Hari ini: ' + (S.todayNet >= 0 ? '+' : '-') + fmt(S.todayNet);
+    $('hist').innerHTML = S.history.map(function (r) { return '<img src="' + art(S.slots[r].key) + '" alt="">'; }).join('');
+    var mine = {}; S.mine.forEach(function (m) { mine[m.slot] = m.amount; });
+    slotEls.forEach(function (el, i) {
+      var b = el.querySelector('.mine');
+      if (mine[i]) { b.style.display = 'block'; b.textContent = short(mine[i]); } else b.style.display = 'none';
+      el.classList.toggle('hot', i === hot);
+      el.classList.toggle('win', i === winSlot);
+    });
+    wheel.classList.toggle('dim', winSlot >= 0);
+  }
+
+  // waktu lokal yang disinkronkan dari server
+  function left(key) { return Math.max(0, S.round[key] - (Date.now() - lastFetch) / 1000); }
+
+  function tick() {
+    if (!S) return;
+    var r = S.round, el = (Date.now() - lastFetch) / 1000;
+    var betLeft = r.betLeft - el;
+    var phase = r.phase;
+    if (phase === 'bet' && betLeft <= 0) phase = 'wait'; // menunggu hasil dari server
+    if (phase === 'bet') {
+      $('cbig').textContent = Math.ceil(betLeft) + ' dtk'; $('cimg').src = 'img/girl.webp';
+      hot = -1; winSlot = -1;
+      if ($('res').classList.contains('on')) { clearInterval(resTick); $('res').classList.remove('on'); }
+    } else if (phase === 'wait') {
+      $('cbig').textContent = 'Putar…'; $('cimg').src = 'img/girl.webp';
+      if (Date.now() - lastFetch > 700) fetchState();
+    } else if (phase === 'spin') {
+      $('cbig').textContent = 'Putar…'; $('cimg').src = 'img/girl.webp';
+      if (animRound !== r.id) { animRound = r.id; spin(r.result, Math.max(1.2, r.spinLeft - el)); }
+    } else {
+      animRound = r.id; hot = -1; winSlot = r.result;
+      if (resShown !== r.id) { resShown = r.id; showResult(); }
+      var win = 0; S.mine.forEach(function (m) { if (m.slot === r.result) win += m.amount * S.slots[r.result].mult; });
+      var bet = S.mine.reduce(function (a, m) { return a + m.amount; }, 0);
+      $('cimg').src = art(S.slots[r.result].key); $('cbig').textContent = 'x' + S.slots[r.result].mult;
+    }
+    paint();
+    if (r.endsLeft - el <= 0 && Date.now() - lastFetch > 700) fetchState();
+  }
+
+  // sorot berputar melambat sampai berhenti di hasil
+  var spinTimer = 0;
+  function spin(result, secs) {
+    clearTimeout(spinTimer); winSlot = -1;
+    var n = S.slots.length, cur = hot < 0 ? 0 : hot, dist = (result - cur + n) % n, steps = n * 2 + dist, i = 0;
+    var w = [], sum = 0, k;
+    for (k = 1; k <= steps; k++) { var x = 1 + 5 * Math.pow(k / steps, 3); w.push(x); sum += x; }
+    var unit = Math.max(0.9, secs - 0.4) * 1000 / sum;
+    (function next() {
+      cur = (cur + 1) % n; hot = cur; paint();
+      if (++i >= steps) { hot = -1; winSlot = result; paint(); return; }
+      spinTimer = setTimeout(next, Math.max(30, unit * w[i]));
+    })();
+  }
+
+  function fetchState() {
+    if (busy || !token) return; busy = true;
+    req('GET', '/api/park/state').then(function (r) {
+      busy = false;
+      if (r.status === 401) { post({ type: 'need-token' }); return; }
+      if (r.status !== 200) { block((r.body && r.body.error && r.body.error.message) || 'Game tidak tersedia'); return; }
+      var shown = S && S.shownResult;
+      var first = !S; S = r.body; S.shownResult = shown; lastFetch = Date.now();
+      if (first) build(); paint(); tick(); loadProgress();
+    }).catch(function () { busy = false; });
+  }
+
+  function place(i) {
+    if (!S || S.round.phase !== 'bet' || S.round.betLeft - (Date.now() - lastFetch) / 1000 <= 0) return;
+    req('POST', '/api/park/bet', { slot: i, amount: chip }).then(function (r) {
+      if (r.status === 201) { S.coins = r.body.coins; var m = S.mine.filter(function (x) { return x.slot === i; })[0]; if (m) m.amount += chip; else S.mine.push({ slot: i, amount: chip }); paint(); }
+      else if (r.status === 401) post({ type: 'need-token' });
+      else if (r.status === 402) { showToast('Koin tidak cukup', true); post({ type: 'topup' }); }
+      else showToast((r.body && r.body.error && r.body.error.message) || 'Gagal memasang taruhan', true);
+    });
+  }
+
+  window.addEventListener('resize', layout);
+  setInterval(tick, 200);
+  setInterval(function () { if (S && Date.now() - lastFetch > 2500) fetchState(); }, 700);
+  fetchState();
+})();
+</script>
+</body>
+</html>
