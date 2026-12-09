@@ -561,6 +561,11 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('gem_max_win', 'Lucky Gem: kemenangan maksimal per putaran (koin)', 1000, 1e10);
   whole('gem_win_notify_min', 'Lucky Gem: pengumuman kemenangan (koin)', 0, 1e10);
   for (const k of ['gem_enabled', 'gem_min_level', 'gem_max_win', 'gem_win_notify_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  whole('slots_enabled', 'Slot 77: aktif', 0, 1);
+  whole('slots_min_level', 'Slot 77: level minimal', 0, 10);
+  whole('slots_max_win', 'Slot 77: kemenangan maksimal per putaran (koin)', 1000, 1e10);
+  whole('slots_win_notify_min', 'Slot 77: pengumuman kemenangan (koin)', 0, 1e10);
+  for (const k of ['slots_enabled', 'slots_min_level', 'slots_max_win', 'slots_win_notify_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('park_win_notify_min', 'Game Taman: pengumuman kemenangan (koin)', 0, 1e10);
   whole('park_max_exposure', 'Game Taman: batas pembayaran per slot (koin)', 10000, 1e10);
   for (const k of ['park_enabled', 'park_min_level', 'park_bet_seconds', 'park_max_bet_round', 'park_max_exposure', 'park_win_notify_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
