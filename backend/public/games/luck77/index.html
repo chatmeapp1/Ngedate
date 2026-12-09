@@ -139,8 +139,8 @@
   var KEYS = ['plum', 'melon', 'seven'], IMG = { plum: 'anggur', melon: 'semangka', seven: 'tujuh' }, NAME = ['Anggur', 'Semangka', '77'];
   var MULT = ['2', '2,4', '8'];
   var WHEEL = ['plum', 'melon', 'plum', 'seven', 'plum', 'melon', 'plum', 'melon'];
-  var CHIPS = [500, 1000, 10000, 30000, 50000], COL = ['#0ea5e9', '#16a34a', '#9333ea', '#f59e0b', '#ef4444'];
-  var S = null, snapAt = 0, chip = 500, ci = 0, mine = [0, 0, 0], lastMine = [0, 0, 0], curRound = 0, animRound = 0, shownRound = 0, busy = false, muted = false, hidden = false, started = Date.now(), loaded = 0, polling = 0, hist = [], hl = -1, spinning = false, raf = 0;
+  var CHIPS = [100, 500, 1000, 10000, 30000, 50000], COL = ['#64748b', '#0ea5e9', '#16a34a', '#9333ea', '#f59e0b', '#ef4444'];
+  var S = null, snapAt = 0, chip = 500, ci = 1, mine = [0, 0, 0], lastMine = [0, 0, 0], curRound = 0, animRound = 0, shownRound = 0, busy = false, muted = false, hidden = false, started = Date.now(), loaded = 0, polling = 0, hist = [], hl = -1, spinning = false, raf = 0;
   try { muted = localStorage.getItem('luck_mute') === '1'; } catch (e) {}
   function fmt(n) { n = Number(n) || 0; return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
   function short(n) { return n >= 1000 ? (n / 1000) + 'K' : String(n); }
@@ -199,7 +199,7 @@
         '<div class="stake txt" id="stake' + i + '">Pilih</div><div class="gain txt" id="gain' + i + '"></div></div>';
     }
     $('boxes').innerHTML = h;
-    var c = '', total = CHIPS.length, gap = 10, w = 42, x0 = (400 - (total * w + (total - 1) * gap)) / 2;
+    var c = '', total = CHIPS.length, gap = 8, w = 42, x0 = (400 - (total * w + (total - 1) * gap)) / 2;
     for (i = 0; i < total; i++) c += '<div class="chip" data-i="' + i + '" style="left:' + (x0 + i * (w + gap)) + 'px;--c:' + COL[i] + '"><span>' + short(CHIPS[i]) + '</span></div>';
     $('chips').innerHTML = c;
     Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (e) { e.onclick = function () { ci = Number(e.getAttribute('data-i')); chip = CHIPS[ci]; SFX.chip(); paintChips(); }; });
