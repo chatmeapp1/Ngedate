@@ -6,20 +6,20 @@ const { levelOf } = require('./membership');
 const { ApiError, badRequest } = require('../lib/errors');
 
 /**
- * Game "Luck 77": roda 8 segmen (3 plum, 3 semangka, 2 angka 77) dengan 3 kotak taruhan. Ronde bergulir global: taruhan dibuka
+ * Game "Luck 77": roda 8 segmen (4 plum, 3 semangka, 1 angka 77) dengan 3 kotak taruhan. Ronde bergulir global: taruhan dibuka
  * luck_bet_seconds detik, lalu roda berputar (SPIN_SECONDS) dan hasil tampil (RESULT_SECONDS). Hasil diundi server saat taruhan ditutup.
  * Bila 77 menang, bisa ada bonus: plum, semangka, atau keduanya ikut menang (tiap kotak dibayar sesuai pengalinya sendiri).
  * Peluang (per 10.000) dipilih agar RTP tiap kotak sama persis 96,0%:
- *   plum x2 : 4.440 + 288 + 72 = 4.800   semangka x2,4 : 3.640 + 288 + 72 = 4.000   77 x5 : 1.272 + 288 + 288 + 72 = 1.920
+ *   plum x2 : 4.400 + 300 + 100 = 4.800   semangka x2 : 4.400 + 300 + 100 = 4.800   77 x8 : 500 + 300 + 300 + 100 = 1.200
  * Ronde dihitung malas (dari waktu di database): tidak ada pengatur waktu yang harus berjalan.
  */
 const SLOTS = [
   { key: 'plum', mult: 2 },
-  { key: 'melon', mult: 2.4 },
-  { key: 'seven', mult: 5 },
+  { key: 'melon', mult: 2 },
+  { key: 'seven', mult: 8 },
 ];
 // Letak simbol di roda (8 segmen searah jarum jam dari atas); tampilan memilih segmen dengan simbol hasil
-const WHEEL = ['plum', 'melon', 'seven', 'plum', 'melon', 'plum', 'seven', 'melon'];
+const WHEEL = ['plum', 'melon', 'plum', 'seven', 'melon', 'plum', 'melon', 'plum'];
 const CHIPS = [100, 500, 1000, 10000, 30000, 50000];
 const SPIN_SECONDS = 5;
 const RESULT_SECONDS = 5;
@@ -27,12 +27,12 @@ const LOCK_KEY = 7210003;
 
 // Hasil yang mungkin: kotak utama (result) + kotak bonus. Bobot per 10.000.
 const OUTCOMES = [
-  { result: 0, bonus: [], w: 4440 },
-  { result: 1, bonus: [], w: 3640 },
-  { result: 2, bonus: [], w: 1272 },
-  { result: 2, bonus: [0], w: 288 },
-  { result: 2, bonus: [1], w: 288 },
-  { result: 2, bonus: [0, 1], w: 72 },
+  { result: 0, bonus: [], w: 4400 },
+  { result: 1, bonus: [], w: 4400 },
+  { result: 2, bonus: [], w: 500 },
+  { result: 2, bonus: [0], w: 300 },
+  { result: 2, bonus: [1], w: 300 },
+  { result: 2, bonus: [0, 1], w: 100 },
 ];
 const TOTAL_W = OUTCOMES.reduce((a, o) => a + o.w, 0);
 

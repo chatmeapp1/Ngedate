@@ -152,7 +152,7 @@ test('Luck 77: batas pembayaran per slot', async () => {
   await db.query(`UPDATE luck_rounds SET ends_at = now() - interval '1 second'`);
   await setSetting('luck_max_exposure', 20000);
   const u = await asMain('exposure');
-  // kotak 77 (x5): 10.000 x 5 = 50.000 > 20.000 ditolak; plum (x2): 1.000 x 2 = 2.000 aman
+  // kotak 77 (x8): 10.000 x 8 = 80.000 > 20.000 ditolak; plum (x2): 1.000 x 2 = 2.000 aman
   assert.equal((await api('POST', '/api/luck/bet', { token: u.token, body: { slot: 2, amount: 10000 } })).body.error.code, 'SLOT_FULL');
   assert.equal((await api('POST', '/api/luck/bet', { token: u.token, body: { slot: 0, amount: 1000 } })).status, 201);
   await setSetting('luck_max_exposure', 5000000);
