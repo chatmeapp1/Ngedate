@@ -694,8 +694,8 @@ function postParkWin(n) {
   const message = {
     id: `pk${n.roundId}-${n.userId}`,
     at: new Date().toISOString(),
-    body: `Selamat ${n.displayName} mendapatkan ${n.coins} coin dari game Gready Park`,
-    parkWin: { coins: n.coins },
+    body: `Selamat ${n.displayName} mendapatkan ${n.coins} coin dari game ${n.game || 'Gready Park'}`,
+    parkWin: { coins: n.coins, game: n.game || 'Gready Park' },
     user,
   };
   const buf = chatBuffers.get(id) || [];
@@ -704,7 +704,7 @@ function postParkWin(n) {
   chatBuffers.set(id, buf);
   realtime.emitLive(id, 'live:chat', { id, message });
   // Pil hijau tampil di SEMUA room live (seperti pengumuman gift besar); baris obrolan di atas hanya di room tempat bermain
-  const announce = { key: message.id, kind: 'park', liveId: id, from: { id: n.userId, displayName: n.displayName }, coins: n.coins, gift: { name: 'Gready Park', icon: null, imageUrl: null } };
+  const announce = { key: message.id, kind: 'park', liveId: id, from: { id: n.userId, displayName: n.displayName }, coins: n.coins, gift: { name: n.game || 'Gready Park', icon: null, imageUrl: null } };
   db.query(`SELECT DISTINCT host_id FROM live_streams WHERE status = 'live'`)
     .then(({ rows }) => realtime.emitAllLive('live:announce', announce, rows.map((r) => Number(r.host_id))))
     .catch((e) => console.error('park announce', e.message));

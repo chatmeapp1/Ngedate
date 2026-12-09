@@ -100,7 +100,7 @@ function Marquee({ a }: { a: Announce }) {
           {a.from.displayName}
         </Text>
         <Text style={s.plateText} numberOfLines={1}>
-          {a.kind === 'gift' ? ` send gift ${a.gift.name}` : a.kind === 'park' ? ` win ${a.coins} coin Gready Park` : ` get lucky ${a.coins} coin`}
+          {a.kind === 'gift' ? ` send gift ${a.gift.name}` : a.kind === 'park' ? ` win ${a.coins} coin ${a.gift?.name || 'Gready Park'}` : ` get lucky ${a.coins} coin`}
         </Text>
         {a.kind === 'park' ? null : <GiftIcon icon={a.gift.icon} imageUrl={a.gift.imageUrl} size={15} />}
       </View>

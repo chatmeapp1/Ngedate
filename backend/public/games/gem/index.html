@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Lucky Gem</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: #2a0710; }
+  body { background: radial-gradient(ellipse at 50% 28%, #8a2433 0%, #4a0e1c 55%, #220509 100%); color: #fff3c4; }
+  #app { position: absolute; inset: 0; overflow: hidden; }
+  #scene { position: absolute; left: 0; top: 0; width: 400px; height: 436px; transform-origin: 0 0; }
+  .abs { position: absolute; }
+  img { display: block; pointer-events: none; -webkit-user-drag: none; }
+  .btn { position: absolute; cursor: pointer; transition: transform .1s, filter .15s; filter: drop-shadow(0 2px 2px rgba(0,0,0,.45)); }
+  .btn:active { transform: scale(.93); }
+  .btn img { width: 100%; height: 100%; object-fit: contain; }
+  .gold { color: #fff3c4; text-shadow: 0 1px 0 #7a3b00, 0 0 4px rgba(0,0,0,.7); font-weight: 900; }
+  #bal { left: 44px; top: 6px; width: 150px; height: 30px; border-radius: 15px; background: linear-gradient(#5b1224, #2d0610); border: 2px solid #e8b13a; display: flex; align-items: center; justify-content: center; font-size: 13px; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+  #bal b { color: #ffd65a; margin-left: 5px; }
+  #frame { left: 8px; top: 44px; width: 300px; height: 266px; }
+  .cell { position: absolute; width: 70px; height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 6px; }
+  .cell img { width: 100%; height: 100%; object-fit: contain; }
+  .cell.spin img { filter: blur(1.4px); }
+  .cell.win { animation: pulse .5s ease-in-out infinite alternate; z-index: 3; box-shadow: 0 0 0 2px #fff176, 0 0 14px 4px rgba(255,214,0,.85); background: rgba(255,241,118,.25); }
+  .cell.dim { opacity: .45; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.1); } }
+  #track { left: 322px; top: 88px; width: 68px; height: 184px; border-radius: 12px; background: linear-gradient(#3a0a15, #220509); border: 2px solid #e8b13a; box-shadow: inset 0 0 10px rgba(0,0,0,.6); }
+  #label { left: 314px; top: 44px; width: 84px; height: 44px; }
+  .sc { position: absolute; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; }
+  .sc img { width: 100%; height: 100%; object-fit: contain; }
+  .sc.spin { filter: blur(1.2px); }
+  #ring { left: 321px; top: 151px; width: 70px; height: 58px; border-radius: 10px; border: 3px solid #fff176; box-shadow: 0 0 12px 2px rgba(255,214,0,.9); pointer-events: none; }
+  #ring.hit { animation: pulse .45s ease-in-out infinite alternate; }
+  .badge { width: 100%; height: 100%; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; color: #fff3c4; text-shadow: 0 1px 0 #5a2a00, 0 0 3px #000; border: 3px solid #f4c04a; box-shadow: 0 2px 4px rgba(0,0,0,.5), inset 0 0 8px rgba(255,255,255,.35); }
+  .badge.m2 { background: radial-gradient(circle at 50% 35%, #ff9f43, #c2410c 85%); font-size: 22px; }
+  .badge.wh { background: radial-gradient(circle at 50% 35%, #4ade80, #15803d 85%); font-size: 11px; letter-spacing: .3px; }
+  .badge.wh.sup { background: radial-gradient(circle at 50% 35%, #fb7185, #9f1239 85%); }
+  #win { left: 8px; top: 312px; width: 262px; height: 52px; }
+  #win img { width: 100%; height: 100%; object-fit: fill; }
+  #wintxt { position: absolute; left: 16%; right: 12%; top: 50%; transform: translateY(-24%); text-align: center; font-size: 18px; white-space: nowrap; }
+  #wintxt b { color: #ffd65a; }
+  #wintxt i { font-style: normal; color: #fff; font-size: 12px; margin-left: 6px; }
+  #ex { left: 276px; top: 313px; width: 54px; height: 50px; border-radius: 12px; border: 2px solid #8a5a10; background: linear-gradient(#6d4a1a, #3a2408); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 17px; opacity: .85; }
+  #ex small { font-size: 8px; font-weight: 800; color: #e8c777; }
+  #ex.on { border-color: #fff176; background: linear-gradient(#f9c74f, #c2780b); opacity: 1; box-shadow: 0 0 12px 2px rgba(255,214,0,.8); }
+  #ex.on small { color: #4a1f00; }
+  #help { left: 336px; top: 316px; width: 40px; height: 44px; }
+  #bet { left: 112px; top: 372px; width: 62px; height: 40px; }
+  #bet img { width: 100%; height: 100%; }
+  #bet .cover { position: absolute; left: 14%; right: 14%; top: 22%; bottom: 22%; background: radial-gradient(#4b0b07, #2a0200); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+  #cost { left: 98px; top: 412px; width: 90px; text-align: center; font-size: 10px; font-weight: 800; color: #ffd65a; display: none; }
+  #spinbtn { left: 268px; top: 370px; width: 128px; height: 42px; }
+  #spinbtn .auto { position: absolute; inset: 0; border-radius: 22px; display: none; align-items: center; justify-content: center; font-size: 15px; background: linear-gradient(#ef4444, #991b1b); border: 2px solid #fff3c4; }
+  #spinbtn.autoon .auto { display: flex; }
+  #fast { left: 216px; top: 372px; width: 46px; height: 40px; }
+  #fast.on { filter: drop-shadow(0 0 8px #fff176) brightness(1.25); }
+  #minus { left: 76px; top: 372px; width: 34px; height: 40px; }
+  #plus { left: 176px; top: 372px; width: 34px; height: 40px; }
+  #sound { left: 346px; top: 4px; width: 30px; height: 36px; }
+  #menubtn { left: 308px; top: 4px; width: 32px; height: 36px; }
+  .ov { position: absolute; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(15,2,6,.72); }
+  .ov.on { display: flex; animation: fin .2s ease-out; }
+  @keyframes fin { from { opacity: 0; } to { opacity: 1; } }
+  .panel { position: relative; width: 340px; max-height: 94%; border-radius: 16px; border: 3px solid #e8b13a; background: linear-gradient(#5b1224, #2d0610); box-shadow: 0 6px 22px rgba(0,0,0,.7), inset 0 0 18px rgba(0,0,0,.5); padding: 14px 14px 12px; overflow: hidden; display: flex; flex-direction: column; }
+  .panel h3 { margin: 0 0 8px; text-align: center; font-size: 17px; }
+  .panel .x { position: absolute; right: 6px; top: 6px; width: 28px; height: 28px; cursor: pointer; }
+  .panel .x img { width: 100%; height: 100%; }
+  .body { flex: 1; overflow: auto; font-size: 12px; line-height: 1.35; color: #ffe8b0; min-height: 0; }
+  .body p { margin: 0 0 6px; }
+  .body b { color: #ffd65a; }
+  .mrow { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; margin-bottom: 7px; border-radius: 12px; background: rgba(0,0,0,.28); border: 1px solid rgba(232,177,58,.45); font-weight: 800; font-size: 14px; cursor: pointer; }
+  .sw { width: 42px; height: 22px; border-radius: 11px; background: #4b5563; position: relative; transition: background .15s; }
+  .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .sw.on { background: #16a34a; }
+  .sw.on::after { left: 22px; }
+  .pt { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .pt div { display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,.28); border-radius: 10px; padding: 3px 8px; }
+  .pt img { width: 40px; height: 34px; object-fit: contain; }
+  .pt b { font-size: 15px; margin-left: auto; }
+  .lines { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin: 6px 0; }
+  .lines div { background: rgba(0,0,0,.3); border-radius: 6px; padding: 4px; }
+  .lines .g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+  .lines .g i { aspect-ratio: 1; background: rgba(255,255,255,.18); border-radius: 2px; }
+  .lines .g i.h { background: #ffd65a; }
+  .lines span { display: block; text-align: center; font-size: 9px; margin-top: 2px; }
+  .hist .r { display: flex; justify-content: space-between; padding: 5px 8px; border-radius: 8px; background: rgba(0,0,0,.25); margin-bottom: 4px; font-size: 12px; font-weight: 700; }
+  .hist .r b.w { color: #4ade80; }
+  .nav { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+  .nav .btn { position: relative; width: 36px; height: 36px; }
+  .back { cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  .back img { width: 30px; height: 30px; }
+  #wheelov { background: rgba(15,2,6,.85); flex-direction: column; gap: 6px; }
+  #wtitle { font-size: 22px; letter-spacing: .5px; }
+  #wwrap { position: relative; width: 230px; height: 244px; }
+  #wsvg { position: absolute; left: 0; top: 14px; width: 230px; height: 230px; transition: transform 4s cubic-bezier(.12,.7,.15,1); }
+  #wptr { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 0; height: 0; border-left: 13px solid transparent; border-right: 13px solid transparent; border-top: 30px solid #ef4444; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); z-index: 2; }
+  #wres { min-height: 56px; text-align: center; font-size: 28px; }
+  #wres small { display: block; font-size: 13px; color: #fff; }
+  #msg { position: absolute; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgba(30,4,10,.92); font-weight: 800; font-size: 15px; line-height: 1.4; }
+  #toast { position: absolute; left: 50%; top: 340px; transform: translateX(-50%); z-index: 25; background: rgba(0,0,0,.75); border: 1px solid #e8b13a; border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 800; display: none; white-space: nowrap; }
+  #load { position: absolute; inset: 0; z-index: 50; background: radial-gradient(ellipse at 50% 30%, #8a2433, #3a0a14 70%, #1e0509); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; transition: opacity .4s; }
+  #load.off { opacity: 0; pointer-events: none; }
+  #load img { width: 150px; }
+  #lbar { width: 62%; max-width: 260px; height: 12px; border-radius: 6px; background: rgba(0,0,0,.45); border: 2px solid #e8b13a; overflow: hidden; }
+  #lfill { height: 100%; width: 0; background: linear-gradient(#ffe27a, #f0a800); transition: width .2s; }
+  #ltxt { font-size: 12px; font-weight: 800; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="scene">
+    <div class="abs" id="bal"><span class="gold">Koin</span><b id="balv">0</b></div>
+    <div class="btn" id="menubtn"><img src="img/menu_button.webp" alt=""></div>
+    <div class="btn" id="sound"><img src="img/sound_button.webp" alt=""></div>
+    <img class="abs" id="frame" src="img/reel_frame.webp" alt="">
+    <div class="abs" id="cells"></div>
+    <img class="abs" id="label" src="img/special_wheel_label.webp" alt="">
+    <div class="abs" id="track"></div>
+    <div class="abs" id="scs"></div>
+    <div class="abs" id="ring"></div>
+    <div class="abs" id="win"><img src="img/bottom_ornate_plaque.webp" alt=""><div id="wintxt" class="gold">Menang <b id="winv">0</b><i id="winm"></i></div></div>
+    <div class="btn" id="ex" title="Extra Bet"><span class="gold">EX</span><small>+50%</small></div>
+    <div class="btn" id="help"><img src="img/help_button.webp" alt=""></div>
+    <div class="btn" id="minus"><img src="img/minus_button.webp" alt=""></div>
+    <div class="btn" id="bet"><img src="img/bet_value_box.webp" alt=""><div class="cover gold" id="betv">500</div></div>
+    <div class="btn" id="plus"><img src="img/plus_button.webp" alt=""></div>
+    <div class="btn" id="fast"><img src="img/fast_button.webp" alt=""></div>
+    <div class="btn" id="spinbtn"><img src="img/spin_button.webp" alt=""><div class="auto gold">AUTO ■</div></div>
+    <div class="abs" id="cost">Total 0</div>
+  </div>
+
+  <div class="ov" id="menu"><div class="panel">
+    <div class="x" data-close="menu"><img src="img/close_button.webp" alt=""></div>
+    <h3 class="gold">Menu</h3>
+    <div class="body">
+      <div class="mrow" id="mMusic"><span>Musik</span><div class="sw" id="swMusic"></div></div>
+      <div class="mrow" id="mSfx"><span>Efek suara</span><div class="sw" id="swSfx"></div></div>
+      <div class="mrow" id="mHist"><span>Catatan</span><span>›</span></div>
+      <div class="mrow" id="mRules"><span>Aturan</span><span>›</span></div>
+    </div>
+    <div class="nav"><div class="back" data-close="menu"><img src="img/home_button.webp" alt=""><span class="gold">Kembali ke game</span></div></div>
+  </div></div>
+
+  <div class="ov" id="rules"><div class="panel">
+    <div class="x" data-close="rules"><img src="img/close_button.webp" alt=""></div>
+    <h3 class="gold" id="rtitle">Tabel pembayaran</h3>
+    <div class="body" id="rbody"></div>
+    <div class="nav">
+      <div class="btn" id="rprev"><img src="img/back_button.webp" alt=""></div>
+      <div class="back" data-close="rules"><img src="img/home_button.webp" alt=""><span class="gold">Kembali ke game</span></div>
+      <div class="btn" id="rnext"><img src="img/next_button.webp" alt=""></div>
+    </div>
+  </div></div>
+
+  <div class="ov" id="hist"><div class="panel">
+    <div class="x" data-close="hist"><img src="img/close_button.webp" alt=""></div>
+    <h3 class="gold">Catatan</h3>
+    <div class="body hist" id="hbody"></div>
+    <div class="nav"><div class="back" data-close="hist"><img src="img/home_button.webp" alt=""><span class="gold">Kembali ke game</span></div></div>
+  </div></div>
+
+  <div class="ov" id="wheelov">
+    <div id="wtitle" class="gold">LUCKY WHEEL</div>
+    <div id="wwrap"><div id="wptr"></div><svg id="wsvg" viewBox="-100 -100 200 200"></svg></div>
+    <div id="wres" class="gold"></div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="msg"></div>
+  <div id="load"><img src="img/treasure_chest.webp" alt=""><div id="lbar"><div id="lfill"></div></div><div id="ltxt" class="gold">Mengunduh aset…</div></div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var API = location.origin;
+  var token = (window.AMORA_TOKEN || (location.hash.match(/token=([^&]+)/) || [])[1] || '');
+  var SYM = { wild: 'wild_symbol', red: 'gem_red_tile', blue: 'gem_blue_tile', green: 'gem_green_tile', A: 'letter_A_tile', K: 'letter_K_tile', Q: 'letter_Q_tile', J: 'letter_J_tile' };
+  var ORDER = ['wild', 'red', 'blue', 'green', 'A', 'K', 'Q', 'J'];
+  var PAY = { wild: 5, red: 4, blue: 3, green: 2.4, A: 2, K: 1.6, Q: 1, J: 0.4 };
+  var LINES = [[1, 1, 1], [0, 0, 0], [2, 2, 2], [0, 1, 2], [2, 1, 0]];
+  var PRIZES = [1, 3, 5, 8, 10, 15, 20, 30, 50, 100, 200, 1000];
+  var MULTS = [1, 2, 3, 5, 10, 15];
+  var MULTIMG = { 1: 'multiplier_1x', 3: 'multiplier_3x', 5: 'multiplier_5x', 10: 'multiplier_10x', 15: 'multiplier_15x' };
+  var COLX = [84, 159.5, 235], ROWY = [119.5, 178.8, 238.2];
+  var S = null, bets = [500, 10000, 30000, 50000], bi = 0, extra = false, fast = false, auto = false, busy = false, shown = 0;
+  var cells = [], scs = [], timers = [], hidden = false, started = Date.now();
+  function fmt(n) { n = Number(n) || 0; return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function short(n) { return n >= 1000 ? (n / 1000) + 'K' : String(n); }
+  function post(o) { try { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(o)); } catch (e) {} }
+  function rnd(n) { return Math.floor(Math.random() * n); }
+  function later(fn, ms) { var t = setTimeout(fn, ms); timers.push(t); return t; }
+  window.setToken = function (t) { token = t; if (!S) fetchState(); };
+
+  // ---------- suara sintetis ----------
+  var AC = null, sfxOn = true, musicOn = false, mTimer = 0;
+  try { sfxOn = localStorage.getItem('gem_sfx') !== '0'; musicOn = localStorage.getItem('gem_music') === '1'; } catch (e) {}
+  function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (AC.state === 'suspended') AC.resume(); return AC; }
+  function tone(f, d, type, vol, delay, slide, force) {
+    if (!sfxOn && !force) return; var c = ac(); if (!c) return;
+    var t0 = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + d);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.2, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + d + 0.02);
+  }
+  var SFX = {
+    click: function () { tone(660, 0.07, 'triangle', 0.16); tone(990, 0.06, 'triangle', 0.1, 0.04); },
+    tick: function () { tone(300 + rnd(200), 0.04, 'square', 0.04); },
+    stop: function (i) { tone(220 + i * 70, 0.16, 'triangle', 0.16, 0, 110); },
+    win: function () { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, 0.26, 'triangle', 0.18, i * 0.08); }); },
+    big: function () { [392, 523, 659, 784, 1047, 1319, 1568].forEach(function (f, i) { tone(f, 0.3, 'triangle', 0.2, i * 0.09); }); tone(2093, 0.6, 'sine', 0.1, 0.65); },
+    wheel: function () { tone(500 + rnd(400), 0.05, 'square', 0.06); },
+    lose: function () { tone(280, 0.2, 'sine', 0.1); }
+  };
+  var NOTES = [262, 330, 392, 523, 392, 330, 294, 349, 440, 587, 440, 349];
+  function music() {
+    clearInterval(mTimer); if (!musicOn) return; var i = 0;
+    mTimer = setInterval(function () { if (!musicOn) return; tone(NOTES[i++ % NOTES.length], 0.5, 'sine', 0.045, 0, 0, true); }, 420);
+  }
+
+  // ---------- tampilan ----------
+  function symHtml(s) { return '<img src="img/' + SYM[s] + '.webp" alt="">'; }
+  function scHtml(v, sup) {
+    if (v === 'wheel') return '<div class="badge wh' + (sup ? ' sup' : '') + '">WHEEL</div>';
+    if (MULTIMG[v]) return '<img src="img/' + MULTIMG[v] + '.webp" alt="">';
+    return '<div class="badge m2">' + v + 'X</div>';
+  }
+  function build() {
+    var h = '';
+    for (var c = 0; c < 3; c++) for (var r = 0; r < 3; r++) {
+      h += '<div class="cell" id="c' + c + r + '" style="left:' + (COLX[c] - 35) + 'px;top:' + (ROWY[r] - 28) + 'px"></div>';
+    }
+    $('cells').innerHTML = h;
+    var s2 = '';
+    for (var r2 = 0; r2 < 3; r2++) s2 += '<div class="sc" id="s' + r2 + '" style="left:' + (355 - 26) + 'px;top:' + (ROWY[r2] - 26) + 'px"></div>';
+    $('scs').innerHTML = s2;
+    for (c = 0; c < 3; c++) { cells[c] = []; for (r = 0; r < 3; r++) cells[c][r] = $('c' + c + r); }
+    for (r = 0; r < 3; r++) scs[r] = $('s' + r);
+    var g = [['J', 'Q', 'K'], ['A', 'green', 'red'], ['blue', 'wild', 'J']];
+    for (c = 0; c < 3; c++) for (r = 0; r < 3; r++) cells[c][r].innerHTML = symHtml(g[c][r]);
+    setStrip([5, 1, 3], false);
+  }
+  function setStrip(v, sup) { for (var i = 0; i < 3; i++) scs[i].innerHTML = scHtml(v[i], sup); }
+  function layout() {
+    var w = window.innerWidth, h = window.innerHeight;
+    var k = Math.min(w / 400, h / 436);
+    var sc = $('scene');
+    sc.style.transform = 'translate(' + ((w - 400 * k) / 2) + 'px,' + ((h - 436 * k) / 2) + 'px) scale(' + k + ')';
+  }
+  window.addEventListener('resize', layout);
+
+  function paint() {
+    var bet = bets[bi], cost = extra ? Math.round(bet * 1.5) : bet;
+    $('betv').textContent = short(bet);
+    var c = $('cost'); c.style.display = extra ? 'block' : 'none'; c.textContent = 'Total ' + fmt(cost);
+    $('ex').classList.toggle('on', extra);
+    $('fast').classList.toggle('on', fast);
+    $('spinbtn').classList.toggle('autoon', auto);
+    $('balv').textContent = fmt(shown);
+    $('swMusic').classList.toggle('on', musicOn); $('swSfx').classList.toggle('on', sfxOn);
+  }
+  function toast(t) { var e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { e.style.display = 'none'; }, 1800); }
+  function block(t) { var m = $('msg'); m.textContent = t; m.style.display = 'flex'; }
+  function setWin(n, m) { $('winv').textContent = fmt(n); $('winm').textContent = m || ''; }
+  function countTo(n, m) {
+    var t0 = Date.now(), dur = fast ? 350 : 700;
+    (function step() { var p = Math.min(1, (Date.now() - t0) / dur); setWin(Math.round(n * p), m); if (p < 1) later(step, 30); })();
+  }
+
+  // ---------- jaringan ----------
+  function req(method, path, body) {
+    return fetch(API + path, { method: method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; }); });
+  }
+  function errMsg(r) { return (r.body && r.body.error && r.body.error.message) || (r.body && r.body.message) || 'Terjadi kesalahan'; }
+  function fetchState() {
+    return req('GET', '/api/gem/state').then(function (r) {
+      if (r.status === 200) { S = r.body; if (S.bets) bets = S.bets; shown = S.coins; paint(); loadProgress(); }
+      else if (r.status === 401) { post({ type: 'need-token' }); }
+      else { block(errMsg(r)); S = S || {}; loadProgress(); }
+    }).catch(function () { block('Tidak bisa terhubung ke server'); S = S || {}; loadProgress(); });
+  }
+
+  // ---------- putaran ----------
+  function stopAll() { timers.forEach(clearTimeout); timers = []; }
+  function clearMarks() {
+    for (var c = 0; c < 3; c++) for (var r = 0; r < 3; r++) cells[c][r].className = 'cell';
+    $('ring').className = 'abs'; $('ring').id = 'ring';
+  }
+  function doSpin() {
+    if (busy || !S || !S.coins && S.coins !== 0) return;
+    var bet = bets[bi], cost = extra ? Math.round(bet * 1.5) : bet;
+    if (shown < cost) { toast('Koin tidak cukup'); auto = false; paint(); post({ type: 'topup' }); return; }
+    busy = true; clearMarks(); setWin(0, ''); SFX.click();
+    shown -= cost; paint();
+    var spinning = [true, true, true, true], sup = extra, t0 = Date.now();
+    var iv = setInterval(function () {
+      for (var c = 0; c < 3; c++) if (spinning[c]) for (var r = 0; r < 3; r++) { cells[c][r].classList.add('spin'); cells[c][r].innerHTML = symHtml(ORDER[rnd(8)]); }
+      if (spinning[3]) for (var i = 0; i < 3; i++) { scs[i].classList.add('spin'); scs[i].innerHTML = scHtml(Math.random() < 0.15 ? 'wheel' : MULTS[rnd(6)], sup); }
+      SFX.tick();
+    }, 80);
+    var done = false;
+    function finishErr(msg, code) { clearInterval(iv); busy = false; auto = false; shown += cost; for (var c = 0; c < 3; c++) for (var r = 0; r < 3; r++) cells[c][r].classList.remove('spin'); for (var i = 0; i < 3; i++) scs[i].classList.remove('spin'); paint(); if (msg) toast(msg); if (code === 402) post({ type: 'topup' }); }
+    req('POST', '/api/gem/spin', { bet: bet, extra: extra, liveId: window.AMORA_LIVE || undefined }).then(function (r) {
+      if (r.status === 401) { post({ type: 'need-token' }); return finishErr('Coba lagi'); }
+      if (r.status === 402) return finishErr('Koin tidak cukup', 402);
+      if (r.status !== 201) return finishErr(errMsg(r));
+      var d = r.body, gap = fast ? 120 : 260, first = Math.max(fast ? 450 : 900, 0) - (Date.now() - t0);
+      if (first < 100) first = 100;
+      for (var c = 0; c < 3; c++) (function (c) {
+        later(function () {
+          spinning[c] = false;
+          for (var r2 = 0; r2 < 3; r2++) { cells[c][r2].classList.remove('spin'); cells[c][r2].innerHTML = symHtml(d.grid[c][r2]); }
+          SFX.stop(c);
+        }, first + c * gap);
+      })(c);
+      later(function () {
+        spinning[3] = false; clearInterval(iv);
+        for (var i = 0; i < 3; i++) scs[i].classList.remove('spin');
+        setStrip(d.strip, d.extra); SFX.stop(3);
+        later(function () { afterStop(d); }, 250);
+      }, first + 3 * gap + 80);
+    }).catch(function () { finishErr('Koneksi terputus'); });
+  }
+  function afterStop(d) {
+    var center = d.strip[1], isWheel = center === 'wheel';
+    var hit = d.lines && d.lines.length;
+    if (hit) {
+      var on = {};
+      d.lines.forEach(function (l) { LINES[l.line - 1].forEach(function (row, c) { on[c + '' + row] = 1; }); });
+      for (var c = 0; c < 3; c++) for (var r = 0; r < 3; r++) cells[c][r].classList.add(on[c + '' + r] ? 'win' : 'dim');
+    }
+    var ring = $('ring'); if (hit || isWheel) ring.className = 'abs hit';
+    function settle() {
+      shown = d.coins; paint();
+      var m = !isWheel && d.mult > 1 ? 'x' + d.mult : '';
+      countTo(d.win, m);
+      if (d.win > 0) { (d.win >= d.bet * 20 ? SFX.big : SFX.win)(); }
+      if (d.win > 0 && d.capped) toast('Kemenangan mencapai batas maksimum');
+      if (d.win === 0) SFX.lose();
+      S.history = [{ id: d.id, bet: d.bet, extra: d.extra, win: d.win }].concat(S.history || []).slice(0, 10);
+      later(function () { busy = false; if (auto) later(function () { if (auto) doSpin(); }, fast ? 500 : 900); }, d.win > 0 ? (fast ? 700 : 1200) : 250);
+    }
+    if (isWheel && d.wheel) later(function () { runWheel(d, settle); }, 700);
+    else if (hit) { SFX.win(); later(settle, 450); } else settle();
+  }
+
+  // ---------- Lucky Wheel ----------
+  function buildWheel(sup) {
+    var n = PRIZES.length, h = '', cols = sup ? ['#b91c4a', '#7c1d6f'] : ['#d4a017', '#b45309'];
+    for (var i = 0; i < n; i++) {
+      var a0 = (i - 0.5) * 30 - 90, a1 = (i + 0.5) * 30 - 90, R = 92;
+      var x0 = R * Math.cos(a0 * Math.PI / 180), y0 = R * Math.sin(a0 * Math.PI / 180), x1 = R * Math.cos(a1 * Math.PI / 180), y1 = R * Math.sin(a1 * Math.PI / 180);
+      var col = i === n - 1 ? '#16a34a' : cols[i % 2];
+      h += '<path d="M0 0 L' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' A' + R + ' ' + R + ' 0 0 1 ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' Z" fill="' + col + '" stroke="#fff3c4" stroke-width="1"/>';
+      var am = i * 30 - 90, tx = 66 * Math.cos(am * Math.PI / 180), ty = 66 * Math.sin(am * Math.PI / 180);
+      h += '<text x="' + tx.toFixed(1) + '" y="' + ty.toFixed(1) + '" transform="rotate(' + (i * 30) + ' ' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ')" text-anchor="middle" dominant-baseline="middle" font-size="' + (PRIZES[i] >= 100 ? 14 : 16) + '" font-weight="900" fill="#fff" stroke="#4a1f00" stroke-width=".6">' + PRIZES[i] + 'x</text>';
+    }
+    h = '<circle r="98" fill="#e8b13a"/>' + h + '<circle r="14" fill="#fff3c4" stroke="#b45309" stroke-width="3"/>';
+    $('wsvg').innerHTML = h;
+  }
+  function runWheel(d, done) {
+    var w = d.wheel, idx = PRIZES.indexOf(w.prize); if (idx < 0) idx = 0;
+    buildWheel(w.super);
+    $('wtitle').textContent = w.super ? 'SUPER LUCKY WHEEL' : 'LUCKY WHEEL';
+    $('wres').innerHTML = '';
+    var svg = $('wsvg'); svg.style.transition = 'none'; svg.style.transform = 'rotate(0deg)';
+    $('wheelov').classList.add('on');
+    var dur = fast ? 2200 : 4000;
+    later(function () {
+      svg.style.transition = 'transform ' + dur + 'ms cubic-bezier(.12,.7,.15,1)';
+      svg.style.transform = 'rotate(' + (360 * 5 - idx * 30) + 'deg)';
+      var t = 0, tk = setInterval(function () { SFX.wheel(); t += 90; if (t > dur * 0.9) clearInterval(tk); }, 90);
+    }, 400);
+    later(function () {
+      SFX.big();
+      var coins = w.prize * d.bet;
+      $('wres').innerHTML = w.prize + 'x' + (w.super ? '<small>Super pengali ' + w.superMult + 'x</small>' : '');
+      if (w.super) later(function () { $('wres').innerHTML = w.prize + 'x × ' + w.superMult + '<small>= ' + fmt(coins * w.superMult) + ' koin</small>'; SFX.win(); }, 1100);
+      else $('wres').innerHTML += '<small>= ' + fmt(coins) + ' koin</small>';
+    }, 400 + dur + 100);
+    later(function () { $('wheelov').classList.remove('on'); done(); }, 400 + dur + (w.super ? 3200 : 2200));
+  }
+
+  // ---------- menu & aturan ----------
+  function open(id) { $(id).classList.add('on'); }
+  function closeOv(id) { $(id).classList.remove('on'); }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (e) { e.onclick = function () { closeOv(e.getAttribute('data-close')); SFX.click(); }; });
+  var page = 0, PAGES = ['Tabel pembayaran', 'Roda khusus & pengali', 'Lucky Wheel & Extra Bet'];
+  function rulesHtml(p) {
+    if (p === 0) {
+      var h = '<p>Putar dan cocokkan <b>3 simbol sama</b> dari kiri ke kanan pada salah satu dari 5 garis. Hadiah = kelipatan taruhan.</p><div class="pt">';
+      ORDER.forEach(function (s) { h += '<div>' + '<img src="img/' + SYM[s] + '.webp" alt=""><b class="gold">x' + String(PAY[s]).replace('.', ',') + '</b></div>'; });
+      h += '</div><p style="margin-top:8px"><b>WILD</b> muncul di semua gulungan dan menggantikan simbol apa pun.</p><div class="lines">';
+      LINES.forEach(function (ln, i) {
+        h += '<div><div class="g">';
+        for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) h += '<i class="' + (ln[c] === r ? 'h' : '') + '"></i>';
+        h += '</div><span>Garis ' + (i + 1) + '</span></div>';
+      });
+      return h + '</div>';
+    }
+    if (p === 1) {
+      return '<img src="img/wheel_info_banner.webp" alt="" style="width:100%;margin:0 0 8px"><p>Gulungan ke-4 adalah <b>Roda Khusus</b>. Pengali di tengah (<b>1x, 2x, 3x, 5x, 10x, 15x</b>) mengalikan semua kemenangan garis pada putaran itu.</p><p>Jika simbol <b>WHEEL</b> berhenti di tengah, <b>Lucky Wheel</b> terbuka dan memberi hadiah langsung.</p>';
+    }
+    return '<p><b>Lucky Wheel</b>: hadiah <b>1x, 3x, 5x, 8x, 10x, 15x, 20x, 30x, 50x, 100x, 200x, 1000x</b> dari taruhan.</p><p><b>Extra Bet</b> menambah biaya <b>50%</b> dari taruhan, menghilangkan 1x pada roda khusus, memperbesar peluang pengali tinggi, dan mengubah Lucky Wheel menjadi <b>Super Lucky Wheel</b>: hadiahnya dikalikan acak <b>1, 2, 3, 5, 10, atau 15</b>.</p><p>Taruhan tersedia: 500, 10K, 30K, 50K. Hasil ditentukan server. Kemenangan per putaran dibatasi oleh batas maksimum game.</p>';
+  }
+  function showRules(p) {
+    page = (p + PAGES.length) % PAGES.length;
+    $('rtitle').textContent = PAGES[page]; $('rbody').innerHTML = rulesHtml(page); $('rbody').scrollTop = 0;
+  }
+  $('rprev').onclick = function () { showRules(page - 1); SFX.click(); };
+  $('rnext').onclick = function () { showRules(page + 1); SFX.click(); };
+  function showHist() {
+    var h = (S && S.history || []).map(function (x) { return '<div class="r"><span>Taruhan ' + short(x.bet) + (x.extra ? ' +EX' : '') + '</span><b class="' + (x.win > 0 ? 'w' : '') + '">' + (x.win > 0 ? '+' + fmt(x.win) : '0') + '</b></div>'; }).join('');
+    if (S && typeof S.todayNet === 'number') h = '<div class="r"><span>Hasil hari ini</span><b class="' + (S.todayNet >= 0 ? 'w' : '') + '">' + (S.todayNet >= 0 ? '+' : '-') + fmt(Math.abs(S.todayNet)) + '</b></div>' + h;
+    $('hbody').innerHTML = h || '<p>Belum ada putaran.</p>'; open('hist');
+  }
+  $('menubtn').onclick = function () { SFX.click(); open('menu'); };
+  $('help').onclick = function () { SFX.click(); showRules(0); open('rules'); };
+  $('mRules').onclick = function () { closeOv('menu'); showRules(0); open('rules'); };
+  $('mHist').onclick = function () { closeOv('menu'); showHist(); };
+  $('mSfx').onclick = function () { sfxOn = !sfxOn; try { localStorage.setItem('gem_sfx', sfxOn ? '1' : '0'); } catch (e) {} paint(); SFX.click(); };
+  $('mMusic').onclick = function () { musicOn = !musicOn; try { localStorage.setItem('gem_music', musicOn ? '1' : '0'); } catch (e) {} paint(); music(); };
+  $('sound').onclick = function () { var on = sfxOn || musicOn; sfxOn = musicOn = !on; try { localStorage.setItem('gem_sfx', sfxOn ? '1' : '0'); localStorage.setItem('gem_music', '0'); } catch (e) {} musicOn = false; paint(); music(); if (sfxOn) SFX.click(); toast(sfxOn ? 'Suara aktif' : 'Suara mati'); };
+
+  // ---------- kontrol ----------
+  function lock() { return busy; }
+  $('minus').onclick = function () { if (lock()) return; if (bi > 0) bi--; paint(); SFX.click(); };
+  $('plus').onclick = function () { if (lock()) return; if (bi < bets.length - 1) bi++; paint(); SFX.click(); };
+  $('ex').onclick = function () { if (lock()) return; extra = !extra; paint(); SFX.click(); setStrip([5, 1, 3].map(function (v) { return extra && v === 1 ? 2 : v; }), extra); };
+  $('fast').onclick = function () { fast = !fast; paint(); SFX.click(); };
+  var holdT = 0, held = false, sp = $('spinbtn');
+  function down(e) { e.preventDefault(); held = false; holdT = setTimeout(function () { held = true; if (!auto) { auto = true; paint(); doSpin(); } }, 650); }
+  function up(e) { e.preventDefault(); clearTimeout(holdT); if (held) return; if (auto) { auto = false; paint(); return; } doSpin(); }
+  sp.addEventListener('touchstart', down, { passive: false }); sp.addEventListener('touchend', up, { passive: false });
+  sp.addEventListener('mousedown', down); sp.addEventListener('mouseup', up);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { auto = false; paint(); } });
+
+  // ---------- muat aset ----------
+  var ASSETS = ['reel_frame', 'special_wheel_label', 'bottom_ornate_plaque', 'bet_value_box', 'spin_button', 'fast_button', 'minus_button', 'plus_button', 'menu_button', 'sound_button', 'help_button', 'close_button', 'home_button', 'back_button', 'next_button', 'wheel_info_banner', 'wild_symbol', 'gem_red_tile', 'gem_blue_tile', 'gem_green_tile', 'letter_A_tile', 'letter_K_tile', 'letter_Q_tile', 'letter_J_tile', 'multiplier_1x', 'multiplier_3x', 'multiplier_5x', 'multiplier_10x', 'multiplier_15x'];
+  var loaded = 0;
+  function loadProgress() {
+    var total = ASSETS.length + 1, done = loaded + (S ? 1 : 0), p = Math.round(done / total * 100);
+    $('lfill').style.width = p + '%'; $('ltxt').textContent = 'Mengunduh aset… ' + p + '%';
+    if (done >= total && !hidden) { hidden = true; setTimeout(function () { $('load').classList.add('off'); setTimeout(function () { $('load').style.display = 'none'; }, 450); }, Math.max(0, 700 - (Date.now() - started))); }
+  }
+  ASSETS.forEach(function (n) { var im = new Image(); im.onload = im.onerror = function () { loaded++; loadProgress(); }; im.src = 'img/' + n + '.webp'; });
+  setTimeout(function () { if (!hidden) { loaded = ASSETS.length; if (!S) S = {}; loadProgress(); } }, 15000);
+
+  build(); layout(); paint(); music();
+  if (token) fetchState(); else post({ type: 'need-token' });
+})();
+</script>
+</body>
+</html>
