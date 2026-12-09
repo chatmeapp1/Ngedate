@@ -131,16 +131,18 @@ async function state(userId) {
     let my = { bet: 0, payout: 0 };
     if (phase !== 'bet') {
       const { rows: w } = await client.query(
-        `SELECT u.id, u.display_name, u.avatar_url, SUM(b.payout)::bigint AS payout
+        `SELECT u.id, u.display_name, u.avatar_url, SUM(b.payout)::bigint AS payout, SUM(b.amount)::bigint AS bet
            FROM luck_bets b JOIN users u ON u.id = b.user_id
           WHERE b.round_id = $1 AND b.payout > 0 GROUP BY u.id ORDER BY payout DESC, u.id LIMIT 5`,
         [round.id]
       );
-      winners = w.map((r) => ({ id: Number(r.id), displayName: r.display_name, avatarUrl: r.avatar_url, payout: Number(r.payout) }));
+      winners = w.map((r) => ({ id: Number(r.id), displayName: r.display_name, avatarUrl: r.avatar_url, payout: Number(r.payout), bet: Number(r.bet) }));
       const { rows: m } = await client.query(`SELECT COALESCE(SUM(amount), 0)::bigint AS bet, COALESCE(SUM(payout), 0)::bigint AS payout FROM luck_bets WHERE round_id = $1 AND user_id = $2`, [round.id, userId]);
       my = { bet: Number(m[0].bet), payout: Number(m[0].payout) };
     }
+    const { rows: meRow } = await client.query(`SELECT display_name, avatar_url FROM users WHERE id = $1`, [userId]);
     return {
+      me: { displayName: meRow[0].display_name, avatarUrl: meRow[0].avatar_url },
       coins: info.coins,
       level: info.level,
       slots: SLOTS,
