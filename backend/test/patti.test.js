@@ -216,8 +216,8 @@ test('Patti: kemenangan diumumkan hanya di room tempat pemain bermain', async ()
   const line = chatA.find((m) => m.parkWin);
   assert.ok(line, 'baris kemenangan ada di room A');
   assert.equal(line.parkWin.coins, 2900);
-  assert.equal(line.parkWin.game, 'Teen Patti');
-  assert.match(line.body, /dari game Teen Patti$/);
+  assert.equal(line.parkWin.game, 'Teen Pati');
+  assert.match(line.body, /dari game Teen Pati$/);
   assert.equal(chatB.some((m) => m.parkWin), false);
   await new Promise((r) => setTimeout(r, 300));
   assert.equal(got.filter((e) => e.kind === 'park').length, 1);

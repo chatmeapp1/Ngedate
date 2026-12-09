@@ -6,7 +6,7 @@ const { levelOf } = require('./membership');
 const { ApiError, badRequest } = require('../lib/errors');
 
 /**
- * Game "Teen Patti": 3 tangan (hijau, biru, merah) masing-masing 3 kartu. Ronde bergulir global: taruhan dibuka patti_bet_seconds detik,
+ * Game "Teen Pati" (Teen Patti): 3 tangan (hijau, biru, merah) masing-masing 3 kartu. Ronde bergulir global: taruhan dibuka patti_bet_seconds detik,
  * lalu kartu dibagi (DEAL_SECONDS) dan hasil tampil (RESULT_SECONDS). Kartu diacak server saat taruhan ditutup; tangan terkuat menang
  * (urutan Teen Patti: Trail > Pure Sequence > Sequence > Color > Pair > High Card; seri diputus jenis kartu tertinggi).
  * Tiap tangan menang dengan peluang sama (1/3) dan membayar PAYOUT x taruhan, jadi nilai kembali (RTP) = PAYOUT / 3 = 96,7%.
@@ -87,7 +87,7 @@ async function settleDue(client, settings, notices) {
           GROUP BY b.live_id, b.user_id, u.display_name, u.avatar_url HAVING SUM(b.payout) >= $2`,
         [r.id, min]
       );
-      for (const b of big) notices.push({ roundId: Number(r.id), liveId: Number(b.live_id), userId: Number(b.user_id), displayName: b.display_name, avatarUrl: b.avatar_url, coins: Number(b.payout), game: 'Teen Patti' });
+      for (const b of big) notices.push({ roundId: Number(r.id), liveId: Number(b.live_id), userId: Number(b.user_id), displayName: b.display_name, avatarUrl: b.avatar_url, coins: Number(b.payout), game: 'Teen Pati' });
     }
   }
 }

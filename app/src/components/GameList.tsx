@@ -7,6 +7,7 @@ import { Text } from '@/components/I18nText';
 const GAMES = [
   { key: 'park', name: 'Gready Park', icon: require('../../assets/game-gready-park.webp'), tint: ['#34D399', '#2563EB'] as const },
   { key: 'gem', name: 'Lucky Gem', icon: require('../../assets/game-lucky-gem.webp'), tint: ['#F59E0B', '#9F1239'] as const },
+  { key: 'patti', name: 'Teen Pati', icon: require('../../assets/game-teen-pati.webp'), tint: ['#38BDF8', '#16A34A'] as const },
 ];
 
 /** Daftar game di ruang live: setengah layar bawah. Pilih game untuk membukanya. */
