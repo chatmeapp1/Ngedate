@@ -143,6 +143,10 @@ const DEFAULTS = {
   gem_min_level: 5,
   gem_max_win: 5000000,
   gem_win_notify_min: 50000,
+  slots_enabled: 1,
+  slots_min_level: 5,
+  slots_max_win: 5000000,
+  slots_win_notify_min: 50000,
   // Gaji pokok host: 1 = waktu dihitung saat host SIARAN LIVE, 0 = saat host online di app
   salary_require_live: 1,
   // Batas durasi SEKALI siaran live (menit). 0 = tanpa batas. Siaran diputus otomatis saat batas tercapai; host boleh langsung mulai lagi.
