@@ -36,7 +36,8 @@ async function state(userId) {
     bets: BETS,
     symbols: engine.SYMBOLS,
     triple: engine.TRIPLE,
-    apple: [engine.APPLE_ONE, engine.APPLE_TWO],
+    pair: engine.PAIR,
+    mixedBar: engine.MIXED_BAR,
     history: hist.map((h) => ({ id: Number(h.id), bet: Number(h.bet), win: Number(h.win), reels: h.result.reels })),
     todayWin: Number(today[0].win),
     todayNet: Number(today[0].net),
@@ -62,13 +63,13 @@ async function spin(userId, bet, liveId) {
       const { rows } = await client.query(`SELECT 1 FROM live_streams WHERE id = $1 AND status = 'live'`, [liveId]);
       if (rows.length) live = liveId;
     }
-    const { rows: ins } = await client.query(`INSERT INTO slots_spins (user_id, bet, win, result, live_id) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [userId, bet, win, JSON.stringify({ reels: r.reels, mult: r.mult }), live]);
+    const { rows: ins } = await client.query(`INSERT INTO slots_spins (user_id, bet, win, result, live_id) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [userId, bet, win, JSON.stringify({ reels: r.reels, mult: r.mult, kind: r.kind }), live]);
     const min = Number(settings.slots_win_notify_min);
     if (live && min > 0 && win >= min) {
       const { rows: u } = await client.query(`SELECT display_name, avatar_url FROM users WHERE id = $1`, [userId]);
       notices.push({ roundId: `s${ins[0].id}`, liveId: live, userId, displayName: u[0].display_name, avatarUrl: u[0].avatar_url, coins: win, game: 'Slot 77' });
     }
-    return { id: Number(ins[0].id), bet, win, capped: r.win > win, reels: r.reels, mult: r.mult, coins };
+    return { id: Number(ins[0].id), bet, win, capped: r.win > win, reels: r.reels, mult: r.mult, kind: r.kind, coins };
   });
   if (notices.length) {
     const live = require('./live');

@@ -78,20 +78,25 @@ const asMain = async (name, level5 = true, coins = 100000000) => {
 };
 const coinsOf = async (id) => Number((await db.query(`SELECT coins FROM users WHERE id = $1`, [id])).rows[0].coins);
 
-test('Slot mesin: pengali, apel, dan RTP 95%', () => {
+test('Slot mesin: tiga sama, campuran BAR, pasangan dari kiri, RTP', () => {
   const S = engine.SYMBOLS, i = (n) => S.indexOf(n);
-  assert.equal(engine.multOf([i('seven'), i('seven'), i('seven')]), 250);
-  assert.equal(engine.multOf([i('barRed'), i('barRed'), i('barRed')]), 100);
-  assert.equal(engine.multOf([i('bell'), i('grape'), i('orange')]), 0);
-  assert.equal(engine.multOf([i('apple'), i('bell'), i('grape')]), 1);
-  assert.equal(engine.multOf([i('bell'), i('apple'), i('apple')]), 4);
-  assert.equal(engine.multOf([i('apple'), i('apple'), i('apple')]), 10);
-  assert.equal(engine.multOf([i('bell'), i('grape'), i('orange')]), 0);
-  assert.ok(Math.abs(engine.rtp() - 0.95) < 0.01, `rtp ${engine.rtp()}`);
+  const ev = (...n) => engine.evaluate(n.map(i));
+  assert.deepEqual(ev('seven', 'seven', 'seven'), { mult: 70, kind: 'triple' });
+  assert.equal(ev('barRed', 'barRed', 'barRed').mult, 20);
+  assert.equal(ev('apple', 'apple', 'apple').mult, 5);
+  assert.deepEqual(ev('barRed', 'barBlue', 'barGreen'), { mult: 4.5, kind: 'mixed' });
+  assert.equal(ev('barGreen', 'barRed', 'barRed').mult, 4.5, 'tiga BAR campuran');
+  assert.deepEqual(ev('seven', 'seven', 'bell'), { mult: 4, kind: 'pair' });
+  assert.equal(ev('barBlue', 'barBlue', 'apple').mult, 3);
+  assert.equal(ev('apple', 'apple', 'bell').mult, 0.5);
+  assert.equal(ev('bell', 'seven', 'seven').mult, 0, 'pasangan harus dari gulungan kiri');
+  assert.equal(ev('seven', 'bell', 'seven').mult, 0);
+  assert.equal(ev('barRed', 'barBlue', 'apple').mult, 0);
+  assert.ok(Math.abs(engine.rtp() - 0.96) < 0.01, `rtp ${engine.rtp()}`);
   for (let k = 0; k < 500; k++) {
-    const r = engine.spin(500);
+    const r = engine.spin(100);
     assert.equal(r.reels.length, 3);
-    assert.equal(r.win, Math.floor(500 * r.mult));
+    assert.equal(r.win, Math.floor(100 * r.mult));
   }
 });
 

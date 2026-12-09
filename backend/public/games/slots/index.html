@@ -123,8 +123,11 @@
     <h3 class="txt">Aturan Slot 77</h3>
     <div class="body">
       <p>Pilih taruhan dengan tombol <b>−</b> / <b>+</b>, lalu tekan <b>SPIN</b>. Garis bayar ada di baris tengah. Tombol petir mempercepat putaran.</p>
+      <p style="text-align:center"><b>Cara Bermain</b></p>
+      <p>Anda menang bila dua simbol sama atau lebih tersambung dari <b>kiri ke kanan</b> di garis tengah. Bila garis terputus dari kiri, Anda tidak menang. Tiga BAR berbeda jenis juga menang (BAR campuran).</p>
+      <p>Lihat tabel kelipatan di bawah; kelipatan kemenangan mengikuti kombinasi yang muncul.</p>
       <div id="paytable"></div>
-      <p style="margin-top:6px">Apel di mana saja juga menang: <b>1 apel x1</b>, <b>2 apel x4</b>. Hasil ditentukan oleh server dan tidak bisa diubah. Kemenangan sangat besar dapat dibatasi batas maksimal per putaran.</p>
+      <p style="margin-top:6px">Rumus: <b>Taruhan × Pengali = Jumlah Kemenangan</b>. Hasil ditentukan oleh server dan tidak bisa diubah. Probabilitas sebenarnya dapat berfluktuasi; semakin banyak putaran, semakin mendekati rumus. Kemenangan sangat besar dapat dibatasi batas maksimal per putaran.</p>
     </div>
   </div></div>
 
@@ -138,7 +141,7 @@
   var API = location.origin;
   var token = (window.AMORA_TOKEN || (location.hash.match(/token=([^&]+)/) || [])[1] || '');
   var SYM = ['seven', 'barRed', 'barBlue', 'barGreen', 'bell', 'grape', 'orange', 'apple'];
-  var TRIPLE = [250, 100, 60, 40, 30, 20, 15, 10], APPLE = [1, 4];
+  var TRIPLE = [70, 20, 15, 12, 10, 7, 6, 5], PAIR = [4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5], MIXED = 4.5;
   var BETS = [100, 500, 1000, 10000, 30000, 50000], bi = 1;
   var CH = 41.33, S = null, spinning = false, turbo = false, muted = false, hidden = false, started = Date.now(), loaded = 0, polling = 0, hist = [], cur = [[0, 1, 2], [3, 4, 5], [6, 7, 0]], todayWin = 0;
   try { muted = localStorage.getItem('slots_mute') === '1'; turbo = localStorage.getItem('slots_turbo') === '1'; } catch (e) {}
@@ -221,10 +224,12 @@
     $('hist').innerHTML = h;
   }
   function short(n) { return n >= 1000000 ? (n / 1000000).toFixed(1).replace('.0', '') + 'M' : n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'K' : String(n); }
+  function xs(n) { return String(n).replace('.', ','); }
+  function row(imgs, m) { return '<div class="pr"><span class="im">' + imgs.map(function (s) { return '<img src="img/' + s + '.webp" alt="">'; }).join('') + '</span><span>x' + xs(m) + '</span></div>'; }
   function paytable() {
-    var h = '', i;
-    for (i = 0; i < 7; i++) h += '<div class="pr"><span class="im"><img src="img/' + SYM[i] + '.webp" alt=""><img src="img/' + SYM[i] + '.webp" alt=""><img src="img/' + SYM[i] + '.webp" alt=""></span><span>x' + TRIPLE[i] + '</span></div>';
-    h += '<div class="pr"><span class="im"><img src="img/apple.webp" alt=""><img src="img/apple.webp" alt=""><img src="img/apple.webp" alt=""></span><span>x' + TRIPLE[7] + '</span></div>';
+    var h = '', i, s;
+    for (i = 0; i < 8; i++) { s = SYM[i]; h += row([s, s, s], TRIPLE[i]); if (i === 3) h += row(['barRed', 'barBlue', 'barGreen'], MIXED); }
+    for (i = 0; i < 8; i++) { s = SYM[i]; h += row([s, s], PAIR[i]); }
     $('paytable').innerHTML = h;
   }
 
@@ -233,7 +238,7 @@
     req('GET', '/api/slots/state').then(function (r) {
       polling = 0;
       if (r.status === 200) {
-        S = r.body; if (S.bets && S.bets.length) BETS = S.bets; if (S.symbols && S.symbols.length === 8) SYM = S.symbols; if (S.triple) TRIPLE = S.triple; if (S.apple) APPLE = S.apple;
+        S = r.body; if (S.bets && S.bets.length) BETS = S.bets; if (S.symbols && S.symbols.length === 8) SYM = S.symbols; if (S.triple) TRIPLE = S.triple; if (S.pair) PAIR = S.pair; if (S.mixedBar) MIXED = S.mixedBar;
         if (BETS.indexOf(500) >= 0 && !poll.init) bi = BETS.indexOf(500); poll.init = 1;
         todayWin = S.todayWin || 0; hist = S.history || []; paint(); paintHist(); loadProgress();
       } else if (r.status === 401) post({ type: 'need-token' });
@@ -270,9 +275,9 @@
     hist = [{ bet: bet, win: res.win }].concat(hist); paintHist();
     if (res.win > 0) {
       for (var i = 0; i < 3; i++) setReel(i, cur[i], true);
-      // hanya sel yang ikut menang yang menyala
-      var triple = res.reels[0] === res.reels[1] && res.reels[1] === res.reels[2], ap = SYM.indexOf('apple');
-      for (i = 0; i < 3; i++) { var c = $('st' + i).children[1]; if (!triple && res.reels[i] !== ap) c.classList.remove('w'); }
+      // sel yang ikut menang menyala: tiga sama / BAR campuran = semua, pasangan = dua kiri
+      var cnt = res.kind === 'pair' ? 2 : 3;
+      for (i = 0; i < 3; i++) { var c = $('st' + i).children[1]; if (i >= cnt) c.classList.remove('w'); }
       $('line').classList.add('win');
       var g = $('gain'); g.textContent = '+' + fmt(res.win); g.className = 'txt on'; $('marq').style.visibility = 'hidden'; setTimeout(function () { $('marq').style.visibility = ''; }, 1800);
       var big = res.mult >= 20;
