@@ -48,6 +48,9 @@
   #hub { position: absolute; left: 50%; top: 50%; width: 64px; height: 68px; margin: -34px 0 0 -32px; }
   #hub img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); animation: bob 2s ease-in-out infinite alternate; }
   @keyframes bob { from { transform: scale(1); } to { transform: scale(1.06); } }
+  #bonus { position: absolute; left: 0; width: 400px; top: 112px; text-align: center; font-size: 22px; font-weight: 900; color: #ffe27a; opacity: 0; pointer-events: none; z-index: 6; text-shadow: 0 2px 0 #8a1d1d, 0 0 12px #ff9a1a, 0 0 4px #fff; }
+  #bonus.on { animation: bpop 2.2s ease-out forwards; }
+  @keyframes bpop { 0% { opacity: 0; transform: scale(.4); } 15% { opacity: 1; transform: scale(1.25); } 30% { transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; transform: scale(1.05); } }
   #msg2 { left: 0; top: 220px; width: 400px; height: 13px; text-align: center; font-size: 11px; line-height: 13px; }
   /* kotak taruhan */
   .box { position: absolute; top: 235px; width: 124px; height: 85px; cursor: pointer; transition: transform .1s, filter .2s; }
@@ -55,9 +58,7 @@
   .box > img.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
   .box .sym { position: absolute; left: 8px; top: 10px; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; }
   .box .sym img { max-width: 52px; max-height: 50px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
-  .mult { position: absolute; right: 8px; top: 14px; width: 54px; text-align: center; font-size: 25px; line-height: 1; font-weight: 900; font-style: italic; letter-spacing: -1px; color: #ffd23a;
-    background: linear-gradient(#fff3a8, #ffb400 55%, #ff8a00); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; -webkit-text-stroke: 1.2px #9a1d1d; paint-order: stroke fill; filter: drop-shadow(0 2px 0 #6e0f0f); }
-  .mult.s { font-size: 21px; }
+  .mult { position: absolute; right: 6px; top: 12px; width: 56px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
   .stake { position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%); min-width: 62px; padding: 1px 8px; border-radius: 9px; background: rgba(30,4,70,.8); border: 1.5px solid #f6b73c; font-size: 10px; text-align: center; white-space: nowrap; color: #ffe27a; font-weight: 800; }
   .box.win { animation: glow .5s ease-in-out infinite alternate; filter: drop-shadow(0 0 10px #fff176) drop-shadow(0 0 5px #ffd400); }
   .box.lose { filter: brightness(.6) saturate(.7); }
@@ -108,6 +109,7 @@
     <div class="rb" id="sound">♪</div>
     <div class="rb" id="help">?</div>
     <div class="abs" id="wheel"><div id="wring"></div><div id="hub"><img src="img/logo.webp" alt=""></div></div>
+    <div id="bonus" class="txt">LUCKY 77 BONUS!</div>
     <div class="abs txt" id="msg2"></div>
     <div id="boxes"></div>
     <div class="abs" id="chips"></div>
@@ -119,11 +121,12 @@
     <div class="x" id="rclose">✕</div>
     <h3 class="txt">Aturan Luck 77</h3>
     <div class="body">
-      <p>Pilih chip lalu <b>ketuk salah satu dari 3 kotak</b> sebelum waktu taruhan habis. Lampu di roda berputar dan berhenti di satu simbol: kotak dengan simbol itu <b>menang</b>.</p>
-      <div class="rank"><span>Anggur</span><span><b>2x</b> taruhan</span></div>
-      <div class="rank"><span>Semangka</span><span><b>2,4x</b> taruhan</span></div>
+      <p>Pilih chip lalu <b>ketuk kotak</b> (anggur, semangka, atau 77) sebelum waktu taruhan habis. Lampu di roda berputar dan berhenti di satu simbol: kotak dengan simbol itu <b>menang</b>.</p>
+      <div class="rank"><span>Semangka</span><span><b>2x</b> taruhan</span></div>
       <div class="rank"><span>77</span><span><b>8x</b> taruhan</span></div>
-      <p style="margin-top:6px">Taruhan bisa ditambah ke beberapa kotak. Hasil ditentukan oleh server dan tidak bisa diubah. Semakin besar pengali, semakin jarang muncul.</p>
+      <div class="rank"><span>Anggur</span><span><b>2x</b> taruhan</span></div>
+      <p style="margin-top:6px"><b>Lucky 77:</b> bila 77 yang menang, ada kemungkinan buah bonus ikut menang: anggur ditambahkan, semangka ditambahkan, keduanya ditambahkan, atau tanpa tambahan. Tiap kotak yang menang dibayar sesuai pengalinya sendiri, jadi bisa mendapat beberapa hadiah sekaligus.</p>
+      <p>Taruhan bisa ditambah ke beberapa kotak. Hasil ditentukan oleh server dan tidak bisa diubah. Semakin besar pengali, semakin jarang muncul; lihat riwayat hasil di bawah.</p>
     </div>
   </div></div>
 
@@ -137,8 +140,8 @@
   var API = location.origin;
   var token = (window.AMORA_TOKEN || (location.hash.match(/token=([^&]+)/) || [])[1] || '');
   var KEYS = ['plum', 'melon', 'seven'], IMG = { plum: 'anggur', melon: 'semangka', seven: 'tujuh' }, NAME = ['Anggur', 'Semangka', '77'];
-  var MULT = ['2', '2,4', '8'];
-  var WHEEL = ['plum', 'melon', 'plum', 'seven', 'plum', 'melon', 'plum', 'melon'];
+  var MULT = ['2', '2', '8'], MV = [2, 2, 8], DISP = [1, 2, 0]; // urutan tampil kiri-kanan: semangka, 77 (tengah), anggur
+  var WHEEL = ['plum', 'melon', 'plum', 'seven', 'melon', 'plum', 'melon', 'plum'];
   var CHIPS = [100, 500, 1000, 10000, 30000, 50000], COL = ['#64748b', '#0ea5e9', '#16a34a', '#9333ea', '#f59e0b', '#ef4444'];
   var S = null, snapAt = 0, chip = 500, ci = 1, mine = [0, 0, 0], lastMine = [0, 0, 0], curRound = 0, animRound = 0, shownRound = 0, busy = false, muted = false, hidden = false, started = Date.now(), loaded = 0, polling = 0, hist = [], hl = -1, spinning = false, raf = 0;
   try { muted = localStorage.getItem('luck_mute') === '1'; } catch (e) {}
@@ -161,6 +164,7 @@
   var SFX = {
     chip: function () { tone(1400, 0.05, 'square', 0.07); tone(900, 0.07, 'triangle', 0.12, 0.02); },
     step: function () { tone(1100, 0.035, 'square', 0.05); },
+    bonus: function () { [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, 0.18, 'square', 0.08, i * 0.07); }); },
     land: function () { tone(660, 0.12, 'triangle', 0.18); tone(990, 0.2, 'triangle', 0.16, 0.08); },
     win: function () { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, 0.26, 'triangle', 0.18, i * 0.09); }); },
     lose: function () { tone(300, 0.2, 'sine', 0.1); tone(220, 0.28, 'sine', 0.1, 0.15); },
@@ -193,9 +197,10 @@
   function build() {
     buildWheel();
     var h = '', i;
-    for (i = 0; i < 3; i++) {
-      h += '<div class="box" id="box' + i + '" style="left:' + (6 + i * 132) + 'px"><img class="bg" src="img/box.webp" alt="">' +
-        '<div class="sym"><img src="img/' + IMG[KEYS[i]] + '.webp" alt=""></div><div class="mult' + (MULT[i].length > 2 ? ' s' : '') + '">x' + MULT[i] + '</div>' +
+    for (var d = 0; d < 3; d++) {
+      i = DISP[d];
+      h += '<div class="box" id="box' + i + '" style="left:' + (6 + d * 132) + 'px"><img class="bg" src="img/box.webp" alt="">' +
+        '<div class="sym"><img src="img/' + IMG[KEYS[i]] + '.webp" alt=""></div><img class="mult" src="img/x' + MULT[i] + '.webp" alt="">' +
         '<div class="stake txt" id="stake' + i + '">Pilih</div><div class="gain txt" id="gain' + i + '"></div></div>';
     }
     $('boxes').innerHTML = h;
@@ -238,14 +243,21 @@
   }
   function finish(r) {
     if (curRound !== r.id || !S) return;
-    var tgt = target(r);
+    var tgt = target(r), bonus = r.bonus || [], wins = [r.result].concat(bonus);
     for (var i = 0; i < 8; i++) $('t' + i).className = 'tile' + (i === tgt ? ' hl win' : (WHEEL[i] === KEYS[r.result] ? ' hl' : ' dim'));
-    for (i = 0; i < 3; i++) $('box' + i).className = 'box ' + (i === r.result ? 'win' : 'lose');
+    for (i = 0; i < 3; i++) $('box' + i).className = 'box ' + (wins.indexOf(i) >= 0 ? 'win' : 'lose');
     SFX.land();
-    var my = S.my || { bet: 0, payout: 0 };
-    if (my.payout > 0) { var g = $('gain' + r.result); g.textContent = '+' + fmt(my.payout); g.className = 'gain txt on'; setTimeout(SFX.win, 250); $('msg2').textContent = 'Kamu menang ' + fmt(my.payout) + ' koin!'; }
-    else if (my.bet > 0) { setTimeout(SFX.lose, 250); $('msg2').textContent = NAME[r.result] + ' menang. Coba lagi!'; }
-    else $('msg2').textContent = NAME[r.result] + ' menang x' + MULT[r.result];
+    var gain = 0;
+    wins.forEach(function (s) { var g = Math.floor((mine[s] || 0) * MV[s]); if (g > 0) { gain += g; var e = $('gain' + s); e.textContent = '+' + fmt(g); e.className = 'gain txt on'; } });
+    if (bonus.length) {
+      // bonus Lucky 77: buah tambahan ikut menang
+      var b = $('bonus'); b.textContent = 'LUCKY 77 BONUS!'; b.className = 'txt on'; setTimeout(function () { b.className = 'txt'; }, 2200);
+      setTimeout(function () { SFX.bonus(); bonus.forEach(function (s) { for (var k = 0; k < 8; k++) if (WHEEL[k] === KEYS[s]) $('t' + k).className = 'tile hl win'; }); }, 500);
+    }
+    var my = S.my || { bet: 0, payout: 0 }, names = wins.map(function (s) { return NAME[s]; }).join(' + ');
+    if (my.payout > 0) { setTimeout(SFX.win, 250); $('msg2').textContent = 'Kamu menang ' + fmt(my.payout) + ' koin!'; }
+    else if (my.bet > 0) { setTimeout(SFX.lose, 250); $('msg2').textContent = names + ' menang. Coba lagi!'; }
+    else $('msg2').textContent = names + ' menang';
   }
   function paintTimer() {
     if (!S || !S.round) return;
@@ -266,7 +278,7 @@
     var r = s.round;
     if (r.id !== curRound) {
       if (curRound && mine.some(function (m) { return m > 0; })) lastMine = mine.slice();
-      curRound = r.id; mine = [0, 0, 0]; cancelAnimationFrame(raf); spinning = false; clearWheel(); $('msg2').textContent = '';
+      curRound = r.id; mine = [0, 0, 0]; cancelAnimationFrame(raf); spinning = false; clearWheel(); $('bonus').className = 'txt'; $('msg2').textContent = '';
     }
     var m = [0, 0, 0]; (s.mine || []).forEach(function (x) { m[x.slot] = x.amount; }); if (!busy) mine = m;
     hist = (s.history || []).slice(); if (r.result != null && r.phase === 'result') hist = [r.result].concat(hist);
@@ -320,7 +332,7 @@
   $('rclose').onclick = function () { $('rules').classList.remove('on'); };
 
   // ---------- muat aset ----------
-  var ASSETS = ['bar', 'box', 'logo', 'anggur', 'semangka', 'tujuh'];
+  var ASSETS = ['bar', 'box', 'logo', 'anggur', 'semangka', 'tujuh', 'x2', 'x8'];
   function loadProgress() {
     var total = ASSETS.length + 1, done = loaded + (S ? 1 : 0), p = Math.round(done / total * 100);
     $('lfill').style.width = p + '%'; $('ltxt').textContent = 'Mengunduh aset… ' + p + '%';
