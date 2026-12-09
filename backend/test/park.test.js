@@ -160,3 +160,53 @@ test('Taman: peluang sebanding 1/pengali, RTP sama di semua slot', () => {
   const rtp = 1 / sum;
   assert.ok(rtp > 0.95 && rtp < 1);
 });
+
+test('Taman: kemenangan diumumkan hanya di room tempat pemain bermain', async () => {
+  await db.query(`UPDATE park_rounds SET ends_at = now() - interval '1 second'`);
+  await setSetting('park_win_notify_min', 1);
+  const hostA = await makeHost('parklivea');
+  const hostB = await makeHost('parkliveb');
+  const startLive = async (h) => {
+    const a = await api('POST', '/api/live/start', { token: (await api('POST', '/api/auth/login', { body: { login: h.name, password: 'rahasia123' } })).body.accessToken, body: {} });
+    await db.query(`UPDATE live_streams SET status = 'live', started_at = now() WHERE id = $1`, [a.body.id]);
+    return a.body.id;
+  };
+  const liveA = await startLive({ name: 'parklivea' });
+  const liveB = await startLive({ name: 'parkliveb' });
+  const { io: ioClient } = require('socket.io-client');
+  const viewer = await register('parkviewerb');
+  const sv = await new Promise((resolve, reject) => {
+    const s = ioClient(base, { auth: { token: viewer.token }, transports: ['websocket'] });
+    s.on('connect', () => resolve(s));
+    s.on('connect_error', reject);
+  });
+  await new Promise((r) => sv.emit('live:join', { id: liveB, fresh: true }, r));
+  const got = [];
+  sv.on('live:announce', (e) => got.push(e));
+  const u = await asMain('roomwinner');
+  for (let slot = 0; slot < 8; slot++) assert.equal((await api('POST', '/api/park/bet', { token: u.token, body: { slot, amount: 500, liveId: liveA } })).status, 201);
+  await closeBetting();
+  const s = (await api('GET', '/api/park/state', { token: u.token })).body;
+  const win = 500 * park.SLOTS[s.round.result].mult;
+  const chatA = (await api('GET', `/api/live/${liveA}`, { token: u.token })).body.chat || [];
+  const chatB = (await api('GET', `/api/live/${liveB}`, { token: u.token })).body.chat || [];
+  const line = chatA.find((m) => m.parkWin);
+  assert.ok(line, 'baris kemenangan ada di room A');
+  assert.equal(line.parkWin.coins, win);
+  assert.match(line.body, /Selamat roomwinner mendapatkan \d+ coin dari game Gready Park/);
+  assert.equal(chatB.some((m) => m.parkWin), false, 'tidak masuk ke room lain');
+  // pil hijau tampil di semua room live (penonton di room B ikut menerima)
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(got.filter((e) => e.kind === 'park').length, 1);
+  assert.equal(got[0].coins, win);
+  sv.close();
+  // taruhan tanpa room (atau room tidak live) tidak diumumkan
+  await db.query(`UPDATE park_rounds SET ends_at = now() - interval '1 second'`);
+  const u2 = await asMain('noroomwinner');
+  for (let slot = 0; slot < 8; slot++) await api('POST', '/api/park/bet', { token: u2.token, body: { slot, amount: 500, liveId: 999999 } });
+  await closeBetting();
+  await api('GET', '/api/park/state', { token: u2.token });
+  const chatA2 = (await api('GET', `/api/live/${liveA}`, { token: u.token })).body.chat || [];
+  assert.equal(chatA2.filter((m) => m.parkWin).length, 1);
+  await setSetting('park_win_notify_min', 5000);
+});

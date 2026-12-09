@@ -556,8 +556,9 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('park_min_level', 'Game Taman: level minimal', 0, 10);
   whole('park_bet_seconds', 'Game Taman: lama taruhan (detik)', 10, 120);
   whole('park_max_bet_round', 'Game Taman: batas taruhan per ronde (koin)', 500, 1e9);
+  whole('park_win_notify_min', 'Game Taman: pengumuman kemenangan (koin)', 0, 1e10);
   whole('park_max_exposure', 'Game Taman: batas pembayaran per slot (koin)', 10000, 1e10);
-  for (const k of ['park_enabled', 'park_min_level', 'park_bet_seconds', 'park_max_bet_round', 'park_max_exposure']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  for (const k of ['park_enabled', 'park_min_level', 'park_bet_seconds', 'park_max_bet_round', 'park_max_exposure', 'park_win_notify_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('announce_gift_min', 'Pengumuman gift besar (koin)', 0, 1e10);
   whole('announce_lucky_min', 'Pengumuman menang Lucky (koin)', 0, 1e10);
   whole('beauty_gpupixel', 'Mesin beauty kamera host', 0, 2);
