@@ -5,9 +5,9 @@ import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 
 const GAMES = [
-  { key: 'park', name: 'Gready Park', icon: require('../../assets/game-gready-park.webp'), tint: ['#34D399', '#2563EB'] as const },
-  { key: 'gem', name: 'Lucky Gem', icon: require('../../assets/game-lucky-gem.webp'), tint: ['#F59E0B', '#9F1239'] as const },
-  { key: 'patti', name: 'Teen Pati', icon: require('../../assets/game-teen-pati.webp'), tint: ['#38BDF8', '#16A34A'] as const },
+  { key: 'park', name: 'Gready Park', icon: require('../../assets/game-gready-park.webp'), tint: ['#34D399', '#2563EB'] as const, full: true },
+  { key: 'gem', name: 'Lucky Gem', icon: require('../../assets/game-lucky-gem.webp'), tint: ['#F59E0B', '#9F1239'] as const, full: false },
+  { key: 'patti', name: 'Teen Pati', icon: require('../../assets/game-teen-pati.webp'), tint: ['#38BDF8', '#16A34A'] as const, full: true },
 ];
 
 /** Daftar game di ruang live: setengah layar bawah. Pilih game untuk membukanya. */
@@ -31,9 +31,15 @@ export function GameList({ onClose, onPick }: { onClose: () => void; onPick: (ke
       <View style={s.grid}>
         {GAMES.map((g) => (
           <Pressable key={g.key} onPress={() => onPick(g.key)} style={s.item}>
-            <LinearGradient colors={g.tint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.tile}>
-              <Image source={g.icon} style={s.icon} contentFit="contain" />
-            </LinearGradient>
+            {g.full ? (
+              <View style={s.tileFull}>
+                <Image source={g.icon} style={s.iconFull} contentFit="contain" />
+              </View>
+            ) : (
+              <LinearGradient colors={g.tint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.tile}>
+                <Image source={g.icon} style={s.icon} contentFit="contain" />
+              </LinearGradient>
+            )}
             <Text style={s.name} numberOfLines={1}>
               {g.name}
             </Text>
@@ -57,5 +63,7 @@ const s = StyleSheet.create({
   item: { width: '25%', alignItems: 'center', paddingHorizontal: 6, marginBottom: 14 },
   tile: { width: '100%', aspectRatio: 1, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
   icon: { width: '86%', height: '86%' },
+  tileFull: { width: '100%', aspectRatio: 1, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 0 },
+  iconFull: { width: '100%', height: '100%' },
   name: { color: '#fff', fontSize: 11.5, fontWeight: '500', marginTop: 7 },
 });
