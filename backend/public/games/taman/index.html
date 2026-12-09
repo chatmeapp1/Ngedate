@@ -36,6 +36,11 @@
   .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 10px 8px; font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
   #hist { display: flex; gap: 3px; flex: 1; overflow: hidden; background: rgba(0,0,0,.25); border-radius: 999px; padding: 2px 8px; min-height: 22px; align-items: center; font-size: 14px; }
   #net { white-space: nowrap; }
+  #load { position: absolute; inset: 0; z-index: 20; background: #56ab2f url(img/loading.webp) center top / cover no-repeat; display: flex; align-items: flex-end; justify-content: center; transition: opacity .4s; }
+  #load.off { opacity: 0; pointer-events: none; }
+  #lbox { width: 62%; margin-bottom: 18%; text-align: center; color: #fff; font-weight: 800; font-size: 12px; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  #lbar { height: 14px; border-radius: 999px; background: #8a4b12; border: 2px solid #f6c453; overflow: hidden; margin-bottom: 6px; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+  #lfill { height: 100%; width: 0; background: linear-gradient(#7CFC3C, #1fb800); transition: width .15s; }
   #msg { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgba(20,60,20,.85); color: #fff; font-weight: 700; font-size: 14px; z-index: 9; }
 </style>
 </head>
@@ -46,6 +51,7 @@
   <div id="chips"></div>
   <div class="foot"><div id="hist"></div><div id="net">Hari ini: 0</div></div>
   <div id="msg"></div>
+  <div id="load"><div id="lbox"><div id="lbar"><div id="lfill"></div></div><div id="ltxt">Mengunduh aset…</div></div></div>
 </div>
 <script>
 (function () {
@@ -81,6 +87,26 @@
     var c = size * 0.3;
     $('center').style.width = $('center').style.height = c + 'px';
   }
+
+  var ASSETS = ['sheep','boar','cat','dog','sunflower','clover','hibiscus','lily','girl','chip_500','chip_1k','chip_5k','chip_10k','chip_50k','bg'].map(function (n) { return 'img/' + n + '.webp'; });
+  var assetsDone = 0, assetsReady = false, started = Date.now(), hidden = false;
+  function loadProgress() {
+    var total = ASSETS.length + 1; // +1 = data ronde dari server
+    var done = assetsDone + (S ? 1 : 0);
+    $('lfill').style.width = Math.round(done / total * 100) + '%';
+    $('ltxt').textContent = 'Mengunduh aset… ' + Math.round(done / total * 100) + '%';
+    if (done >= total && !hidden) {
+      hidden = true;
+      setTimeout(function () { $('load').classList.add('off'); setTimeout(function () { $('load').style.display = 'none'; }, 450); }, Math.max(0, 700 - (Date.now() - started)));
+    }
+  }
+  ASSETS.forEach(function (src) {
+    var im = new Image();
+    im.onload = im.onerror = function () { assetsDone++; loadProgress(); };
+    im.src = src;
+  });
+  // jaga-jaga: bila jaringan lambat atau gagal, tutup layar muat setelah 15 detik
+  setTimeout(function () { if (!hidden) { assetsDone = ASSETS.length; if (!S) { hidden = true; $('load').classList.add('off'); } else loadProgress(); } }, 15000);
 
   function build() {
     S.slots.forEach(function (s, i) {
@@ -173,7 +199,7 @@
       if (r.status !== 200) { block((r.body && r.body.error && r.body.error.message) || 'Game tidak tersedia'); return; }
       var shown = S && S.shownResult;
       var first = !S; S = r.body; S.shownResult = shown; lastFetch = Date.now();
-      if (first) build(); paint(); tick();
+      if (first) build(); paint(); tick(); loadProgress();
     }).catch(function () { busy = false; });
   }
 
