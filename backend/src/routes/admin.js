@@ -564,6 +564,13 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('park_win_notify_min', 'Game Taman: pengumuman kemenangan (koin)', 0, 1e10);
   whole('park_max_exposure', 'Game Taman: batas pembayaran per slot (koin)', 10000, 1e10);
   for (const k of ['park_enabled', 'park_min_level', 'park_bet_seconds', 'park_max_bet_round', 'park_max_exposure', 'park_win_notify_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  whole('patti_enabled', 'Teen Patti: aktif', 0, 1);
+  whole('patti_min_level', 'Teen Patti: level minimal', 0, 10);
+  whole('patti_bet_seconds', 'Teen Patti: lama taruhan (detik)', 10, 120);
+  whole('patti_max_bet_round', 'Teen Patti: batas taruhan per ronde (koin)', 500, 1e9);
+  whole('patti_win_notify_min', 'Teen Patti: pengumuman kemenangan (koin)', 0, 1e10);
+  whole('patti_max_exposure', 'Teen Patti: batas pembayaran per tangan (koin)', 10000, 1e10);
+  for (const k of ['patti_enabled', 'patti_min_level', 'patti_bet_seconds', 'patti_max_bet_round', 'patti_max_exposure', 'patti_win_notify_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('announce_gift_min', 'Pengumuman gift besar (koin)', 0, 1e10);
   whole('announce_lucky_min', 'Pengumuman menang Lucky (koin)', 0, 1e10);
   whole('beauty_gpupixel', 'Mesin beauty kamera host', 0, 2);
