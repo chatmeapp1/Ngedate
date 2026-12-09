@@ -94,9 +94,14 @@
   #bwtap { position: relative; margin-top: 8px; font-size: 11px; opacity: .6; font-weight: 700; }
   #toast { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); z-index: 25; background: rgba(0,0,0,.8); border: 1px solid #6ac3ff; border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 700; display: none; white-space: nowrap; }
   #msg { position: absolute; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgba(8,12,60,.94); font-weight: 800; font-size: 15px; line-height: 1.5; }
-  #load { position: absolute; inset: 0; z-index: 50; background: radial-gradient(ellipse at 50% 20%, #5b2bd6 0%, #2a1a8a 40%, #0b1040 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; transition: opacity .4s; }
+  #load { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; transition: opacity .4s;
+    background:
+      linear-gradient(180deg, rgba(20,6,60,0) 55%, rgba(8,2,40,.95) 100%),
+      repeating-linear-gradient(45deg, rgba(255,255,255,.07) 0 1.5px, transparent 1.5px 24px),
+      repeating-linear-gradient(-45deg, rgba(255,255,255,.07) 0 1.5px, transparent 1.5px 24px),
+      radial-gradient(ellipse at 50% 32%, #a21ab8 0%, #6a1aa8 38%, #2a1580 70%, #120640 100%); }
   #load.off { opacity: 0; pointer-events: none; }
-  #load img { width: 200px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.55)); animation: bob 1.2s ease-in-out infinite alternate; }
+  #load img { width: 190px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.55)); animation: bob 1.2s ease-in-out infinite alternate; }
   @keyframes bob { from { transform: scale(1); } to { transform: scale(1.06); } }
   #lbar { width: 62%; max-width: 260px; height: 14px; border-radius: 7px; background: rgba(0,0,0,.55); border: 2px solid #6ac3ff; overflow: hidden; }
   #lfill { height: 100%; width: 0; background: linear-gradient(#bfe4ff, #3a8cf0); transition: width .2s; }
