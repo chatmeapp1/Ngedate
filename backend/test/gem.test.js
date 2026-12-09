@@ -122,7 +122,7 @@ test('Gem: saldo = awal - biaya + menang, tercatat di riwayat saldo', async () =
   const u = await asMain('gemspin');
   const start = await coinsOf(u.id);
   let net = 0;
-  for (const [bet, extra] of [[500, false], [10000, true], [30000, false], [50000, true]]) {
+  for (const [bet, extra] of [[500, false], [1000, true], [10000, true], [30000, false], [50000, true]]) {
     const r = await api('POST', '/api/gem/spin', { token: u.token, body: { bet, extra } });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(r.body.cost, extra ? bet * 1.5 : bet);
@@ -134,11 +134,11 @@ test('Gem: saldo = awal - biaya + menang, tercatat di riwayat saldo', async () =
   }
   assert.equal(await coinsOf(u.id), start + net);
   const led = (await db.query(`SELECT reason, amount FROM ledger WHERE user_id = $1 AND reason LIKE 'gem_%'`, [u.id])).rows;
-  assert.equal(led.filter((l) => l.reason === 'gem_bet').length, 4);
+  assert.equal(led.filter((l) => l.reason === 'gem_bet').length, 5);
   assert.equal(led.reduce((a, l) => a + Number(l.amount), 0), net);
   const s = (await api('GET', '/api/gem/state', { token: u.token })).body;
-  assert.equal(s.history.length, 4);
-  assert.deepEqual(s.bets, [500, 10000, 30000, 50000]);
+  assert.equal(s.history.length, 5);
+  assert.deepEqual(s.bets, [500, 1000, 10000, 30000, 50000]);
   assert.equal(s.todayNet, net);
 });
 

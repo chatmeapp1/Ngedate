@@ -6,7 +6,7 @@ const { ApiError, badRequest } = require('../lib/errors');
 const engine = require('./gemEngine');
 
 /** Game Lucky Gem: taruhan dipilih dari BETS, hasil diundi di server (gemEngine), kemenangan dibatasi gem_max_win per putaran. */
-const BETS = [500, 10000, 30000, 50000];
+const BETS = [500, 1000, 10000, 30000, 50000];
 
 function assertAllowed(settings, info) {
   if (!Number(settings.gem_enabled)) throw new ApiError(403, 'GEM_OFF', 'Game sedang tidak aktif');

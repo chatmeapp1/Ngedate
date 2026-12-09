@@ -182,7 +182,7 @@
   var MULTS = [1, 2, 3, 5, 10, 15];
   var MULTIMG = { 1: 'multiplier_1x', 3: 'multiplier_3x', 5: 'multiplier_5x', 10: 'multiplier_10x', 15: 'multiplier_15x' };
   var COLX = [84, 159.5, 235], ROWY = [119.5, 178.8, 238.2];
-  var S = null, bets = [500, 10000, 30000, 50000], bi = 0, extra = false, fast = false, auto = false, busy = false, shown = 0;
+  var S = null, bets = [500, 1000, 10000, 30000, 50000], bi = 0, extra = false, fast = false, auto = false, busy = false, shown = 0;
   var cells = [], scs = [], timers = [], hidden = false, started = Date.now();
   function fmt(n) { n = Number(n) || 0; return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
   function short(n) { return n >= 1000 ? (n / 1000) + 'K' : String(n); }
@@ -402,7 +402,7 @@
     if (p === 1) {
       return '<img src="img/wheel_info_banner.webp" alt="" style="width:100%;margin:0 0 8px"><p>Gulungan ke-4 adalah <b>Roda Khusus</b>. Pengali di tengah (<b>1x, 2x, 3x, 5x, 10x, 15x</b>) mengalikan semua kemenangan garis pada putaran itu.</p><p>Jika simbol <b>WHEEL</b> berhenti di tengah, <b>Lucky Wheel</b> terbuka dan memberi hadiah langsung.</p>';
     }
-    return '<p><b>Lucky Wheel</b>: hadiah <b>1x, 3x, 5x, 8x, 10x, 15x, 20x, 30x, 50x, 100x, 200x, 1000x</b> dari taruhan.</p><p><b>Extra Bet</b> menambah biaya <b>50%</b> dari taruhan, menghilangkan 1x pada roda khusus, memperbesar peluang pengali tinggi, dan mengubah Lucky Wheel menjadi <b>Super Lucky Wheel</b>: hadiahnya dikalikan acak <b>1, 2, 3, 5, 10, atau 15</b>.</p><p>Taruhan tersedia: 500, 10K, 30K, 50K. Hasil ditentukan server. Kemenangan per putaran dibatasi oleh batas maksimum game.</p>';
+    return '<p><b>Lucky Wheel</b>: hadiah <b>1x, 3x, 5x, 8x, 10x, 15x, 20x, 30x, 50x, 100x, 200x, 1000x</b> dari taruhan.</p><p><b>Extra Bet</b> menambah biaya <b>50%</b> dari taruhan, menghilangkan 1x pada roda khusus, memperbesar peluang pengali tinggi, dan mengubah Lucky Wheel menjadi <b>Super Lucky Wheel</b>: hadiahnya dikalikan acak <b>1, 2, 3, 5, 10, atau 15</b>.</p><p>Taruhan tersedia: 500, 1K, 10K, 30K, 50K. Hasil ditentukan server. Kemenangan per putaran dibatasi oleh batas maksimum game.</p>';
   }
   function showRules(p) {
     page = (p + PAGES.length) % PAGES.length;

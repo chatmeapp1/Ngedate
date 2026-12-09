@@ -32,7 +32,7 @@ export function ParkGame({ liveId, onClose, game = 'park' }: { liveId?: number; 
   };
 
   return (
-    <View style={[s.wrap, { height: Math.round(height * 0.5) + insets.bottom, paddingBottom: insets.bottom + 6 }]}>
+    <View style={[s.wrap, game === 'gem' && { backgroundColor: '#1a0a05' }, { height: Math.round(height * 0.5) + insets.bottom, paddingBottom: insets.bottom + 6 }]}>
       <Pressable onPress={onClose} hitSlop={10} style={s.close}>
         <Ionicons name="close" size={18} color="#fff" />
       </Pressable>
