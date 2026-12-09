@@ -124,6 +124,10 @@ test('Taman: hasil diundi, pemenang dibayar sesuai pengali, taruhan ditutup', as
   assert.ok(result >= 0 && result < 8);
   // tepat satu slot menang: 500 x pengali
   assert.equal(await coinsOf(u.id), start - 4000 + 500 * park.SLOTS[result].mult);
+  assert.equal(s.my.bet, 4000);
+  assert.equal(s.my.payout, 500 * park.SLOTS[result].mult);
+  assert.equal(s.winners.length >= 1, true);
+  assert.equal(s.winners[0].payout >= s.my.payout || s.winners[0].id !== u.id, true);
   const bets = (await db.query(`SELECT slot, payout FROM park_bets WHERE user_id = $1`, [u.id])).rows;
   assert.equal(bets.filter((b) => Number(b.payout) > 0).length, 1);
   // ronde baru dimulai setelah ronde ini selesai; hasil ronde lalu muncul di "last"

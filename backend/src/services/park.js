@@ -104,6 +104,20 @@ async function state(userId) {
          AND created_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta')`,
       [userId]
     );
+    // Hasil ronde ini (setelah taruhan ditutup): peringkat pemenang dan taruhan/perolehan pengguna ini
+    let winners = [];
+    let my = { bet: 0, payout: 0 };
+    if (phase !== 'bet') {
+      const { rows: w } = await client.query(
+        `SELECT u.id, u.display_name, u.avatar_url, SUM(b.payout)::bigint AS payout
+           FROM park_bets b JOIN users u ON u.id = b.user_id
+          WHERE b.round_id = $1 AND b.payout > 0 GROUP BY u.id ORDER BY payout DESC, u.id LIMIT 5`,
+        [round.id]
+      );
+      winners = w.map((r) => ({ id: Number(r.id), displayName: r.display_name, avatarUrl: r.avatar_url, payout: Number(r.payout) }));
+      const { rows: m } = await client.query(`SELECT COALESCE(SUM(amount), 0)::bigint AS bet, COALESCE(SUM(payout), 0)::bigint AS payout FROM park_bets WHERE round_id = $1 AND user_id = $2`, [round.id, userId]);
+      my = { bet: Number(m[0].bet), payout: Number(m[0].payout) };
+    }
     return {
       coins: info.coins,
       level: info.level,
@@ -118,6 +132,8 @@ async function state(userId) {
         endsLeft: Math.max(0, Math.ceil((endsAt - now) / 1000)),
         result: phase === 'bet' ? null : round.result,
       },
+      winners,
+      my,
       mine: mine.map((m) => ({ slot: Number(m.slot), amount: Number(m.amount) })),
       history: hist.map((h) => Number(h.result)),
       last: prev.length ? { id: Number(prev[0].id), result: Number(prev[0].result), bet: Number(prev[0].bet), payout: Number(prev[0].payout) } : null,
