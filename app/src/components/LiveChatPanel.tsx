@@ -29,7 +29,7 @@ function vipBubble(vip?: number) {
   return { backgroundColor: c + '73', borderWidth: 1.5, borderColor: c } as const;
 }
 
-export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore, onGift, onGame, footer, kbListMax, listMax }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void; onGift?: () => void; onGame?: () => void; footer?: ReactNode; kbListMax?: number; listMax?: number }) {
+export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore, onGift, onGame, onOpenGame, footer, kbListMax, listMax }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void; onGift?: () => void; onGame?: () => void; onOpenGame?: () => void; footer?: ReactNode; kbListMax?: number; listMax?: number }) {
   const translateOn = useLiveTools().translate;
   const listRef = useRef<FlatList<LiveChatMessage>>(null);
   const [text, setText] = useState('');
@@ -119,6 +119,20 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
                 <Text style={s.boxText}>
                   Selamat! <Text style={s.boxName}>{u.displayName}</Text> mendapatkan <Text style={s.boxGift}>{item.boxInfo.gift.name} x1</Text> senilai{' '}
                   <Text style={s.boxGift}>{item.boxInfo.hostIncome != null ? <><Diamond size={12} />{number(item.boxInfo.hostIncome)}</> : number(item.boxInfo.value)}</Text> dari <Text style={s.boxGift}>Lucky Box</Text> untuk host!
+                </Text>
+              </View>
+            );
+          }
+          if (item.parkWin) {
+            return (
+              <View style={[s.bubble, s.bubbleBox]}>
+                <Text style={s.boxText}>
+                  Selamat <Text style={s.boxName}>{u.displayName}</Text> mendapatkan <Text style={s.boxGift}>{number(item.parkWin.coins)}</Text> coin dari game Gready Park
+                  {onOpenGame ? (
+                    <Text style={s.openLink} onPress={onOpenGame}>
+                      {'  '}Open
+                    </Text>
+                  ) : null}
                 </Text>
               </View>
             );
@@ -220,6 +234,7 @@ const s = StyleSheet.create({
   bubbleBox: { backgroundColor: 'rgba(40,30,25,0.6)', borderRadius: 16, alignItems: 'flex-start' },
   boxText: { color: '#fff', fontSize: 12, fontWeight: '400', lineHeight: 17 },
   boxName: { color: '#7DD3FC', fontSize: 11.5, fontWeight: '400' },
+  openLink: { color: '#86EFAC', fontSize: 12, fontWeight: '700', textDecorationLine: 'underline' },
   boxGift: { color: '#FDE047', fontSize: 12, fontWeight: '400' },
   bubbleWin: { backgroundColor: 'rgba(22,163,74,0.9)' },
   winText: { color: '#fff', fontWeight: '600', fontSize: 13, flexShrink: 1 },

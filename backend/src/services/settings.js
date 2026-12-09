@@ -124,6 +124,8 @@ const DEFAULTS = {
   park_bet_seconds: 25,
   park_max_bet_round: 200000,
   park_max_exposure: 5000000,
+  // Kemenangan Taman >= nilai ini (koin) diumumkan di room tempat bermain: baris obrolan + pil hijau (0 = nonaktif)
+  park_win_notify_min: 5000,
   // Gaji pokok host: 1 = waktu dihitung saat host SIARAN LIVE, 0 = saat host online di app
   salary_require_live: 1,
   // Batas durasi SEKALI siaran live (menit). 0 = tanpa batas. Siaran diputus otomatis saat batas tercapai; host boleh langsung mulai lagi.

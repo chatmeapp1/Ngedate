@@ -8,7 +8,7 @@ import { onRealtime } from '@/lib/realtime';
 
 type Announce = {
   key: string;
-  kind: 'gift' | 'lucky';
+  kind: 'gift' | 'lucky' | 'park';
   liveId: number;
   from: { id: number; displayName: string };
   coins: number;
@@ -18,10 +18,11 @@ type Announce = {
 const PLATES = {
   lucky: require('../../assets/announce-gold-bar.webp'),
   gift: require('../../assets/announce-pink-bar.webp'),
+  park: require('../../assets/announce-green-bar.webp'),
 } as const;
 const PLATE_W = 420; // lebar tetap; tinggi mengikuti rasio gambar asli (1000 x tinggi)
 // tinggi gambar (dari 1000 lebar) dan sisi kiri/kanan area teks (porsi lebar) yang bebas dari sayap hiasan
-const PLATE_DIM = { gold: { aspect: 67, l: 0.17, r: 0.19 }, pink: { aspect: 83, l: 0.2, r: 0.09 } } as const;
+const PLATE_DIM = { gold: { aspect: 67, l: 0.17, r: 0.19 }, pink: { aspect: 83, l: 0.2, r: 0.09 }, green: { aspect: 73, l: 0.2, r: 0.09 } } as const;
 const LUCKY_SWEEP_SPEED = 85; // dp per detik: pelat meluncur dari kanan layar sampai keluar di kiri
 
 /**
@@ -67,7 +68,7 @@ export function LiveAnnounce({ top }: { top: number }) {
 /** Pengumuman besar (gift besar / kemenangan Lucky besar): pelat meluncur dari kanan layar ke kiri; teks satu baris diam di tengah. */
 function Plate({ a, winW, onDone }: { a: Announce; winW: number; onDone: (key: string) => void }) {
   const w = PLATE_W;
-  const dim = PLATE_DIM[a.kind === 'gift' ? 'pink' : 'gold'];
+  const dim = PLATE_DIM[a.kind === 'gift' ? 'pink' : a.kind === 'park' ? 'green' : 'gold'];
   const h = Math.round((w * dim.aspect) / 1000);
   const x = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -99,9 +100,9 @@ function Marquee({ a }: { a: Announce }) {
           {a.from.displayName}
         </Text>
         <Text style={s.plateText} numberOfLines={1}>
-          {a.kind === 'gift' ? ` send gift ${a.gift.name}` : ` get lucky ${a.coins} coin`}
+          {a.kind === 'gift' ? ` send gift ${a.gift.name}` : a.kind === 'park' ? ` win ${a.coins} coin Gready Park` : ` get lucky ${a.coins} coin`}
         </Text>
-        <GiftIcon icon={a.gift.icon} imageUrl={a.gift.imageUrl} size={15} />
+        {a.kind === 'park' ? null : <GiftIcon icon={a.gift.icon} imageUrl={a.gift.imageUrl} size={15} />}
       </View>
     </View>
   );

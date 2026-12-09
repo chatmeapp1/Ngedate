@@ -40,7 +40,7 @@ function draw() {
 }
 
 /** Selesaikan ronde yang taruhannya sudah ditutup (undi hasil, bayar pemenang). Aman dipanggil berulang. */
-async function settleDue(client) {
+async function settleDue(client, settings, notices) {
   const { rows } = await client.query(`SELECT id FROM park_rounds WHERE NOT settled AND bet_until <= now() ORDER BY id FOR UPDATE`);
   for (const r of rows) {
     const result = draw();
@@ -52,13 +52,25 @@ async function settleDue(client) {
       await wallet.creditCoins(client, Number(w.user_id), payout, 'park_win', { type: 'park', id: Number(r.id) });
       await client.query(`UPDATE park_bets SET payout = $2 WHERE id = $1`, [w.id, payout]);
     }
+    // Kemenangan besar diumumkan hanya di room tempat pemain memasang taruhan
+    const min = Number(settings.park_win_notify_min);
+    if (min > 0 && wins.length) {
+      const { rows: big } = await client.query(
+        `SELECT b.live_id, b.user_id, u.display_name, u.avatar_url, SUM(b.payout)::bigint AS payout
+           FROM park_bets b JOIN users u ON u.id = b.user_id
+          WHERE b.round_id = $1 AND b.payout > 0 AND b.live_id IS NOT NULL
+          GROUP BY b.live_id, b.user_id, u.display_name, u.avatar_url HAVING SUM(b.payout) >= $2`,
+        [r.id, min]
+      );
+      for (const b of big) notices.push({ roundId: Number(r.id), liveId: Number(b.live_id), userId: Number(b.user_id), displayName: b.display_name, avatarUrl: b.avatar_url, coins: Number(b.payout) });
+    }
   }
 }
 
 /** Pastikan ada ronde yang sedang berjalan; kembalikan barisnya. Dipanggil di dalam transaksi. */
-async function ensureRound(client, settings) {
+async function ensureRound(client, settings, notices = []) {
   await client.query(`SELECT pg_advisory_xact_lock($1)`, [LOCK_KEY]);
-  await settleDue(client);
+  await settleDue(client, settings, notices);
   const { rows } = await client.query(`SELECT *, now() AS server_now FROM park_rounds WHERE ends_at > now() ORDER BY id DESC LIMIT 1`);
   if (rows.length) return rows[0];
   const bet = Math.max(10, Number(settings.park_bet_seconds) || 25);
@@ -82,11 +94,12 @@ function assertAllowed(settings, info) {
 }
 
 async function state(userId) {
-  return db.tx(async (client) => {
+  const notices = [];
+  const out = await db.tx(async (client) => {
     const settings = await getSettings(client);
     const info = await userInfo(client, userId, settings);
     assertAllowed(settings, info);
-    const round = await ensureRound(client, settings);
+    const round = await ensureRound(client, settings, notices);
     const now = new Date(round.server_now).getTime();
     const betUntil = new Date(round.bet_until).getTime();
     const endsAt = new Date(round.ends_at).getTime();
@@ -140,16 +153,32 @@ async function state(userId) {
       todayNet: Number(today[0].net),
     };
   });
+  flush(notices);
+  return out;
 }
 
-async function bet(userId, slot, amount) {
+/** Kirim pengumuman kemenangan ke room tempat pemain bermain (setelah transaksi selesai). */
+function flush(notices) {
+  if (!notices.length) return;
+  const live = require('./live');
+  for (const n of notices) {
+    try {
+      live.postParkWin(n);
+    } catch (e) {
+      console.error('park notice', e.message);
+    }
+  }
+}
+
+async function bet(userId, slot, amount, liveId) {
   if (!Number.isInteger(slot) || slot < 0 || slot >= SLOTS.length) throw badRequest('Slot tidak valid');
   if (!CHIPS.includes(amount)) throw badRequest('Jumlah taruhan tidak valid');
-  return db.tx(async (client) => {
+  const notices = [];
+  const out = await db.tx(async (client) => {
     const settings = await getSettings(client);
     const info = await userInfo(client, userId, settings);
     assertAllowed(settings, info);
-    const round = await ensureRound(client, settings);
+    const round = await ensureRound(client, settings, notices);
     if (new Date(round.server_now).getTime() >= new Date(round.bet_until).getTime()) throw new ApiError(409, 'BET_CLOSED', 'Taruhan sudah ditutup');
     await wallet.lockUsers(client, [userId]);
     const { rows: mine } = await client.query(`SELECT COALESCE(SUM(amount), 0)::bigint AS total FROM park_bets WHERE round_id = $1 AND user_id = $2`, [round.id, userId]);
@@ -157,9 +186,17 @@ async function bet(userId, slot, amount) {
     const { rows: slotTotal } = await client.query(`SELECT COALESCE(SUM(amount), 0)::bigint AS total FROM park_bets WHERE round_id = $1 AND slot = $2`, [round.id, slot]);
     if ((Number(slotTotal[0].total) + amount) * SLOTS[slot].mult > Number(settings.park_max_exposure)) throw new ApiError(409, 'SLOT_FULL', 'Slot ini penuh untuk ronde ini, pilih slot lain');
     const coins = await wallet.debitCoins(client, userId, amount, 'park_bet', { type: 'park', id: Number(round.id) });
-    await client.query(`INSERT INTO park_bets (round_id, user_id, slot, amount) VALUES ($1, $2, $3, $4)`, [round.id, userId, slot, amount]);
+    // room live tempat bermain (opsional; hanya dipakai untuk pengumuman kemenangan)
+    let live = null;
+    if (Number.isInteger(liveId) && liveId > 0) {
+      const { rows } = await client.query(`SELECT 1 FROM live_streams WHERE id = $1 AND status = 'live'`, [liveId]);
+      if (rows.length) live = liveId;
+    }
+    await client.query(`INSERT INTO park_bets (round_id, user_id, slot, amount, live_id) VALUES ($1, $2, $3, $4, $5)`, [round.id, userId, slot, amount, live]);
     return { coins };
   });
+  flush(notices);
+  return out;
 }
 
 module.exports = { SLOTS, CHIPS, state, bet };

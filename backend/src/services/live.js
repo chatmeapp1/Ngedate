@@ -684,6 +684,28 @@ async function sendChat(userId, id, bodyRaw) {
 }
 
 /** Penonton baru masuk room: umumkan ke seisi room (nama + tingkat VIP 0-5 untuk efek masuk). */
+/**
+ * Kemenangan game Taman: satu baris di obrolan dan satu pil hijau, HANYA di room tempat pemain bermain.
+ * n = { roundId, liveId, userId, displayName, avatarUrl, coins }
+ */
+function postParkWin(n) {
+  const id = Number(n.liveId);
+  const user = { id: n.userId, displayName: n.displayName, avatarUrl: n.avatarUrl, role: 'user', isHost: false, level: null };
+  const message = {
+    id: `pk${n.roundId}-${n.userId}`,
+    at: new Date().toISOString(),
+    body: `Selamat ${n.displayName} mendapatkan ${n.coins} coin dari game Gready Park`,
+    parkWin: { coins: n.coins },
+    user,
+  };
+  const buf = chatBuffers.get(id) || [];
+  buf.push(message);
+  if (buf.length > CHAT_KEEP) buf.shift();
+  chatBuffers.set(id, buf);
+  realtime.emitLive(id, 'live:chat', { id, message });
+  realtime.emitLive(id, 'live:announce', { key: message.id, kind: 'park', liveId: id, from: { id: n.userId, displayName: n.displayName }, coins: n.coins, gift: { name: 'Gready Park', icon: null, imageUrl: null } });
+}
+
 async function announceJoin(id, userId) {
   const { rows } = await db.query(`SELECT id, display_name, avatar_url, role, topup_total FROM users WHERE id = $1`, [userId]);
   if (!rows.length || rows[0].role === 'host') return;
@@ -1028,6 +1050,7 @@ module.exports = {
   history,
   historyDetail,
   announceJoin,
+  postParkWin,
   sendGift,
   enforceLimits,
   setTitle,

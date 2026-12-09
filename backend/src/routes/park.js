@@ -11,7 +11,7 @@ router.get('/state', wrap(async (req, res) => {
 
 // Pasang taruhan: { slot: 0-7, amount: salah satu chip }
 router.post('/bet', wrap(async (req, res) => {
-  const r = await park.bet(req.user.id, Number(req.body.slot), Number(req.body.amount));
+  const r = await park.bet(req.user.id, Number(req.body.slot), Number(req.body.amount), Number(req.body.liveId) || null);
   res.status(201).json(r);
 }));
 

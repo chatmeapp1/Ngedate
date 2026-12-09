@@ -276,7 +276,7 @@
 
   function place(i) {
     if (!S || S.round.phase !== 'bet' || S.round.betLeft - (Date.now() - lastFetch) / 1000 <= 0) return;
-    req('POST', '/api/park/bet', { slot: i, amount: chip }).then(function (r) {
+    req('POST', '/api/park/bet', { slot: i, amount: chip, liveId: window.AMORA_LIVE || undefined }).then(function (r) {
       if (r.status === 201) { SFX.click(); S.coins = r.body.coins; var m = S.mine.filter(function (x) { return x.slot === i; })[0]; if (m) m.amount += chip; else S.mine.push({ slot: i, amount: chip }); paint(); }
       else if (r.status === 401) post({ type: 'need-token' });
       else if (r.status === 402) { showToast('Koin tidak cukup', true); post({ type: 'topup' }); }
