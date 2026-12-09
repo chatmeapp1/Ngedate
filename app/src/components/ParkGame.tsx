@@ -8,7 +8,7 @@ import { Text } from '@/components/I18nText';
 import { api, getAccessToken, getServerUrl } from '@/lib/api';
 
 /** Game Taman (HTML5): setengah layar di ruang live. Halaman dimuat dari server; data lewat /api/park dengan token pengguna. */
-export function ParkGame({ liveId, onClose, game = 'park' }: { liveId?: number; onClose: () => void; game?: 'park' | 'gem' | 'patti' | 'luck' }) {
+export function ParkGame({ liveId, onClose, game = 'park' }: { liveId?: number; onClose: () => void; game?: 'park' | 'gem' | 'patti' | 'luck' | 'slots' }) {
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const web = useRef<WebView>(null);
@@ -32,13 +32,13 @@ export function ParkGame({ liveId, onClose, game = 'park' }: { liveId?: number; 
   };
 
   return (
-    <View style={[s.wrap, game === 'gem' && { backgroundColor: '#1a0a05' }, game === 'patti' && { backgroundColor: '#8a4a22' }, game === 'luck' && { backgroundColor: '#2a0a66' }, { height: Math.round(height * 0.5) + insets.bottom, paddingBottom: insets.bottom + 6 }]}>
+    <View style={[s.wrap, game === 'gem' && { backgroundColor: '#1a0a05' }, game === 'patti' && { backgroundColor: '#8a4a22' }, game === 'luck' && { backgroundColor: '#2a0a66' }, game === 'slots' && { backgroundColor: '#0b1040' }, { height: Math.round(height * 0.5) + insets.bottom, paddingBottom: insets.bottom + 6 }]}>
       <Pressable onPress={onClose} hitSlop={10} style={s.close}>
         <Ionicons name="close" size={18} color="#fff" />
       </Pressable>
       <WebView
         ref={web}
-        source={{ uri: `${getServerUrl()}/games/${game === 'gem' ? 'gem' : game === 'patti' ? 'patti' : game === 'luck' ? 'luck77' : 'taman'}/index.html` }}
+        source={{ uri: `${getServerUrl()}/games/${game === 'gem' ? 'gem' : game === 'patti' ? 'patti' : game === 'luck' ? 'luck77' : game === 'slots' ? 'slots' : 'taman'}/index.html` }}
         injectedJavaScriptBeforeContentLoaded={`window.AMORA_TOKEN = ${JSON.stringify(token)}; window.AMORA_LIVE = ${Number(liveId) || 0}; true;`}
         onMessage={onMessage}
         style={s.web}

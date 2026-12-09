@@ -36,7 +36,7 @@ async function state(userId) {
     bets: BETS,
     symbols: engine.SYMBOLS,
     triple: engine.TRIPLE,
-    cherry: [engine.CHERRY_ONE, engine.CHERRY_TWO],
+    apple: [engine.APPLE_ONE, engine.APPLE_TWO],
     history: hist.map((h) => ({ id: Number(h.id), bet: Number(h.bet), win: Number(h.win), reels: h.result.reels })),
     todayWin: Number(today[0].win),
     todayNet: Number(today[0].net),

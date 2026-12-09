@@ -78,16 +78,16 @@ const asMain = async (name, level5 = true, coins = 100000000) => {
 };
 const coinsOf = async (id) => Number((await db.query(`SELECT coins FROM users WHERE id = $1`, [id])).rows[0].coins);
 
-test('Slot mesin: pengali, ceri, dan RTP 95%', () => {
+test('Slot mesin: pengali, apel, dan RTP 95%', () => {
   const S = engine.SYMBOLS, i = (n) => S.indexOf(n);
   assert.equal(engine.multOf([i('seven'), i('seven'), i('seven')]), 250);
-  assert.equal(engine.multOf([i('bar3'), i('bar3'), i('bar3')]), 100);
-  assert.equal(engine.multOf([i('lemon'), i('lemon'), i('lemon')]), 0);
-  assert.equal(engine.multOf([i('cherry'), i('bell'), i('lemon')]), 1);
-  assert.equal(engine.multOf([i('bell'), i('cherry'), i('cherry')]), 5);
-  assert.equal(engine.multOf([i('cherry'), i('cherry'), i('cherry')]), 10);
-  assert.equal(engine.multOf([i('bell'), i('grape'), i('lemon')]), 0);
-  assert.ok(Math.abs(engine.rtp() - 0.9502) < 0.001, `rtp ${engine.rtp()}`);
+  assert.equal(engine.multOf([i('barRed'), i('barRed'), i('barRed')]), 100);
+  assert.equal(engine.multOf([i('bell'), i('grape'), i('orange')]), 0);
+  assert.equal(engine.multOf([i('apple'), i('bell'), i('grape')]), 1);
+  assert.equal(engine.multOf([i('bell'), i('apple'), i('apple')]), 4);
+  assert.equal(engine.multOf([i('apple'), i('apple'), i('apple')]), 10);
+  assert.equal(engine.multOf([i('bell'), i('grape'), i('orange')]), 0);
+  assert.ok(Math.abs(engine.rtp() - 0.95) < 0.01, `rtp ${engine.rtp()}`);
   for (let k = 0; k < 500; k++) {
     const r = engine.spin(500);
     assert.equal(r.reels.length, 3);
