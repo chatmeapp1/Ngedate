@@ -33,7 +33,7 @@
   .reel { position: relative; width: 91px; height: 124px; overflow: hidden; }
   .strip { position: absolute; left: 0; top: 0; width: 100%; will-change: transform; }
   .cell { width: 91px; height: 41.33px; display: flex; align-items: center; justify-content: center; }
-  .cell img { max-width: 70px; max-height: 36px; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
+  .cell img { max-width: 72px; max-height: 36px; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
   .cell.w { animation: pulse .45s ease-in-out infinite alternate; }
   .cell.w img { filter: drop-shadow(0 0 6px #fff176) drop-shadow(0 0 3px #ffb400); }
   @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.18); } }
@@ -78,7 +78,8 @@
   .body p { margin: 0 0 6px; } .body b { color: #ffd65a; }
   .pr { display: flex; align-items: center; justify-content: space-between; padding: 3px 8px; margin-bottom: 3px; border-radius: 8px; background: rgba(0,0,0,.28); font-weight: 800; }
   .pr .im { display: flex; gap: 2px; align-items: center; height: 24px; }
-  .pr .im img { height: 22px; max-width: 34px; object-fit: contain; }
+  .pr .im img { height: 22px; max-width: 40px; object-fit: contain; }
+  .pr .im img[src*=barMix] { height: 30px; max-width: 60px; }
   #toast { position: absolute; left: 50%; top: 150px; transform: translateX(-50%); z-index: 25; background: rgba(0,0,0,.8); border: 1px solid #6ac3ff; border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 700; display: none; white-space: nowrap; }
   #msg { position: absolute; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgba(8,12,60,.94); font-weight: 800; font-size: 15px; line-height: 1.5; }
   #load { position: absolute; inset: 0; z-index: 50; background: radial-gradient(ellipse at 50% 20%, #5b2bd6 0%, #2a1a8a 40%, #0b1040 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; transition: opacity .4s; }
@@ -228,7 +229,7 @@
   function row(imgs, m) { return '<div class="pr"><span class="im">' + imgs.map(function (s) { return '<img src="img/' + s + '.webp" alt="">'; }).join('') + '</span><span>x' + xs(m) + '</span></div>'; }
   function paytable() {
     var h = '', i, s;
-    for (i = 0; i < 8; i++) { s = SYM[i]; h += row([s, s, s], TRIPLE[i]); if (i === 3) h += row(['barRed', 'barBlue', 'barGreen'], MIXED); }
+    for (i = 0; i < 8; i++) { s = SYM[i]; h += row([s, s, s], TRIPLE[i]); if (i === 3) h += row(['barMix'], MIXED); }
     for (i = 0; i < 8; i++) { s = SYM[i]; h += row([s, s], PAIR[i]); }
     $('paytable').innerHTML = h;
   }
@@ -296,7 +297,7 @@
   $('rclose').onclick = function () { $('rules').classList.remove('on'); };
 
   // ---------- muat aset ----------
-  var ASSETS = ['box', 'panel', 'spin', 'seven', 'barRed', 'barBlue', 'barGreen', 'bell', 'grape', 'orange', 'apple'];
+  var ASSETS = ['box', 'panel', 'spin', 'seven', 'barRed', 'barBlue', 'barGreen', 'barMix', 'bell', 'grape', 'orange', 'apple'];
   function loadProgress() {
     var total = ASSETS.length + 1, done = loaded + (S ? 1 : 0), p = Math.round(done / total * 100);
     $('lfill').style.width = p + '%'; $('ltxt').textContent = 'Mengunduh aset… ' + p + '%';
