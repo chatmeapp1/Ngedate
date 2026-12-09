@@ -18,7 +18,7 @@ const SLOTS = [
 ];
 // Letak simbol di roda (8 segmen searah jarum jam dari atas); tampilan memilih segmen dengan simbol hasil
 const WHEEL = ['plum', 'melon', 'plum', 'seven', 'plum', 'melon', 'plum', 'melon'];
-const CHIPS = [500, 1000, 10000, 30000, 50000];
+const CHIPS = [100, 500, 1000, 10000, 30000, 50000];
 const SPIN_SECONDS = 5;
 const RESULT_SECONDS = 5;
 const LOCK_KEY = 7210003;
