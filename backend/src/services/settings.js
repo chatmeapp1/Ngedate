@@ -126,6 +126,11 @@ const DEFAULTS = {
   park_max_exposure: 5000000,
   // Kemenangan Taman >= nilai ini (koin) diumumkan: baris obrolan di room tempat bermain + pil hijau di semua room live (0 = nonaktif)
   park_win_notify_min: 5000,
+  // Game Lucky Gem (slot): aktif, level minimal, kemenangan maksimal per putaran (koin; sisanya dipotong), kemenangan yang diumumkan di room (koin, 0 = nonaktif)
+  gem_enabled: 1,
+  gem_min_level: 5,
+  gem_max_win: 5000000,
+  gem_win_notify_min: 50000,
   // Gaji pokok host: 1 = waktu dihitung saat host SIARAN LIVE, 0 = saat host online di app
   salary_require_live: 1,
   // Batas durasi SEKALI siaran live (menit). 0 = tanpa batas. Siaran diputus otomatis saat batas tercapai; host boleh langsung mulai lagi.

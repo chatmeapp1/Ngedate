@@ -117,6 +117,7 @@ function createApp() {
   app.use('/api/lucky', authenticate, require('./routes/lucky'));
   app.use('/api/jackpot', authenticate, require('./routes/jackpot'));
   app.use('/api/park', authenticate, require('./routes/park'));
+  app.use('/api/gem', authenticate, require('./routes/gem'));
   app.use('/api/referral', authenticate, require('./routes/referral'));
   app.use('/api/rankings', authenticate, require('./routes/rankings'));
   app.use('/api/presence', authenticate, require('./routes/presence'));
