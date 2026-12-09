@@ -29,7 +29,7 @@ function vipBubble(vip?: number) {
   return { backgroundColor: c + '73', borderWidth: 1.5, borderColor: c } as const;
 }
 
-export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore, onGift, onGame, onOpenGame, footer, kbListMax, listMax }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void; onGift?: () => void; onGame?: () => void; onOpenGame?: () => void; footer?: ReactNode; kbListMax?: number; listMax?: number }) {
+export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMore, onGift, onGame, onOpenGame, footer, kbListMax, listMax }: { liveId: number; chat: LiveChatMessage[]; canSend?: boolean; bottomInset: number; onMore?: () => void; onGift?: () => void; onGame?: () => void; onOpenGame?: (game?: string) => void; footer?: ReactNode; kbListMax?: number; listMax?: number }) {
   const translateOn = useLiveTools().translate;
   const listRef = useRef<FlatList<LiveChatMessage>>(null);
   const [text, setText] = useState('');
@@ -127,9 +127,9 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
             return (
               <View style={[s.bubble, s.bubbleBox]}>
                 <Text style={s.boxText}>
-                  Selamat <Text style={s.boxName}>{u.displayName}</Text> mendapatkan <Text style={s.boxGift}>{number(item.parkWin.coins)}</Text> coin dari game Gready Park
+                  Selamat <Text style={s.boxName}>{u.displayName}</Text> mendapatkan <Text style={s.boxGift}>{number(item.parkWin.coins)}</Text> coin dari game {item.parkWin.game || 'Gready Park'}
                   {onOpenGame ? (
-                    <Text style={s.openLink} onPress={onOpenGame}>
+                    <Text style={s.openLink} onPress={() => onOpenGame(item.parkWin?.game)}>
                       {'  '}Open
                     </Text>
                   ) : null}

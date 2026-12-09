@@ -7,7 +7,7 @@ import { Text } from '@/components/I18nText';
 import { api, getAccessToken, getServerUrl } from '@/lib/api';
 
 /** Game Taman (HTML5): setengah layar di ruang live. Halaman dimuat dari server; data lewat /api/park dengan token pengguna. */
-export function ParkGame({ liveId, onClose }: { liveId?: number; onClose: () => void }) {
+export function ParkGame({ liveId, onClose, game = 'park' }: { liveId?: number; onClose: () => void; game?: 'park' | 'gem' }) {
   const { height } = useWindowDimensions();
   const web = useRef<WebView>(null);
   const token = getAccessToken() ?? '';
@@ -36,7 +36,7 @@ export function ParkGame({ liveId, onClose }: { liveId?: number; onClose: () => 
       </Pressable>
       <WebView
         ref={web}
-        source={{ uri: `${getServerUrl()}/games/taman/index.html` }}
+        source={{ uri: `${getServerUrl()}/games/${game === 'gem' ? 'gem' : 'taman'}/index.html` }}
         injectedJavaScriptBeforeContentLoaded={`window.AMORA_TOKEN = ${JSON.stringify(token)}; window.AMORA_LIVE = ${Number(liveId) || 0}; true;`}
         onMessage={onMessage}
         style={s.web}

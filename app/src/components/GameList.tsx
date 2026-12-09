@@ -4,7 +4,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 
-const GAMES = [{ key: 'park', name: 'Gready Park', icon: require('../../assets/game-gready-park.webp'), tint: ['#34D399', '#2563EB'] as const }];
+const GAMES = [
+  { key: 'park', name: 'Gready Park', icon: require('../../assets/game-gready-park.webp'), tint: ['#34D399', '#2563EB'] as const },
+  { key: 'gem', name: 'Lucky Gem', icon: require('../../assets/game-lucky-gem.webp'), tint: ['#F59E0B', '#9F1239'] as const },
+];
 
 /** Daftar game di ruang live: setengah layar bawah. Pilih game untuk membukanya. */
 export function GameList({ onClose, onPick }: { onClose: () => void; onPick: (key: string) => void }) {
