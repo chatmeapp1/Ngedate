@@ -564,6 +564,13 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('park_win_notify_min', 'Game Taman: pengumuman kemenangan (koin)', 0, 1e10);
   whole('park_max_exposure', 'Game Taman: batas pembayaran per slot (koin)', 10000, 1e10);
   for (const k of ['park_enabled', 'park_min_level', 'park_bet_seconds', 'park_max_bet_round', 'park_max_exposure', 'park_win_notify_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  whole('luck_enabled', 'Luck 77: aktif', 0, 1);
+  whole('luck_min_level', 'Luck 77: level minimal', 0, 10);
+  whole('luck_bet_seconds', 'Luck 77: lama taruhan (detik)', 10, 120);
+  whole('luck_max_bet_round', 'Luck 77: batas taruhan per ronde (koin)', 500, 1e9);
+  whole('luck_win_notify_min', 'Luck 77: pengumuman kemenangan (koin)', 0, 1e10);
+  whole('luck_max_exposure', 'Luck 77: batas pembayaran per kotak (koin)', 10000, 1e10);
+  for (const k of ['luck_enabled', 'luck_min_level', 'luck_bet_seconds', 'luck_max_bet_round', 'luck_max_exposure', 'luck_win_notify_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('patti_enabled', 'Teen Patti: aktif', 0, 1);
   whole('patti_min_level', 'Teen Patti: level minimal', 0, 10);
   whole('patti_bet_seconds', 'Teen Patti: lama taruhan (detik)', 10, 120);
