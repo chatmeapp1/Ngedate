@@ -44,6 +44,7 @@ export function ParkGame({ onClose }: { onClose: () => void }) {
         overScrollMode="never"
         scrollEnabled={false}
         javaScriptEnabled
+        mediaPlaybackRequiresUserAction={false}
         originWhitelist={['*']}
         setSupportMultipleWindows={false}
       />

@@ -67,7 +67,7 @@
 </head>
 <body>
 <div id="app">
-  <div class="bar"><span class="title">🌼 Taman Beruntung</span><span class="pill">🪙 <span id="coins">0</span></span></div>
+  <div class="bar"><span class="title">🌼 Taman Beruntung</span><span><span class="pill" id="snd" style="cursor:pointer;margin-right:6px">🔊</span><span class="pill">🪙 <span id="coins">0</span></span></span></div>
   <div id="stage"><div id="wheel"><div id="center"><img id="cimg" src="img/girl.webp" alt=""><div id="cbig">…</div></div></div><div id="toast"></div></div>
   <div id="chips"></div>
   <div class="foot"><div id="hist"></div><div id="net">Hari ini: 0</div></div>
@@ -77,16 +77,44 @@
 </div>
 <script>
 (function () {
+  // Suara sintetis (WebAudio): tanpa file tambahan. Aktif setelah sentuhan pertama; tombol 🔊 untuk membisukan.
+  var AC = null, muted = false;
+  try { muted = localStorage.getItem('taman_mute') === '1'; } catch (e) {}
+  function ac() {
+    if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+    if (AC.state === 'suspended') AC.resume();
+    return AC;
+  }
+  function tone(freq, dur, type, vol, delay, slide) {
+    if (muted) return; var c = ac(); if (!c) return;
+    var t0 = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.2, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+  var SFX = {
+    click: function () { tone(660, 0.07, 'triangle', 0.18); tone(990, 0.06, 'triangle', 0.12, 0.04); },
+    tick: function (p) { tone(420 + 380 * p, 0.05, 'square', 0.07); },
+    stop: function () { tone(330, 0.25, 'sawtooth', 0.12, 0, 160); tone(880, 0.3, 'triangle', 0.16, 0.05); },
+    win: function () { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, 0.28, 'triangle', 0.2, i * 0.09); }); tone(2093, 0.5, 'sine', 0.08, 0.45); },
+    lose: function () { tone(300, 0.22, 'sine', 0.13); tone(220, 0.3, 'sine', 0.12, 0.16); },
+    warn: function () { tone(880, 0.06, 'square', 0.08); }
+  };
+  function paintSnd() { $('snd').textContent = muted ? '🔇' : '🔊'; }
+
   function art(key) { return 'img/' + key + '.webp'; }
   var CHIPIMG = { 500: 'chip_500', 1000: 'chip_1k', 5000: 'chip_5k', 10000: 'chip_10k', 50000: 'chip_50k' };
   var API = location.origin;
   var token = (window.AMORA_TOKEN || (location.hash.match(/token=([^&]+)/) || [])[1] || '');
-  var S = null, chip = 500, lastFetch = 0, animRound = 0, hot = -1, winSlot = -1, busy = false, toastTimer = 0;
+  var lastWarn = 0, S = null, chip = 500, lastFetch = 0, animRound = 0, hot = -1, winSlot = -1, busy = false, toastTimer = 0;
   var $ = function (id) { return document.getElementById(id); };
   var wheel = $('wheel'), slotEls = [];
   function fmt(n) { n = Number(n) || 0; return String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
   function short(n) { return n >= 1000 ? (n / 1000) + 'K' : String(n); }
   function post(o) { try { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(o)); } catch (e) {} }
+  $('snd').onclick = function () { muted = !muted; try { localStorage.setItem('taman_mute', muted ? '1' : '0'); } catch (e) {} paintSnd(); if (!muted) SFX.click(); };
+  paintSnd();
   window.setToken = function (t) { token = t; fetchState(); };
 
   function req(method, path, body) {
@@ -143,7 +171,7 @@
       var d = document.createElement('div');
       d.className = 'chip' + (c === chip ? ' sel' : '');
       d.innerHTML = '<img src="img/' + (CHIPIMG[c] || 'chip_500') + '.webp" alt="">';
-      d.onclick = function () { chip = c; Array.prototype.forEach.call(cw.children, function (x) { x.classList.remove('sel'); }); d.classList.add('sel'); };
+      d.onclick = function () { SFX.click(); chip = c; Array.prototype.forEach.call(cw.children, function (x) { x.classList.remove('sel'); }); d.classList.add('sel'); };
       cw.appendChild(d);
     });
     layout();
@@ -162,6 +190,7 @@
     if (!S.winners || !S.winners.length) h += '<div class="none">Tidak ada pemenang</div>';
     else S.winners.slice(0, 3).forEach(function (w, i) { h += '<div class="row"><span class="no">' + (i + 1) + '</span><img src="' + esc(pic(w.avatarUrl)) + '" alt=""><span class="nm">' + esc(w.displayName) + '</span><em>🪙 ' + fmt(w.payout) + '</em></div>'; });
     $('rbody').innerHTML = h + '</div>';
+    setTimeout(function () { (my.payout > 0 ? SFX.win : my.bet > 0 ? SFX.lose : function () {})(); }, 350);
     var left = 3; $('rcnt').textContent = '(' + left + 's)'; $('res').classList.add('on');
     clearInterval(resTick);
     resTick = setInterval(function () { left--; if (left <= 0) { clearInterval(resTick); $('res').classList.remove('on'); } else $('rcnt').textContent = '(' + left + 's)'; }, 1000);
@@ -197,6 +226,7 @@
     var phase = r.phase;
     if (phase === 'bet' && betLeft <= 0) phase = 'wait'; // menunggu hasil dari server
     if (phase === 'bet') {
+      var bl = Math.ceil(betLeft); if (bl <= 3 && bl !== lastWarn) { lastWarn = bl; SFX.warn(); }
       $('cbig').textContent = Math.ceil(betLeft) + ' dtk'; $('cimg').src = 'img/girl.webp';
       hot = -1; winSlot = -1;
       if ($('res').classList.contains('on')) { clearInterval(resTick); $('res').classList.remove('on'); }
@@ -226,8 +256,8 @@
     for (k = 1; k <= steps; k++) { var x = 1 + 5 * Math.pow(k / steps, 3); w.push(x); sum += x; }
     var unit = Math.max(0.9, secs - 0.4) * 1000 / sum;
     (function next() {
-      cur = (cur + 1) % n; hot = cur; paint();
-      if (++i >= steps) { hot = -1; winSlot = result; paint(); return; }
+      cur = (cur + 1) % n; hot = cur; paint(); SFX.tick(i / steps);
+      if (++i >= steps) { hot = -1; winSlot = result; paint(); SFX.stop(); return; }
       spinTimer = setTimeout(next, Math.max(30, unit * w[i]));
     })();
   }
@@ -247,7 +277,7 @@
   function place(i) {
     if (!S || S.round.phase !== 'bet' || S.round.betLeft - (Date.now() - lastFetch) / 1000 <= 0) return;
     req('POST', '/api/park/bet', { slot: i, amount: chip }).then(function (r) {
-      if (r.status === 201) { S.coins = r.body.coins; var m = S.mine.filter(function (x) { return x.slot === i; })[0]; if (m) m.amount += chip; else S.mine.push({ slot: i, amount: chip }); paint(); }
+      if (r.status === 201) { SFX.click(); S.coins = r.body.coins; var m = S.mine.filter(function (x) { return x.slot === i; })[0]; if (m) m.amount += chip; else S.mine.push({ slot: i, amount: chip }); paint(); }
       else if (r.status === 401) post({ type: 'need-token' });
       else if (r.status === 402) { showToast('Koin tidak cukup', true); post({ type: 'topup' }); }
       else showToast((r.body && r.body.error && r.body.error.message) || 'Gagal memasang taruhan', true);
