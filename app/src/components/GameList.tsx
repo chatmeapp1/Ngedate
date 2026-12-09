@@ -8,6 +8,7 @@ const GAMES = [
   { key: 'park', name: 'Gready Park', icon: require('../../assets/game-gready-park.webp'), tint: ['#34D399', '#2563EB'] as const, full: true },
   { key: 'gem', name: 'Lucky Gem', icon: require('../../assets/game-lucky-gem.webp'), tint: ['#F59E0B', '#9F1239'] as const, full: false },
   { key: 'patti', name: 'Teen Pati', icon: require('../../assets/game-teen-pati.webp'), tint: ['#38BDF8', '#16A34A'] as const, full: true },
+  { key: 'luck', name: 'Luck 77', icon: require('../../assets/game-luck-77.webp'), tint: ['#A855F7', '#DB2777'] as const, full: true },
 ];
 
 /** Daftar game di ruang live: setengah layar bawah. Pilih game untuk membukanya. */

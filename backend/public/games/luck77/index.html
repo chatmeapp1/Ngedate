@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Luck 77</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: #2a0a66; }
+  body { color: #fff; background: radial-gradient(ellipse at 50% 30%, #8a2cff 0%, #4a12a8 45%, #1d0647 100%); }
+  #app { position: absolute; inset: 0; overflow: hidden; }
+  #rays { position: absolute; left: 50%; top: 30%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax; opacity: .22; pointer-events: none;
+    background: repeating-conic-gradient(from 0deg, rgba(255,230,255,.95) 0deg 7deg, transparent 7deg 22deg); animation: spin 60s linear infinite;
+    -webkit-mask-image: radial-gradient(circle, #000 0, transparent 30%); mask-image: radial-gradient(circle, #000 0, transparent 30%); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .sp { position: absolute; width: 6px; height: 6px; background: #fff; border-radius: 50%; box-shadow: 0 0 8px 3px rgba(255,220,255,.9); opacity: 0; animation: tw 3s ease-in-out infinite; pointer-events: none; }
+  @keyframes tw { 0%, 100% { opacity: 0; transform: scale(.3); } 50% { opacity: .9; transform: scale(1); } }
+  #scene { position: absolute; left: 0; top: 0; width: 400px; height: 392px; transform-origin: 0 0; }
+  .abs { position: absolute; }
+  img { display: block; pointer-events: none; -webkit-user-drag: none; }
+  .txt { color: #fff6d6; font-weight: 900; text-shadow: 0 1px 0 #5a1480, 0 0 4px rgba(0,0,0,.7); }
+  .bar { position: absolute; }
+  .bar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+  .bar span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  #bal { left: 40px; top: 6px; width: 132px; height: 32px; }
+  #timer { left: 176px; top: 6px; width: 122px; height: 32px; }
+  #timer b { color: #ffd65a; margin-left: 5px; font-size: 15px; }
+  #timer.hot b { color: #ff6b6b; animation: beat .5s ease-in-out infinite alternate; }
+  @keyframes beat { from { transform: scale(1); } to { transform: scale(1.25); } }
+  .rb { position: absolute; top: 5px; width: 34px; height: 34px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 900;
+    background: radial-gradient(circle at 50% 30%, #c04cff, #7a14c8); border: 2.5px solid #f6b73c; box-shadow: 0 2px 4px rgba(0,0,0,.5); color: #fff; transition: transform .1s; }
+  .rb:active { transform: scale(.92); }
+  #sound { left: 304px; } #help { left: 346px; }
+  /* roda */
+  #wheel { left: 108px; top: 38px; width: 184px; height: 184px; }
+  #wring { position: absolute; inset: 0; border-radius: 50%; border: 4px solid #f6b73c; box-shadow: 0 0 0 2px #7a14c8, 0 0 16px 3px rgba(255,200,80,.55), inset 0 0 18px rgba(0,0,0,.45);
+    background: radial-gradient(circle, #5a1ab4 0%, #36097f 70%, #260660 100%); }
+  .lamp { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #ffe9a0; box-shadow: 0 0 5px 1px #ffc83a; animation: lamp 1s steps(1) infinite; }
+  .lamp:nth-child(odd) { animation-delay: .5s; }
+  @keyframes lamp { 0% { opacity: 1; } 50% { opacity: .25; } }
+  .tile { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 11px; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(#8e2fe0, #50129a); border: 2.5px solid #f6b73c; box-shadow: 0 2px 3px rgba(0,0,0,.5), inset 0 0 8px rgba(0,0,0,.35); transition: filter .15s; }
+  .tile img { max-width: 32px; max-height: 32px; }
+  .tile.hl { background: linear-gradient(#ffe27a, #ff9a1a); border-color: #fff; box-shadow: 0 0 14px 4px rgba(255,230,120,.95), 0 0 4px #fff; z-index: 2; }
+  .tile.win { animation: tilewin .45s ease-in-out infinite alternate; z-index: 3; }
+  @keyframes tilewin { from { transform: scale(1); } to { transform: scale(1.22); } }
+  .tile.dim { filter: brightness(.55) saturate(.8); }
+  #hub { position: absolute; left: 50%; top: 50%; width: 64px; height: 68px; margin: -34px 0 0 -32px; }
+  #hub img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); animation: bob 2s ease-in-out infinite alternate; }
+  @keyframes bob { from { transform: scale(1); } to { transform: scale(1.06); } }
+  #msg2 { left: 0; top: 220px; width: 400px; height: 13px; text-align: center; font-size: 11px; line-height: 13px; }
+  /* kotak taruhan */
+  .box { position: absolute; top: 235px; width: 124px; height: 85px; cursor: pointer; transition: transform .1s, filter .2s; }
+  .box:active { transform: scale(.97); }
+  .box > img.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+  .box .sym { position: absolute; left: 8px; top: 10px; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; }
+  .box .sym img { max-width: 52px; max-height: 50px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+  .mult { position: absolute; right: 8px; top: 14px; width: 54px; text-align: center; font-size: 25px; line-height: 1; font-weight: 900; font-style: italic; letter-spacing: -1px; color: #ffd23a;
+    background: linear-gradient(#fff3a8, #ffb400 55%, #ff8a00); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; -webkit-text-stroke: 1.2px #9a1d1d; paint-order: stroke fill; filter: drop-shadow(0 2px 0 #6e0f0f); }
+  .mult.s { font-size: 21px; }
+  .stake { position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%); min-width: 62px; padding: 1px 8px; border-radius: 9px; background: rgba(30,4,70,.8); border: 1.5px solid #f6b73c; font-size: 10px; text-align: center; white-space: nowrap; color: #ffe27a; font-weight: 800; }
+  .box.win { animation: glow .5s ease-in-out infinite alternate; filter: drop-shadow(0 0 10px #fff176) drop-shadow(0 0 5px #ffd400); }
+  .box.lose { filter: brightness(.6) saturate(.7); }
+  @keyframes glow { from { transform: scale(1); } to { transform: scale(1.05); } }
+  .gain { position: absolute; left: 50%; top: -4px; transform: translateX(-50%); font-size: 18px; color: #ffe27a; z-index: 5; display: none; pointer-events: none; text-shadow: 0 2px 0 #6b1a8a, 0 0 8px rgba(255,200,40,.9); white-space: nowrap; }
+  .gain.on { display: block; animation: rise 1.8s ease-out forwards; }
+  @keyframes rise { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.6); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.25); } 100% { opacity: 1; transform: translate(-50%, -16px) scale(1); } }
+  /* chip */
+  #chips { left: 0; top: 324px; width: 400px; height: 48px; }
+  .chip { position: absolute; top: 4px; width: 42px; height: 42px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 11px; transition: transform .12s, filter .12s;
+    border: 3px solid #fff; box-shadow: 0 3px 3px rgba(0,0,0,.5), inset 0 0 0 3px var(--c), inset 0 0 0 5px rgba(255,255,255,.65); background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), var(--c) 55%); }
+  .chip span { color: #fff; font-weight: 900; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+  .chip.sel { transform: translateY(-6px) scale(1.15); filter: drop-shadow(0 0 7px #fff176); }
+  #repeat { position: absolute; left: 8px; top: 366px; width: 82px; height: 24px; border-radius: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 11px;
+    background: linear-gradient(#c04cff, #7a14c8); border: 2px solid #f6b73c; box-shadow: 0 2px 3px rgba(0,0,0,.5); }
+  #repeat:active { transform: scale(.95); }
+  #hist { left: 98px; top: 366px; width: 296px; height: 24px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 8px; background: rgba(25,4,60,.6); border-radius: 12px; font-size: 10px; }
+  #hist em { font-style: normal; margin-right: auto; opacity: .85; font-weight: 800; }
+  #hist i { width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.14); border: 1.5px solid #f6b73c; display: flex; align-items: center; justify-content: center; flex: none; }
+  #hist i img { width: 12px; height: 12px; object-fit: contain; }
+  .ov { position: absolute; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(15,3,40,.75); }
+  .ov.on { display: flex; animation: fin .2s ease-out; }
+  @keyframes fin { from { opacity: 0; } to { opacity: 1; } }
+  .panel { position: relative; width: 340px; max-height: 94%; border-radius: 16px; border: 3px solid #f6b73c; background: linear-gradient(#7a24d0, #3a0e86); box-shadow: 0 6px 22px rgba(0,0,0,.7); padding: 14px 14px 12px; display: flex; flex-direction: column; }
+  .panel h3 { margin: 0 0 8px; text-align: center; font-size: 17px; }
+  .panel .x { position: absolute; right: 8px; top: 8px; width: 26px; height: 26px; border-radius: 50%; background: #dc2626; border: 2px solid #ffd65a; display: flex; align-items: center; justify-content: center; font-weight: 900; cursor: pointer; }
+  .body { overflow: auto; font-size: 12px; line-height: 1.4; color: #f3dcff; min-height: 0; }
+  .body p { margin: 0 0 6px; } .body b { color: #ffd65a; }
+  .rank { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; margin-bottom: 3px; border-radius: 8px; background: rgba(0,0,0,.25); font-weight: 700; }
+  .rank img { height: 22px; width: 30px; object-fit: contain; }
+  #toast { position: absolute; left: 50%; top: 212px; transform: translateX(-50%); z-index: 25; background: rgba(0,0,0,.8); border: 1px solid #f6b73c; border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 700; display: none; white-space: nowrap; }
+  #msg { position: absolute; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; background: rgba(30,4,70,.93); font-weight: 800; font-size: 15px; line-height: 1.5; }
+  #load { position: absolute; inset: 0; z-index: 50; background: radial-gradient(ellipse at 50% 30%, #8a2cff 0%, #4a12a8 45%, #1d0647 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; transition: opacity .4s; }
+  #load.off { opacity: 0; pointer-events: none; }
+  #load img { width: 170px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.55)); animation: bob 1.2s ease-in-out infinite alternate; }
+  #lbar { width: 62%; max-width: 260px; height: 14px; border-radius: 7px; background: rgba(0,0,0,.55); border: 2px solid #f6b73c; overflow: hidden; }
+  #lfill { height: 100%; width: 0; background: linear-gradient(#ffe27a, #f0a800); transition: width .2s; }
+  #ltxt { font-size: 13px; font-weight: 800; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="rays"></div>
+  <div id="sparks"></div>
+  <div id="scene">
+    <div class="bar" id="bal"><img src="img/bar.webp" alt=""><span id="balv" class="txt">0</span></div>
+    <div class="bar" id="timer"><img src="img/bar.webp" alt=""><span class="txt" id="tt">Memuat</span></div>
+    <div class="rb" id="sound">♪</div>
+    <div class="rb" id="help">?</div>
+    <div class="abs" id="wheel"><div id="wring"></div><div id="hub"><img src="img/logo.webp" alt=""></div></div>
+    <div class="abs txt" id="msg2"></div>
+    <div id="boxes"></div>
+    <div class="abs" id="chips"></div>
+    <div class="txt" id="repeat">↻ Ulangi</div>
+    <div class="abs txt" id="hist"><em>Hasil</em></div>
+  </div>
+
+  <div class="ov" id="rules"><div class="panel">
+    <div class="x" id="rclose">✕</div>
+    <h3 class="txt">Aturan Luck 77</h3>
+    <div class="body">
+      <p>Pilih chip lalu <b>ketuk salah satu dari 3 kotak</b> sebelum waktu taruhan habis. Lampu di roda berputar dan berhenti di satu simbol: kotak dengan simbol itu <b>menang</b>.</p>
+      <div class="rank"><span>Anggur</span><span><b>2x</b> taruhan</span></div>
+      <div class="rank"><span>Semangka</span><span><b>2,4x</b> taruhan</span></div>
+      <div class="rank"><span>77</span><span><b>8x</b> taruhan</span></div>
+      <p style="margin-top:6px">Taruhan bisa ditambah ke beberapa kotak. Hasil ditentukan oleh server dan tidak bisa diubah. Semakin besar pengali, semakin jarang muncul.</p>
+    </div>
+  </div></div>
+
+  <div id="toast"></div>
+  <div id="msg"></div>
+  <div id="load"><img src="img/logo.webp" alt=""><div id="lbar"><div id="lfill"></div></div><div id="ltxt" class="txt">Mengunduh aset…</div></div>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var API = location.origin;
+  var token = (window.AMORA_TOKEN || (location.hash.match(/token=([^&]+)/) || [])[1] || '');
+  var KEYS = ['plum', 'melon', 'seven'], IMG = { plum: 'anggur', melon: 'semangka', seven: 'tujuh' }, NAME = ['Anggur', 'Semangka', '77'];
+  var MULT = ['2', '2,4', '8'];
+  var WHEEL = ['plum', 'melon', 'plum', 'seven', 'plum', 'melon', 'plum', 'melon'];
+  var CHIPS = [500, 1000, 10000, 30000, 50000], COL = ['#0ea5e9', '#16a34a', '#9333ea', '#f59e0b', '#ef4444'];
+  var S = null, snapAt = 0, chip = 500, ci = 0, mine = [0, 0, 0], lastMine = [0, 0, 0], curRound = 0, animRound = 0, shownRound = 0, busy = false, muted = false, hidden = false, started = Date.now(), loaded = 0, polling = 0, hist = [], hl = -1, spinning = false, raf = 0;
+  try { muted = localStorage.getItem('luck_mute') === '1'; } catch (e) {}
+  function fmt(n) { n = Number(n) || 0; return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function short(n) { return n >= 1000 ? (n / 1000) + 'K' : String(n); }
+  function post(o) { try { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify(o)); } catch (e) {} }
+  window.setToken = function (t) { token = t; poll(); };
+
+  // ---------- suara sintetis ----------
+  var AC = null;
+  function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (AC.state === 'suspended') AC.resume(); return AC; }
+  function tone(f, d, type, vol, delay, slide) {
+    if (muted) return; var c = ac(); if (!c) return;
+    var t0 = c.currentTime + (delay || 0), o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0);
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + d);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.2, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + d + 0.02);
+  }
+  var SFX = {
+    chip: function () { tone(1400, 0.05, 'square', 0.07); tone(900, 0.07, 'triangle', 0.12, 0.02); },
+    step: function () { tone(1100, 0.035, 'square', 0.05); },
+    land: function () { tone(660, 0.12, 'triangle', 0.18); tone(990, 0.2, 'triangle', 0.16, 0.08); },
+    win: function () { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, 0.26, 'triangle', 0.18, i * 0.09); }); },
+    lose: function () { tone(300, 0.2, 'sine', 0.1); tone(220, 0.28, 'sine', 0.1, 0.15); },
+    tick: function () { tone(900, 0.04, 'square', 0.06); }
+  };
+
+  // ---------- jaringan ----------
+  function req(method, path, body) {
+    return fetch(API + path, { method: method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; }); });
+  }
+  function errMsg(r) { return (r.body && r.body.error && r.body.error.message) || 'Terjadi kesalahan'; }
+  function toast(t) { var e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { e.style.display = 'none'; }, 1800); }
+  function block(t) { var m = $('msg'); m.textContent = t; m.style.display = 'flex'; }
+
+  // ---------- tampilan ----------
+  function layout() {
+    var w = window.innerWidth, h = window.innerHeight, k = Math.min(w / 400, h / 392), sc = $('scene');
+    sc.style.transform = 'translate(' + ((w - 400 * k) / 2) + 'px,' + ((h - 392 * k) / 2) + 'px) scale(' + k + ')';
+  }
+  window.addEventListener('resize', layout);
+  var CX = 88, CY = 88, R = 62;
+  function buildWheel() {
+    var h = '', i, a;
+    for (i = 0; i < 24; i++) { a = i / 24 * Math.PI * 2; h += '<i class="lamp" style="left:' + (CX + 80 * Math.sin(a)).toFixed(1) + 'px;top:' + (CY - 80 * Math.cos(a)).toFixed(1) + 'px"></i>'; }
+    for (i = 0; i < 8; i++) { a = i / 8 * Math.PI * 2; h += '<div class="tile" id="t' + i + '" style="left:' + (CX + R * Math.sin(a)).toFixed(1) + 'px;top:' + (CY - R * Math.cos(a)).toFixed(1) + 'px"><img src="img/' + IMG[WHEEL[i]] + '.webp" alt=""></div>'; }
+    $('wring').innerHTML = h;
+  }
+  function wheelImgs() { for (var i = 0; i < 8; i++) { var im = $('t' + i).firstChild; im.src = 'img/' + IMG[WHEEL[i]] + '.webp'; } }
+  function build() {
+    buildWheel();
+    var h = '', i;
+    for (i = 0; i < 3; i++) {
+      h += '<div class="box" id="box' + i + '" style="left:' + (6 + i * 132) + 'px"><img class="bg" src="img/box.webp" alt="">' +
+        '<div class="sym"><img src="img/' + IMG[KEYS[i]] + '.webp" alt=""></div><div class="mult' + (MULT[i].length > 2 ? ' s' : '') + '">x' + MULT[i] + '</div>' +
+        '<div class="stake txt" id="stake' + i + '">Pilih</div><div class="gain txt" id="gain' + i + '"></div></div>';
+    }
+    $('boxes').innerHTML = h;
+    var c = '', total = CHIPS.length, gap = 10, w = 42, x0 = (400 - (total * w + (total - 1) * gap)) / 2;
+    for (i = 0; i < total; i++) c += '<div class="chip" data-i="' + i + '" style="left:' + (x0 + i * (w + gap)) + 'px;--c:' + COL[i] + '"><span>' + short(CHIPS[i]) + '</span></div>';
+    $('chips').innerHTML = c;
+    Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (e) { e.onclick = function () { ci = Number(e.getAttribute('data-i')); chip = CHIPS[ci]; SFX.chip(); paintChips(); }; });
+    for (i = 0; i < 3; i++) (function (i) { $('box' + i).onclick = function () { placeBet(i, chip); }; })(i);
+    var sp = '';
+    for (i = 0; i < 14; i++) sp += '<i class="sp" style="left:' + (Math.random() * 96 + 2).toFixed(0) + '%;top:' + (Math.random() * 90 + 3).toFixed(0) + '%;animation-delay:' + (Math.random() * 3).toFixed(1) + 's;animation-duration:' + (2 + Math.random() * 2).toFixed(1) + 's"></i>';
+    $('sparks').innerHTML = sp;
+    paintChips();
+  }
+  function paintChips() { Array.prototype.forEach.call(document.querySelectorAll('.chip'), function (e) { e.classList.toggle('sel', Number(e.getAttribute('data-i')) === ci); }); }
+  function paintStakes() {
+    for (var i = 0; i < 3; i++) { var e = $('stake' + i); e.textContent = mine[i] ? 'Taruhan ' + short(mine[i]) : 'Pilih'; e.style.opacity = mine[i] ? 1 : .55; }
+  }
+  function paintHist() {
+    var h = '<em>Hasil</em>';
+    hist.slice(0, 11).reverse().forEach(function (r) { h += '<i><img src="img/' + IMG[KEYS[r]] + '.webp" alt=""></i>'; });
+    $('hist').innerHTML = h;
+  }
+  function clearWheel() { for (var i = 0; i < 8; i++) $('t' + i).className = 'tile'; for (i = 0; i < 3; i++) { $('box' + i).className = 'box'; $('gain' + i).className = 'gain txt'; } hl = -1; }
+  function setHl(n) { if (hl === n) return; hl = n; for (var i = 0; i < 8; i++) $('t' + i).classList.toggle('hl', i === n); }
+  function left(n) { return Math.max(0, n - (Date.now() - snapAt) / 1000); }
+  function target(r) {
+    var key = KEYS[r.result], c = [];
+    WHEEL.forEach(function (k, i) { if (k === key) c.push(i); });
+    return c[r.id % c.length];
+  }
+  function runSpin(r, dur) {
+    cancelAnimationFrame(raf); spinning = true;
+    var tgt = target(r), start = (hl < 0 ? 0 : hl), total = 16 + (((tgt - start) % 8) + 8) % 8, t0 = Date.now(), last = -1;
+    (function frame() {
+      var t = Math.min(1, (Date.now() - t0) / (dur * 1000)), e = 1 - Math.pow(1 - t, 3), pos = Math.floor(start + total * e + 0.0001) % 8;
+      if (pos !== last) { last = pos; setHl(pos); SFX.step(); }
+      if (t < 1) raf = requestAnimationFrame(frame);
+      else { spinning = false; setHl(tgt); finish(r); }
+    })();
+  }
+  function finish(r) {
+    if (curRound !== r.id || !S) return;
+    var tgt = target(r);
+    for (var i = 0; i < 8; i++) $('t' + i).className = 'tile' + (i === tgt ? ' hl win' : (WHEEL[i] === KEYS[r.result] ? ' hl' : ' dim'));
+    for (i = 0; i < 3; i++) $('box' + i).className = 'box ' + (i === r.result ? 'win' : 'lose');
+    SFX.land();
+    var my = S.my || { bet: 0, payout: 0 };
+    if (my.payout > 0) { var g = $('gain' + r.result); g.textContent = '+' + fmt(my.payout); g.className = 'gain txt on'; setTimeout(SFX.win, 250); $('msg2').textContent = 'Kamu menang ' + fmt(my.payout) + ' koin!'; }
+    else if (my.bet > 0) { setTimeout(SFX.lose, 250); $('msg2').textContent = NAME[r.result] + ' menang. Coba lagi!'; }
+    else $('msg2').textContent = NAME[r.result] + ' menang x' + MULT[r.result];
+  }
+  function paintTimer() {
+    if (!S || !S.round) return;
+    var r = S.round, t = $('timer'), tt = $('tt');
+    var bl = left(r.betLeft), sl = left(r.spinLeft), el = left(r.endsLeft);
+    if (bl > 0) { tt.innerHTML = 'Taruhan<b>' + Math.ceil(bl) + '</b>'; t.classList.toggle('hot', bl <= 5); if (!spinning && !/^Kamu|menang/.test($('msg2').textContent) || $('msg2').textContent === '') $('msg2').textContent = 'Ketuk kotak untuk bertaruh'; }
+    else if (sl > 0) { tt.textContent = 'Memutar…'; t.classList.remove('hot'); $('msg2').textContent = ''; }
+    else { tt.innerHTML = 'Ronde baru<b>' + Math.ceil(el) + '</b>'; t.classList.remove('hot'); }
+    if (bl > 0 && Math.ceil(bl) <= 5 && Math.ceil(bl) !== paintTimer.last) SFX.tick();
+    paintTimer.last = Math.ceil(bl);
+  }
+  function paint() { $('balv').textContent = fmt(S ? S.coins : 0); paintStakes(); }
+
+  function apply(s) {
+    var first = !S;
+    S = s; snapAt = Date.now();
+    if (s.wheel && s.wheel.length === 8 && s.wheel.join() !== WHEEL.join()) { WHEEL = s.wheel; wheelImgs(); }
+    var r = s.round;
+    if (r.id !== curRound) {
+      if (curRound && mine.some(function (m) { return m > 0; })) lastMine = mine.slice();
+      curRound = r.id; mine = [0, 0, 0]; cancelAnimationFrame(raf); spinning = false; clearWheel(); $('msg2').textContent = '';
+    }
+    var m = [0, 0, 0]; (s.mine || []).forEach(function (x) { m[x.slot] = x.amount; }); if (!busy) mine = m;
+    hist = (s.history || []).slice(); if (r.result != null && r.phase === 'result') hist = [r.result].concat(hist);
+    paintHist();
+    if (r.result != null && animRound !== r.id) {
+      animRound = r.id;
+      var sl = left(r.spinLeft);
+      if (r.phase === 'spin' && sl > 1.2 && !first) runSpin(r, sl);
+      else { setHl(target(r)); finish(r); }
+    }
+    paint(); paintTimer();
+  }
+
+  function poll() {
+    if (polling) return; polling = 1;
+    req('GET', '/api/luck/state').then(function (r) {
+      polling = 0;
+      if (r.status === 200) { apply(r.body); loadProgress(); }
+      else if (r.status === 401) post({ type: 'need-token' });
+      else { block(errMsg(r)); if (!S) S = {}; loadProgress(); }
+    }).catch(function () { polling = 0; if (!S) { block('Tidak bisa terhubung ke server'); S = {}; loadProgress(); } });
+  }
+  setInterval(function () { if (!document.hidden && S && S.round) paintTimer(); }, 250);
+  setInterval(function () { if (!document.hidden) poll(); }, 1500);
+
+  function placeBet(slot, amount) {
+    if (!S || !S.round) return;
+    if (left(S.round.betLeft) <= 0) { toast('Taruhan sudah ditutup'); return; }
+    if (S.coins < amount) { toast('Koin tidak cukup'); post({ type: 'topup' }); return; }
+    busy = true; SFX.chip();
+    var prevCoins = S.coins; S.coins -= amount; mine[slot] += amount; paint();
+    return req('POST', '/api/luck/bet', { slot: slot, amount: amount, liveId: window.AMORA_LIVE || undefined }).then(function (r) {
+      busy = false;
+      if (r.status === 201) { S.coins = r.body.coins; paint(); return true; }
+      S.coins = prevCoins; mine[slot] -= amount; paint();
+      if (r.status === 401) post({ type: 'need-token' });
+      else if (r.status === 402) { toast('Koin tidak cukup'); post({ type: 'topup' }); }
+      else toast(errMsg(r));
+      return false;
+    }).catch(function () { busy = false; S.coins = prevCoins; mine[slot] -= amount; paint(); toast('Koneksi terputus'); return false; });
+  }
+  $('repeat').onclick = function () {
+    if (!S || !S.round || left(S.round.betLeft) <= 0) { toast('Taruhan sudah ditutup'); return; }
+    var plan = []; lastMine.forEach(function (a, i) { if (a > 0) plan.push([i, a]); });
+    if (!plan.length) { toast('Belum ada taruhan sebelumnya'); return; }
+    (function next(k) { if (k >= plan.length) return; Promise.resolve(placeBet(plan[k][0], plan[k][1])).then(function (ok) { if (ok !== false) next(k + 1); }); })(0);
+  };
+  $('sound').onclick = function () { muted = !muted; try { localStorage.setItem('luck_mute', muted ? '1' : '0'); } catch (e) {} $('sound').style.opacity = muted ? 0.5 : 1; toast(muted ? 'Suara mati' : 'Suara aktif'); if (!muted) SFX.chip(); };
+  $('sound').style.opacity = muted ? 0.5 : 1;
+  $('help').onclick = function () { $('rules').classList.add('on'); SFX.chip(); };
+  $('rclose').onclick = function () { $('rules').classList.remove('on'); };
+
+  // ---------- muat aset ----------
+  var ASSETS = ['bar', 'box', 'logo', 'anggur', 'semangka', 'tujuh'];
+  function loadProgress() {
+    var total = ASSETS.length + 1, done = loaded + (S ? 1 : 0), p = Math.round(done / total * 100);
+    $('lfill').style.width = p + '%'; $('ltxt').textContent = 'Mengunduh aset… ' + p + '%';
+    if (done >= total && !hidden) { hidden = true; setTimeout(function () { $('load').classList.add('off'); setTimeout(function () { $('load').style.display = 'none'; }, 450); }, Math.max(0, 700 - (Date.now() - started))); }
+  }
+  ASSETS.forEach(function (n) { var im = new Image(); im.onload = im.onerror = function () { loaded++; loadProgress(); }; im.src = 'img/' + n + '.webp'; });
+  setTimeout(function () { if (!hidden) { loaded = ASSETS.length; if (!S) S = {}; loadProgress(); } }, 15000);
+
+  build(); layout();
+  if (token) poll(); else post({ type: 'need-token' });
+})();
+</script>
+</body>
+</html>

@@ -65,7 +65,7 @@ export default function LiveRoom() {
   const [giftOpen, setGiftOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [gameOpen, setGameOpen] = useState(false);
-  const [gameKey, setGameKey] = useState<'park' | 'gem' | 'patti'>('park');
+  const [gameKey, setGameKey] = useState<'park' | 'gem' | 'patti' | 'luck'>('park');
   const [gameListOpen, setGameListOpen] = useState(false);
   const tools = useLiveTools();
   const [pick, setPick] = useState<{ giftId: number; requestId: number } | null>(null);
@@ -253,14 +253,14 @@ export default function LiveRoom() {
       ) : null}
 
       {!ended ? <LiveNotePill note={d?.note} top={insets.top + 140} /> : null}
-      {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setToolsOpen(true)} onGame={canPark ? () => setGameListOpen(true) : undefined} onOpenGame={canPark ? (g) => (setGameKey(g === 'Lucky Gem' ? 'gem' : g === 'Teen Pati' ? 'patti' : 'park'), setGameOpen(true)) : undefined} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
+      {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setToolsOpen(true)} onGame={canPark ? () => setGameListOpen(true) : undefined} onOpenGame={canPark ? (g) => (setGameKey(g === 'Lucky Gem' ? 'gem' : g === 'Teen Pati' ? 'patti' : g === 'Luck 77' ? 'luck' : 'park'), setGameOpen(true)) : undefined} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
       {!ended && !tools.noNotify ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
       {!ended && !tools.noNotify ? <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} /> : null}
       {!ended && quick && !giftOpen ? <LiveQuickGift key={quick.at} liveId={liveId} gift={quick.gift} step={quick.count} bottom={insets.bottom + 235} onGone={() => setQuick(null)} /> : null}
       </Animated.View>
       {!ended ? <LuckyWinFx /> : null}
       {!ended ? <LuckyBoxReveal /> : null}
-      {gameListOpen && !ended ? <GameList onClose={() => setGameListOpen(false)} onPick={(k) => (setGameListOpen(false), setGameKey(k === 'gem' ? 'gem' : k === 'patti' ? 'patti' : 'park'), setGameOpen(true))} /> : null}
+      {gameListOpen && !ended ? <GameList onClose={() => setGameListOpen(false)} onPick={(k) => (setGameListOpen(false), setGameKey(k === 'gem' ? 'gem' : k === 'patti' ? 'patti' : k === 'luck' ? 'luck' : 'park'), setGameOpen(true))} /> : null}
       {gameOpen && !ended ? <ParkGame game={gameKey} liveId={liveId} onClose={() => setGameOpen(false)} /> : null}
       <LiveRoomTools visible={toolsOpen} onClose={() => setToolsOpen(false)} hostId={d?.host.id} hostName={d?.host.displayName} onClearScreen={() => setCleanTo(true)} />
       <GiftSheet visible={giftOpen} onClose={() => { setGiftOpen(false); setPick(null); }} preselect={pick} liveId={liveId} hostName={d?.host.displayName} onQuickGift={(gift, count) => setQuick({ gift, count, at: Date.now() })} />
