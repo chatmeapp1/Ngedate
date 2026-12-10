@@ -17,7 +17,13 @@ const economy = require('../services/economy');
 const membership = require('../services/membership');
 const agencyPanel = require('../services/agencyPanel');
 
+const { ownerGate, audit } = require('../middleware/adminAccess');
+
 const router = express.Router();
+// Catatan aktivitas lalu pembagian Owner / Admin biasa (berlaku untuk semua route di bawah)
+router.use(audit, ownerGate);
+router.use(require('./adminAccounts'));
+router.get('/whoami', (req, res) => res.json({ id: req.user.id, isOwner: !!req.user.isOwner }));
 
 router.get('/users', wrap(async (req, res) => {
   const q = v.str(req.query.q, 'q', { max: 50, optional: true });
@@ -707,10 +713,12 @@ router.get('/stats', wrap(async (req, res) => {
        (SELECT COUNT(*) FROM agencies WHERE active)::int AS agencies`
   );
   const x = extra[0];
+  const owner = !!req.user.isOwner;
   res.json({
-    platformEarnings: Object.fromEntries(earnings.map((r) => [r.source, Number(r.total)])),
+    restricted: !owner, // admin biasa tidak melihat angka uang
+    platformEarnings: owner ? Object.fromEntries(earnings.map((r) => [r.source, Number(r.total)])) : {},
     users: Object.fromEntries(users.map((r) => [r.role, Number(r.n)])),
-    heldCoins: Number(held[0].held),
+    heldCoins: owner ? Number(held[0].held) : 0,
     pending: {
       verifications: x.pending_verifications,
       photos: x.pending_photos,
@@ -718,14 +726,14 @@ router.get('/stats', wrap(async (req, res) => {
       reports: x.pending_reports,
       moments: x.pending_moments,
       feedback: x.pending_feedback,
-      withdrawals: x.pending_withdrawals,
+      withdrawals: owner ? x.pending_withdrawals : 0,
     },
-    pendingWithdrawIdr: Number(x.pending_withdraw_idr),
-    pendingWithdrawUsdCents: Number(x.pending_withdraw_usd_cents),
+    pendingWithdrawIdr: owner ? Number(x.pending_withdraw_idr) : 0,
+    pendingWithdrawUsdCents: owner ? Number(x.pending_withdraw_usd_cents) : 0,
     newUsers24h: x.new_users_24h,
     messages24h: x.messages_24h,
-    gifts24h: Number(x.gifts_24h),
-    coinsInWallets: Number(x.coins_total),
+    gifts24h: owner ? Number(x.gifts_24h) : 0,
+    coinsInWallets: owner ? Number(x.coins_total) : 0,
     onlineNow: realtime.onlineUserIds().length,
     agencies: x.agencies,
   });
