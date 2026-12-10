@@ -246,6 +246,11 @@ function play({ extra = false, buy = false } = {}) {
     }
     bonus = PARAMS.buyBonus * PARAMS.buyX[extra ? 1 : 0];
     mult = mult * k + bonus;
+    // bonus dibagi rata ke tiap putaran gratis (tidak ada banner bonus terpisah)
+    if (free) {
+      for (const sp of free.spins) sp.bonus = bonus / free.spins.length;
+      free.mult += bonus;
+    }
   }
   return { main, free, mult, bonus };
 }
