@@ -24,15 +24,17 @@ router.get('/', wrap(async (req, res) => {
 const KINDS = {
   spend: ['chat_hold', 'gift_send', 'media_unlock', 'lucky_box'],
   topup: ['admin_topup', 'topup', 'first_topup_bonus'],
-  reward: ['checkin', 'task_reward', 'salary_reward', 'jackpot_win', 'referral_welcome', 'referral_reward', 'weekly_rank_reward'],
+  reward: ['checkin', 'task_reward', 'salary_reward', 'jackpot_win', 'referral_welcome', 'referral_reward', 'weekly_rank_reward', 'weekly_task', 'weekly_task_fix'],
   refund: ['chat_refund'],
+  income: ['chat_income', 'gift_income', 'free_card_income'],
+  withdraw: ['withdraw_hold', 'withdraw_refund'],
 };
 
 // Riwayat transaksi (koin & diamond), terbaru di atas.
 //   before    id terakhir halaman sebelumnya
 //   currency  coin | diamond
 //   month     YYYY-MM (bulan WIB)
-//   kind      spend | topup | reward | refund
+//   kind      spend | topup | reward | refund | income | withdraw
 router.get('/ledger', wrap(async (req, res) => {
   const params = [req.user.id];
   const where = ['user_id = $1'];
@@ -50,7 +52,7 @@ router.get('/ledger', wrap(async (req, res) => {
     where.push(`(created_at AT TIME ZONE 'Asia/Jakarta') >= $${n}::date AND (created_at AT TIME ZONE 'Asia/Jakarta') < ($${n}::date + interval '1 month')`);
   }
   if (req.query.kind) {
-    const kind = v.str(req.query.kind, 'kind', { pattern: /^(spend|topup|reward|refund)$/ });
+    const kind = v.str(req.query.kind, 'kind', { pattern: /^(spend|topup|reward|refund|income|withdraw)$/ });
     params.push(KINDS[kind]);
     where.push(`reason = ANY($${params.length}::text[])`);
   }
