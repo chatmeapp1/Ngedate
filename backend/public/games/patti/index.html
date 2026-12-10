@@ -271,7 +271,7 @@
   function placeBet(slot, amount) {
     if (!S || !S.round) return;
     if (left(S.round.betLeft) <= 0) { toast('Taruhan sudah ditutup'); return; }
-    if (S.coins < amount) { toast('Koin tidak cukup'); post({ type: 'topup' }); return; }
+    if (S.coins < amount) { toast('Saldo tidak mencukupi'); return; }
     busy = true; SFX.chip();
     var prevCoins = S.coins; S.coins -= amount; mine[slot] += amount; paint();
     return req('POST', '/api/patti/bet', { slot: slot, amount: amount, liveId: window.AMORA_LIVE || undefined }).then(function (r) {
@@ -279,7 +279,7 @@
       if (r.status === 201) { S.coins = r.body.coins; paint(); return true; }
       S.coins = prevCoins; mine[slot] -= amount; paint();
       if (r.status === 401) post({ type: 'need-token' });
-      else if (r.status === 402) { toast('Koin tidak cukup'); post({ type: 'topup' }); }
+      else if (r.status === 402) { toast('Saldo tidak mencukupi'); }
       else toast(errMsg(r));
       return false;
     }).catch(function () { busy = false; S.coins = prevCoins; mine[slot] -= amount; paint(); toast('Koneksi terputus'); return false; });

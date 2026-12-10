@@ -374,7 +374,7 @@
   function doSpin() {
     if (busy || !S || !S.coins && S.coins !== 0) return;
     var bet = bets[bi], cost = extra ? Math.round(bet * 1.5) : bet;
-    if (shown < cost) { toast('Koin tidak cukup'); auto = false; paint(); post({ type: 'topup' }); return; }
+    if (shown < cost) { toast('Saldo tidak mencukupi'); auto = false; paint(); return; }
     busy = true; clearMarks(); setWin(0, ''); SFX.click();
     shown -= cost; paint();
     var t0 = Date.now();
@@ -384,11 +384,11 @@
     function finishErr(msg, code) {
       clearInterval(tick); busy = false; auto = false; shown += cost;
       reels.forEach(function (rl) { rl.set(rl.vals); });
-      paint(); if (msg) toast(msg); if (code === 402) post({ type: 'topup' });
+      paint(); if (msg) toast(msg);
     }
     req('POST', '/api/gem/spin', { bet: bet, extra: extra, liveId: window.AMORA_LIVE || undefined }).then(function (r) {
       if (r.status === 401) { post({ type: 'need-token' }); return finishErr('Coba lagi'); }
-      if (r.status === 402) return finishErr('Koin tidak cukup', 402);
+      if (r.status === 402) return finishErr('Saldo tidak mencukupi', 402);
       if (r.status !== 201) return finishErr(errMsg(r));
       var d = r.body, gap = fast ? 170 : 320, first = (fast ? 600 : 1100) - (Date.now() - t0);
       if (first < 100) first = 100;
