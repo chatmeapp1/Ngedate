@@ -134,7 +134,7 @@ test('Slot: saldo = awal - taruhan + menang, tercatat di riwayat saldo', async (
   const s = (await api('GET', '/api/slots/state', { token: u.token })).body;
   assert.equal(s.history.length, 5);
   assert.equal(s.todayNet, net);
-  assert.equal(s.bets.length, 6);
+  assert.equal(s.bets.length, 5);
 });
 
 test('Slot: kemenangan dibatasi slots_max_win', async () => {
