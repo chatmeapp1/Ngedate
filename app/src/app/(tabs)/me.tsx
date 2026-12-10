@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -25,8 +26,8 @@ function Item({ icon, label, onPress, danger }: { icon: ComponentProps<typeof Io
   const colors = usePalette();
   const s = useMemo(() => makeStyles(colors), [colors]);
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.item, pressed && { backgroundColor: colors.surfaceAlt }]}>
-      <Ionicons name={icon} size={22} color={danger ? colors.danger : colors.primary} />
+    <Pressable onPress={onPress} style={({ pressed }) => [s.item, pressed && { backgroundColor: 'rgba(90,35,160,0.55)' }]}>
+      <Ionicons name={icon} size={22} color={danger ? colors.danger : '#F5C453'} />
       <Text style={[s.itemText, danger && { color: colors.danger }]}>{label}</Text>
       <Ionicons name="chevron-forward" size={18} color={colors.textDim} />
     </Pressable>
@@ -46,7 +47,7 @@ function HostHeader({ top }: { top: number }) {
       .catch(() => {});
   };
   return (
-    <LinearGradient colors={colors.header} style={{ paddingTop: top + 20, paddingHorizontal: 16, paddingBottom: 8 }}>
+    <View style={{ paddingTop: top + 20, paddingHorizontal: 16, paddingBottom: 8 }}>
       <Pressable style={s.profile} onPress={() => router.push('/edit-profile')}>
         <Avatar uri={user.avatarUrl} name={user.displayName} size={78} />
         <View style={{ flex: 1, gap: 6 }}>
@@ -121,7 +122,7 @@ function HostHeader({ top }: { top: number }) {
           </Pressable>
         </View>
       </LinearGradient>
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -149,11 +150,13 @@ export default function Me() {
   const m = user.membership;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 32 }}>
+    <View style={{ flex: 1, backgroundColor: '#140B2A' }}>
+    <Image source={require('../../../assets/home/bg.webp')} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" pointerEvents="none" />
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 32 }}>
       <DarkStatus />
       {isHost ? <HostHeader top={insets.top} /> : null}
       {isHost ? null : (
-      <LinearGradient colors={colors.header} style={{ paddingTop: insets.top + 20, paddingHorizontal: 16, paddingBottom: 8 }}>
+      <View style={{ paddingTop: insets.top + 20, paddingHorizontal: 16, paddingBottom: 8 }}>
         <View style={s.profile}>
           <FramedAvatar uri={user.avatarUrl} name={user.displayName} size={54} vip={m?.vip ?? 0} checkinFrame={m?.checkinFrame ?? 0} worn={m?.frameWorn} />
           <View style={{ flex: 1, gap: 6 }}>
@@ -185,7 +188,7 @@ export default function Me() {
 
         {m ? (
           <Pressable onPress={() => router.push('/level')} style={{ marginTop: 14 }}>
-            <LinearGradient colors={['#4B3575', '#2B2040']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.levelCard}>
+            <LinearGradient colors={['#5B1FA8', '#2E0F5E']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.levelCard}>
               <View style={{ flex: 1, gap: 8 }}>
                 <Text style={s.levelTitle}>Lv {m.level}</Text>
                 <Text style={s.levelSub}>
@@ -208,10 +211,10 @@ export default function Me() {
         <View style={s.balances}>
           {!isHost ? (
             <Pressable style={{ flex: 1 }} onPress={() => router.push('/topup')}>
-              <LinearGradient colors={['#FFD6EC', '#FFB3DA']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.balance}>
+              <LinearGradient colors={['#FFE9A8', '#FFC55C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.balance}>
                 <View style={s.balanceHead}>
-                  <Text style={[s.balanceTitle, { color: '#9D174D' }]}>Koin</Text>
-                  <Text style={[s.balanceAction, { color: '#9D174D' }]}>Top up ›</Text>
+                  <Text style={[s.balanceTitle, { color: '#78350F' }]}>Koin</Text>
+                  <Text style={[s.balanceAction, { color: '#78350F' }]}>Top up ›</Text>
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Coin size={16} />
@@ -222,12 +225,12 @@ export default function Me() {
           ) : null}
           {!isHost ? (
             <Pressable style={{ flex: 1 }} onPress={() => router.push('/vip')}>
-              <LinearGradient colors={['#FFE9A8', '#FFC55C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.balance}>
+              <LinearGradient colors={['#E9D5FF', '#B98BFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.balance}>
                 <View style={s.balanceHead}>
-                  <Text style={[s.balanceTitle, { color: '#92400E' }]}>VIP</Text>
-                  <Text style={[s.balanceAction, { color: '#92400E' }]}>{m && m.vip > 0 ? 'Lihat ›' : 'Beli ›'}</Text>
+                  <Text style={[s.balanceTitle, { color: '#4C1D95' }]}>VIP</Text>
+                  <Text style={[s.balanceAction, { color: '#4C1D95' }]}>{m && m.vip > 0 ? 'Lihat ›' : 'Beli ›'}</Text>
                 </View>
-                <Text style={[s.vipState, { color: '#78350F' }]}>
+                <Text style={[s.vipState, { color: '#3B0A6E' }]}>
                   {m && m.vip > 0 ? `VIP ${m.vip} · ${m.freeCardsLeft} kartu gratis` : 'Terkunci'}
                 </Text>
               </LinearGradient>
@@ -247,7 +250,7 @@ export default function Me() {
             </Pressable>
           )}
         </View>
-      </LinearGradient>
+      </View>
       )}
 
       <View style={s.group}>
@@ -284,6 +287,7 @@ export default function Me() {
       </View>
       <Text style={s.version}>{versionLabel(Constants.expoConfig?.version)}</Text>
     </ScrollView>
+    </View>
   );
 }
 
@@ -291,7 +295,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   name: { fontSize: 16, fontWeight: '600', color: colors.text },
   meta: { color: colors.textSub, fontSize: 13 },
-  hostBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: colors.primary, paddingHorizontal: 8, height: 22, borderRadius: radius.pill },
+  hostBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: '#7B2FF7', borderWidth: 1, borderColor: '#F5C453', paddingHorizontal: 8, height: 22, borderRadius: radius.pill },
   hostBadgeText: { color: '#fff', fontSize: 11, fontWeight: '800' },
   idRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
   idPlain: { color: colors.textSub, fontSize: 15, fontWeight: '600' },
@@ -299,7 +303,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   verifiedText: { color: '#1D6FB8', fontSize: 11, fontWeight: '800' },
   unverifiedChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#FEF3C7', paddingHorizontal: 8, height: 22, borderRadius: radius.pill },
   unverifiedText: { color: '#B45309', fontSize: 11, fontWeight: '800' },
-  earnWrap: { marginTop: 14, borderRadius: radius.md, paddingTop: 2, overflow: 'hidden' },
+  earnWrap: { marginTop: 14, borderWidth: 1.5, borderColor: 'rgba(245,196,83,0.7)', borderRadius: radius.md, paddingTop: 2, overflow: 'hidden' },
   earnHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, height: 38 },
   earnTitle: { flex: 1, color: '#fff', fontSize: 14, fontWeight: '600' },
   earnPill: { backgroundColor: 'rgba(255,255,255,0.22)', paddingHorizontal: 10, height: 22, borderRadius: radius.pill, justifyContent: 'center' },
@@ -318,19 +322,19 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   idChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.8)', paddingHorizontal: 8, height: 24, borderRadius: radius.pill },
   idLabel: { color: '#F59E5B', fontWeight: '900', fontSize: 12 },
   idValue: { color: '#6E6280', fontWeight: '700', fontSize: 13 },
-  levelCard: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md + 2, paddingHorizontal: 14, paddingVertical: 11 },
+  levelCard: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderColor: 'rgba(245,196,83,0.7)', borderRadius: radius.md + 2, paddingHorizontal: 14, paddingVertical: 11 },
   levelTitle: { color: '#FFE3A8', fontSize: 15, fontWeight: '500' },
   levelSub: { color: 'rgba(255,255,255,0.85)', fontSize: 11, fontWeight: '400' },
   track: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.2)', overflow: 'hidden' },
   fill: { height: 4, borderRadius: 2, backgroundColor: '#FFD98A' },
   balances: { flexDirection: 'row', gap: 10, marginTop: 10 },
-  balance: { borderRadius: radius.md + 2, paddingHorizontal: 12, paddingVertical: 10, gap: 8, minHeight: 66, justifyContent: 'space-between' },
+  balance: { borderWidth: 1.5, borderColor: 'rgba(245,196,83,0.8)', borderRadius: radius.md + 2, paddingHorizontal: 12, paddingVertical: 10, gap: 8, minHeight: 66, justifyContent: 'space-between' },
   balanceHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   balanceTitle: { fontSize: 13, fontWeight: '600' },
   balanceAction: { color: colors.textDim, fontSize: 11, fontWeight: '400' },
   balanceValue: { fontSize: 16, fontWeight: '500', color: '#1F1233' },
   vipState: { fontSize: 12, fontWeight: '500' },
-  group: { backgroundColor: colors.surface, marginHorizontal: 16, marginTop: 16, borderRadius: radius.md, overflow: 'hidden' },
+  group: { backgroundColor: 'rgba(40,12,80,0.6)', borderWidth: 1, borderColor: 'rgba(245,196,83,0.35)', marginHorizontal: 16, marginTop: 16, borderRadius: radius.md, overflow: 'hidden' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, height: 56 },
   itemText: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
   version: { textAlign: 'center', color: colors.textDim, fontSize: 12, marginTop: 20 },
