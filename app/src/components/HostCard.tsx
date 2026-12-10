@@ -15,8 +15,6 @@ import type { Host } from '@/lib/types';
 
 const FRAME = require('../../assets/home/frame1.webp');
 const FRAME_TOP = require('../../assets/home/frame2.webp');
-const CROWN_L = require('../../assets/home/crown_l.webp');
-const CROWN_R = require('../../assets/home/crown_r.webp');
 
 /** Label kartu selain TOP HOST: HOT (banyak dilihat) didahulukan, lalu NEW (baru bergabung). */
 function LabelPill({ kind, style }: { kind: 'hot' | 'new'; style?: object }) {
@@ -34,6 +32,8 @@ function HostCardBase({ host, online, onPress, onMessage, liveMode, small }: { h
   const label: 'hot' | 'new' | null = host.topRank ? null : host.hot ? 'hot' : host.isNew ? 'new' : null;
   return (
     <Pressable onPress={host.liveId ? () => router.push({ pathname: '/live/[id]', params: { id: String(host.liveId), avatar: host.avatarUrl ?? '' } }) : onPress} style={({ pressed }) => [s.card, pressed && { transform: [{ scale: 0.98 }] }]}>
+      {/* Foto mengisi lubang bingkai */}
+      <View style={s.photo}>
       {host.avatarUrl ? (
         <Image source={{ uri: host.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
       ) : (
@@ -42,14 +42,9 @@ function HostCardBase({ host, online, onPress, onMessage, liveMode, small }: { h
         </LinearGradient>
       )}
       <LinearGradient colors={gradients.photoFade} style={s.fade} />
+      </View>
       {/* Bingkai ornamen emas-ungu: bingkai khusus untuk TOP HOST (dengan mahkota) */}
       <Image source={host.topRank ? FRAME_TOP : FRAME} style={StyleSheet.absoluteFill} contentFit="fill" pointerEvents="none" />
-      {host.topRank ? (
-        <>
-          <Image source={CROWN_L} style={s.crownL} contentFit="contain" pointerEvents="none" />
-          <Image source={CROWN_R} style={s.crownR} contentFit="contain" pointerEvents="none" />
-        </>
-      ) : null}
 
       <View style={s.top}>
         {/* Sedang live: tanda sinyal hijau bergerak (ketuk kartu langsung masuk ke siaran). Selain itu bulat hijau = online, abu-abu = offline */}
@@ -84,7 +79,7 @@ function HostCardBase({ host, online, onPress, onMessage, liveMode, small }: { h
         </LinearGradient>
       ) : null}
 
-      {liveMode && label ? <LabelPill kind={label} style={{ position: 'absolute', top: 46, right: 16 }} /> : null}
+      {liveMode && label ? <LabelPill kind={label} style={{ position: 'absolute', top: '24%', right: '15%' }} /> : null}
 
       <View style={s.bottom}>
         <View style={{ flex: 1 }}>
@@ -117,8 +112,8 @@ function HostCardBase({ host, online, onPress, onMessage, liveMode, small }: { h
         </View>
         {liveMode ? null : (
           <Pressable onPress={onMessage} hitSlop={8}>
-            <LinearGradient colors={['#C04BFF', '#7B2FF7']} style={[s.msgBtn, small && { width: 38, height: 38, borderRadius: 19 }]}>
-              <Ionicons name="chatbubble-ellipses" size={small ? 19 : 22} color="#fff" />
+            <LinearGradient colors={['#C04BFF', '#7B2FF7']} style={[s.msgBtn, small && { width: 34, height: 34, borderRadius: 17 }]}>
+              <Ionicons name="chatbubble-ellipses" size={small ? 17 : 19} color="#fff" />
             </LinearGradient>
           </Pressable>
         )}
@@ -132,16 +127,12 @@ export const HostCard = memo(HostCardBase);
 const s = StyleSheet.create({
   card: {
     flex: 1,
-    aspectRatio: 0.62,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-    backgroundColor: colors.surfaceAlt,
+    aspectRatio: 0.56,
   },
-  crownL: { position: 'absolute', top: -2, left: -2, width: 30, height: 27 },
-  crownR: { position: 'absolute', top: -2, right: -2, width: 30, height: 27 },
+  photo: { position: 'absolute', left: '11%', right: '11%', top: '10.5%', bottom: '9%', borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surfaceAlt },
   placeholder: { alignItems: 'center', justifyContent: 'center' },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%' },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingTop: 16, gap: 6 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: '15%', marginTop: '14%', gap: 6 },
   liveTag: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, height: 24, borderRadius: radius.pill },
   lockTag: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 2 },
   lockText: { color: '#FDE68A', fontSize: 10, fontWeight: '600' },
@@ -169,9 +160,9 @@ const s = StyleSheet.create({
     maxWidth: '62%',
   },
   countryText: { color: '#fff', fontSize: 11, fontWeight: '700', flexShrink: 1 },
-  bottom: { position: 'absolute', left: 18, right: 16, bottom: 20, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  bottom: { position: 'absolute', left: '15%', right: '14%', bottom: '12.5%', flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   topPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 5 },
-  topPillRight: { position: 'absolute', top: 46, right: 16, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
+  topPillRight: { position: 'absolute', top: '24%', right: '15%', flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
   liveTitleText: { color: 'rgba(255,255,255,0.92)', fontSize: 12.5, fontWeight: '500', marginTop: 4 },
   labelPill: { flexDirection: 'row', alignItems: 'center', gap: 3, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
   labelIcon: { fontSize: 10 },
@@ -179,7 +170,7 @@ const s = StyleSheet.create({
   topText: { color: '#7A4A00', fontSize: 10, fontWeight: '600', letterSpacing: 0.4 },
   titlePill: { alignSelf: 'flex-start', maxWidth: '100%', backgroundColor: 'rgba(37,99,235,0.6)', borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3, marginBottom: 5 },
   titleText: { color: '#fff', fontSize: 11.5, fontWeight: '500' },
-  name: { color: '#fff', fontSize: 17, fontWeight: '800' },
+  name: { color: '#fff', fontSize: 15, fontWeight: '800' },
   age: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.85)' },
-  msgBtn: { borderWidth: 1.5, borderColor: '#F5C453', width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  msgBtn: { borderWidth: 1.5, borderColor: '#F5C453', width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });
