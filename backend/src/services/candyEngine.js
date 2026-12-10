@@ -40,6 +40,9 @@ const PARAMS = {
   goldP: 0.022, // peluang sel kolom 2-4 jadi emas (mode Taruhan Ekstra)
   bigWildP: 0.3,
   buyX: [19, 29], // harga Beli Fitur (x taruhan): biasa, Taruhan Ekstra
+  // Beli Fitur: bonus tetap (x harga) + kemenangan putaran gratis dikali buyScale, supaya hasil tidak jauh di bawah harga
+  buyBonus: 0.47,
+  buyScale: [0.48, 0.5],
 };
 
 let rand = (n) => crypto.randomInt(0, n);
@@ -228,7 +231,23 @@ function play({ extra = false, buy = false } = {}) {
     free = playFree(extra);
     mult += free.mult;
   }
-  return { main, free, mult };
+  let bonus = 0;
+  if (buy) {
+    // kecilkan semua kemenangan (langkah, putaran, total) lalu tambah bonus tetap
+    const k = PARAMS.buyScale[extra ? 1 : 0];
+    const scaleSpin = (sp) => {
+      for (const st of sp.steps) st.win *= k;
+      sp.mult *= k;
+    };
+    scaleSpin(main);
+    if (free) {
+      for (const sp of free.spins) scaleSpin(sp);
+      free.mult *= k;
+    }
+    bonus = PARAMS.buyBonus * PARAMS.buyX[extra ? 1 : 0];
+    mult = mult * k + bonus;
+  }
+  return { main, free, mult, bonus };
 }
 
 /** Harga satu ronde (x taruhan) */
