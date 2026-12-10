@@ -28,21 +28,24 @@ const PARAMS = {
   weights: [6, 8, 10, 11, 12, 5, 13, 14], // simbol 0..7 (5 = ICE)
   scatterW: 1.5,
   pay: [
-    [0.05, 0.133, 0.333],
-    [0.033, 0.083, 0.2],
-    [0.024, 0.058, 0.133],
-    [0.017, 0.041, 0.1],
-    [0.013, 0.033, 0.083],
-    [0.013, 0.033, 0.083], // ice
-    [0.008, 0.02, 0.05],
-    [0.007, 0.017, 0.041],
+    [0.25, 0.625, 1.25], // stroberi
+    [0.125, 0.25, 0.375], // anggur
+    [0.15, 0.375, 0.75], // pir hijau
+    [0.2, 0.5, 1], // pir merah muda
+    [0.025, 0.075, 0.15], // segi lima hijau
+    [0.025, 0.075, 0.15], // ice (biru)
+    [0.075, 0.125, 0.3], // blob merah muda
+    [0.075, 0.125, 0.3], // hati
   ],
+  // Peluang putaran 'terbuka' (boleh menang). Selain itu papan diundi ulang sampai tanpa kemenangan: kemenangan jarang tapi besar.
+  gate: 0.195,
+  gateFree: 0.2,
   goldP: 0.022, // peluang sel kolom 2-4 jadi emas (mode Taruhan Ekstra)
   bigWildP: 0.3,
   buyX: [50, 75], // harga Beli Fitur (x taruhan): biasa, Taruhan Ekstra
   // Beli Fitur: bonus tetap (x harga) + kemenangan putaran gratis dikali buyScale, supaya hasil tidak jauh di bawah harga
   buyBonus: 0.47,
-  buyScale: [1.3, 1.3],
+  buyScale: [1.17, 1.2],
 };
 
 let rand = (n) => crypto.randomInt(0, n);
@@ -198,7 +201,10 @@ function cascade(grid, extra, free) {
 }
 
 function playSpin(extra, free, forceTrigger) {
-  const grid = genGrid(extra);
+  let grid = genGrid(extra);
+  if (!forceTrigger && !chance(free ? PARAMS.gateFree : PARAMS.gate)) {
+    for (let i = 0; i < 300 && evalWays(grid).wins.length; i++) grid = genGrid(extra);
+  }
   if (forceTrigger) forceScatters(grid, 3);
   const scatters = countScatter(grid);
   const { steps, total } = cascade(grid, extra, free);
