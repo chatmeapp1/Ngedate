@@ -72,3 +72,19 @@ jobs:
           cp android/app/build/outputs/apk/release/*.apk /tmp/amora.apk
           gh release delete latest --cleanup-tag --yes --repo "$GITHUB_REPOSITORY" || true
           gh release create latest /tmp/amora.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Amora (terbaru)" --notes "APK Amora terbaru dari main (${GITHUB_SHA::7})."
+      # Unggah APK ke server (amoralive.net/amora.apk) supaya tautan unduh tetap jalan walau repo dijadikan private.
+      # Perlu secret APK_DEPLOY_TOKEN (sama dengan APK_DEPLOY_TOKEN di .env server). Tanpa secret, langkah dilewati.
+      - name: Unggah APK ke server Amora
+        if: github.ref == 'refs/heads/main'
+        env:
+          APK_DEPLOY_TOKEN: ${{ secrets.APK_DEPLOY_TOKEN }}
+          APK_UPLOAD_URL: ${{ vars.APK_UPLOAD_URL || 'https://amoralive.net/api/apk' }}
+        run: |
+          if [ -z "$APK_DEPLOY_TOKEN" ]; then echo "APK_DEPLOY_TOKEN belum diatur, lewati unggah ke server"; exit 0; fi
+          curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors --max-time 900 \
+            -X POST "$APK_UPLOAD_URL" \
+            -H "Authorization: Bearer $APK_DEPLOY_TOKEN" \
+            -H "Content-Type: application/octet-stream" \
+            -H "X-Apk-Version: ${GITHUB_SHA::7}" \
+            --data-binary @/tmp/amora.apk
+          echo

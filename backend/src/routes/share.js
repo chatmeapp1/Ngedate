@@ -28,7 +28,7 @@ router.get('/live', wrap(async (req, res) => {
   const mkIntent = (fallback) => `intent://${liveId ? 'live/' + liveId : ''}#Intent;scheme=amora;package=app.amora.chat;S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
   const title = host ? (liveId ? `${name} sedang live di Amora` : `${name} di Amora`) : 'Amora Live';
   const desc = liveId ? `Nonton ${name} live sekarang di Amora.` : host ? `${name} sedang tidak live. Buka Amora untuk melihat profilnya.` : 'Live streaming dan chat di Amora.';
-  const dl = String((await getSettings(db)).app_download_url || '').trim() || `${base}/#unduh`;
+  const dl = String((await getSettings(db)).app_download_url || '').trim() || (require('../services/apk').info() ? `${base}/amora.apk` : `${base}/#unduh`);
   const ua = String(req.get('user-agent') || '');
   const android = /Android/i.test(ua);
   const intent = mkIntent(dl);

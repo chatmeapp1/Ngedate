@@ -134,6 +134,14 @@ router.delete('/banners/:id', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// APK aplikasi untuk /amora.apk: info dan unggah manual (badan mentah, bukan multipart)
+router.get('/apk', wrap(async (req, res) => {
+  res.json({ apk: require('../services/apk').info(), deployEnabled: (process.env.APK_DEPLOY_TOKEN || '').length >= 24 });
+}));
+router.post('/apk', wrap(async (req, res) => {
+  await require('./apk').receive(req, res, 'admin');
+}));
+
 // Unggah gambar (mis. gambar gift) -> URL
 router.post('/upload', storage.single, wrap(async (req, res) => {
   const { url } = await storage.save(req);
