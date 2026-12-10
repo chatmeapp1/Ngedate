@@ -476,12 +476,12 @@
         var fs = res.free.spins[i];
         await dropOut();
         await playSpin(fs, true, 'PUTARAN GRATIS ' + (i + 1) + '/' + total);
+        if (fs.bonus > 0) { runWin += fs.bonus * bet; setWin(runWin, 'PUTARAN GRATIS ' + (i + 1) + '/' + total); floatTxt('+' + fmt(Math.floor(fs.bonus * bet))); }
         if (fs.retrigger) { total += fs.retrigger; await banner('+' + fs.retrigger + ' PUTARAN GRATIS', 'Total ' + total + ' putaran'); }
       }
       await sleep(300);
       await banner('TOTAL PUTARAN GRATIS', fmt(Math.floor(res.free.mult * bet)) + ' koin', 'wild');
     }
-    if (res.bonus > 0) { runWin += res.bonus; setWin(runWin, 'MENANG'); await banner('BONUS BELI FITUR', '+' + fmt(res.bonus) + ' koin', 'wild'); }
     paintLadder(res.free ? 2 : 1, false); paintLadder(1, false);
     setWin(res.win, 'MENANG');
     if (res.win > 0) {

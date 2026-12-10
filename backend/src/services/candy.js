@@ -25,6 +25,7 @@ const viewSpin = (s) => ({
   grid: s.grid,
   scatters: s.scatters,
   retrigger: s.retrigger || 0,
+  bonus: s.bonus || 0,
   mult: Math.round(s.mult * 1000) / 1000,
   steps: s.steps.map((t) => ({ wins: t.wins, remove: t.remove, wilds: t.wilds, big: t.big, mult: t.mult, win: Math.round(t.win * 1000) / 1000, grid: t.grid })),
 });
@@ -92,8 +93,7 @@ async function spin(userId, bet, opts, liveId) {
       cost,
       win,
       capped: raw > win,
-      mult: summary.mult,
-      bonus: Math.floor(bet * (r.bonus || 0)),
+      mult: r.mult,
       main: viewSpin(r.main),
       free: r.free ? { mult: Math.round(r.free.mult * 1000) / 1000, spins: r.free.spins.map(viewSpin) } : null,
       coins,
