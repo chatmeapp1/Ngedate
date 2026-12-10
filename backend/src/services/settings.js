@@ -147,6 +147,10 @@ const DEFAULTS = {
   slots_min_level: 5,
   slots_max_win: 5000000,
   slots_win_notify_min: 50000,
+  candy_enabled: 1,
+  candy_min_level: 5,
+  candy_max_win: 5000000,
+  candy_win_notify_min: 50000,
   // Gaji pokok host: 1 = waktu dihitung saat host SIARAN LIVE, 0 = saat host online di app
   salary_require_live: 1,
   // Batas durasi SEKALI siaran live (menit). 0 = tanpa batas. Siaran diputus otomatis saat batas tercapai; host boleh langsung mulai lagi.
