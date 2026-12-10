@@ -9,6 +9,7 @@ const GAMES = [
   { key: 'gem', name: 'Lucky Gem', icon: require('../../assets/game-lucky-gem.webp'), tint: ['#F59E0B', '#9F1239'] as const, full: false },
   { key: 'patti', name: 'Teen Pati', icon: require('../../assets/game-teen-pati.webp'), tint: ['#38BDF8', '#16A34A'] as const, full: true },
   { key: 'luck', name: 'Luck 77', icon: require('../../assets/game-luck-77.webp'), tint: ['#A855F7', '#DB2777'] as const, full: true },
+  { key: 'candy', name: 'Sweet Candy', icon: require('../../assets/game-sweet-candy.webp'), tint: ['#EC4899', '#F59E0B'] as const, full: true },
   { key: 'slots', name: 'Slot 77', icon: require('../../assets/game-slot-77.webp'), tint: ['#3B82F6', '#7C3AED'] as const, full: true },
 ];
 
