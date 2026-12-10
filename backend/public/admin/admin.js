@@ -1697,6 +1697,64 @@ async function pageGifts() {
   return root;
 }
 
+// ----- APK aplikasi -----
+function xhrRaw(path, file, onProgress, retry = true) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', path);
+    xhr.setRequestHeader('content-type', 'application/octet-stream');
+    xhr.setRequestHeader('x-apk-version', 'manual');
+    if (session && session.accessToken) xhr.setRequestHeader('authorization', 'Bearer ' + session.accessToken);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onerror = () => reject(new Error('Koneksi terputus saat mengunggah'));
+    xhr.onload = async () => {
+      let json = null;
+      try { json = JSON.parse(xhr.responseText); } catch (e) { /* bukan JSON */ }
+      if (xhr.status === 401 && retry) {
+        try { await get('/api/me'); return resolve(await xhrRaw(path, file, onProgress, false)); } catch (e) { return reject(e); }
+      }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(json);
+      reject(new Error(xhr.status === 413 ? 'Ditolak server (413): naikkan client_max_body_size di nginx' : (json && json.error && json.error.message) || 'Gagal mengunggah (' + xhr.status + ')'));
+    };
+    xhr.send(file);
+  });
+}
+
+async function pageApk() {
+  const { apk, deployEnabled } = await get('/api/admin/apk');
+  const link = location.origin + '/amora.apk';
+  const root = h('div', {}, pageHead('APK aplikasi', 'APK terbaru yang diunduh pengguna lewat tautan tetap di bawah. Build GitHub dari main mengunggah otomatis; unggahan manual di sini menggantikan APK yang ada.'));
+  const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
+  root.append(
+    h('div', { class: 'card' },
+      h('div', { class: 'row', style: 'justify-content:space-between;gap:8px' }, h('b', {}, 'Tautan unduh'), h('button', { class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(link); toast('Tautan disalin'); } catch (e) { toast(link); } } }, 'Salin')),
+      h('p', {}, h('a', { href: link, target: '_blank' }, link))),
+    h('div', { class: 'card' },
+      h('b', {}, 'APK saat ini'),
+      apk
+        ? h('p', {}, `${mb(apk.size)} · ${new Date(apk.uploadedAt).toLocaleString('id-ID')} · sumber: ${apk.source === 'ci' ? 'build otomatis' : 'unggah manual'}${apk.version ? ' · ' + apk.version : ''}`, h('br'), h('span', { class: 'muted' }, 'SHA-256: ' + apk.sha256))
+        : h('p', { class: 'muted' }, 'Belum ada APK.'),
+      h('p', { class: 'muted' }, 'Unggah otomatis dari GitHub: ' + (deployEnabled ? 'aktif' : 'mati (isi APK_DEPLOY_TOKEN di .env server)'))),
+    (() => {
+      const input = h('input', { type: 'file', accept: '.apk,application/vnd.android.package-archive' });
+      const status = h('p', { class: 'muted' }, 'Maks 300 MB.');
+      const btn = h('button', { class: 'btn primary', onclick: async () => {
+        const f = input.files[0];
+        if (!f) return toast('Pilih berkas APK', true);
+        if (!confirm('Ganti APK yang diunduh pengguna dengan ' + f.name + '?')) return;
+        btn.disabled = true;
+        try {
+          await xhrRaw('/api/admin/apk', f, (p) => { status.textContent = 'Mengunggah… ' + Math.round(p * 100) + '%'; });
+          toast('APK diperbarui');
+          render();
+        } catch (e) { toast(e.message, true); status.textContent = 'Gagal.'; btn.disabled = false; }
+      } }, 'Unggah APK');
+      return h('div', { class: 'card' }, h('b', {}, 'Unggah manual'), h('p', {}, input), status, btn);
+    })()
+  );
+  return root;
+}
+
 // ----- Banner beranda -----
 const LINK_LABEL = { none: 'Tanpa tautan', whatsapp: 'WhatsApp', route: 'Halaman app', url: 'Tautan web' };
 
@@ -2028,6 +2086,7 @@ const pages = {
   gift: { title: 'Gift', icon: '🎁', fn: pageGifts },
   vipfx: { title: 'Efek masuk VIP', icon: '👑', fn: pageVipFx },
   banner: { title: 'Banner', icon: '🖼️', fn: pageBanners },
+  apk: { title: 'APK aplikasi', icon: '📲', fn: pageApk },
   set_keuangan: { title: SETTING_GROUPS.keuangan.title, icon: '💵', fn: () => settingsGroup('keuangan'), head: 'Pengaturan' },
   set_penarikan: { title: SETTING_GROUPS.penarikan.title, icon: '💱', fn: () => settingsGroup('penarikan') },
   set_level: { title: SETTING_GROUPS.level.title, icon: '🏅', fn: () => settingsGroup('level') },

@@ -13,3 +13,5 @@ backend/private-media/
 backend/fcm-key.json
 *-firebase-adminsdk-*.json
 app/google-services.json
+
+backend/apk-files/

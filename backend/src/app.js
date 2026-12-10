@@ -34,11 +34,15 @@ function createApp() {
     }
   });
 
+  // Unduhan APK (publik) + unggahan otomatis dari GitHub Actions (token deploy; badan mentah, bukan JSON)
+  app.use(require('./routes/apk').publicRouter);
+  app.use('/api/apk', require('./routes/apk').deployRouter);
+
   // Situs publik Amora (halaman depan): tombol unduh memakai tautan dari pengaturan admin
   app.get('/', async (req, res, next) => {
     try {
       const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'site', 'index.html'), 'utf8');
-      const url = String((await require('./services/settings').getSettings()).app_download_url || '').trim();
+      const url = String((await require('./services/settings').getSettings()).app_download_url || '').trim() || (require('./services/apk').info() ? '/amora.apk' : '');
       const safe = url.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
       res.set('Cache-Control', 'no-cache').type('html').send(safe ? html.replace('href="#" id="dl"', `href="${safe}" id="dl"`) : html);
     } catch (e) {
