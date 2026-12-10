@@ -100,12 +100,12 @@ export function Chip({ label, active, onPress, icon, dark }: { label: string; ac
   return (
     <Pressable onPress={onPress}>
       {active ? (
-        <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.chip}>
-          {icon ? <Ionicons name={icon} size={15} color="#fff" /> : null}
-          <Text style={[s.chipText, { color: '#fff' }]}>{label}</Text>
+        <LinearGradient colors={dark ? ['#FFE08A', '#F5B83D'] : gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.chip}>
+          {icon ? <Ionicons name={icon} size={15} color={dark ? '#4A2A00' : '#fff'} /> : null}
+          <Text style={[s.chipText, { color: dark ? '#4A2A00' : '#fff' }]}>{label}</Text>
         </LinearGradient>
       ) : (
-        <View style={[s.chip, s.chipOff, dark && { backgroundColor: 'rgba(255,255,255,0.10)', borderColor: 'rgba(255,255,255,0.12)' }]}>
+        <View style={[s.chip, s.chipOff, dark && { backgroundColor: 'rgba(60,20,110,0.55)', borderColor: 'rgba(245,196,83,0.45)' }]}>
           {icon ? <Ionicons name={icon} size={15} color={dark ? '#E9DFFF' : colors.textSub} /> : null}
           <Text style={[s.chipText, dark && { color: '#E9DFFF' }]}>{label}</Text>
         </View>
