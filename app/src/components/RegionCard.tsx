@@ -20,13 +20,13 @@ export function RegionCard({ region, onPress }: { region: RegionCount; onPress: 
   const [from, to] = info.colors;
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.card, pressed && { transform: [{ scale: 0.97 }] }]}>
-      <LinearGradient colors={['#4B1A8F', '#2A0F57']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={[from, to]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
 
       {region.coverUrl ? (
         <View style={s.photoWrap}>
           <Image source={{ uri: region.coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" />
           {/* Foto memudar ke warna kartu di sisi kiri */}
-          <LinearGradient colors={['#3A1478', '#3A147800']} start={{ x: 0, y: 0.5 }} end={{ x: 0.55, y: 0.5 }} style={StyleSheet.absoluteFill} />
+          <LinearGradient colors={[from, `${from}00`]} start={{ x: 0, y: 0.5 }} end={{ x: 0.55, y: 0.5 }} style={StyleSheet.absoluteFill} />
         </View>
       ) : (
         // Belum ada foto host: ilustrasi wilayah
