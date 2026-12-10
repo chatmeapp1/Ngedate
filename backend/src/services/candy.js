@@ -93,6 +93,7 @@ async function spin(userId, bet, opts, liveId) {
       win,
       capped: raw > win,
       mult: summary.mult,
+      bonus: Math.floor(bet * (r.bonus || 0)),
       main: viewSpin(r.main),
       free: r.free ? { mult: Math.round(r.free.mult * 1000) / 1000, spins: r.free.spins.map(viewSpin) } : null,
       coins,
