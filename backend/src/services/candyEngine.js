@@ -1,0 +1,237 @@
+const crypto = require('crypto');
+
+/**
+ * Mesin game "Sweet Candy": papan 5 kolom x 4 baris, menang "cara menang" dari kiri ke kanan
+ * (simbol sama pada kolom-kolom berurutan mulai kolom 1, minimal 3 kolom; hadiah = bayar x jumlah cara).
+ *  - simbol yang menang dihapus, simbol di atasnya jatuh, simbol baru mengisi (kombo / cascade)
+ *  - pengali kombo: babak 1 = x1, babak 2 = x2, babak 3 = x3, babak 4 dst = x5
+ *  - ICE dihapus: pengali +1. Simbol emas dihapus: pengali +2 (tambahan terkumpul sepanjang satu putaran)
+ *  - ICE / emas yang dihapus berubah jadi WILD di tempatnya; kadang WILD Besar mengganti 1-4 simbol kolom 2-5
+ *  - 3+ SCATTER = 10 putaran gratis (pengali kombo digandakan), 3+ SCATTER di dalamnya = +5 putaran
+ *  - Taruhan Ekstra (biaya x1,5): simbol emas muncul di kolom 2-4. Beli Fitur: langsung masuk putaran gratis.
+ * Semua hasil diundi di server; angka-angka di PARAMS dikalibrasi lewat simulasi (RTP sekitar 95%).
+ */
+const COLS = 5;
+const ROWS = 4;
+const SYMBOLS = ['strawberry', 'grapes', 'pear', 'pinkpear', 'pentagon', 'ice', 'blob', 'heart', 'scatter', 'wild'];
+const REG = 8; // simbol biasa 0..7 (5 = ICE)
+const ICE = 5;
+const SCATTER = 8;
+const WILD = 9;
+const GOLD = 20; // sel emas = GOLD + simbol (0..7)
+const FREE_SPINS = 10;
+const RETRIGGER_SPINS = 5;
+const MAX_FREE_SPINS = 60;
+const LADDER = [1, 2, 3, 5];
+
+const PARAMS = {
+  weights: [6, 8, 10, 11, 12, 5, 13, 14], // simbol 0..7 (5 = ICE)
+  scatterW: 1.5,
+  pay: [
+    [0.05, 0.133, 0.333],
+    [0.033, 0.083, 0.2],
+    [0.024, 0.058, 0.133],
+    [0.017, 0.041, 0.1],
+    [0.013, 0.033, 0.083],
+    [0.013, 0.033, 0.083], // ice
+    [0.008, 0.02, 0.05],
+    [0.007, 0.017, 0.041],
+  ],
+  goldP: 0.022, // peluang sel kolom 2-4 jadi emas (mode Taruhan Ekstra)
+  bigWildP: 0.3,
+  buyX: [19, 29], // harga Beli Fitur (x taruhan): biasa, Taruhan Ekstra
+};
+
+let rand = (n) => crypto.randomInt(0, n);
+function setRng(fn) {
+  rand = fn || ((n) => crypto.randomInt(0, n));
+}
+const chance = (p) => rand(1000000) < p * 1000000;
+const base = (x) => (x >= GOLD ? x - GOLD : x);
+
+function drawSym(allowScatter) {
+  const w = PARAMS.weights;
+  let total = 0;
+  for (const x of w) total += x;
+  const sw = allowScatter ? PARAMS.scatterW : 0;
+  let r = (rand(1000000) / 1000000) * (total + sw);
+  for (let i = 0; i < w.length; i++) {
+    if (r < w[i]) return i;
+    r -= w[i];
+  }
+  return allowScatter ? SCATTER : w.length - 1;
+}
+
+function drawCell(c, extra, allowScatter) {
+  const s = drawSym(allowScatter);
+  if (extra && c >= 1 && c <= 3 && s < REG && chance(PARAMS.goldP)) return GOLD + s;
+  return s;
+}
+
+function genGrid(extra) {
+  const grid = [];
+  for (let c = 0; c < COLS; c++) {
+    const col = [];
+    for (let r = 0; r < ROWS; r++) col.push(drawCell(c, extra, true));
+    grid.push(col);
+  }
+  return grid;
+}
+
+const countScatter = (grid) => grid.reduce((a, col) => a + col.filter((x) => x === SCATTER).length, 0);
+
+function forceScatters(grid, n) {
+  while (countScatter(grid) < n) {
+    const c = rand(COLS);
+    const r = rand(ROWS);
+    if (grid[c][r] !== SCATTER) grid[c][r] = SCATTER;
+  }
+}
+
+/** Cari semua kemenangan: [{ sym, len, ways, pay }] dan sel yang dihapus */
+function evalWays(grid) {
+  const wins = [];
+  const del = new Set();
+  for (let s = 0; s < REG; s++) {
+    let len = 0;
+    let ways = 1;
+    let real = 0;
+    for (let c = 0; c < COLS; c++) {
+      let cnt = 0;
+      for (let r = 0; r < ROWS; r++) {
+        const b = base(grid[c][r]);
+        if (b === s) {
+          cnt++;
+          real++;
+        } else if (b === WILD) cnt++;
+      }
+      if (!cnt) break;
+      ways *= cnt;
+      len++;
+    }
+    if (len >= 3 && real > 0) {
+      wins.push({ sym: s, len, ways, pay: PARAMS.pay[s][len - 3] });
+      for (let c = 0; c < len; c++) for (let r = 0; r < ROWS; r++) {
+        const b = base(grid[c][r]);
+        if (b === s || b === WILD) del.add(c * ROWS + r);
+      }
+    }
+  }
+  return { wins, del };
+}
+
+/** Satu putaran penuh (grid awal -> kombo sampai tidak ada kemenangan). mult = jumlah (kelipatan taruhan) */
+function cascade(grid, extra, free) {
+  const steps = [];
+  let bonus = 0;
+  let total = 0;
+  let round = 0;
+  for (;;) {
+    const ev = evalWays(grid);
+    if (!ev.wins.length) break;
+    round++;
+    let ice = 0;
+    let gold = 0;
+    const newWild = new Set();
+    for (const k of ev.del) {
+      const c = Math.floor(k / ROWS);
+      const r = k % ROWS;
+      const v = grid[c][r];
+      if (v >= GOLD) {
+        gold++;
+        newWild.add(k);
+      } else if (v === ICE) {
+        ice++;
+        newWild.add(k);
+      }
+    }
+    bonus += ice + gold * 2;
+    const mult = (LADDER[Math.min(round, LADDER.length) - 1] + bonus) * (free ? 2 : 1);
+    const raw = ev.wins.reduce((a, w) => a + w.pay * w.ways, 0);
+    const win = raw * mult;
+    total += win;
+    const step = { wins: ev.wins, remove: [...ev.del].map((k) => [Math.floor(k / ROWS), k % ROWS]), mult, win, wilds: [], big: [] };
+    // hapus sel
+    const next = grid.map((col) => col.slice());
+    for (const k of ev.del) next[Math.floor(k / ROWS)][k % ROWS] = null;
+    // WILD Besar: ganti 1-4 simbol kolom 2-5 yang tersisa
+    if (newWild.size && chance(PARAMS.bigWildP)) {
+      const cand = [];
+      for (let c = 1; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
+        const v = next[c][r];
+        if (v !== null && v !== SCATTER && v !== WILD) cand.push([c, r]);
+      }
+      const n = Math.min(cand.length, 1 + rand(4));
+      for (let i = 0; i < n; i++) {
+        const j = rand(cand.length);
+        const [c, r] = cand.splice(j, 1)[0];
+        next[c][r] = WILD;
+        step.big.push([c, r]);
+      }
+    }
+    // WILD kecil tetap di tempat; yang lain jatuh
+    for (let c = 0; c < COLS; c++) {
+      const fixed = new Set();
+      for (let r = 0; r < ROWS; r++) if (newWild.has(c * ROWS + r)) fixed.add(r);
+      const stack = [];
+      for (let r = ROWS - 1; r >= 0; r--) if (next[c][r] !== null && !fixed.has(r)) stack.push(next[c][r]);
+      const col = new Array(ROWS).fill(null);
+      for (const r of fixed) {
+        col[r] = WILD;
+        step.wilds.push([c, r]);
+      }
+      let i = 0;
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (fixed.has(r)) continue;
+        col[r] = i < stack.length ? stack[i++] : drawCell(c, extra, false);
+      }
+      next[c] = col;
+    }
+    step.grid = next;
+    steps.push(step);
+    grid = next;
+  }
+  return { steps, total };
+}
+
+function playSpin(extra, free, forceTrigger) {
+  const grid = genGrid(extra);
+  if (forceTrigger) forceScatters(grid, 3);
+  const scatters = countScatter(grid);
+  const { steps, total } = cascade(grid, extra, free);
+  return { grid, scatters, steps, mult: total };
+}
+
+function playFree(extra) {
+  const spins = [];
+  let left = FREE_SPINS;
+  let done = 0;
+  let total = 0;
+  while (left > 0 && done < MAX_FREE_SPINS) {
+    left--;
+    done++;
+    const s = playSpin(extra, true, false);
+    s.retrigger = s.scatters >= 3 && done + left + RETRIGGER_SPINS <= MAX_FREE_SPINS + FREE_SPINS ? RETRIGGER_SPINS : 0;
+    left += s.retrigger;
+    total += s.mult;
+    spins.push(s);
+  }
+  return { spins, mult: total };
+}
+
+/** Satu "ronde" bayar: putaran utama (+ putaran gratis jika 3+ scatter). mode: { extra, buy } */
+function play({ extra = false, buy = false } = {}) {
+  const main = playSpin(extra, false, buy);
+  let free = null;
+  let mult = main.mult;
+  if (main.scatters >= 3) {
+    free = playFree(extra);
+    mult += free.mult;
+  }
+  return { main, free, mult };
+}
+
+/** Harga satu ronde (x taruhan) */
+const costX = ({ extra = false, buy = false } = {}) => (buy ? PARAMS.buyX[extra ? 1 : 0] : extra ? 1.5 : 1);
+
+module.exports = { evalWays, cascade, genGrid, COLS, ROWS, SYMBOLS, REG, ICE, SCATTER, WILD, GOLD, FREE_SPINS, RETRIGGER_SPINS, LADDER, PARAMS, setRng, play, costX };
