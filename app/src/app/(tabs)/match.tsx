@@ -123,8 +123,13 @@ export default function Match() {
 
   const body = (h: Card) => (
     <>
-      {photoOf(h) ? <Image source={{ uri: photoOf(h)! }} style={StyleSheet.absoluteFill} contentFit="cover" transition={120} /> : <LinearGradient colors={gradients.brand} style={StyleSheet.absoluteFill} />}
-      <LinearGradient colors={gradients.photoFade} style={s.fade} />
+      {/* Bingkai tipis ungu-emas */}
+      <LinearGradient colors={['#F5C453', '#A855F7', '#F5C453']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 26 }]} />
+      <View style={s.photo}>
+        {photoOf(h) ? <Image source={{ uri: photoOf(h)! }} style={StyleSheet.absoluteFill} contentFit="cover" transition={120} /> : <LinearGradient colors={gradients.brand} style={StyleSheet.absoluteFill} />}
+        {/* Gradasi bawah supaya nama menonjol */}
+        <LinearGradient colors={['rgba(20,6,50,0)', 'rgba(20,6,50,0.55)', 'rgba(20,6,50,0.92)']} locations={[0, 0.55, 1]} style={s.fade} />
+      </View>
       <View style={s.info}>
         <View style={s.row}>
           <Text style={s.name} numberOfLines={1}>
@@ -149,7 +154,8 @@ export default function Match() {
   );
 
   return (
-    <LinearGradient colors={colors.header} style={{ flex: 1, paddingTop: insets.top + 14 }}>
+    <View style={{ flex: 1, paddingTop: insets.top + 14, backgroundColor: '#140B2A' }}>
+      <Image source={require('../../../assets/home/bg.webp')} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" pointerEvents="none" />
       <DarkStatus />
       <Text style={s.title}>Match</Text>
 
@@ -203,7 +209,7 @@ export default function Match() {
               <Ionicons name="close" size={34} color="#fff" />
             </Pressable>
             <Pressable onPress={() => openChat(top.id)} style={s.pill}>
-              <Ionicons name="chatbubble-ellipses" size={28} color={colors.primary} />
+              <Ionicons name="chatbubble-ellipses" size={28} color="#F5C453" />
             </Pressable>
             <Pressable onPress={() => decide(1)} style={s.pill}>
               <Ionicons name="heart" size={32} color="#FF3B5C" />
@@ -243,17 +249,18 @@ export default function Match() {
           <Text style={s.toastText}>Disukai</Text>
         </View>
       ) : null}
-    </LinearGradient>
+    </View>
   );
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  title: { fontSize: 20, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  card: { position: 'absolute', left: 0, top: 0, borderRadius: 26, overflow: 'hidden', backgroundColor: colors.surfaceAlt, elevation: 4 },
-  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 200 },
-  info: { position: 'absolute', left: 18, right: 18, bottom: 18, gap: 5 },
+  title: { fontSize: 20, fontWeight: '800', color: '#fff', textAlign: 'center' },
+  card: { position: 'absolute', left: 0, top: 0, borderRadius: 26, backgroundColor: '#2A0F57', shadowColor: '#A855F7', shadowOpacity: 0.7, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 12 },
+  photo: { position: 'absolute', left: 2.5, right: 2.5, top: 2.5, bottom: 2.5, borderRadius: 24, overflow: 'hidden', backgroundColor: colors.surfaceAlt },
+  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 260 },
+  info: { position: 'absolute', left: 20, right: 20, bottom: 20, gap: 5 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  name: { flexShrink: 1, color: '#fff', fontSize: 26, fontWeight: '600' },
+  name: { flexShrink: 1, color: '#fff', fontSize: 28, fontWeight: '800', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } },
   sub: { color: 'rgba(255,255,255,0.92)', fontSize: 14, fontWeight: '500' },
   dot: { width: 9, height: 9, borderRadius: 5 },
   stamp: { position: 'absolute', top: 28, borderWidth: 3, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 3 },
@@ -261,7 +268,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   stampSkip: { right: 22, borderColor: colors.danger, transform: [{ rotate: '12deg' }] },
   stampText: { fontSize: 26, fontWeight: '800' },
   actions: { flexDirection: 'row', gap: 14, marginTop: 16 },
-  pill: { flex: 1, height: 58, borderRadius: 29, backgroundColor: 'rgba(60,45,80,0.55)', alignItems: 'center', justifyContent: 'center' },
+  pill: { flex: 1, height: 58, borderRadius: 29, backgroundColor: 'rgba(40,12,80,0.75)', borderWidth: 1.5, borderColor: 'rgba(245,196,83,0.8)', alignItems: 'center', justifyContent: 'center' },
   toast: { position: 'absolute', alignSelf: 'center', top: 110, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(17,10,30,0.75)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18 },
   toastText: { color: '#fff', fontWeight: '600' },
   liveBadge: { position: 'absolute', top: 16, left: 16, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#EF2D6B', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
