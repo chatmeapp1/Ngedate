@@ -10,6 +10,12 @@ const pool = new Pool({
   max: Number(process.env.DB_POOL_MAX || 10),
 });
 
+// Koneksi menganggur diputus server (mis. Postgres di-restart oleh update otomatis): jangan matikan proses.
+// Pool membuang koneksi yang putus dan membuat yang baru pada permintaan berikutnya.
+pool.on('error', (err) => {
+  console.error('[db] koneksi menganggur terputus:', err.code || '', err.message);
+});
+
 const query = (text, params) => pool.query(text, params);
 
 /**
