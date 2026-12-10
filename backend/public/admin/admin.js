@@ -409,6 +409,7 @@ const confirmModal = async (title, text, submit) => {
 // ---------------------------------------------------------------------------
 const view = { el: null };
 let stats = null;
+let isOwner = false; // diisi dari /api/admin/whoami; admin biasa tidak melihat menu uang & pengaturan
 
 function pageHead(title, lead) {
   return [h('h1', {}, title), lead ? h('p', { class: 'lead' }, lead) : null];
@@ -466,13 +467,13 @@ async function pageDashboard() {
       stat(fmt(s.users.host || 0), 'Host'),
       stat(fmt(s.newUsers24h), 'Pendaftar 24 jam'),
       stat(fmt(s.messages24h), 'Pesan 24 jam'),
-      stat(fmt(s.gifts24h), 'Koin gift 24 jam'),
+      s.restricted ? null : stat(fmt(s.gifts24h), 'Koin gift 24 jam'),
       stat(fmt(s.agencies), 'Agency aktif'),
-      stat(fmt(s.coinsInWallets), 'Koin di dompet user'),
+      s.restricted ? null : stat(fmt(s.coinsInWallets), 'Koin di dompet user'),
       stat(fmt(s.onlineNow || 0), 'Online sekarang'),
-      stat(fmt(s.heldCoins), 'Koin ditahan (menunggu balasan)')),
-    h('div', { class: 'sec' }, 'Pendapatan platform'),
-    h('div', { class: 'card' },
+      s.restricted ? null : stat(fmt(s.heldCoins), 'Koin ditahan (menunggu balasan)')),
+    s.restricted ? null : h('div', { class: 'sec' }, 'Pendapatan platform'),
+    s.restricted ? null : h('div', { class: 'card' },
       earn.length
         ? [
             h('dl', { class: 'kv' }, earn.map(([k, v]) => [h('dt', {}, sources[k] || k), h('dd', {}, fmt(v) + ' koin')])),
@@ -755,13 +756,13 @@ async function pageUsers(param, kind = 'user') {
       u.deviceOthers ? h('div', { class: 'pill amber', style: 'margin-top:6px' }, '⚠ ' + u.deviceOthers + ' akun lain memakai device ini') : null,
       h('div', { style: 'margin-top:8px' }, h('button', { class: 'btn sm', onclick: () => showLogins(u) }, 'Riwayat login')),
       isAdmin ? null : h('div', { class: 'row wrap', style: 'margin-top:12px;gap:6px' },
-        h('a', { class: 'btn sm', href: '#topup/' + u.id, style: 'text-decoration:none' }, '💰 Top up koin'),
-        h('button', { class: 'btn sm', onclick: async () => {
+        isOwner ? h('a', { class: 'btn sm', href: '#topup/' + u.id, style: 'text-decoration:none' }, '💰 Top up koin') : null,
+        !isOwner ? null : h('button', { class: 'btn sm', onclick: async () => {
           const to = u.role === 'host' ? 'user' : 'host';
           if (await confirmModal(to === 'host' ? 'Jadikan host' : 'Kembalikan ke user', u.displayName + (to === 'host' ? ' langsung disetujui sebagai host.' : ' tidak lagi tampil sebagai host.'), 'Ya')
             && await act(() => patch('/api/admin/users/' + u.id + '/role', { role: to }), 'Peran diubah')) render();
         } }, u.role === 'host' ? 'Jadi user' : 'Jadi host'),
-        u.role !== 'admin' ? h('button', { class: 'btn sm', onclick: async () => {
+        isOwner && u.role !== 'admin' ? h('button', { class: 'btn sm', onclick: async () => {
           if (!(await confirmModal('Atur ulang password', 'Password ' + u.displayName + ' diganti password sementara dan semua sesinya keluar. Lakukan hanya setelah memastikan yang meminta benar-benar pemilik akun (mis. tanyakan ID, tanggal lahir, riwayat top up, atau foto profil).', 'Atur ulang'))) return;
           const r = await act(() => post('/api/admin/users/' + u.id + '/reset-password'));
           if (r) await formModal({ title: 'Password sementara', submit: 'Tutup', fields: [{ name: 'p', label: 'Kirim password ini ke pemilik akun', value: r.tempPassword, hint: 'Hanya tampil sekali. Pengguna wajib menggantinya setelah masuk (Login via Akun dengan ID ' + u.id + ').' }] });
@@ -1197,7 +1198,7 @@ async function pageLive() {
 
   if (done.length) {
     root.append(h('h3', { style: 'margin-top:22px' }, 'Riwayat 7 hari terakhir'));
-    root.append(h('div', { class: 'card' }, h('table', { class: 'tbl' },
+    root.append(h('div', { class: 'card' }, h('table', { class: 'tbl', style: 'width:100%;border-collapse:collapse;font-size:13px' },
       h('thead', {}, h('tr', {}, ['Host', 'Judul', 'Mulai', 'Durasi', 'Puncak', 'Tiket', 'Berakhir'].map((c) => h('th', {}, c)))),
       h('tbody', {}, done.map((x) => h('tr', {},
         h('td', {}, x.hostName), h('td', {}, x.title || '-'), h('td', {}, x.startedAt ? ago(x.startedAt) : '-'),
@@ -1217,7 +1218,8 @@ async function pageLive() {
       h('div', { class: 'dim', style: 'font-size:11px' }, ago(n.createdAt)),
       h('button', { class: 'btn danger sm', style: 'margin-top:6px', onclick: async () => { if (await act(() => del('/api/admin/live/snapshots/' + n.id), 'Foto dihapus')) render(); } }, 'Hapus')))));
 
-  // Battle PK: gambar tampilan (kosong = bawaan app)
+  // Battle PK: gambar tampilan (kosong = bawaan app); membaca pengaturan, jadi hanya Owner
+  if (isOwner) {
   const pkSettings = await get('/api/admin/settings');
   const pkAssets = pkSettings.pk_assets || {};
   const slots = [['frame', 'Bingkai besar (1024×1536)'], ['vs', 'Lencana VS'], ['win', 'Banner MENANG'], ['lose', 'Banner KALAH'], ['draw', 'Banner SERI'], ['start', 'Banner PK DIMULAI'], ['crown', 'Mahkota pemimpin'], ['bar', 'Bingkai bar skor'], ['mvp', 'Lencana MVP'], ['n3', 'Hitung mundur 3'], ['n2', 'Hitung mundur 2'], ['n1', 'Hitung mundur 1']];
@@ -1237,6 +1239,7 @@ async function pageLive() {
       h('button', { class: 'btn sm', onclick: () => inp.click() }, 'Ganti'),
       pkAssets[k] ? h('button', { class: 'btn danger sm', style: 'margin-left:4px', onclick: async () => { if (await act(() => del('/api/admin/pk/assets/' + k), 'Kembali ke bawaan')) render(); } }, 'Bawaan') : null);
   })));
+  }
 
   async function snapNow(x) {
     if (await act(() => post('/api/admin/live/' + x.id + '/snapshot-request', {}), 'Permintaan terkirim, foto muncul sebentar lagi')) setTimeout(() => { if (current() === 'live') render(); }, 4000);
@@ -1701,6 +1704,63 @@ async function pageGifts() {
   return root;
 }
 
+// ----- Akun admin (Owner) -----
+async function pageAdmins() {
+  const list = await get('/api/admin/admins');
+  const root = h('div', {}, pageHead('Akun admin', 'Owner boleh semua menu (uang, pengaturan, akun admin). Admin biasa hanya moderasi: verifikasi, foto, momen, laporan, live, banner, status akun. Aksi tiap akun tercatat di Catatan aktivitas.'));
+  root.append(h('div', { style: 'margin-bottom:12px' }, h('button', { class: 'btn pri', onclick: async () => {
+    const r = await formModal({ title: 'Admin baru', submit: 'Buat', fields: [
+      { name: 'username', label: 'Username', hint: 'Huruf, angka, titik, garis bawah (min 3)' },
+      { name: 'displayName', label: 'Nama tampilan' },
+      { name: 'password', label: 'Password (min 8 karakter)', type: 'password' },
+      { name: 'level', label: 'Level', type: 'select', value: 'admin', options: [{ value: 'admin', label: 'Admin biasa (moderasi)' }, { value: 'owner', label: 'Owner (semua akses)' }] },
+    ], onSubmit: (v) => post('/api/admin/admins', { username: v.username, displayName: v.displayName || v.username, password: v.password, isOwner: v.level === 'owner' }) });
+    if (r) { toast('Admin dibuat'); render(); }
+  } }, '+ Admin baru')));
+  const grid = h('div', { class: 'grid g2' });
+  for (const a of list) {
+    const self = session && session.user && Number(session.user.id) === a.id;
+    grid.append(h('div', { class: 'card' },
+      h('div', { class: 'row' }, h('div', { class: 'sp' }, h('b', {}, a.displayName), h('div', { class: 'dim' }, '@' + a.username + ' · ID ' + a.id + (self ? ' · (kamu)' : ''))),
+        h('span', { class: 'pill ' + (a.isOwner ? 'amber' : '') }, a.isOwner ? 'Owner' : 'Admin'), a.status === 'suspended' ? h('span', { class: 'pill red' }, 'Nonaktif') : null),
+      h('div', { class: 'dim', style: 'margin-top:6px' }, 'Login terakhir: ' + (a.lastLoginAt ? ago(a.lastLoginAt) : '-')),
+      self ? null : h('div', { class: 'row wrap', style: 'margin-top:10px;gap:6px' },
+        h('button', { class: 'btn sm', onclick: async () => {
+          if (await confirmModal(a.isOwner ? 'Jadikan Admin biasa' : 'Jadikan Owner', a.displayName + (a.isOwner ? ' kehilangan akses uang & pengaturan.' : ' mendapat akses penuh termasuk uang & pengaturan.'), 'Ya')
+            && await act(() => patch('/api/admin/admins/' + a.id, { isOwner: !a.isOwner }), 'Level diubah')) render();
+        } }, a.isOwner ? 'Jadi Admin biasa' : 'Jadi Owner'),
+        h('button', { class: 'btn sm', onclick: async () => {
+          const r = await formModal({ title: 'Password baru untuk ' + a.username, submit: 'Simpan', fields: [{ name: 'password', label: 'Password baru (min 8 karakter)', type: 'password' }], onSubmit: (v) => patch('/api/admin/admins/' + a.id, { password: v.password }) });
+          if (r) toast('Password diganti, sesi lamanya keluar');
+        } }, '🔑 Ganti password'),
+        h('button', { class: 'btn sm ' + (a.status === 'suspended' ? 'ok' : 'bad'), onclick: async () => {
+          const to = a.status === 'suspended' ? 'active' : 'suspended';
+          if (await confirmModal(to === 'suspended' ? 'Nonaktifkan admin' : 'Aktifkan admin', a.displayName, 'Ya')
+            && await act(() => patch('/api/admin/admins/' + a.id, { status: to }), 'Status diubah')) render();
+        } }, a.status === 'suspended' ? 'Aktifkan' : 'Nonaktifkan'))));
+  }
+  root.append(grid);
+  return root;
+}
+
+// ----- Catatan aktivitas admin (Owner) -----
+async function pageAudit() {
+  const rows = await get('/api/admin/audit');
+  const root = h('div', {}, pageHead('Catatan aktivitas', '100 aksi terbaru yang mengubah data (bukan sekadar melihat). Aksi yang ditolak juga tercatat. Password dan kunci disamarkan.'));
+  if (!rows.length) return [root, empty('Belum ada aktivitas')];
+  const table = h('table', { class: 'tbl' },
+    h('thead', {}, h('tr', {}, ['Waktu', 'Admin', 'Aksi', 'Status', 'IP', 'Rincian'].map((t) => h('th', {}, t)))),
+    h('tbody', {}, rows.map((r) => h('tr', {},
+      h('td', {}, new Date(r.createdAt).toLocaleString('id-ID')),
+      h('td', {}, '@' + r.username),
+      h('td', { style: 'word-break:break-all' }, r.method + ' ' + r.path.replace('/api/admin', '')),
+      h('td', {}, h('span', { class: 'pill ' + (r.status < 400 ? 'green' : 'red') }, String(r.status))),
+      h('td', {}, r.ip || '-'),
+      h('td', { style: 'word-break:break-all;font-size:12px' }, r.detail || '')))));
+  root.append(h('div', { style: 'overflow-x:auto' }, table));
+  return root;
+}
+
 // ----- APK aplikasi -----
 function xhrRaw(path, file, onProgress, retry = true) {
   return new Promise((resolve, reject) => {
@@ -2092,6 +2152,8 @@ const pages = {
   vipfx: { title: 'Efek masuk VIP', icon: '👑', fn: pageVipFx },
   banner: { title: 'Banner', icon: '🖼️', fn: pageBanners },
   apk: { title: 'APK aplikasi', icon: '📲', fn: pageApk },
+  admins: { title: 'Akun admin', icon: '🛡️', fn: pageAdmins },
+  audit: { title: 'Catatan aktivitas', icon: '📜', fn: pageAudit },
   set_keuangan: { title: SETTING_GROUPS.keuangan.title, icon: '💵', fn: () => settingsGroup('keuangan'), head: 'Pengaturan' },
   set_penarikan: { title: SETTING_GROUPS.penarikan.title, icon: '💱', fn: () => settingsGroup('penarikan') },
   set_level: { title: SETTING_GROUPS.level.title, icon: '🏅', fn: () => settingsGroup('level') },
@@ -2104,6 +2166,10 @@ const pages = {
   set_pk: { title: SETTING_GROUPS.pk.title, icon: '⚔️', fn: () => settingsGroup('pk') },
   set_lucky: { title: SETTING_GROUPS.lucky.title, icon: '🍀', fn: () => settingsGroup('lucky') },
 };
+// Menu khusus Owner (uang, pengaturan, akun admin); admin biasa tidak melihatnya dan servernya juga menolak
+for (const k of ['gaji', 'topup', 'diamond', 'paket', 'promo', 'tugasmingguan', 'penarikan', 'agency', 'gift', 'apk', 'admins', 'audit']) if (pages[k]) pages[k].owner = true;
+for (const k of Object.keys(pages)) if (k.startsWith('set_')) pages[k].owner = true;
+
 
 async function refreshStats() {
   stats = await get('/api/admin/stats');
@@ -2114,7 +2180,7 @@ async function refreshStats() {
 function current() {
   const k = location.hash.replace('#', '').split('/')[0];
   if (k === 'pengaturan') return 'set_keuangan'; // tautan lama
-  return pages[k] ? k : 'dashboard';
+  return pages[k] && (isOwner || !pages[k].owner) ? k : 'dashboard';
 }
 const hashParam = () => location.hash.replace('#', '').split('/')[1] || '';
 
@@ -2122,7 +2188,7 @@ function drawNav() {
   const nav = document.getElementById('nav');
   if (!nav) return;
   const cur = current();
-  nav.replaceChildren(...Object.entries(pages).flatMap(([k, p]) => {
+  nav.replaceChildren(...Object.entries(pages).filter(([, p]) => isOwner || !p.owner).flatMap(([k, p]) => {
     const b = p.badge && p.badge();
     return [p.head ? h('div', { class: 'navhead' }, p.head) : null, h('a', { href: '#' + k, class: k === cur ? 'on' : '' }, h('span', {}, p.icon + '  ' + p.title), b ? h('span', { class: 'badge' }, b) : null)].filter(Boolean);
   }));
@@ -2155,12 +2221,13 @@ function logout() {
   showLogin();
 }
 
-function showApp() {
+async function showApp() {
+  try { isOwner = !!(await get('/api/admin/whoami')).isOwner; } catch (e) { isOwner = false; }
   const app = document.getElementById('app');
   const side = h('aside', { class: 'side', id: 'side' },
     h('div', { class: 'logo' }, h('i'), 'Amora Admin'),
     h('nav', { class: 'nav', id: 'nav' }),
-    h('div', { class: 'foot' }, session && session.user ? '@' + session.user.username : '', h('br'),
+    h('div', { class: 'foot' }, session && session.user ? '@' + session.user.username + (isOwner ? ' · Owner' : ' · Admin') : '', h('br'),
       h('a', { href: '#', onclick: (e) => { e.preventDefault(); logout(); } }, 'Keluar')));
   const top = h('div', { class: 'top' },
     h('button', { class: 'btn sm', onclick: () => {

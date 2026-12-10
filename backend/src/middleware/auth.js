@@ -17,14 +17,14 @@ async function authenticate(req, res, next) {
       throw unauthorized(e.name === 'TokenExpiredError' ? 'Sesi habis' : 'Token tidak valid',
         e.name === 'TokenExpiredError' ? 'TOKEN_EXPIRED' : 'TOKEN_INVALID');
     }
-    const { rows } = await db.query(`SELECT id, role, status, session_sid FROM users WHERE id = $1`, [payload.id]);
+    const { rows } = await db.query(`SELECT id, role, status, session_sid, is_limited FROM users WHERE id = $1`, [payload.id]);
     if (!rows.length) throw unauthorized('Akun tidak ditemukan');
     if (rows[0].status === 'deleted') throw forbidden('Akun sudah dihapus', 'ACCOUNT_DELETED');
     if (rows[0].status !== 'active') throw forbidden('Akun ditangguhkan', 'SUSPENDED');
     if (rows[0].session_sid && payload.sid !== rows[0].session_sid) {
       throw unauthorized('Akun ini dipakai di perangkat lain', 'SESSION_REPLACED');
     }
-    req.user = { id: Number(rows[0].id), role: rows[0].role };
+    req.user = { id: Number(rows[0].id), role: rows[0].role, isOwner: !rows[0].is_limited };
     next();
   } catch (err) {
     next(err);
