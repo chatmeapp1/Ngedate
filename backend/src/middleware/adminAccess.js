@@ -8,8 +8,12 @@ const { forbidden } = require('../lib/errors');
  */
 const OWNER_ONLY = [
   /^\/users\/\d+\/(coins|diamonds|role|reset-password|first-topup)$/,
-  /^\/(coin-log|diamond-log|rank-rewards|jackpot|lucky|margin|settings|withdrawals|agency-withdrawals|packages|topup-promos|salary|salary-levels|host-tasks|agencies|apk|admins|audit)(\/|$)/,
+  /^\/(coin-log|diamond-log|rank-rewards|jackpot|lucky|margin|withdrawals|agency-withdrawals|packages|topup-promos|salary|salary-levels|host-tasks|apk|admins|audit)(\/|$)/,
 ];
+
+// Admin biasa boleh membaca/mengubah Pengaturan "Host & Beranda" saja (GET: ditambah dua angka bagi hasil, hanya baca)
+const STAFF_SETTINGS_WRITE = ['host_media_price_max', 'host_media_per_day', 'host_video_max_seconds', 'salary_require_live', 'top_host_count', 'host_hot_count', 'host_hot_min_views', 'host_new_days', 'task_reward_moment', 'task_reward_photos', 'task_reward_checkin', 'task_reward_like', 'task_like_target'];
+const STAFF_SETTINGS_READ = [...STAFF_SETTINGS_WRITE, 'host_share', 'gift_host_share'];
 
 const isOwnerOnly = (path) => OWNER_ONLY.some((re) => re.test(path));
 
@@ -41,4 +45,4 @@ function audit(req, res, next) {
   next();
 }
 
-module.exports = { ownerGate, audit, isOwnerOnly };
+module.exports = { ownerGate, audit, isOwnerOnly, STAFF_SETTINGS_WRITE, STAFF_SETTINGS_READ };

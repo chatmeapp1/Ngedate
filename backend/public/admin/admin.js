@@ -792,7 +792,7 @@ async function showLogins(u) {
 // ----- Agency -----
 async function pageAgency() {
   const [list, settings] = await Promise.all([get('/api/admin/agencies'), get('/api/admin/settings')]);
-  const share = Number(settings.host_share);
+  const share = Number(settings.host_share); // admin biasa hanya melihat angka ini (baca saja)
   const root = h('div', {}, pageHead('Agency', 'Komisi agency adalah persen dari penghasilan host, dibayar dari bagian app (host tidak berkurang).'));
   const fields = (a) => [
     { name: 'name', label: 'Nama agency', value: a && a.name },
@@ -1593,9 +1593,9 @@ function giftIcon(g) {
 }
 
 async function pageGifts() {
-  const [list, lk, jp] = await Promise.all([get('/api/admin/gifts'), get('/api/admin/lucky'), get('/api/admin/jackpot')]);
+  const [list, lk, jp] = await Promise.all([get('/api/admin/gifts'), isOwner ? get('/api/admin/lucky') : null, isOwner ? get('/api/admin/jackpot') : null]);
   const root = h('div', {}, pageHead('Gift', 'Kelola gift yang bisa dikirim pengguna. Gift kategori "mewah" tampil dengan animasi layar penuh.'));
-  root.append(luckyCard(lk), jackpotCard(jp));
+  if (isOwner) root.append(luckyCard(lk), jackpotCard(jp)); // kolam jackpot & Lucky = uang, hanya Owner
 
   const fields = (g) => [
     { name: 'name', label: 'Nama', value: g && g.name },
@@ -2167,8 +2167,9 @@ const pages = {
   set_lucky: { title: SETTING_GROUPS.lucky.title, icon: '🍀', fn: () => settingsGroup('lucky') },
 };
 // Menu khusus Owner (uang, pengaturan, akun admin); admin biasa tidak melihatnya dan servernya juga menolak
-for (const k of ['gaji', 'topup', 'diamond', 'paket', 'promo', 'tugasmingguan', 'penarikan', 'agency', 'gift', 'apk', 'admins', 'audit']) if (pages[k]) pages[k].owner = true;
-for (const k of Object.keys(pages)) if (k.startsWith('set_')) pages[k].owner = true;
+for (const k of ['gaji', 'topup', 'diamond', 'paket', 'promo', 'tugasmingguan', 'penarikan', 'apk', 'admins', 'audit']) if (pages[k]) pages[k].owner = true;
+// Pengaturan hanya Owner, kecuali "Host & Beranda" (admin biasa boleh)
+for (const k of Object.keys(pages)) if (k.startsWith('set_') && k !== 'set_host') pages[k].owner = true;
 // Umpan balik ditangani admin biasa, tidak masuk ke Owner
 pages.umpanbalik.staffOnly = true;
 
@@ -2193,9 +2194,12 @@ function drawNav() {
   const nav = document.getElementById('nav');
   if (!nav) return;
   const cur = current();
+  let headShown = false;
   nav.replaceChildren(...Object.entries(pages).filter(([, p]) => visibleFor(p)).flatMap(([k, p]) => {
     const b = p.badge && p.badge();
-    return [p.head ? h('div', { class: 'navhead' }, p.head) : null, h('a', { href: '#' + k, class: k === cur ? 'on' : '' }, h('span', {}, p.icon + '  ' + p.title), b ? h('span', { class: 'badge' }, b) : null)].filter(Boolean);
+    const needHead = k.startsWith('set_') && !p.head && !headShown; // admin biasa: menu Pengaturan pertama yang terlihat
+    if (p.head || needHead) headShown = true;
+    return [p.head || needHead ? h('div', { class: 'navhead' }, p.head || 'Pengaturan') : null, h('a', { href: '#' + k, class: k === cur ? 'on' : '' }, h('span', {}, p.icon + '  ' + p.title), b ? h('span', { class: 'badge' }, b) : null)].filter(Boolean);
   }));
 }
 
