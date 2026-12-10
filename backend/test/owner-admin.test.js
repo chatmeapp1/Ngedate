@@ -76,8 +76,8 @@ test('admin biasa ditolak di semua menu uang/pengaturan (403 OWNER_ONLY)', async
     ['POST', `/api/admin/users/${userId}/diamonds`, { amount: 10 }],
     ['PATCH', `/api/admin/users/${userId}/role`, { role: 'host' }],
     ['POST', `/api/admin/users/${userId}/reset-password`, {}],
-    ['GET', '/api/admin/settings'],
     ['PATCH', '/api/admin/settings', { host_share: 0.5 }],
+    ['PATCH', '/api/admin/settings', { host_new_days: 5, coin_price_idr: 1 }],
     ['GET', '/api/admin/withdrawals'],
     ['POST', '/api/admin/withdrawals/1/pay', {}],
     ['GET', '/api/admin/packages'],
@@ -85,7 +85,8 @@ test('admin biasa ditolak di semua menu uang/pengaturan (403 OWNER_ONLY)', async
     ['GET', '/api/admin/coin-log'],
     ['GET', '/api/admin/diamond-log'],
     ['GET', '/api/admin/margin'],
-    ['GET', '/api/admin/agencies'],
+    ['POST', '/api/admin/jackpot/pool', { amount: 1 }],
+    ['GET', '/api/admin/lucky'],
     ['GET', '/api/admin/salary'],
     ['GET', '/api/admin/jackpot'],
     ['GET', '/api/admin/apk'],
@@ -111,6 +112,21 @@ test('admin biasa tetap bisa moderasi; Owner bisa semua', async () => {
   const c = await api('POST', `/api/admin/users/${userId}/coins`, { token: owner, body: { amount: 5000 } });
   assert.equal(c.status, 200, JSON.stringify(c.body));
   assert.equal((await api('GET', '/api/admin/settings', { token: owner })).status, 200);
+});
+
+test('admin biasa: Agency, Gift, Efek VIP, Laporan, dan Pengaturan Host & Beranda boleh', async () => {
+  for (const p of ['/api/admin/agencies', '/api/admin/gifts', '/api/admin/vip-effects', '/api/admin/reports']) {
+    assert.equal((await api('GET', p, { token: staff })).status, 200, p);
+  }
+  const g = await api('GET', '/api/admin/settings', { token: staff });
+  assert.equal(g.status, 200);
+  assert.ok('host_new_days' in g.body && 'host_share' in g.body);
+  assert.ok(!('coin_price_idr' in g.body) && !('withdraw_usd_idr' in g.body) && !('slots_max_win' in g.body));
+  const ok = await api('PATCH', '/api/admin/settings', { token: staff, body: { host_new_days: 9 } });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal((await api('GET', '/api/admin/settings', { token: owner })).body.host_new_days, 9);
+  const a = await api('POST', '/api/admin/agencies', { token: staff, body: { name: 'Agency Uji', commissionRate: 0.05 } });
+  assert.equal(a.status, 201, JSON.stringify(a.body));
 });
 
 test('stats: admin biasa tidak melihat angka uang', async () => {
@@ -147,10 +163,10 @@ test('kelola admin: tidak bisa ubah/nonaktifkan diri sendiri; nonaktif mencabut 
   assert.equal((await api('PATCH', `/api/admin/admins/${userId}`, { token: owner, body: { status: 'suspended' } })).status, 404);
   // naikkan jadi Owner -> langsung bisa akses menu uang
   assert.equal((await api('PATCH', `/api/admin/admins/${staf.id}`, { token: owner, body: { isOwner: true } })).status, 200);
-  assert.equal((await api('GET', '/api/admin/settings', { token: staff })).status, 200);
+  assert.equal((await api('GET', '/api/admin/coin-log', { token: staff })).status, 200);
   // turunkan lagi dan nonaktifkan
   assert.equal((await api('PATCH', `/api/admin/admins/${staf.id}`, { token: owner, body: { isOwner: false } })).status, 200);
-  assert.equal((await api('GET', '/api/admin/settings', { token: staff })).status, 403);
+  assert.equal((await api('GET', '/api/admin/coin-log', { token: staff })).status, 403);
   assert.equal((await api('PATCH', `/api/admin/admins/${staf.id}`, { token: owner, body: { status: 'suspended' } })).status, 200);
   assert.equal((await api('GET', '/api/admin/whoami', { token: staff })).status, 403);
 });

@@ -4,7 +4,7 @@ const v = require('../lib/validate');
 const wallet = require('../services/wallet');
 const realtime = require('../realtime');
 const { getSettings, updateSettings } = require('../services/settings');
-const { wrap, badRequest, notFound } = require('../lib/errors');
+const { wrap, badRequest, notFound, forbidden } = require('../lib/errors');
 const { notify, money } = require('../services/notifications');
 const crypto = require('crypto');
 const storage = require('../lib/storage');
@@ -17,7 +17,7 @@ const economy = require('../services/economy');
 const membership = require('../services/membership');
 const agencyPanel = require('../services/agencyPanel');
 
-const { ownerGate, audit } = require('../middleware/adminAccess');
+const { ownerGate, audit, STAFF_SETTINGS_WRITE, STAFF_SETTINGS_READ } = require('../middleware/adminAccess');
 
 const router = express.Router();
 // Catatan aktivitas lalu pembagian Owner / Admin biasa (berlaku untuk semua route di bawah)
@@ -486,11 +486,16 @@ router.patch('/gifts/:id', wrap(async (req, res) => {
 }));
 
 router.get('/settings', wrap(async (req, res) => {
-  res.json(await getSettings());
+  const all = await getSettings();
+  if (req.user.isOwner) return res.json(all);
+  res.json(Object.fromEntries(STAFF_SETTINGS_READ.filter((k) => k in all).map((k) => [k, all[k]])));
 }));
 
 router.patch('/settings', wrap(async (req, res) => {
   const b = req.body || {};
+  if (!req.user.isOwner && Object.keys(b).some((k) => !STAFF_SETTINGS_WRITE.includes(k))) {
+    throw forbidden('Pengaturan ini hanya untuk Owner', 'OWNER_ONLY');
+  }
   if (b.host_share !== undefined) {
     const share = Number(b.host_share);
     if (!(share >= 0 && share <= 1)) throw badRequest('host_share harus 0 sampai 1');
