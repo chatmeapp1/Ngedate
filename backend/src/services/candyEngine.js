@@ -26,26 +26,27 @@ const LADDER = [1, 2, 3, 5];
 
 const PARAMS = {
   weights: [6, 8, 10, 11, 12, 5, 13, 14], // simbol 0..7 (5 = ICE)
-  scatterW: 1.5,
+  scatterW: 2,
   pay: [
-    [0.25, 0.625, 1.25], // stroberi
-    [0.125, 0.25, 0.375], // anggur
-    [0.15, 0.375, 0.75], // pir hijau
-    [0.2, 0.5, 1], // pir merah muda
-    [0.025, 0.075, 0.15], // segi lima hijau
-    [0.025, 0.075, 0.15], // ice (biru)
-    [0.075, 0.125, 0.3], // blob merah muda
-    [0.075, 0.125, 0.3], // hati
+    [0.1, 0.266, 0.666], // stroberi
+    [0.066, 0.166, 0.4], // anggur
+    [0.048, 0.116, 0.266], // pir hijau
+    [0.034, 0.082, 0.2], // pir merah muda
+    [0.026, 0.066, 0.166], // segi lima hijau
+    [0.026, 0.066, 0.166], // ice (biru)
+    [0.016, 0.04, 0.1], // blob merah muda
+    [0.014, 0.034, 0.082], // hati
   ],
+
   // Peluang putaran 'terbuka' (boleh menang). Selain itu papan diundi ulang sampai tanpa kemenangan: kemenangan jarang tapi besar.
-  gate: 0.195,
-  gateFree: 0.2,
+  gate: 0.46,
+  gateFree: 0.4,
   goldP: 0.022, // peluang sel kolom 2-4 jadi emas (mode Taruhan Ekstra)
   bigWildP: 0.3,
   buyX: [50, 75], // harga Beli Fitur (x taruhan): biasa, Taruhan Ekstra
   // Beli Fitur: bonus tetap (x harga) + kemenangan putaran gratis dikali buyScale, supaya hasil tidak jauh di bawah harga
   buyBonus: 0.47,
-  buyScale: [1.17, 1.2],
+  buyScale: [1.6, 1.6],
 };
 
 let rand = (n) => crypto.randomInt(0, n);
