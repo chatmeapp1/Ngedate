@@ -5,8 +5,8 @@ import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 
 const GAMES = [
-  { key: 'park', name: 'Gready Park', icon: require('../../assets/game-gready-park.webp'), tint: ['#34D399', '#2563EB'] as const, full: true },
-  { key: 'gem', name: 'Lucky Gem', icon: require('../../assets/game-lucky-gem.webp'), tint: ['#F59E0B', '#9F1239'] as const, full: false },
+  { key: 'park', name: 'Greedy Park', icon: require('../../assets/game-gready-park.webp'), tint: ['#34D399', '#2563EB'] as const, full: true },
+  { key: 'gem', name: 'Lucky Gem', icon: require('../../assets/game-lucky-gem.webp'), tint: ['#F59E0B', '#9F1239'] as const, full: true },
   { key: 'patti', name: 'Teen Pati', icon: require('../../assets/game-teen-pati.webp'), tint: ['#38BDF8', '#16A34A'] as const, full: true },
   { key: 'luck', name: 'Luck 77', icon: require('../../assets/game-luck-77.webp'), tint: ['#A855F7', '#DB2777'] as const, full: true },
   { key: 'candy', name: 'Sweet Candy', icon: require('../../assets/game-sweet-candy.webp'), tint: ['#EC4899', '#F59E0B'] as const, full: true },
@@ -18,8 +18,8 @@ export function GameList({ onClose, onPick }: { onClose: () => void; onPick: (ke
   const { height } = useWindowDimensions();
   return (
     <View style={[s.wrap, { height: Math.round(height * 0.5) }]}>
-      <LinearGradient colors={['#241E55', '#14112F']} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={['rgba(139,92,246,0.30)', 'rgba(139,92,246,0)']} style={s.glow} pointerEvents="none" />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#1a0b52' }]} />
+      <Image source={require('../../assets/game-list-bg.webp')} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="bottom" />
       <View style={s.handle} />
       <View style={s.head}>
         <View style={s.titleRow}>
@@ -43,9 +43,6 @@ export function GameList({ onClose, onPick }: { onClose: () => void; onPick: (ke
                 <Image source={g.icon} style={s.icon} contentFit="contain" />
               </LinearGradient>
             )}
-            <Text style={s.name} numberOfLines={1}>
-              {g.name}
-            </Text>
           </Pressable>
         ))}
       </View>
