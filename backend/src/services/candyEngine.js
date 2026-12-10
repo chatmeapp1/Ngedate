@@ -44,10 +44,10 @@ const PARAMS = {
   gateFree: 1,
   goldP: 0.022, // peluang sel kolom 2-4 jadi emas (mode Taruhan Ekstra)
   bigWildP: 0.3,
-  buyX: [50, 75], // harga Beli Fitur (x taruhan): biasa, Taruhan Ekstra
+  buyX: [19, 29], // harga Beli Fitur (x taruhan): biasa, Taruhan Ekstra
   // Beli Fitur: bonus tetap (x harga) + kemenangan putaran gratis dikali buyScale, supaya hasil tidak jauh di bawah harga
-  buyBonus: 0.47,
-  buyScale: [1.27, 1.29],
+  buyBonus: 0,
+  buyScale: [1, 1],
 };
 
 let rand = (n) => crypto.randomInt(0, n);
