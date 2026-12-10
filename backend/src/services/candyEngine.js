@@ -13,33 +13,31 @@ const crypto = require('crypto');
  */
 const COLS = 5;
 const ROWS = 4;
-const SYMBOLS = ['strawberry', 'grapes', 'pear', 'pinkpear', 'pentagon', 'ice', 'x6', 'x7', 'x8', 'x9', 'scatter', 'wild'];
-const REG = 10; // simbol biasa 0..9 (5 = ICE)
+const SYMBOLS = ['strawberry', 'grapes', 'pear', 'pinkpear', 'pentagon', 'ice', 'blob', 'heart', 'scatter', 'wild'];
+const REG = 8; // simbol biasa 0..7 (5 = ICE)
 const ICE = 5;
-const SCATTER = 10;
-const WILD = 11;
-const GOLD = 20; // sel emas = GOLD + simbol (0..9)
+const SCATTER = 8;
+const WILD = 9;
+const GOLD = 20; // sel emas = GOLD + simbol (0..7)
 const FREE_SPINS = 10;
 const RETRIGGER_SPINS = 5;
 const MAX_FREE_SPINS = 60;
 const LADDER = [1, 2, 3, 5];
 
 const PARAMS = {
-  weights: [6, 8, 9, 10, 11, 4, 12, 13, 14, 15], // simbol 0..9 (5 = ICE)
-  scatterW: 2,
+  weights: [6, 8, 10, 11, 12, 5, 13, 14], // simbol 0..7 (5 = ICE)
+  scatterW: 1.5,
   pay: [
-    [0.393, 1.035, 2.587],
-    [0.259, 0.642, 1.552],
-    [0.197, 0.455, 1.035],
-    [0.124, 0.321, 0.776],
-    [0.103, 0.259, 0.642],
-    [0.103, 0.259, 0.642],
-    [0.062, 0.155, 0.393],
-    [0.052, 0.124, 0.321],
-    [0.041, 0.103, 0.259],
-    [0.031, 0.072, 0.197],
+    [0.05, 0.133, 0.333],
+    [0.033, 0.083, 0.2],
+    [0.024, 0.058, 0.133],
+    [0.017, 0.041, 0.1],
+    [0.013, 0.033, 0.083],
+    [0.013, 0.033, 0.083], // ice
+    [0.008, 0.02, 0.05],
+    [0.007, 0.017, 0.041],
   ],
-  goldP: 0.017, // peluang sel kolom 2-4 jadi emas (mode Taruhan Ekstra)
+  goldP: 0.022, // peluang sel kolom 2-4 jadi emas (mode Taruhan Ekstra)
   bigWildP: 0.3,
   buyX: [19, 29], // harga Beli Fitur (x taruhan): biasa, Taruhan Ekstra
 };

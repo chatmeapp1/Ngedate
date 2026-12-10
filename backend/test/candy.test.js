@@ -85,7 +85,7 @@ const seeded = (a) => (n) => {
 };
 
 test('Candy mesin: cara menang kiri ke kanan, WILD pengganti, SCATTER tidak', () => {
-  const filler = [[8, 8, 8, 8], [7, 7, 7, 7], [6, 6, 6, 6], [9, 9, 9, 9], [9, 9, 9, 9]];
+  const filler = [[7, 7, 7, 7], [6, 6, 6, 6], [4, 4, 4, 4], [3, 3, 3, 3], [3, 3, 3, 3]];
   const g = (patch) => filler.map((col, c) => col.map((v, r) => (patch[`${c},${r}`] !== undefined ? patch[`${c},${r}`] : v)));
   // stroberi (0): kolom1 x2, kolom2 x1, kolom3 x1 => 2 cara, 3 kolom
   let ev = engine.evalWays(g({ '0,0': 0, '0,1': 0, '1,2': 0, '2,3': 0 }));
