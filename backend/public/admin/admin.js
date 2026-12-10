@@ -709,20 +709,24 @@ async function pageSalary() {
 }
 
 // ----- Pengguna -----
-const filt = { q: '', role: '', status: '' };
-async function pageUsers(param) {
-  if (param && /^\d+$/.test(param)) Object.assign(filt, { q: param, role: '', status: '' });
+const filts = { user: { q: '', status: '' }, host: { q: '', status: '' } };
+// Daftar dipisah per peran: kind 'user' = Pengguna, 'host' = Host. Cari lewat ID (tautan #pengguna/<id>) mencari di semua peran.
+async function pageUsers(param, kind = 'user') {
+  const filt = filts[kind];
+  const byId = !!(param && /^\d+$/.test(param));
+  if (byId) Object.assign(filt, { q: param, status: '' });
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(filt)) if (v) qs.set(k, v);
+  if (!byId) qs.set('role', kind);
   const list = await get('/api/admin/users?' + qs.toString());
-  const root = h('div', {}, pageHead('Pengguna', 'Maksimal 100 hasil terbaru. Gunakan pencarian nama, username, email, atau ID.'));
+  const isHostPage = kind === 'host';
+  const root = h('div', {}, pageHead(isHostPage ? 'Host' : 'Pengguna', 'Maksimal 100 hasil terbaru. Gunakan pencarian nama, username, email, atau ID.' + (isHostPage ? '' : ' Akun host ada di menu Host.')));
   const input = h('input', { type: 'search', placeholder: 'Cari…', value: filt.q, onkeydown: (e) => { if (e.key === 'Enter') go(); } });
-  const role = h('select', {}, [['', 'Semua peran'], ['user', 'User'], ['host', 'Host'], ['admin', 'Admin']].map(([v, l]) => h('option', { value: v, selected: filt.role === v }, l)));
   const status = h('select', {}, [['', 'Semua status'], ['active', 'Aktif'], ['suspended', 'Ditangguhkan'], ['deleted', 'Dihapus']].map(([v, l]) => h('option', { value: v, selected: filt.status === v }, l)));
-  const go = () => { filt.q = input.value.trim(); filt.role = role.value; filt.status = status.value; render(); };
-  role.onchange = go; status.onchange = go;
-  root.append(h('div', { class: 'search' }, input, role, status, h('button', { class: 'btn pri', onclick: go }, 'Cari')));
-  if (!list.length) root.append(empty('Tidak ada pengguna'));
+  const go = () => { filt.q = input.value.trim(); filt.status = status.value; render(); };
+  status.onchange = go;
+  root.append(h('div', { class: 'search' }, input, status, h('button', { class: 'btn pri', onclick: go }, 'Cari')));
+  if (!list.length) root.append(empty(isHostPage ? 'Tidak ada host' : 'Tidak ada pengguna'));
 
   const grid = h('div', { class: 'grid g2' });
   for (const u of list) {
@@ -1184,7 +1188,7 @@ async function pageLive() {
       h('div', { class: 'dim' }, 'Durasi ' + dur(x.startedAt)),
       x.ticketsSold || x.ticket ? h('div', { class: 'dim' }, 'Tiket terjual ' + x.ticketsSold + ' · ' + fmt(x.ticketsCoins) + ' koin') : null,
       h('div', { class: 'row', style: 'gap:8px;margin-top:10px' },
-        h('a', { class: 'btn sm', href: '#pengguna/' + x.hostId }, 'Lihat host'),
+        h('a', { class: 'btn sm', href: '#daftarhost/' + x.hostId }, 'Lihat host'),
         x.ticket ? h('button', { class: 'btn sm', onclick: () => unlock(x) }, 'Buka kunci') : null,
         h('button', { class: 'btn sm', onclick: () => snapNow(x) }, '📸 Ambil foto'),
         h('button', { class: 'btn danger sm', onclick: () => stop(x) }, 'Hentikan live'))));
@@ -2072,7 +2076,8 @@ const pages = {
   momen: { title: 'Momen host', icon: '📸', fn: pageMoments, badge: () => stats && stats.pending.moments },
   media: { title: 'Media privat', icon: '🔒', fn: pageMedia },
   gaji: { title: 'Gaji pokok host', icon: '🧾', fn: pageSalary },
-  pengguna: { title: 'Pengguna', icon: '👥', fn: pageUsers },
+  pengguna: { title: 'Pengguna', icon: '👥', fn: (p) => pageUsers(p, 'user') },
+  daftarhost: { title: 'Host', icon: '🎤', fn: (p) => pageUsers(p, 'host') },
   topup: { title: 'Top up koin', icon: '💰', fn: pageTopup },
   diamond: { title: 'Transfer diamond', icon: '💎', fn: pageDiamond },
   paket: { title: 'Paket koin', icon: '🪙', fn: pagePackages },
