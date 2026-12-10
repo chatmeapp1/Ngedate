@@ -108,25 +108,27 @@ export default function Home() {
 
   const header = (
     <View onLayout={(e) => (headerH.current = e.nativeEvent.layout.height)}>
-      <LinearGradient colors={dark ? [...darkHome.hero] : ['#EDE3FF', '#FFE9F4', '#FFF7FB']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, dark && s.heroDark, { paddingTop: insets.top + 12 }]}>
-        {dark ? <Image source={require('../../../assets/home-pattern.png')} style={StyleSheet.absoluteFill} contentFit="cover" pointerEvents="none" /> : null}
+      <View style={[s.hero, { paddingTop: insets.top + 10 }]}>
         <View style={s.titleRow}>
           <View>
-            <Text style={[s.title, dark && { color: '#fff' }]}>Amora</Text>
+            <Image source={require('../../../assets/home/logo.webp')} style={s.logo} contentFit="contain" />
             {isHost ? <Text style={s.sub}>Sapa pengguna yang sedang online</Text> : null}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             {isHost ? null : (
-              <Pressable style={[s.coins, dark && { backgroundColor: darkHome.glass }]} onPress={() => router.push('/wallet')}>
-                <Coin size={18} />
-                <Text style={[s.coinsText, dark && { color: '#fff' }]}>{compact(user?.coins ?? 0)}</Text>
+              <Pressable style={s.coins} onPress={() => router.push('/wallet')}>
+                <Image source={require('../../../assets/home/coin.webp')} style={{ width: 22, height: 22 }} contentFit="contain" />
+                <Text style={s.coinsText}>{compact(user?.coins ?? 0)}</Text>
+                <View style={s.plus}>
+                  <Ionicons name="add" size={14} color="#4A2A00" />
+                </View>
               </Pressable>
             )}
-            <Pressable style={[s.iconBtn, dark && { backgroundColor: darkHome.glass }]} onPress={() => router.push('/rankings')} hitSlop={8}>
-              <MaterialCommunityIcons name="trophy" size={22} color="#E0A82E" />
+            <Pressable onPress={() => router.push('/rankings')} hitSlop={8}>
+              <Image source={require('../../../assets/home/trophy.webp')} style={s.iconImg} contentFit="contain" />
             </Pressable>
-            <Pressable style={[s.iconBtn, dark && { backgroundColor: darkHome.glass }]} onPress={() => router.push('/search')} hitSlop={8}>
-              <Ionicons name="search" size={22} color={dark ? '#fff' : colors.text} />
+            <Pressable onPress={() => router.push('/search')} hitSlop={8}>
+              <Image source={require('../../../assets/home/search.webp')} style={s.iconImg} contentFit="contain" />
             </Pressable>
           </View>
         </View>
@@ -138,8 +140,8 @@ export default function Home() {
             </View>
           ))}
         </View>
-        {isHost ? null : <HomeBanner heightRatio={dark ? 0.22 : 0.3} />}
-      </LinearGradient>
+        {isHost ? null : <HomeBanner heightRatio={0.26} />}
+      </View>
 
       <ScrollView ref={chipsRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs}>
         {visibleTabs.map((t) => (
@@ -152,6 +154,7 @@ export default function Home() {
   if (isHost) {
     return (
       <View style={{ flex: 1, backgroundColor: darkHome.bg }} {...swipe.panHandlers}>
+        <Image source={require('../../../assets/home/bg.webp')} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" pointerEvents="none" />
         {focused ? <StatusBar style="light" /> : null}
         <MemberGrid
           dark
@@ -171,6 +174,7 @@ export default function Home() {
 
   return (
     <View style={{ flex: 1, backgroundColor: darkHome.bg }} {...swipe.panHandlers}>
+      <Image source={require('../../../assets/home/bg.webp')} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" pointerEvents="none" />
       {focused ? <StatusBar style="light" /> : null}
       <HostGrid
         dark
@@ -194,7 +198,9 @@ export default function Home() {
 
 const s = StyleSheet.create({
   hero: { paddingHorizontal: 16, paddingBottom: 8 },
-  heroDark: { borderBottomLeftRadius: 28, borderBottomRightRadius: 28, paddingBottom: 14, overflow: 'hidden' },
+  logo: { width: 110, height: 47 },
+  iconImg: { width: 34, height: 38 },
+  plus: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#F5C453', alignItems: 'center', justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   sub: { color: 'rgba(255,255,255,0.78)', fontSize: 12, fontWeight: '500', marginTop: 1 },
   title: { fontSize: 22, fontWeight: '800', color: colors.text, letterSpacing: -0.3 },
@@ -202,12 +208,15 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 12,
+    backgroundColor: 'rgba(40,12,80,0.7)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(245,196,83,0.8)',
+    paddingLeft: 8,
+    paddingRight: 6,
     height: 38,
     borderRadius: radius.pill,
   },
-  coinsText: { fontWeight: '800', color: colors.text },
+  coinsText: { fontWeight: '800', color: '#fff' },
   iconBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   regionGrid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5 },
   regionCell: { width: '33.333%', padding: 5 },
