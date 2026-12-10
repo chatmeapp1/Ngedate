@@ -119,7 +119,7 @@ test('Slot: saldo = awal - taruhan + menang, tercatat di riwayat saldo', async (
   const u = await asMain('slotspin');
   const start = await coinsOf(u.id);
   let net = 0;
-  for (const bet of [500, 1000, 5000, 30000, 50000]) {
+  for (const bet of [500, 1000, 5000, 10000, 30000, 50000]) {
     const r = await api('POST', '/api/slots/spin', { token: u.token, body: { bet } });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(r.body.reels.length, 3);
@@ -129,12 +129,12 @@ test('Slot: saldo = awal - taruhan + menang, tercatat di riwayat saldo', async (
   }
   assert.equal(await coinsOf(u.id), start + net);
   const led = (await db.query(`SELECT reason, amount FROM ledger WHERE user_id = $1 AND reason LIKE 'slots_%'`, [u.id])).rows;
-  assert.equal(led.filter((l) => l.reason === 'slots_bet').length, 5);
+  assert.equal(led.filter((l) => l.reason === 'slots_bet').length, 6);
   assert.equal(led.reduce((a, l) => a + Number(l.amount), 0), net);
   const s = (await api('GET', '/api/slots/state', { token: u.token })).body;
-  assert.equal(s.history.length, 5);
+  assert.equal(s.history.length, 6);
   assert.equal(s.todayNet, net);
-  assert.equal(s.bets.length, 5);
+  assert.equal(s.bets.length, 6);
 });
 
 test('Slot: kemenangan dibatasi slots_max_win', async () => {

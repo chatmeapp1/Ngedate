@@ -6,7 +6,7 @@ const { ApiError, badRequest } = require('../lib/errors');
 const engine = require('./slotsEngine');
 
 /** Game Slot 77: taruhan dipilih dari BETS, hasil diundi di server (slotsEngine), kemenangan dibatasi slots_max_win per putaran. */
-const BETS = [500, 1000, 5000, 30000, 50000];
+const BETS = [500, 1000, 5000, 10000, 30000, 50000];
 
 function assertAllowed(settings, info) {
   if (!Number(settings.slots_enabled)) throw new ApiError(403, 'SLOTS_OFF', 'Game sedang tidak aktif');

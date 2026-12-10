@@ -161,7 +161,7 @@
   var token = (window.AMORA_TOKEN || (location.hash.match(/token=([^&]+)/) || [])[1] || '');
   var SYM = ['seven', 'barRed', 'barBlue', 'barGreen', 'bell', 'grape', 'orange', 'apple'];
   var TRIPLE = [70, 20, 15, 12, 10, 7, 6, 5], PAIR = [4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5], MIXED = 4.5;
-  var BETS = [500, 1000, 5000, 30000, 50000], bi = 0;
+  var BETS = [500, 1000, 5000, 10000, 30000, 50000], bi = 0;
   var CH = 41.33, S = null, spinning = false, turbo = false, muted = false, hidden = false, started = Date.now(), loaded = 0, polling = 0, hist = [], cur = [[0, 1, 2], [3, 4, 5], [6, 7, 0]], todayWin = 0;
   try { muted = localStorage.getItem('slots_mute') === '1'; turbo = localStorage.getItem('slots_turbo') === '1'; } catch (e) {}
   function fmt(n) { n = Number(n) || 0; return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
