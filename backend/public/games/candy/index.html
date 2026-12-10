@@ -493,7 +493,7 @@
   async function doSpin(buy) {
     if (busy || !S || S.coins == null) return;
     var bet = BETS[bi], price = buy ? bet * BUYX[extra ? 1 : 0] : cost();
-    if (S.coins < price) { toast('Koin tidak cukup'); post({ type: 'topup' }); return; }
+    if (S.coins < price) { toast('Saldo tidak mencukupi'); return; }
     busy = true; paint(); ac();
     var prev = S.coins; S.coins -= price; paint(); SFX.click();
     var r;
@@ -502,7 +502,7 @@
     if (r.status !== 201) {
       S.coins = prev; busy = false; paint();
       if (r.status === 401) post({ type: 'need-token' });
-      else if (r.status === 402) { toast('Koin tidak cukup'); post({ type: 'topup' }); }
+      else if (r.status === 402) { toast('Saldo tidak mencukupi'); }
       else toast(errMsg(r));
       return;
     }

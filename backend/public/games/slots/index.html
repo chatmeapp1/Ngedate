@@ -318,7 +318,7 @@
   function doSpin() {
     if (spinning || !S || S.coins == null) return;
     var bet = BETS[bi];
-    if (S.coins < bet) { toast('Koin tidak cukup'); post({ type: 'topup' }); return; }
+    if (S.coins < bet) { toast('Saldo tidak mencukupi'); return; }
     spinning = true; paint(); ac();
     $('line').classList.remove('win'); $('gain').className = 'txt';
     hlCells = null; result = null; spinT0 = performance.now();
@@ -328,7 +328,7 @@
       if (r.status !== 201) {
         reels.forEach(function (q) { q.st = 'idle'; q.o = 0; }); S.coins = prev; spinning = false; paint();
         if (r.status === 401) post({ type: 'need-token' });
-        else if (r.status === 402) { toast('Koin tidak cukup'); post({ type: 'topup' }); }
+        else if (r.status === 402) { toast('Saldo tidak mencukupi'); }
         else toast(errMsg(r));
         return;
       }
