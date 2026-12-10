@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -46,7 +47,7 @@ function OnlineStrip({ hosts }: { hosts: Host[] }) {
             style={s.stripItem}
             onPress={() => router.push({ pathname: '/host/[id]', params: { id: String(h.id) } })}
           >
-            <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.ring}>
+            <LinearGradient colors={['#F5C453', '#A855F7', '#F5C453']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.ring}>
               <View style={s.ringInner}>
                 <Avatar uri={h.avatarUrl} name={h.displayName} size={56} />
               </View>
@@ -169,9 +170,10 @@ export default function Messages() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: '#140B2A' }}>
+      <Image source={require('../../../assets/home/bg.webp')} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" pointerEvents="none" />
       <DarkStatus />
-      <LinearGradient colors={colors.header} style={[s.hero, { paddingTop: insets.top + 12 }]}>
+      <View style={[s.hero, { paddingTop: insets.top + 12 }]}>
         <View style={s.titleRow}>
           <Text style={[s.title, { marginBottom: 0, flex: 1 }]}>Pesan</Text>
           {tab === 'chats' && list && list.length > 0 ? (
@@ -181,7 +183,7 @@ export default function Messages() {
           ) : null}
         </View>
         <OnlineStrip hosts={online} />
-      </LinearGradient>
+      </View>
       {isHost ? (
         <View style={s.chips}>
           {(
@@ -191,8 +193,8 @@ export default function Messages() {
             ] as const
           ).map(([k, icon, label]) => (
             <Pressable key={k} onPress={() => setTab(k)} style={[s.chip, tab === k && s.chipOn]}>
-              <Ionicons name={icon} size={18} color={tab === k ? '#fff' : colors.pink} />
-              <Text style={[s.chipText, tab === k && { color: '#fff' }]}>{label}</Text>
+              <Ionicons name={icon} size={18} color={tab === k ? '#4A2A00' : '#F5C453'} />
+              <Text style={[s.chipText, tab === k && { color: '#4A2A00', fontWeight: '800' }]}>{label}</Text>
             </Pressable>
           ))}
         </View>
@@ -217,13 +219,13 @@ export default function Messages() {
                   await loadVisitors();
                   setRefreshing(false);
                 }}
-                colors={[colors.primary]}
+                colors={['#A855F7']} tintColor="#F5C453"
               />
             }
             ListEmptyComponent={<Empty dark={colors.dark} icon="eye-outline" title="Belum ada orang asing" subtitle="Pengguna yang melihat profilmu dan belum pernah chat akan muncul di sini" />}
             renderItem={({ item }) => (
               <Pressable
-                style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.surfaceAlt }]}
+                style={({ pressed }) => [s.row, pressed && { backgroundColor: 'rgba(90,35,160,0.55)' }]}
                 onPress={() => router.push({ pathname: '/member/[id]', params: { id: String(item.id) } })}
               >
                 <View>
@@ -256,9 +258,9 @@ export default function Messages() {
           data={list}
           keyExtractor={(c) => String(c.id)}
           ListHeaderComponent={
-            <Pressable style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.surfaceAlt }]} onPress={() => router.push('/notifications')}>
-              <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sysIcon}>
-                <Ionicons name="notifications" size={24} color="#fff" />
+            <Pressable style={({ pressed }) => [s.row, pressed && { backgroundColor: 'rgba(90,35,160,0.55)' }]} onPress={() => router.push('/notifications')}>
+              <LinearGradient colors={['#FFE08A', '#F5B83D']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sysIcon}>
+                <Ionicons name="notifications" size={24} color="#4A2A00" />
               </LinearGradient>
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={s.nameText}>Notifikasi</Text>
@@ -282,14 +284,14 @@ export default function Messages() {
                 await load();
                 setRefreshing(false);
               }}
-              colors={[colors.primary]}
+              colors={['#A855F7']} tintColor="#F5C453"
             />
           }
           ListEmptyComponent={
             error ? (
               <Empty dark={colors.dark} icon="cloud-offline-outline" title={error} />
             ) : (
-              <Empty
+              <Empty dark
                 icon="chatbubbles-outline"
                 title="Belum ada pesan"
                 subtitle={isUser ? 'Ketuk host online di atas atau cari dari Beranda' : 'Pesan dari pengguna akan muncul di sini'}
@@ -298,7 +300,7 @@ export default function Messages() {
           }
           renderItem={({ item }) => (
             <Pressable
-              style={({ pressed }) => [s.row, pressed && { backgroundColor: colors.surfaceAlt }]}
+              style={({ pressed }) => [s.row, pressed && { backgroundColor: 'rgba(90,35,160,0.55)' }]}
               onPress={() => router.push({ pathname: '/chat/[id]', params: { id: String(item.id) } })}
             >
               <View>
@@ -343,11 +345,11 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   stripHead: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, marginBottom: 8 },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.online },
   stripTitle: { fontSize: 13, fontWeight: '800', color: colors.textSub },
-  stripCount: { fontSize: 12, fontWeight: '800', color: colors.primary },
+  stripCount: { fontSize: 12, fontWeight: '800', color: '#F5C453' },
   strip: { paddingHorizontal: 12, gap: 6 },
   stripItem: { width: 74, alignItems: 'center' },
   ring: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center' },
-  ringInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  ringInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#2A0F57', alignItems: 'center', justifyContent: 'center' },
   stripDot: {
     position: 'absolute',
     top: 48,
@@ -357,22 +359,22 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     borderRadius: 8,
     backgroundColor: colors.online,
     borderWidth: 2.5,
-    borderColor: colors.surface,
+    borderColor: '#2A0F57',
   },
   stripName: { marginTop: 5, fontSize: 12, fontWeight: '700', color: colors.text, maxWidth: 70 },
   sysIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   sysBadge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: colors.pink, alignItems: 'center', justifyContent: 'center' },
   sysBadgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   chips: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: radius.pill, backgroundColor: colors.chipBg },
-  chipOn: { backgroundColor: colors.primary },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: radius.pill, backgroundColor: 'rgba(60,20,110,0.55)', borderWidth: 1, borderColor: 'rgba(245,196,83,0.45)' },
+  chipOn: { backgroundColor: '#F5C453', borderColor: '#F5C453' },
   chipText: { color: colors.text, fontWeight: '600', fontSize: 14 },
-  statusDot: { position: 'absolute', right: 0, bottom: 0, width: 13, height: 13, borderRadius: 7, borderWidth: 2, borderColor: '#fff' },
-  sapaBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  statusDot: { position: 'absolute', right: 0, bottom: 0, width: 13, height: 13, borderRadius: 7, borderWidth: 2, borderColor: '#2A0F57' },
+  sapaBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#7B2FF7', borderWidth: 1.5, borderColor: '#F5C453', alignItems: 'center', justifyContent: 'center' },
   tabRow: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
   tabOn: { fontSize: 16, fontWeight: '800', color: colors.text },
-  tabBar: { marginTop: 5, width: 26, height: 4, borderRadius: 2, backgroundColor: colors.pink },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 11 },
+  tabBar: { marginTop: 5, width: 26, height: 4, borderRadius: 2, backgroundColor: '#F5C453' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11, marginHorizontal: 12, marginVertical: 4, borderRadius: 18, backgroundColor: 'rgba(40,12,80,0.55)', borderWidth: 1, borderColor: 'rgba(245,196,83,0.25)' },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   nameText: { flexShrink: 1, fontSize: 15, fontWeight: '600', color: colors.text },
   time: { fontSize: 11, color: colors.textDim },
@@ -386,7 +388,7 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     borderRadius: 7,
     backgroundColor: colors.online,
     borderWidth: 2,
-    borderColor: colors.bg,
+    borderColor: '#2A0F57',
   },
   badge: { minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.pink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   badgeText: { color: '#fff', fontSize: 11, fontWeight: '800' },
