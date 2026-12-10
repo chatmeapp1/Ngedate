@@ -18,6 +18,9 @@ import type { Member } from '@/lib/types';
 const MemberCard = memo(function MemberCard({ member, online, onPress }: { member: Member; online?: boolean; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.card, pressed && { transform: [{ scale: 0.98 }] }]}>
+      {/* Bingkai tipis emas-ungu */}
+      <LinearGradient colors={['#F5C453', '#A855F7', '#F5C453']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radius.lg }]} />
+      <View style={s.photo}>
       {member.avatarUrl ? (
         <Image source={{ uri: member.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
       ) : (
@@ -25,7 +28,9 @@ const MemberCard = memo(function MemberCard({ member, online, onPress }: { membe
           <Avatar name={member.displayName} size={72} />
         </LinearGradient>
       )}
-      <LinearGradient colors={gradients.photoFade} style={s.fade} />
+      <LinearGradient colors={['rgba(20,6,50,0)', 'rgba(20,6,50,0.55)', 'rgba(20,6,50,0.92)']} locations={[0, 0.5, 1]} style={s.fade} />
+
+      </View>
 
       <View style={s.top}>
         {/* Status: pil hijau "Online" bila online, titik abu-abu bila offline */}
@@ -64,7 +69,7 @@ const MemberCard = memo(function MemberCard({ member, online, onPress }: { membe
           </View>
         </View>
         <Pressable onPress={() => openChatWithMember(member.id)} hitSlop={8}>
-          <LinearGradient colors={gradients.brand} style={s.msgBtn}>
+          <LinearGradient colors={['#C04BFF', '#7B2FF7']} style={s.msgBtn}>
             <Ionicons name="chatbubble-ellipses" size={20} color="#fff" />
           </LinearGradient>
         </Pressable>
@@ -110,7 +115,7 @@ export function MemberGrid({
       onEndReachedThreshold={0.6}
       onScroll={onScroll ? (e) => onScroll(e.nativeEvent.contentOffset.y) : undefined}
       scrollEventThrottle={32}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F5C453" colors={['#A855F7']} />}
       renderItem={({ item }) => (
         <MemberCard member={item} online={presence[item.id]} onPress={() => router.push({ pathname: '/member/[id]', params: { id: String(item.id) } })} />
       )}
@@ -133,10 +138,11 @@ export function MemberGrid({
 }
 
 const s = StyleSheet.create({
-  card: { flex: 1, aspectRatio: 0.78, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surfaceAlt },
+  card: { flex: 1, aspectRatio: 0.78, borderRadius: radius.lg, backgroundColor: '#2A0F57', shadowColor: '#A855F7', shadowOpacity: 0.5, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
+  photo: { position: 'absolute', left: 2.5, right: 2.5, top: 2.5, bottom: 2.5, borderRadius: radius.lg - 2, overflow: 'hidden', backgroundColor: colors.surfaceAlt },
   placeholder: { alignItems: 'center', justifyContent: 'center' },
-  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '40%' },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 10, gap: 6 },
+  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%' },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, gap: 6 },
   statusDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: '#fff' },
   online: {
     flexDirection: 'row',
@@ -161,7 +167,7 @@ const s = StyleSheet.create({
   },
   countryText: { color: '#fff', fontSize: 11, fontWeight: '700', flexShrink: 1 },
   bottom: { position: 'absolute', left: 12, right: 10, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  msgBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  msgBtn: { borderWidth: 1.5, borderColor: '#F5C453', width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   badges: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { color: '#fff', fontSize: 14, fontWeight: '600' },
   age: { fontSize: 12, fontWeight: '500', color: 'rgba(255,255,255,0.85)' },
