@@ -79,7 +79,7 @@ async function spin(userId, bet, opts, liveId) {
       const { rows } = await client.query(`SELECT 1 FROM live_streams WHERE id = $1 AND status = 'live'`, [liveId]);
       if (rows.length) live = liveId;
     }
-    const summary = { mult: Math.round(r.mult * 1000) / 1000, extra: mode.extra, buy: mode.buy, free: r.free ? r.free.spins.length : 0 };
+    const summary = { mult: Math.round(r.mult * 1e6) / 1e6, extra: mode.extra, buy: mode.buy, free: r.free ? r.free.spins.length : 0 };
     const { rows: ins } = await client.query(`INSERT INTO candy_spins (user_id, bet, cost, win, result, live_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, [userId, bet, cost, win, JSON.stringify(summary), live]);
     const min = Number(settings.candy_win_notify_min);
     if (live && min > 0 && win >= min) {
