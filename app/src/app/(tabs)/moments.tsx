@@ -78,9 +78,10 @@ export default function Moments() {
   const items = data && data.tab === tab ? data.items : null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: '#140B2A' }}>
+      <Image source={require('../../../assets/home/bg.webp')} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" pointerEvents="none" />
       <DarkStatus />
-      <LinearGradient colors={colors.header} style={{ paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: 8 }}>
+      <View style={{ paddingTop: insets.top + 14, paddingHorizontal: 16, paddingBottom: 8 }}>
         <Text style={s.title}>Momen</Text>
         <View style={s.tabs}>
           {tabs.map(([k, label]) => (
@@ -89,7 +90,7 @@ export default function Moments() {
             </Pressable>
           ))}
         </View>
-      </LinearGradient>
+      </View>
 
       {items === null ? (
         <Loading />
@@ -110,11 +111,11 @@ export default function Moments() {
                 await load(tab);
                 setRefreshing(false);
               }}
-              colors={[colors.primary]}
+              colors={['#A855F7']} tintColor="#F5C453"
             />
           }
           ListEmptyComponent={
-            <Empty
+            <Empty dark
               icon="images-outline"
               title={tab === 'mine' ? 'Belum ada momen' : 'Belum ada momen'}
               subtitle={isHost ? 'Ketuk tombol kamera untuk membagikan momen pertamamu' : 'Momen dari host akan muncul di sini'}
@@ -125,6 +126,8 @@ export default function Moments() {
               onPress={() => router.push({ pathname: '/moment/[id]', params: { id: String(item.id) } })}
               style={[s.card, { width: cardW, height: cardW * 1.45 }]}
             >
+              <LinearGradient colors={['#F5C453', '#A855F7', '#F5C453']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+              <View style={s.inner}>
               {item.imageUrl ? (
                 <Image source={{ uri: item.imageUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
               ) : (
@@ -139,13 +142,14 @@ export default function Moments() {
                   <Text style={s.statusText}>{item.status === 'pending' ? 'Menunggu persetujuan' : 'Ditolak'}</Text>
                 </View>
               ) : null}
-              <LinearGradient colors={['transparent', 'rgba(236,72,153,0.85)']} style={s.cardFoot}>
+              <LinearGradient colors={['rgba(20,6,50,0)', 'rgba(20,6,50,0.9)']} style={s.cardFoot}>
                 <Ionicons name="stats-chart" size={14} color="#fff" />
                 <Text style={s.cardViews}>{compact(item.views)}</Text>
                 <View style={{ flex: 1 }} />
                 <Ionicons name="heart" size={12} color="#fff" />
                 <Text style={s.cardViews}>{compact(item.likes)}</Text>
               </LinearGradient>
+              </View>
             </Pressable>
           )}
         />
@@ -153,8 +157,8 @@ export default function Moments() {
 
       {isHost ? (
         <Pressable onPress={() => router.push('/moment/new')} style={s.fab}>
-          <LinearGradient colors={gradients.brand} style={s.fabIn}>
-            <Ionicons name="camera" size={24} color="#fff" />
+          <LinearGradient colors={['#FFE08A', '#F5B83D']} style={s.fabIn}>
+            <Ionicons name="camera" size={24} color="#4A2A00" />
           </LinearGradient>
         </Pressable>
       ) : null}
@@ -163,19 +167,20 @@ export default function Moments() {
 }
 
 const makeStyles = (colors: Palette) => StyleSheet.create({
-  title: { fontSize: 20, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  title: { fontSize: 20, fontWeight: '800', color: '#fff', textAlign: 'center' },
   tabs: { flexDirection: 'row', gap: 6, marginTop: 12 },
-  tab: { paddingHorizontal: 14, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  tabOn: { backgroundColor: colors.tabOnBg },
-  tabText: { color: colors.textSub, fontSize: 14, fontWeight: '500' },
-  tabTextOn: { color: colors.primary, fontWeight: '700' },
-  card: { borderRadius: 18, overflow: 'hidden', backgroundColor: colors.surfaceAlt },
+  tab: { paddingHorizontal: 16, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(60,20,110,0.55)', borderWidth: 1, borderColor: 'rgba(245,196,83,0.45)' },
+  tabOn: { backgroundColor: '#F5C453', borderColor: '#F5C453' },
+  tabText: { color: '#E9DFFF', fontSize: 14, fontWeight: '600' },
+  tabTextOn: { color: '#4A2A00', fontWeight: '800' },
+  card: { borderRadius: 18, backgroundColor: '#2A0F57', shadowColor: '#A855F7', shadowOpacity: 0.5, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
+  inner: { position: 'absolute', left: 2, right: 2, top: 2, bottom: 2, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surfaceAlt },
   textCard: { padding: 14, justifyContent: 'center' },
   textBody: { color: '#fff', fontSize: 15, fontWeight: '600', lineHeight: 21 },
   cardFoot: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 56, paddingHorizontal: 12, paddingBottom: 10, flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
   status: { position: 'absolute', top: 10, left: 10, backgroundColor: 'rgba(17,10,30,0.7)', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10 },
   statusText: { color: '#fff', fontSize: 11, fontWeight: '600' },
   cardViews: { color: '#fff', fontSize: 13, fontWeight: '600' },
-  fab: { position: 'absolute', right: 18, bottom: 22, borderRadius: 30, elevation: 6, shadowColor: colors.pink, shadowOpacity: 0.4, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  fab: { position: 'absolute', right: 18, bottom: 22, borderRadius: 30, elevation: 6, shadowColor: '#F5C453', shadowOpacity: 0.5, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
   fabIn: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center' },
 });
