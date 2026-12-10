@@ -11,6 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # untuk memasang APK ke GitHub Release
+      id-token: write # untuk masuk ke AWS lewat OIDC (tanpa menyimpan access key)
+    env:
+      # Variabel repo (Settings > Variables): nama bucket & region. Kosong = langkah S3 dilewati.
+      S3_APK_BUCKET: ${{ vars.S3_APK_BUCKET }}
+      S3_APK_REGION: ${{ vars.S3_APK_REGION }}
     defaults:
       run:
         working-directory: app
@@ -72,3 +77,19 @@ jobs:
           cp android/app/build/outputs/apk/release/*.apk /tmp/amora.apk
           gh release delete latest --cleanup-tag --yes --repo "$GITHUB_REPOSITORY" || true
           gh release create latest /tmp/amora.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Amora (terbaru)" --notes "APK Amora terbaru dari main (${GITHUB_SHA::7})."
+      # Unggah APK ke S3 (tautan tetap untuk pengguna; tetap jalan walau repo dijadikan private).
+      # Perlu variabel S3_APK_BUCKET, S3_APK_REGION dan secret AWS_ROLE_ARN (role OIDC, tanpa access key).
+      - name: Masuk ke AWS (OIDC)
+        if: github.ref == 'refs/heads/main' && env.S3_APK_BUCKET != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.S3_APK_REGION || 'ap-southeast-1' }}
+      - name: Unggah APK ke S3
+        if: github.ref == 'refs/heads/main' && env.S3_APK_BUCKET != ''
+        run: |
+          aws s3 cp /tmp/amora.apk "s3://$S3_APK_BUCKET/amora.apk" \
+            --content-type application/vnd.android.package-archive \
+            --content-disposition 'attachment; filename="amora.apk"' \
+            --cache-control 'no-cache'
+          echo "APK terunggah ke s3://$S3_APK_BUCKET/amora.apk (${GITHUB_SHA::7})"
