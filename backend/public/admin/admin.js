@@ -2169,6 +2169,8 @@ const pages = {
 // Menu khusus Owner (uang, pengaturan, akun admin); admin biasa tidak melihatnya dan servernya juga menolak
 for (const k of ['gaji', 'topup', 'diamond', 'paket', 'promo', 'tugasmingguan', 'penarikan', 'agency', 'gift', 'apk', 'admins', 'audit']) if (pages[k]) pages[k].owner = true;
 for (const k of Object.keys(pages)) if (k.startsWith('set_')) pages[k].owner = true;
+// Umpan balik ditangani admin biasa, tidak masuk ke Owner
+pages.umpanbalik.staffOnly = true;
 
 
 async function refreshStats() {
@@ -2177,10 +2179,13 @@ async function refreshStats() {
   return stats;
 }
 
+// Owner melihat semua menu kecuali yang khusus staf (Umpan balik); admin biasa tidak melihat menu Owner
+const visibleFor = (p) => (isOwner ? !p.staffOnly : !p.owner);
+
 function current() {
   const k = location.hash.replace('#', '').split('/')[0];
   if (k === 'pengaturan') return 'set_keuangan'; // tautan lama
-  return pages[k] && (isOwner || !pages[k].owner) ? k : 'dashboard';
+  return pages[k] && visibleFor(pages[k]) ? k : 'dashboard';
 }
 const hashParam = () => location.hash.replace('#', '').split('/')[1] || '';
 
@@ -2188,7 +2193,7 @@ function drawNav() {
   const nav = document.getElementById('nav');
   if (!nav) return;
   const cur = current();
-  nav.replaceChildren(...Object.entries(pages).filter(([, p]) => isOwner || !p.owner).flatMap(([k, p]) => {
+  nav.replaceChildren(...Object.entries(pages).filter(([, p]) => visibleFor(p)).flatMap(([k, p]) => {
     const b = p.badge && p.badge();
     return [p.head ? h('div', { class: 'navhead' }, p.head) : null, h('a', { href: '#' + k, class: k === cur ? 'on' : '' }, h('span', {}, p.icon + '  ' + p.title), b ? h('span', { class: 'badge' }, b) : null)].filter(Boolean);
   }));
