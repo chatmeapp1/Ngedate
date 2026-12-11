@@ -124,9 +124,9 @@ export function LiveHostMenu(p: Props) {
   const [saving, setSaving] = useState(false);
   const fx = p.fxOn !== false;
   const [sel, setSel] = useState<keyof Beauty>('smooth');
-  useEffect(() => { if (!fx) { setSel('smooth'); setCat('skin'); } }, [fx]);
+  useEffect(() => { if (!fx) { setSel('smooth'); setCat('filter'); } }, [fx]);
   const [showDiag, setShowDiag] = useState(false);
-  const [cat, setCat] = useState<'skin' | 'shape' | 'filter'>('skin');
+  const [cat, setCat] = useState<'skin' | 'shape' | 'filter'>('filter');
   useEffect(() => { setShowDiag(false); }, [view, cat]); // info diagnosa selalu ringkas saat panel/tab berganti
   const [fl, setFl] = useState<{ id: string; name: string; thumb: string; downloaded: boolean }[] | null>(null);
   const [flBusy, setFlBusy] = useState('');
@@ -294,7 +294,8 @@ export function LiveHostMenu(p: Props) {
                     <Switch value={fx} onValueChange={(v) => { p.onFx?.(v); }} trackColor={{ false: 'rgba(255,255,255,0.25)', true: '#8B5CF6' }} thumbColor="#fff" />
                   </View>
                 ) : null}
-                {view === 'gpu' && fx ? (
+                {/* Sementara hanya Filter Nosmai yang ditampilkan; tab Perawatan Kulit & Bentuk Wajah disembunyikan */}
+                {false && view === 'gpu' && fx ? (
                   <View style={s.tabs}>
                     {([['skin', 'Perawatan Kulit'], ['shape', 'Bentuk Wajah'], ['filter', 'Filter']] as const).map(([k, label]) => (
                       <Pressable
@@ -312,12 +313,9 @@ export function LiveHostMenu(p: Props) {
                   </View>
                 ) : null}
                 {view === 'gpu' && fx ? (
-                  <Pressable onPress={() => setShowDiag((v) => !v)} hitSlop={6}>
-                    <Text style={s.engine} numberOfLines={showDiag ? undefined : 1}>
-                      {p.gpu ? 'Beauty aktif' : 'Menyiapkan Beauty…'}
-                      {diag ? (showDiag ? '\n' + diag : '  · ketuk untuk info') : ''}
-                    </Text>
-                  </Pressable>
+                  <Text style={s.engine} numberOfLines={1}>
+                    {p.gpu ? 'Beauty aktif' : 'Kecantikan standar'}
+                  </Text>
                 ) : null}
                 {view === 'gpu' && !fx ? (
                   <Text style={s.engine}>Efek kecantikan dimatikan. Nyalakan saklar di atas untuk memakainya.</Text>

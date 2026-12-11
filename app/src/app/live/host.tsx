@@ -148,15 +148,16 @@ export default function LiveHost() {
   useEffect(() => {
     // Pengaman putaran crash: 'amora.live.try' = 1 selama Beauty belum terbukti stabil. Bila masih 1 saat app dibuka,
     // berarti app mati ketika Beauty menyala, jadi Beauty dimatikan dulu supaya app bisa dipakai.
-    Promise.all([storage.get('amora.live.gpu'), storage.get('amora.live.try')])
-      .then(([v, t]) => {
-        if (v === '1' && t === '1') {
-          storage.set('amora.live.gpu', '0').catch(() => {});
+    // 'amora.live.bad' = 1: HP ini pernah mati saat Beauty menyala, jadi Beauty tidak dicoba lagi otomatis (tidak ada putaran crash).
+    Promise.all([storage.get('amora.live.bad'), storage.get('amora.live.try')])
+      .then(([bad, t]) => {
+        if (bad === '1') {
+          setUseGpu(false);
+        } else if (t === '1') {
+          storage.set('amora.live.bad', '1').catch(() => {});
           storage.set('amora.live.try', '0').catch(() => {});
           setUseGpu(false);
-          Alert.alert('Beauty dimatikan', 'Aplikasi sempat mati saat Beauty menyala. Beauty dimatikan dulu untuk siaran ini.');
         } else {
-          // Mesin ditentukan admin (beautyEngine), bukan pilihan host: tanpa pengaman yang terpicu, Nosmai langsung dipakai
           setUseGpu(true);
         }
       })
@@ -174,7 +175,6 @@ export default function LiveHost() {
   const gpuMode = (on: boolean): boolean => {
     if (on === useGpu) return true;
     if (on && !gpuSupported(beautyEngine)) {
-      Alert.alert('Beauty belum didukung', 'Fitur Beauty hanya untuk HP kelas atas dengan aplikasi versi terbaru. HP ini tetap memakai Kecantikan biasa.');
       return false;
     }
     setGpuPref(on);
@@ -184,21 +184,7 @@ export default function LiveHost() {
   // Syarat gpuWhy terisi mencegah salah baca saat Beauty baru dipilih dan kamera belum dimulai ulang.
   useEffect(() => {
     if (useGpu && agora.ready && !agora.gpuActive && agora.gpuWhy) {
-      const msg = agora.gpuWhy + (agora.gpuStatus ? '\n\n' + agora.gpuStatus() : '');
-      Alert.alert('Beauty gagal dimulai', msg, [
-        { text: 'Tutup', style: 'cancel' },
-        {
-          text: 'Coba lagi',
-          onPress: () => {
-            try {
-              nosmaiBeauty()?.resetGuard?.();
-            } catch {
-              /* abaikan */
-            }
-            setGpuPref(true);
-          },
-        },
-      ]);
+      if (/dimatikan sementara|app mati/i.test(agora.gpuWhy)) storage.set('amora.live.bad', '1').catch(() => {});
       setGpuPref(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
