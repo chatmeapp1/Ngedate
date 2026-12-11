@@ -65,6 +65,12 @@ class TencentBeautyModule : Module() {
   @Volatile private var lutDirty = false
 
   companion object {
+    /** Cincin buffer frame untuk Agora: statis & tidak pernah dibebaskan (lihat push) */
+    private val RING_LOCK = Any()
+    private val RING = Array(12) { ByteArray(0) }
+    private val GRAVEYARD = ArrayList<ByteArray>()
+    private var ringI = 0
+
     private const val PARAMS = 12
     // indeks: 0 mulus, 1 cerah, 2 merona, 3 lipstik (tidak dipakai), 4 tirus, 5 mata besar, 6 gigi putih, 7 lingkar mata, 8 hidung, 9 dagu, 10 rahang, 11 tajam
     private val EFFECTS = arrayOf(
@@ -99,24 +105,30 @@ class TencentBeautyModule : Module() {
     } catch (_: Throwable) {}
   }
 
-  private fun iris() = (appContext.reactContext as? ReactContext)?.getNativeModule(AgoraRtcNgModule::class.java)?.irisApiEngine
+  private fun agoraModule() = (appContext.reactContext as? ReactContext)?.getNativeModule(AgoraRtcNgModule::class.java)
 
-  // Agora menyalin frame di thread internalnya SETELAH panggilan kembali: frame disalin ke cincin buffer tetap
-  // yang baru ditimpa setelah beberapa frame.
-  private val ring = Array(8) { ByteArray(0) }
-  private var ringI = 0
   @Volatile private var pausedUntil = 0L
 
   @Synchronized
   private fun push(data: ByteArray, w: Int, h: Int) {
-    if (System.currentTimeMillis() < pausedUntil) return
-    val engine = iris() ?: return
+    if (!running || System.currentTimeMillis() < pausedUntil) return
+    val mod = agoraModule() ?: return
     val need = w * h * 4
     if (w <= 0 || h <= 0 || data.size < need) { dropped++; return }
-    var slot = ring[ringI]
-    if (slot.size != need) { slot = ByteArray(need); ring[ringI] = slot }
+    // Agora (thread aosl_main) bisa membaca frame SETELAH panggilan kembali, bahkan setelah live berhenti
+    // lalu mulai lagi. Karena itu buffer disimpan statis seumur proses dan TIDAK PERNAH dibebaskan:
+    // kalau ukurannya berubah, buffer lama disimpan di 'graveyard' (dulu dibebaskan -> SIGSEGV memcpy).
+    val slot: ByteArray
+    synchronized(RING_LOCK) {
+      var s0 = RING[ringI]
+      if (s0.size < need) {
+        if (s0.isNotEmpty()) GRAVEYARD.add(s0)
+        s0 = ByteArray(need); RING[ringI] = s0
+      }
+      slot = s0
+      ringI = (ringI + 1) % RING.size
+    }
     System.arraycopy(data, 0, slot, 0, need)
-    ringI = (ringI + 1) % ring.size
     val json = JSONObject()
       .put("frame", JSONObject()
         .put("type", 1) // VideoBufferRawData
@@ -128,7 +140,13 @@ class TencentBeautyModule : Module() {
         .put("timestamp", System.currentTimeMillis()))
       .put("videoTrackId", 0)
     val empty = ByteArray(0)
-    val r = engine.callIrisApi("MediaEngine_pushVideoFrame_4e544e2", json.toString(), listOf(slot, empty, empty, empty, empty))
+    // Iris tidak aman dipanggil bersamaan dari banyak thread: pakai kunci yang sama dengan panggilan JS
+    // (leaveChannel, setExternalVideoSource, release...) supaya frame tidak masuk saat engine sedang diubah.
+    val r = synchronized(mod.irisApiLock) {
+      if (!running) return
+      val engine = mod.irisApiEngine ?: return
+      engine.callIrisApi("MediaEngine_pushVideoFrame_4e544e2", json.toString(), listOf(slot, empty, empty, empty, empty))
+    }
     pushed++
     lastResult = r.toString()
     val now = System.currentTimeMillis()
