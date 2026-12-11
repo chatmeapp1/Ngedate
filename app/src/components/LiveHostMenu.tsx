@@ -312,12 +312,9 @@ export function LiveHostMenu(p: Props) {
                   </View>
                 ) : null}
                 {view === 'gpu' && fx ? (
-                  <Pressable onPress={() => setShowDiag((v) => !v)} hitSlop={6}>
-                    <Text style={s.engine} numberOfLines={showDiag ? undefined : 1}>
-                      {p.gpu ? 'Beauty aktif' : 'Menyiapkan Beauty…'}
-                      {diag ? (showDiag ? '\n' + diag : '  · ketuk untuk info') : ''}
-                    </Text>
-                  </Pressable>
+                  <Text style={s.engine} numberOfLines={1}>
+                    {p.gpu ? 'Beauty aktif' : 'Kecantikan standar'}
+                  </Text>
                 ) : null}
                 {view === 'gpu' && !fx ? (
                   <Text style={s.engine}>Efek kecantikan dimatikan. Nyalakan saklar di atas untuk memakainya.</Text>

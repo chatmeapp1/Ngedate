@@ -157,7 +157,6 @@ export default function LiveHost() {
           storage.set('amora.live.bad', '1').catch(() => {});
           storage.set('amora.live.try', '0').catch(() => {});
           setUseGpu(false);
-          Alert.alert('Beauty dimatikan', 'Aplikasi sempat mati saat Beauty menyala. HP ini memakai Kecantikan biasa supaya siaran tetap aman.');
         } else {
           setUseGpu(true);
         }
@@ -176,7 +175,6 @@ export default function LiveHost() {
   const gpuMode = (on: boolean): boolean => {
     if (on === useGpu) return true;
     if (on && !gpuSupported(beautyEngine)) {
-      Alert.alert('Beauty belum didukung', 'Fitur Beauty hanya untuk HP kelas atas dengan aplikasi versi terbaru. HP ini tetap memakai Kecantikan biasa.');
       return false;
     }
     setGpuPref(on);
@@ -187,22 +185,6 @@ export default function LiveHost() {
   useEffect(() => {
     if (useGpu && agora.ready && !agora.gpuActive && agora.gpuWhy) {
       if (/dimatikan sementara|app mati/i.test(agora.gpuWhy)) storage.set('amora.live.bad', '1').catch(() => {});
-      const msg = agora.gpuWhy + (agora.gpuStatus ? '\n\n' + agora.gpuStatus() : '');
-      Alert.alert('Beauty gagal dimulai', msg, [
-        { text: 'Tutup', style: 'cancel' },
-        {
-          text: 'Coba lagi',
-          onPress: () => {
-            try {
-              nosmaiBeauty()?.resetGuard?.();
-            } catch {
-              /* abaikan */
-            }
-            storage.set('amora.live.bad', '0').catch(() => {});
-            setGpuPref(true);
-          },
-        },
-      ]);
       setGpuPref(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
