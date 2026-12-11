@@ -108,6 +108,7 @@ class TencentBeautyModule : Module() {
   private fun agoraModule() = (appContext.reactContext as? ReactContext)?.getNativeModule(AgoraRtcNgModule::class.java)
 
   @Volatile private var pausedUntil = 0L
+  @Volatile private var deviceLevel = 0
 
   @Synchronized
   private fun push(data: ByteArray, w: Int, h: Int) {
@@ -389,7 +390,19 @@ class TencentBeautyModule : Module() {
         var initErr = ""
         val created = g.call(10000) {
           try {
-            val x = XmagicApi(ctx.applicationContext, XmagicConstant.EffectMode.PRO, resPath) { s, i -> lastError = "xmagic $i: $s" }
+            // HP kelas rendah (level 1-2): mode NORMAL + model wajah ringan supaya tidak berat/panas
+            val level = try { XmagicApi.getDeviceLevel(ctx.applicationContext).value } catch (_: Throwable) { 3 }
+            deviceLevel = level
+            val low = level <= 2
+            try { XmagicApi.setUseLowFaceModel(low) } catch (_: Throwable) {}
+            val mode = if (low) XmagicConstant.EffectMode.NORMAL else XmagicConstant.EffectMode.PRO
+            val x = XmagicApi(ctx.applicationContext, mode, resPath) { s, i -> lastError = "xmagic $i: $s" }
+            val ie = try { x.initErrorCode } catch (_: Throwable) { 0 }
+            if (ie != 0) {
+              try { x.onDestroy() } catch (_: Throwable) {}
+              initErr = "kode init $ie"
+              return@call false
+            }
             x.setXmagicLogLevel(Log.ERROR)
             x.setImageOrientation(TEImageOrientation.ROTATION_0)
             x.onResume()
@@ -430,7 +443,7 @@ class TencentBeautyModule : Module() {
     }
 
     Function("status") {
-      "mesin=tencent kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed ms=$lastMs hasil=$lastResult lisensi=$licenseInfo $exitText" +
+      "mesin=tencent level=$deviceLevel kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed ms=$lastMs hasil=$lastResult lisensi=$licenseInfo $exitText" +
         "\nlangkah terakhir: " + (appContext.reactContext?.getSharedPreferences("tencentbeauty", Context.MODE_PRIVATE)?.getString("step", "-") ?: "-") +
         (appContext.reactContext?.getSharedPreferences("tencentbeauty", Context.MODE_PRIVATE)?.getString("javaCrash", "")?.takeIf { it.isNotEmpty() }?.let { "\nCRASH JAVA: $it" } ?: "") +
         (try { "\nriwayat tutup app: " + exitHistory() } catch (_: Throwable) { "" }) +
