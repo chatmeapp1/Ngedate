@@ -121,10 +121,13 @@ class TencentBeautyModule : Module() {
     // kalau ukurannya berubah, buffer lama disimpan di 'graveyard' (dulu dibebaskan -> SIGSEGV memcpy).
     val slot: ByteArray
     synchronized(RING_LOCK) {
+      // Ruang cadangan di ujung buffer: saat jaringan jelek Agora mengecilkan resolusi dan pengecil
+      // gambarnya (SIMD) membaca sedikit melewati akhir frame -> tanpa cadangan = SIGSEGV di batas halaman.
+      val cap = need + w * 4 * 8 + 256 * 1024
       var s0 = RING[ringI]
-      if (s0.size < need) {
+      if (s0.size < cap) {
         if (s0.isNotEmpty()) GRAVEYARD.add(s0)
-        s0 = ByteArray(need); RING[ringI] = s0
+        s0 = ByteArray(cap); RING[ringI] = s0
       }
       slot = s0
       ringI = (ringI + 1) % RING.size
