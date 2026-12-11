@@ -1,6 +1,7 @@
 import { useKeepScreenOn } from '@/lib/keepAwake';
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as Application from 'expo-application';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -80,6 +81,10 @@ function clock(sec: number) {
   return h > 0 ? `${p(h)}:${p(m)}:${p(sec % 60)}` : `${p(m)}:${p(sec % 60)}`;
 }
 
+// Tanda pemasangan APK: tanda crash Beauty hanya berlaku untuk APK yang sama, jadi APK baru otomatis mencoba lagi.
+let stampP: Promise<string> | null = null;
+const apkStamp = () => (stampP ??= Application.getLastUpdateTimeAsync().then((d) => String(d.getTime())).catch(() => '0'));
+
 export default function LiveHost() {
   useKeepScreenOn();
   const insets = useSafeAreaInsets();
@@ -149,19 +154,16 @@ export default function LiveHost() {
     // Pengaman putaran crash: 'amora.live.try' = 1 selama Beauty belum terbukti stabil. Bila masih 1 saat app dibuka,
     // berarti app mati ketika Beauty menyala, jadi Beauty dimatikan dulu supaya app bisa dipakai.
     // 'amora.live.bad' = 1: HP ini pernah mati saat Beauty menyala, jadi Beauty tidak dicoba lagi otomatis (tidak ada putaran crash).
-    Promise.all([storage.get('amora.live.bad'), storage.get('amora.live.try')])
-      .then(([bad, t]) => {
-        if (bad === '1') {
-          setUseGpu(false);
-        } else if (t === '1') {
-          storage.set('amora.live.bad', '1').catch(() => {});
-          storage.set('amora.live.try', '0').catch(() => {});
-          setUseGpu(false);
+    Promise.all([storage.get('amora.live.bad'), storage.get('amora.live.try'), apkStamp()])
+      .then(([bad, t, st]) => {
+        setUseGpu(false);
+        if (bad === st) {
           setNosBad(true);
-        } else {
-          setUseGpu(false);
+        } else if (t === st) {
+          storage.set('amora.live.bad', st).catch(() => {});
+          storage.set('amora.live.try', '0').catch(() => {});
+          setNosBad(true);
         }
-        if (bad === '1') setNosBad(true);
       })
       .catch(() => {});
   }, []);
@@ -191,7 +193,7 @@ export default function LiveHost() {
   // Syarat gpuWhy terisi mencegah salah baca saat Beauty baru dipilih dan kamera belum dimulai ulang.
   useEffect(() => {
     if (useGpu && agora.ready && !agora.gpuActive && agora.gpuWhy) {
-      if (/dimatikan sementara|app mati/i.test(agora.gpuWhy)) { storage.set('amora.live.bad', '1').catch(() => {}); setNosBad(true); }
+      if (/dimatikan sementara|app mati/i.test(agora.gpuWhy)) { apkStamp().then((st) => storage.set('amora.live.bad', st)).catch(() => {}); setNosBad(true); }
       setGpuPref(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -202,7 +204,7 @@ export default function LiveHost() {
       storage.set('amora.live.try', '0').catch(() => {});
       return;
     }
-    storage.set('amora.live.try', '1').catch(() => {});
+    apkStamp().then((st) => storage.set('amora.live.try', st)).catch(() => {});
     const t = agora.gpuActive ? setTimeout(() => storage.set('amora.live.try', '0').catch(() => {}), 4000) : null;
     return () => {
       if (t) clearTimeout(t);
