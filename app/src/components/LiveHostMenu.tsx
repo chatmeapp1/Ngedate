@@ -92,8 +92,10 @@ interface Props {
   filterList?: () => Promise<{ id: string; name: string; thumb: string; downloaded: boolean }[]>;
   filterApply?: (id: string) => Promise<string>;
   filterClear?: () => void;
-  /** admin mengizinkan menu Beauty (Nosmai) */
+  /** Nosmai sedang aktif (Filter) */
   gpuAllowed?: boolean;
+  /** HP ini boleh memakai Filter Nosmai */
+  filterOk?: boolean;
   fxOn?: boolean;
   onFx?: (on: boolean) => void;
   /** pindah mode: true = Beauty (Nosmai), false = Kecantikan biasa. Mengembalikan false bila ditolak (sudah memberi tahu host). */
@@ -148,6 +150,7 @@ export function LiveHostMenu(p: Props) {
     setFlBusy('');
     if (err) setFlMsg('Filter gagal: ' + err); else { setFlOn(id); setFlMsg(''); }
   };
+  useEffect(() => { if (view === 'gpu' && !p.gpuAllowed) setView('beauty'); }, [view, p.gpuAllowed]);
   const [diag, setDiag] = useState('');
   useEffect(() => {
     if (view !== 'gpu' || !p.gpuStatus) return;
@@ -288,26 +291,26 @@ export function LiveHostMenu(p: Props) {
 
             {view === 'beauty' || view === 'gpu' || view === 'filter' ? (
               <>
-                {view === 'gpu' ? (
+                {false && view === 'gpu' ? (
                   <View style={s.toggleRow}>
                     <Text style={s.toggleLabel}>Efek kecantikan</Text>
                     <Switch value={fx} onValueChange={(v) => { p.onFx?.(v); }} trackColor={{ false: 'rgba(255,255,255,0.25)', true: '#8B5CF6' }} thumbColor="#fff" />
                   </View>
                 ) : null}
-                {/* Sementara hanya Filter Nosmai yang ditampilkan; tab Perawatan Kulit & Bentuk Wajah disembunyikan */}
-                {false && view === 'gpu' && fx ? (
+                {p.gpuAllowed !== undefined && p.filterOk ? (
                   <View style={s.tabs}>
-                    {([['skin', 'Perawatan Kulit'], ['shape', 'Bentuk Wajah'], ['filter', 'Filter']] as const).map(([k, label]) => (
+                    {([['beauty', 'Kecantikan'], ['gpu', 'Filter']] as const).map(([k, label]) => (
                       <Pressable
                         key={k}
-                        style={[s.tab, cat === k && s.tabOn]}
+                        style={[s.tab, view === k && s.tabOn]}
                         onPress={() => {
-                          setCat(k);
-                          if (k === 'skin') setSel('smooth');
-                          if (k === 'shape') setSel('thin');
+                          if (view === k) return;
+                          if (p.onGpuMode?.(k === 'gpu') === false) return;
+                          setView(k);
+                          if (k === 'gpu') setCat('filter');
                         }}
                       >
-                        <Text style={[s.tabText, cat === k && { color: '#fff' }]}>{label}</Text>
+                        <Text style={[s.tabText, view === k && { color: '#fff' }]}>{label}</Text>
                       </Pressable>
                     ))}
                   </View>
