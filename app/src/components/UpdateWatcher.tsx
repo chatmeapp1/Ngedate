@@ -1,9 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Updates from 'expo-updates';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, StyleSheet, View } from 'react-native';
+import { AppState, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius } from '@/lib/theme';
 
 const CHECK_EVERY_MS = 10 * 60 * 1000; // jangan cek lebih sering dari 10 menit
@@ -13,7 +12,6 @@ const CHECK_EVERY_MS = 10 * 60 * 1000; // jangan cek lebih sering dari 10 menit
  * Kalau ada, unduh di belakang layar lalu tampilkan banner "Mulai ulang".
  */
 export function UpdateWatcher() {
-  const insets = useSafeAreaInsets();
   const [ready, setReady] = useState(false);
   const lastCheck = useRef(0);
   const busy = useRef(false);
@@ -49,18 +47,23 @@ export function UpdateWatcher() {
   if (!ready) return null;
 
   return (
-    <View style={[s.wrap, { bottom: insets.bottom + 76 }]} pointerEvents="box-none">
-      <View style={s.banner}>
-        <Ionicons name="sparkles" size={20} color="#fff" />
-        <Text style={s.text}>Versi baru Amora sudah siap</Text>
-        <Pressable onPress={() => Updates.reloadAsync().catch(() => {})} style={s.btn}>
-          <Text style={s.btnText}>Mulai ulang</Text>
-        </Pressable>
-        <Pressable hitSlop={8} onPress={() => setReady(false)}>
-          <Ionicons name="close" size={18} color="rgba(255,255,255,0.8)" />
-        </Pressable>
+    <Modal transparent animationType="fade" visible onRequestClose={() => setReady(false)} statusBarTranslucent>
+      <View style={s.backdrop}>
+        <View style={s.card}>
+          <View style={s.iconWrap}>
+            <Ionicons name="sparkles" size={28} color="#fff" />
+          </View>
+          <Text style={s.title}>Versi baru Amora sudah siap</Text>
+          <Text style={s.sub}>Mulai ulang aplikasi untuk memakai pembaruan terbaru.</Text>
+          <Pressable onPress={() => Updates.reloadAsync().catch(() => {})} style={s.btn}>
+            <Text style={s.btnText}>Mulai ulang</Text>
+          </Pressable>
+          <Pressable hitSlop={8} onPress={() => setReady(false)} style={{ marginTop: 12 }}>
+            <Text style={s.later}>Nanti</Text>
+          </Pressable>
+        </View>
       </View>
-    </View>
+    </Modal>
   );
 }
 
@@ -71,21 +74,12 @@ export function versionLabel(appVersion?: string) {
 }
 
 const s = StyleSheet.create({
-  wrap: { position: 'absolute', left: 12, right: 12 },
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.text,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 10,
-  },
-  text: { flex: 1, color: '#fff', fontWeight: '700', fontSize: 14 },
-  btn: { backgroundColor: colors.pink, paddingHorizontal: 12, height: 32, borderRadius: radius.pill, justifyContent: 'center' },
-  btnText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
+  card: { width: '100%', maxWidth: 340, backgroundColor: '#1E1245', borderRadius: 24, borderWidth: 1, borderColor: 'rgba(196,181,253,0.35)', paddingHorizontal: 22, paddingTop: 26, paddingBottom: 18, alignItems: 'center' },
+  iconWrap: { width: 60, height: 60, borderRadius: 30, backgroundColor: '#8B5CF6', alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  title: { color: '#fff', fontWeight: '800', fontSize: 18, textAlign: 'center' },
+  sub: { color: 'rgba(255,255,255,0.7)', fontSize: 13.5, textAlign: 'center', marginTop: 8, marginBottom: 18 },
+  btn: { backgroundColor: colors.pink, alignSelf: 'stretch', height: 46, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  btnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  later: { color: 'rgba(255,255,255,0.6)', fontSize: 13.5, fontWeight: '600' },
 });

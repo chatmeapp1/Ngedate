@@ -626,6 +626,7 @@ export const EN: Record<string, string> = {
  "Kirim laporan": "Send report",
  "Versi baru Amora sudah siap": "A new version of Amora is ready",
  "Mulai ulang": "Restart",
+ "Mulai ulang aplikasi untuk memakai pembaruan terbaru.": "Restart the app to use the latest update.",
  "Tidak bisa membuka chat": "Cannot open chat",
  "Pesan & gift": "Messages & gifts",
  "Asia": "Asia",
