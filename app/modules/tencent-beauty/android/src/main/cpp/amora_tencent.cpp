@@ -71,6 +71,13 @@ class TencentFilter : public IExtensionVideoFilter {
     if (!d.pixels.data || d.width <= 0 || d.height <= 0 || d.pixels.size < d.width * d.height * 4) return kBypass;
     JNIEnv* e = env();
     if (!e || !g_cls || !g_onFrame) return kBypass;
+    // Alpha dari kamera Agora bisa 0: Tencent memperlakukannya sebagai transparan sehingga warna rusak
+    // (merah/oranye terbakar). Paksa alpha penuh.
+    {
+      uint8_t* p = d.pixels.data;
+      const long n = (long)d.width * d.height * 4;
+      for (long i = 3; i < n; i += 4) p[i] = 255;
+    }
     jobject buf = e->NewDirectByteBuffer(d.pixels.data, (jlong)d.width * d.height * 4);
     if (!buf) { e->ExceptionClear(); return kBypass; }
     jboolean ok = e->CallStaticBooleanMethod(g_cls, g_onFrame, buf, d.width, d.height, d.rotation);

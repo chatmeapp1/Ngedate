@@ -172,6 +172,7 @@ class TencentBeautyModule : Module() {
 
   // ===== Mode filter Agora (extension): Agora memegang kamera, frame dipinjamkan ke Tencent =====
   @Volatile private var extRunning = false
+  @Volatile private var extBypass = false
   @Volatile private var extFlip = false
   @Volatile private var extRotOffset = 0
   @Volatile private var extOrient = -1
@@ -182,7 +183,7 @@ class TencentBeautyModule : Module() {
   /** Dipanggil di thread video Agora. Frame disalin ke buffer milik kita, diproses di thread GL, lalu hasilnya
    *  disalin balik ke buffer Agora. Thread GL tidak pernah menyentuh memori Agora (aman walau terlambat). */
   private fun processExt(buf: ByteBuffer, w: Int, h: Int, r: Int): Boolean {
-    if (!extRunning) return false
+    if (!extRunning || extBypass) return false
     val g = gl ?: return false
     val need = w * h * 4
     if (w <= 0 || h <= 0 || buf.capacity() < need) return false
@@ -565,6 +566,7 @@ class TencentBeautyModule : Module() {
         if (be.isNotEmpty()) return@Function be
         prefs.edit().putBoolean("starting", false).apply()
         extOrient = -1
+        extBypass = false
         extRunning = true
         TencentFilterBridge.handler = { b, w, h, r -> processExt(b, w, h, r) }
         val reg = try { TencentFilterBridge.nativeRegister() } catch (e: Throwable) { -9 }
@@ -578,6 +580,9 @@ class TencentBeautyModule : Module() {
 
     /** Cadangan: daftarkan provider langsung (bila enableExtension menolak). Hasil = status daftar. */
     Function("extRegisterDirect") { try { TencentFilterBridge.nativeRegisterDirect() } catch (_: Throwable) { -9 } }
+
+    /** Lewati Tencent tanpa mematikannya (pindah ke Kecantikan biasa lalu kembali tanpa menunggu) */
+    Function("setExtBypass") { b: Boolean -> extBypass = b; if (!b) { applied = FloatArray(PARAMS) { -1f }; dirty = true } }
 
     Function("extNames") { listOf(TencentFilterBridge.PROVIDER, TencentFilterBridge.FILTER) }
 

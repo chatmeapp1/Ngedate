@@ -24,6 +24,7 @@ export interface TencentBeautyNative {
   extRegisterDirect?(): number;
   extNames?(): string[];
   setExtTuning?(flip: boolean, rotOffset: number): void;
+  setExtBypass?(bypass: boolean): void;
 }
 
 let mod: TencentBeautyNative | null | undefined;

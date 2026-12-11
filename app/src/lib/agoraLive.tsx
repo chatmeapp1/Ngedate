@@ -152,6 +152,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
   const gpRef = useRef(false);
   const extRef = useRef(false); // true = Tencent jalan sebagai filter Agora (kamera tetap milik Agora)
   const [extOn, setExtOn] = useState(false);
+  const extReadyRef = useRef(false); // filter Tencent sudah terpasang di Agora (tetap hidup saat pindah ke Kecantikan)
   const [gpWhy, setGpWhy] = useState(''); // alasan Tencent tidak jalan (untuk diagnosa di menu)
   const wantGp = beautyEngine !== 'agora' && !!extModule(beautyEngine)?.isAvailable();
   // Mesin yang SEKARANG menghasilkan video (bisa berbeda dari yang diminta sampai pergantian selesai)
@@ -244,14 +245,15 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     }
     return () => {
       try {
-        if (gpRef.current && extRef.current) {
-          const m = extModule(activeRef.current);
+        if (extReadyRef.current) {
+          const m = tencentBeauty();
           try {
             if (m) extEnable(e, a, m, false);
           } catch {
             /* abaikan */
           }
           m?.stop();
+          extReadyRef.current = false;
           extRef.current = false;
           gpRef.current = false;
           activeRef.current = 'agora';
@@ -310,20 +312,20 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     if ((from === 'agora' && extCapable(to)) || (to === 'agora' && extRef.current)) {
       try {
         if (to === 'agora') {
-          const m = extModule(from);
-          if (m) {
-            try {
-              extEnable(e, a, m, false);
-            } catch {
-              /* abaikan */
-            }
-            m.stop();
-          }
+          // Tencent tidak dimatikan, hanya dilewati: kembali ke Efek Pro jadi instan
+          extModule(from)?.setExtBypass?.(true);
           extRef.current = false;
           setExtOn(false);
           gpRef.current = false;
           activeRef.current = 'agora';
           setGp(false);
+        } else if (extReadyRef.current) {
+          extModule(to)?.setExtBypass?.(false);
+          extRef.current = true;
+          setExtOn(true);
+          gpRef.current = true;
+          activeRef.current = to;
+          setGp(true);
         } else {
           const m = extModule(to)!;
           const r0 = m.startExt!();
@@ -335,6 +337,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
               m.stop();
               setGpWhy('Agora menolak filter Efek Pro (kode ' + r + ')');
             } else {
+              extReadyRef.current = true;
               extRef.current = true;
               setExtOn(true);
               gpRef.current = true;
