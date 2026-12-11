@@ -355,7 +355,8 @@ class TencentBeautyModule : Module() {
         val le = checkLicense(ctx, lic.first, lic.second)
         if (le.isNotEmpty()) { prefs.edit().putBoolean("starting", false).apply(); return@Function le }
         mark("2 lisensi ok, salin model")
-        val resPath = File(ctx.filesDir, "xmagic_res").absolutePath
+        // Panduan resmi Tencent: path resource HARUS berakhiran pemisah folder
+        val resPath = File(ctx.filesDir, "xmagic_res").absolutePath + File.separator
         val me = prepareModels(ctx, resPath)
         if (me.isNotEmpty()) { prefs.edit().putBoolean("starting", false).apply(); return@Function me }
         mark("3 model ok, siapkan filter")
