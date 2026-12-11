@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { Text } from '@/components/I18nText';
 import { Coin } from '@/components/ui';
 import { GiftIcon } from '@/components/GiftIcon';
+import { useAuth } from '@/context/auth';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { compact } from '@/lib/format';
 import { playGift } from '@/lib/giftFx';
@@ -27,6 +28,7 @@ const segColor = (i: number) => {
 
 /** Tombol bulat untuk tap cepat Lucky Gift: angka combo di atas, cincin titik yang berkurang (sisa waktu), total kemenangan beruntun di bawah. */
 export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { liveId: number; gift: Gift; /** jumlah per tap = jumlah yang dikirim dari panel (x1, x10, ...) */ step?: number; bottom: number; onGone: () => void }) {
+  const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState(false); // tekan lama = tap otomatis, tekan lagi = berhenti
   const busyRef = useRef(false);
@@ -135,6 +137,7 @@ export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { live
     <View style={[s.wrap, { bottom }]} pointerEvents="box-none">
       {auto ? <Text style={s.autoPill}>AUTO · tekan untuk berhenti</Text> : null}
       {taps > 0 ? <Animated.Text style={[s.count, { transform: [{ scale: pop }] }]}>x{taps}</Animated.Text> : null}
+      {won > 0 ? <Text style={s.won}>Menang +{compact(won)}</Text> : null}
       <View style={s.ringBox}>
         {Array.from({ length: SEG }, (_, i) => {
           const a = (i / SEG) * 360;
@@ -165,7 +168,7 @@ export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { live
       </View>
       <View style={s.priceRow}>
         <Coin size={12} />
-        <Text style={s.price}>{won > 0 ? `+${compact(won)}` : compact(gift.price)}</Text>
+        <Text style={s.price}>{compact(user?.coins ?? 0)}</Text>
       </View>
     </View>
   );
@@ -179,6 +182,7 @@ const s = StyleSheet.create({
   btn: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   gloss: { position: 'absolute', top: 2, left: SIZE * 0.14, width: SIZE * 0.72, height: SIZE * 0.34, borderRadius: SIZE * 0.2, backgroundColor: 'rgba(255,255,255,0.2)' },
   autoPill: { color: '#1a1200', backgroundColor: '#FDE047', fontWeight: '900', fontSize: 9, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1, marginBottom: 3, overflow: 'hidden' },
+  won: { color: '#86EFAC', fontWeight: '800', fontSize: 10, marginBottom: 2, textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 3 },
   count: { color: '#FDE047', fontWeight: '900', fontSize: 18, marginBottom: 2, textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 3 },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
   price: { color: '#fff', fontSize: 11, fontWeight: '800' },
