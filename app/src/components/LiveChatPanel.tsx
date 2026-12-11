@@ -3,7 +3,6 @@ import { Diamond } from '@/components/ui';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { LiveMessagesSheet } from '@/components/LiveMessagesSheet';
 import { useRealtime } from '@/context/realtime';
 import { HostLevelBadge, LevelBadge, VipBadge } from '@/components/Badges';
@@ -190,15 +189,11 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
             onSubmitEditing={send}
             blurOnSubmit={false}
           />
-          <Pressable onPress={send} disabled={!text.trim() || sending} style={s.btn} hitSlop={6}>
-            <LinearGradient colors={text.trim() ? ['#6366F1', '#A855F7'] : ['rgba(99,102,241,0.38)', 'rgba(168,85,247,0.38)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.grad}>
-              <Ionicons name="paper-plane" size={18} color={text.trim() ? '#fff' : 'rgba(255,255,255,0.6)'} style={{ marginLeft: -1, marginTop: 1 }} />
-            </LinearGradient>
+          <Pressable onPress={send} disabled={!text.trim() || sending} style={[s.btn, s.dark]} hitSlop={6}>
+            <Ionicons name="paper-plane" size={18} color={text.trim() ? '#A5B4FC' : 'rgba(165,180,252,0.4)'} style={{ marginLeft: -1, marginTop: 1 }} />
           </Pressable>
-          <Pressable onPress={() => setMsgOpen(true)} style={s.btn} hitSlop={6}>
-            <LinearGradient colors={['#EC4899', '#F97316']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.grad}>
-              <Ionicons name="chatbubble-ellipses" size={19} color="#fff" />
-            </LinearGradient>
+          <Pressable onPress={() => setMsgOpen(true)} style={[s.btn, s.dark]} hitSlop={6}>
+            <Ionicons name="chatbubble-ellipses" size={19} color="#F9A8D4" />
             {unread > 0 ? (
               <View style={s.msgBadge}>
                 <Text style={s.msgBadgeText}>{unread > 99 ? '99+' : unread}</Text>
