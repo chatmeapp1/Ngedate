@@ -18,3 +18,6 @@ backend/apk-files/
 
 # Lisensi Tencent Effect (ditulis CI dari secret)
 app/modules/tencent-beauty/android/src/main/assets/tencent_license.json
+
+# Header Agora untuk filter extension (diunduh CI dari AgoraIO/API-Examples tag 4.6.4)
+app/modules/tencent-beauty/android/src/main/cpp/AgoraRtcKit/

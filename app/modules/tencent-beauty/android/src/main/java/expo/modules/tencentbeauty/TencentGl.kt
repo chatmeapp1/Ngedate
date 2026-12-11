@@ -179,6 +179,18 @@ class TencentGl {
     return true
   }
 
+  /** Unggah frame RGBA (baris pertama = baris pertama memori) ke tekstur masukan; mengembalikan id tekstur. */
+  fun uploadRgba(data: ByteBuffer, w: Int, h: Int): Int {
+    ensureTargets(w, h)
+    GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texIn)
+    GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 4)
+    data.position(0)
+    GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, w, h, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, data)
+    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
+    return texIn
+  }
+
   private fun uploadPlane(i: Int, data: ByteBuffer, w: Int, h: Int) {
     GLES20.glActiveTexture(GLES20.GL_TEXTURE0 + i)
     GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texYuv[i])

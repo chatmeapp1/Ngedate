@@ -19,6 +19,11 @@ export interface TencentBeautyNative {
   clearFilter(): void;
   /** koreksi arah gambar: flip = balik vertikal, mirror = cermin */
   setTuning?(flip: boolean, mirror: boolean): void;
+  /** Mode filter Agora (kamera dipegang Agora): '' = siap */
+  startExt?(): string;
+  extRegisterDirect?(): number;
+  extNames?(): string[];
+  setExtTuning?(flip: boolean, rotOffset: number): void;
 }
 
 let mod: TencentBeautyNative | null | undefined;

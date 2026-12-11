@@ -6,11 +6,30 @@ plugins {
 group = 'app.amora.tencentbeauty'
 version = '1.0.0'
 
+// Filter video Agora (C++). Header Agora diunduh CI; tanpa header, library native tidak dibangun
+// dan Efek Pro otomatis tidak tersedia (aplikasi tetap jalan).
+def agoraHeaders = file('src/main/cpp/AgoraRtcKit/NGIAgoraMediaNode.h').exists()
+
 android {
   namespace "expo.modules.tencentbeauty"
   defaultConfig {
     versionCode 1
     versionName "1.0.0"
+    if (agoraHeaders) {
+      externalNativeBuild {
+        cmake {
+          arguments "-DANDROID_STL=c++_shared"
+          cppFlags "-std=c++14"
+        }
+      }
+    }
+  }
+  if (agoraHeaders) {
+    externalNativeBuild {
+      cmake {
+        path "src/main/cpp/CMakeLists.txt"
+      }
+    }
   }
 }
 
@@ -18,7 +37,6 @@ android {
 // (dari secret TENCENT_EFFECT_LICENSE_URL dan TENCENT_EFFECT_LICENSE_KEY), tidak ada di repo.
 dependencies {
   implementation 'com.tencent.mediacloud:TencentEffect_S1-07:4.4.0.5'
-  // Modul Agora milik react-native-agora: dipakai untuk mendorong frame ke mesin Agora yang sama
   compileOnly project(':react-native-agora')
   implementation 'com.facebook.react:react-android'
   implementation 'androidx.core:core-ktx:1.13.1'

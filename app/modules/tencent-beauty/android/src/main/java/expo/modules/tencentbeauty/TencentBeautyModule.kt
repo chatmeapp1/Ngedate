@@ -97,6 +97,66 @@ class TencentBeautyModule : Module() {
     )
   }
 
+  /** Lisensi -> model -> filter -> GL -> XmagicApi. Hasil '' = siap (gl & api terisi), selain itu pesan kesalahan. */
+  private fun boot(ctx: Context, prefs: android.content.SharedPreferences, lic: Pair<String, String>): String {
+        lastError = ""
+        processed = 0; dropped = 0; pushed = 0
+        applied = FloatArray(PARAMS) { -1f }; dirty = true
+        lutDirty = lutPath != null
+        glBusy.set(false)
+
+        mark("1 cek lisensi")
+        val le = checkLicense(ctx, lic.first, lic.second)
+        if (le.isNotEmpty()) { prefs.edit().putBoolean("starting", false).apply(); return le }
+        mark("2 lisensi ok, salin model")
+        // Panduan resmi Tencent: path resource HARUS berakhiran pemisah folder
+        val resPath = File(ctx.filesDir, "xmagic_res").absolutePath + File.separator
+        val me = prepareModels(ctx, resPath)
+        if (me.isNotEmpty()) { prefs.edit().putBoolean("starting", false).apply(); return me }
+        mark("3 model ok, siapkan filter")
+        val lutDir = prepareLut(ctx)
+        lutBase = lutDir
+
+        mark("4 mulai GL")
+        val g = TencentGl()
+        val ge = g.start()
+        if (ge.isNotEmpty()) { g.release(); prefs.edit().putBoolean("starting", false).apply(); return "GL: $ge" }
+        mark("5 buat XmagicApi")
+        var initErr = ""
+        val created = g.call(10000) {
+          try {
+            // HP kelas rendah (level 1-2): mode NORMAL + model wajah ringan supaya tidak berat/panas
+            val level = try { XmagicApi.getDeviceLevel(ctx.applicationContext).value } catch (_: Throwable) { 3 }
+            deviceLevel = level
+            val low = level <= 2
+            try { XmagicApi.setUseLowFaceModel(low) } catch (_: Throwable) {}
+            val mode = if (low) XmagicConstant.EffectMode.NORMAL else XmagicConstant.EffectMode.PRO
+            val x = XmagicApi(ctx.applicationContext, mode, resPath) { s, i -> lastError = "xmagic $i: $s" }
+            val ie = try { x.initErrorCode } catch (_: Throwable) { 0 }
+            if (ie != 0) {
+              try { x.onDestroy() } catch (_: Throwable) {}
+              initErr = "kode init $ie"
+              return@call false
+            }
+            x.setXmagicLogLevel(Log.ERROR)
+            x.setImageOrientation(TEImageOrientation.ROTATION_0)
+            x.onResume()
+            api = x
+            true
+          } catch (e: Throwable) {
+            initErr = "${e.javaClass.simpleName}: ${e.message}"
+            false
+          }
+        }
+        if (created != true) {
+          g.release()
+          prefs.edit().putBoolean("starting", false).apply()
+          return "init Tencent gagal: " + initErr.ifEmpty { "timeout" }
+        }
+    gl = g
+    return ""
+  }
+
   /** Jejak langkah (ditulis sinkron) supaya setelah app mati terlihat sampai mana prosesnya berjalan */
   private fun mark(step: String) {
     try {
@@ -109,6 +169,71 @@ class TencentBeautyModule : Module() {
 
   @Volatile private var pausedUntil = 0L
   @Volatile private var deviceLevel = 0
+
+  // ===== Mode filter Agora (extension): Agora memegang kamera, frame dipinjamkan ke Tencent =====
+  @Volatile private var extRunning = false
+  @Volatile private var extFlip = false
+  @Volatile private var extRotOffset = 0
+  @Volatile private var extOrient = -1
+  @Volatile private var extInfo = ""
+  private var upBuf: ByteBuffer? = null
+  private var extOut = ByteArray(0)
+
+  /** Dipanggil di thread video Agora. Frame disalin ke buffer milik kita, diproses di thread GL, lalu hasilnya
+   *  disalin balik ke buffer Agora. Thread GL tidak pernah menyentuh memori Agora (aman walau terlambat). */
+  private fun processExt(buf: ByteBuffer, w: Int, h: Int, r: Int): Boolean {
+    if (!extRunning) return false
+    val g = gl ?: return false
+    val need = w * h * 4
+    if (w <= 0 || h <= 0 || buf.capacity() < need) return false
+    if (!glBusy.compareAndSet(false, true)) { dropped++; return false }
+    val t0 = System.nanoTime()
+    var up = upBuf
+    if (up == null || up.capacity() < need) {
+      up = ByteBuffer.allocateDirect(need)
+      upBuf = up
+    }
+    if (extOut.size < need) extOut = ByteArray(need)
+    val out = extOut
+    try {
+      val src = buf.duplicate()
+      src.position(0); src.limit(need)
+      up!!.clear(); up.put(src); up.flip()
+    } catch (e: Throwable) {
+      glBusy.set(false); lastError = "salin: ${e.message}"; return false
+    }
+    val upF = up
+    val ok = g.call(80) {
+      try {
+        val a = api ?: return@call false
+        val o = ((r + extRotOffset) % 360 + 360) % 360
+        if (o != extOrient) {
+          extOrient = o
+          a.setImageOrientation(when (o) { 90 -> TEImageOrientation.ROTATION_90; 180 -> TEImageOrientation.ROTATION_180; 270 -> TEImageOrientation.ROTATION_270; else -> TEImageOrientation.ROTATION_0 })
+        }
+        applyPending(a)
+        val tex = g.uploadRgba(upF, w, h)
+        var outTex = a.process(tex, w, h)
+        if (outTex <= 0) { lastError = "process=$outTex err=${a.latestProcessError}"; outTex = tex }
+        g.readOutput(outTex, w, h, extFlip, false, out)
+      } catch (e: Throwable) {
+        lastError = "ext: ${e.javaClass.simpleName}: ${e.message}"
+        false
+      } finally {
+        glBusy.set(false)
+      }
+    }
+    if (ok != true) { dropped++; return false }
+    try {
+      val dst = buf.duplicate()
+      dst.position(0)
+      dst.put(out, 0, need)
+    } catch (e: Throwable) { lastError = "tulis: ${e.message}"; return false }
+    processed++
+    lastMs = (System.nanoTime() - t0) / 1_000_000
+    extInfo = "${w}x$h rot=$r"
+    return true
+  }
 
   @Synchronized
   private fun push(data: ByteArray, w: Int, h: Int) {
@@ -367,62 +492,9 @@ class TencentBeautyModule : Module() {
       prefs.edit().putBoolean("starting", true).apply()
       installCrashCatcher(prefs)
       try {
-        lastError = ""
-        processed = 0; dropped = 0; pushed = 0
-        applied = FloatArray(PARAMS) { -1f }; dirty = true
-        lutDirty = lutPath != null
-        glBusy.set(false)
-
-        mark("1 cek lisensi")
-        val le = checkLicense(ctx, lic.first, lic.second)
-        if (le.isNotEmpty()) { prefs.edit().putBoolean("starting", false).apply(); return@Function le }
-        mark("2 lisensi ok, salin model")
-        // Panduan resmi Tencent: path resource HARUS berakhiran pemisah folder
-        val resPath = File(ctx.filesDir, "xmagic_res").absolutePath + File.separator
-        val me = prepareModels(ctx, resPath)
-        if (me.isNotEmpty()) { prefs.edit().putBoolean("starting", false).apply(); return@Function me }
-        mark("3 model ok, siapkan filter")
-        val lutDir = prepareLut(ctx)
-        lutBase = lutDir
-
-        mark("4 mulai GL")
-        val g = TencentGl()
-        val ge = g.start()
-        if (ge.isNotEmpty()) { g.release(); prefs.edit().putBoolean("starting", false).apply(); return@Function "GL: $ge" }
-        mark("5 buat XmagicApi")
-        var initErr = ""
-        val created = g.call(10000) {
-          try {
-            // HP kelas rendah (level 1-2): mode NORMAL + model wajah ringan supaya tidak berat/panas
-            val level = try { XmagicApi.getDeviceLevel(ctx.applicationContext).value } catch (_: Throwable) { 3 }
-            deviceLevel = level
-            val low = level <= 2
-            try { XmagicApi.setUseLowFaceModel(low) } catch (_: Throwable) {}
-            val mode = if (low) XmagicConstant.EffectMode.NORMAL else XmagicConstant.EffectMode.PRO
-            val x = XmagicApi(ctx.applicationContext, mode, resPath) { s, i -> lastError = "xmagic $i: $s" }
-            val ie = try { x.initErrorCode } catch (_: Throwable) { 0 }
-            if (ie != 0) {
-              try { x.onDestroy() } catch (_: Throwable) {}
-              initErr = "kode init $ie"
-              return@call false
-            }
-            x.setXmagicLogLevel(Log.ERROR)
-            x.setImageOrientation(TEImageOrientation.ROTATION_0)
-            x.onResume()
-            api = x
-            true
-          } catch (e: Throwable) {
-            initErr = "${e.javaClass.simpleName}: ${e.message}"
-            false
-          }
-        }
-        if (created != true) {
-          g.release()
-          prefs.edit().putBoolean("starting", false).apply()
-          return@Function "init Tencent gagal: " + initErr.ifEmpty { "timeout" }
-        }
+        val be = boot(ctx, prefs, lic)
+        if (be.isNotEmpty()) return@Function be
         mark("6 XmagicApi ok, mulai kamera")
-        gl = g
         running = true
         val cam = TencentCamera(ctx) { img, sensor, _ ->
           onCameraFrame(img, sensor)
@@ -450,11 +522,14 @@ class TencentBeautyModule : Module() {
         "\nlangkah terakhir: " + (appContext.reactContext?.getSharedPreferences("tencentbeauty", Context.MODE_PRIVATE)?.getString("step", "-") ?: "-") +
         (appContext.reactContext?.getSharedPreferences("tencentbeauty", Context.MODE_PRIVATE)?.getString("javaCrash", "")?.takeIf { it.isNotEmpty() }?.let { "\nCRASH JAVA: $it" } ?: "") +
         (try { "\nriwayat tutup app: " + exitHistory() } catch (_: Throwable) { "" }) +
+        (if (TencentFilterBridge.loaded) "\n" + (try { TencentFilterBridge.nativeStats() } catch (_: Throwable) { "-" }) + " mode=" + (if (extRunning) "filter" else "-") + " $extInfo" else "") +
         (if (lastError.isNotEmpty()) "\nkesalahan: $lastError" else "")
     }
 
     Function("stop") {
       running = false
+      extRunning = false
+      TencentFilterBridge.handler = null
       appContext.reactContext?.getSharedPreferences("tencentbeauty", Context.MODE_PRIVATE)?.edit()?.putBoolean("starting", false)?.apply()
       camera?.stop()
       camera = null
@@ -475,6 +550,38 @@ class TencentBeautyModule : Module() {
       dirty = true
       lutDirty = lutPath != null
     }
+
+    /** Mode filter Agora: siapkan Tencent (tanpa kamera sendiri) dan muat library filter. '' = siap. */
+    Function("startExt") {
+      val ctx = appContext.reactContext ?: return@Function "reactContext null"
+      if (extRunning) return@Function ""
+      if (running) return@Function "mode lama masih jalan"
+      val lic = readLicense() ?: return@Function "kunci lisensi Tencent tidak ada di APK ini"
+      if (!TencentFilterBridge.load()) return@Function "library filter: " + TencentFilterBridge.loadError
+      val prefs = ctx.getSharedPreferences("tencentbeauty", Context.MODE_PRIVATE)
+      installCrashCatcher(prefs)
+      try {
+        val be = boot(ctx, prefs, lic)
+        if (be.isNotEmpty()) return@Function be
+        prefs.edit().putBoolean("starting", false).apply()
+        extOrient = -1
+        extRunning = true
+        TencentFilterBridge.handler = { b, w, h, r -> processExt(b, w, h, r) }
+        val reg = try { TencentFilterBridge.nativeRegister() } catch (e: Throwable) { -9 }
+        mark("6e filter siap (daftar=$reg)")
+        if (reg < 0) "daftar filter Agora gagal ($reg)" else ""
+      } catch (e: Throwable) {
+        extRunning = false
+        "${e.javaClass.simpleName}: ${e.message}"
+      }
+    }
+
+    /** Cadangan: daftarkan provider langsung (bila enableExtension menolak). Hasil = status daftar. */
+    Function("extRegisterDirect") { try { TencentFilterBridge.nativeRegisterDirect() } catch (_: Throwable) { -9 } }
+
+    Function("extNames") { listOf(TencentFilterBridge.PROVIDER, TencentFilterBridge.FILTER) }
+
+    Function("setExtTuning") { flip: Boolean, rotOffset: Int -> extFlip = flip; extRotOffset = rotOffset; extOrient = -1 }
 
     /** Daftar filter (LUT bawaan, tanpa internet). Tiap item: id, name, thumb, downloaded. */
     AsyncFunction("filters") {

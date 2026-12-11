@@ -41,6 +41,17 @@ jobs:
           else
             echo "::notice::Secret Tencent Effect tidak diisi: beauty Tencent tidak akan aktif"
           fi
+      # Header C++ Agora 4.6.4 (repo publik AgoraIO/API-Examples) untuk filter video Efek Pro
+      - name: Unduh header Agora untuk filter Efek Pro
+        working-directory: .
+        run: |
+          set -e
+          T=$(mktemp -d)
+          git clone -q --depth 1 --branch 4.6.4 --filter=blob:none --sparse https://github.com/AgoraIO/API-Examples.git "$T/ax"
+          git -C "$T/ax" sparse-checkout set Android/APIExample/agora-simple-filter/src/main/cpp/AgoraRtcKit
+          D=app/modules/tencent-beauty/android/src/main/cpp/AgoraRtcKit
+          rm -rf "$D" && cp -r "$T/ax/Android/APIExample/agora-simple-filter/src/main/cpp/AgoraRtcKit" "$D"
+          ls "$D" | wc -l
       - run: npm ci
       - run: npx tsc --noEmit
       # Notifikasi push: isi secret GOOGLE_SERVICES_JSON (isi file google-services.json dari Firebase,
