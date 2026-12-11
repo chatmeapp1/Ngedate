@@ -452,7 +452,7 @@ export function LiveHostMenu(p: Props) {
                             <View style={{ alignItems: 'center', paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: cur ? '#FDE68A' : 'rgba(255,255,255,0.12)', backgroundColor: cur ? 'rgba(253,230,138,0.14)' : 'rgba(255,255,255,0.06)' }}>
                               <GiftIcon icon={g.icon} imageUrl={g.imageUrl} size={40} />
                               <Text style={{ color: '#fff', fontSize: 11, marginTop: 4 }} numberOfLines={1}>{g.name}</Text>
-                              <Text style={{ color: '#FDE68A', fontSize: 10.5 }}>{g.price.toLocaleString('id-ID')}</Text>
+                              <Text style={{ color: '#FDE68A', fontSize: 10.5 }}>{(g.hostIncome ?? g.price).toLocaleString('id-ID')} 💎</Text>
                             </View>
                           </Pressable>
                         );
