@@ -303,6 +303,7 @@ export function LiveHostMenu(p: Props) {
                       <Pressable
                         key={k}
                         style={[s.tab, view === k && s.tabOn]}
+                        onLongPress={() => { if (k === 'gpu') Alert.alert('Info teknis', p.gpuStatus?.() ?? '-'); }}
                         onPress={() => {
                           if (view === k) return;
                           if (p.onGpuMode?.(k === 'gpu') === false) return;

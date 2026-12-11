@@ -566,7 +566,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     filterClear: () => extModule(activeRef.current)?.clearFilter?.(),
     gpuStatus: () =>
       'minta=' + beautyEngine + ' aktif=' + activeRef.current + ' modul=' + (extModule(beautyEngine) ? 'ada' : 'TIDAK ADA') + ' tersedia=' + (extModule(beautyEngine)?.isAvailable?.() ? 'ya' : 'tidak') + (gpWhy ? '\nalasan: ' + gpWhy : '') +
-      (extModule(activeRef.current) ? '\n' + (extModule(activeRef.current)?.status?.() ?? '') : '') };
+      (tencentBeauty() ? '\n' + (tencentBeauty()?.status?.() ?? '') : '') };
 }
 
 // Penonton: saat animasi gift MP4 diputar, ambil video host kualitas rendah (stream kecil) supaya HP berspek rendah tidak
