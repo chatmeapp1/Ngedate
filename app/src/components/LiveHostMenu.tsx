@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Linking, Modal, PanResponder, Pressable, Scro
 import { Text, TextInput } from '@/components/I18nText';
 import { BEAUTY_PRESETS, NO_BEAUTY, RESOLUTIONS, sameBeauty, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
 import { api } from '@/lib/api';
+import { NOTE_STICKERS } from '@/lib/noteStickers';
 import type { Gift } from '@/lib/types';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -19,7 +20,6 @@ const SHARE_TARGETS: { key: string; label: string; note: string; icon: keyof typ
   { key: 'tt', label: 'TikTok', note: 'Buka TikTok, tempel tautan di bio atau video', icon: 'logo-tiktok', color: '#25F4EE', urls: ['snssdk1233://', 'tiktok://'] },
   { key: 'wa', label: 'WhatsApp Status', note: 'Buka WhatsApp, tempel tautan di Status', icon: 'logo-whatsapp', color: '#25D366', urls: ['whatsapp://'] },
 ];
-const NOTE_PRESETS = ['🚻 Ke toilet sebentar', '☕ Istirahat sebentar', '⏳ Segera kembali', '🥤 Minum dulu ya', '📶 Sinyal kurang bagus', '🙏 Terima kasih sudah mampir'];
 const BEAUTY_ROWS: { key: keyof Beauty; label: string; icon: keyof typeof Ionicons.glyphMap; gpu?: boolean; agora?: boolean; nosmai?: boolean; cat?: 'skin' | 'shape' }[] = [
   { key: 'smooth', label: 'Mulus', icon: 'water-outline', cat: 'skin' },
   { key: 'bright', label: 'Cerah', icon: 'sunny-outline', cat: 'skin' },
@@ -460,11 +460,11 @@ export function LiveHostMenu(p: Props) {
 
             {view === 'note' ? (
               <>
-                <Text style={s.noteHint}>Tampil sebagai pil di kanan atas layar penonton.{p.note ? ` Sekarang: "${p.note}"` : ''}</Text>
-                <View style={s.chips}>
-                  {NOTE_PRESETS.map((t) => (
-                    <Pressable key={t} onPress={() => sendNote(t)} disabled={saving} style={s.chip}>
-                      <Text style={s.chipText}>{t}</Text>
+                <Text style={s.noteHint}>Tampil di kanan atas layar penonton. Pilih sticker, atau tulis pengumuman sendiri.{p.note ? ` Sekarang: "${p.note}"` : ''}</Text>
+                <View style={s.stickerGrid}>
+                  {NOTE_STICKERS.map((st) => (
+                    <Pressable key={st.key} onPress={() => sendNote(st.text)} disabled={saving} style={({ pressed }) => [s.stickerCell, p.note === st.text && s.stickerOn, pressed && { opacity: 0.75 }]}>
+                      <Image source={st.img} style={s.stickerImg} resizeMode="contain" />
                     </Pressable>
                   ))}
                 </View>
@@ -541,6 +541,10 @@ const s = StyleSheet.create({
   optNote: { color: 'rgba(255,255,255,0.65)', fontSize: 12, fontWeight: '400', marginTop: 2 },
   input: { color: '#fff', backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 12, paddingHorizontal: 14, height: 46, fontSize: 14, fontWeight: '400' },
   noteHint: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
+  stickerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' },
+  stickerCell: { width: '31%', aspectRatio: 1, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center' },
+  stickerOn: { borderColor: '#F5C451', backgroundColor: 'rgba(245,196,81,0.14)' },
+  stickerImg: { width: '88%', height: '88%' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { backgroundColor: 'rgba(139,92,246,0.28)', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(196,181,253,0.45)', paddingHorizontal: 12, paddingVertical: 7 },
   chipText: { color: '#fff', fontSize: 12.5, fontWeight: '400' },

@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
+import { stickerForNote } from '@/lib/noteStickers';
 
 /**
  * Banner pengumuman host di kanan atas layar live (mis. "🚻 Ke toilet sebentar"): kaca transparan bergradasi ungu-pink
@@ -61,6 +62,28 @@ export function LiveNotePill({ note, top }: { note: { text: string; until: strin
   }, [active, text, slide, pulse, sheen, float]);
 
   if (!active) return null;
+  const sticker = stickerForNote(text);
+  if (sticker) {
+    // Sticker pengumuman: besar, masuk memantul dari kanan, goyang kecil, melayang halus (teks sudah ada di gambar)
+    return (
+      <View pointerEvents="none" style={[s.wrap, { top }]}>
+        <Animated.View
+          style={{
+            opacity: slide,
+            transform: [
+              { translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [110, 0] }) },
+              { translateY: float.interpolate({ inputRange: [0, 1], outputRange: [0, -4] }) },
+              { rotate: float.interpolate({ inputRange: [0, 1], outputRange: ['-3deg', '3deg'] }) },
+              { scale: slide.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) },
+            ],
+          }}
+        >
+          <View style={s.glow} />
+          <Image source={sticker.img} style={s.sticker} resizeMode="contain" />
+        </Animated.View>
+      </View>
+    );
+  }
   return (
     <View pointerEvents="none" style={[s.wrap, { top }]}>
       <Animated.View style={{ opacity: slide, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [90, 0] }) }, { translateY: float.interpolate({ inputRange: [0, 1], outputRange: [0, -3] }) }] }}>
@@ -92,6 +115,8 @@ export function LiveNotePill({ note, top }: { note: { text: string; until: strin
 }
 
 const s = StyleSheet.create({
+  sticker: { width: 104, height: 104 },
+  glow: { position: 'absolute', left: 8, right: 8, top: 14, bottom: 6, borderRadius: 52, backgroundColor: 'rgba(168,85,247,0.28)', shadowColor: '#A855F7', shadowOpacity: 0.8, shadowRadius: 18, shadowOffset: { width: 0, height: 0 } },
   wrap: { position: 'absolute', right: 10, alignItems: 'flex-end', zIndex: 40 },
   border: { borderRadius: 18, padding: 1, maxWidth: 230, shadowColor: '#EC4899', shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 6 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 9, paddingRight: 13, paddingVertical: 7, borderRadius: 17, overflow: 'hidden' },
