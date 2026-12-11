@@ -58,7 +58,8 @@ class TencentFilter : public IExtensionVideoFilter {
   int stop() override { g_started = 0; return 0; }
   void getVideoFormatWanted(VideoFrameData::Type& type, RawPixelBuffer::Format& format) override {
     type = VideoFrameData::Type::kRawPixels;
-    format = RawPixelBuffer::Format::kRGBA;
+    // Penamaan Agora mengikuti libyuv: kABGR = urutan memori R,G,B,A (sama dengan OpenGL)
+    format = RawPixelBuffer::Format::kABGR;
   }
   ProcessResult adaptVideoFrame(agora_refptr<IVideoFrame> in, agora_refptr<IVideoFrame>& out) override {
     out = in;
@@ -67,22 +68,24 @@ class TencentFilter : public IExtensionVideoFilter {
     VideoFrameData d;
     if (in->getVideoFrameData(d) != 0) return kBypass;
     g_lastFormat = (int)d.pixels.format;
-    if (d.type != VideoFrameData::Type::kRawPixels || d.pixels.format != RawPixelBuffer::Format::kRGBA) return kBypass;
+    const bool memRgba = d.pixels.format == RawPixelBuffer::Format::kABGR;  // memori R,G,B,A
+    const bool memAbgr = d.pixels.format == RawPixelBuffer::Format::kRGBA;  // memori A,B,G,R (libyuv "RGBA")
+    if (d.type != VideoFrameData::Type::kRawPixels || !(memRgba || memAbgr)) return kBypass;
     if (!d.pixels.data || d.width <= 0 || d.height <= 0 || d.pixels.size < d.width * d.height * 4) return kBypass;
     JNIEnv* e = env();
     if (!e || !g_cls || !g_onFrame) return kBypass;
-    // Alpha dari kamera Agora bisa 0: Tencent memperlakukannya sebagai transparan sehingga warna rusak
-    // (merah/oranye terbakar). Paksa alpha penuh.
-    {
-      uint8_t* p = d.pixels.data;
-      const long n = (long)d.width * d.height * 4;
-      for (long i = 3; i < n; i += 4) p[i] = 255;
-    }
+    uint32_t* px = reinterpret_cast<uint32_t*>(d.pixels.data);
+    const long np = (long)d.width * d.height;
+    // Ubah ke urutan memori R,G,B,A untuk OpenGL/Tencent, dan alpha penuh (alpha kamera bisa 0)
+    if (memAbgr) { for (long i = 0; i < np; i++) px[i] = __builtin_bswap32(px[i]); }
+    for (long i = 0; i < np; i++) d.pixels.data[i * 4 + 3] = 255;
     jobject buf = e->NewDirectByteBuffer(d.pixels.data, (jlong)d.width * d.height * 4);
     if (!buf) { e->ExceptionClear(); return kBypass; }
     jboolean ok = e->CallStaticBooleanMethod(g_cls, g_onFrame, buf, d.width, d.height, d.rotation);
     if (e->ExceptionCheck()) { e->ExceptionClear(); ok = JNI_FALSE; }
     e->DeleteLocalRef(buf);
+    // Kembalikan ke urutan memori yang diminta Agora
+    if (memAbgr) { for (long i = 0; i < np; i++) px[i] = __builtin_bswap32(px[i]); }
     if (ok) g_done++;
     return kSuccess;
   }
