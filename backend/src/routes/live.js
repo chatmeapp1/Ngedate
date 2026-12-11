@@ -31,7 +31,8 @@ router.get('/ticket-options', wrap(async (req, res) => {
   const st = await settings.getSettings();
   const min = Number(st.ticket_min_price), max = Number(st.ticket_max_price);
   const { rows } = await db.query(`SELECT * FROM gifts WHERE active AND NOT jackpot AND host_multiplier <= 1 AND vip_min = 0 AND price BETWEEN $1 AND $2 ORDER BY sort_order, price`, [min, max]);
-  res.json({ min, max, gifts: rows.map(mapGift) });
+  const share = Number(st.gift_host_share);
+  res.json({ min, max, gifts: rows.map((g) => ({ ...mapGift(g), hostIncome: Math.floor(Number(g.price) * share) })) });
 }));
 
 // Battle PK (sebelum rute '/:id' supaya 'pk' tidak dianggap id)
