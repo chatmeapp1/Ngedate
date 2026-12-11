@@ -14,7 +14,7 @@ import { compact, number } from '@/lib/format';
 import { emitLuckyResult, playBoxReveal } from '@/lib/luckyFx';
 import { LUXURY_PRICE, playGift, playWaUnlocked } from '@/lib/giftFx';
 import { gradients, radius } from '@/lib/theme';
-import type { Gift, JackpotConfig, JackpotResult, LuckyConfig, Message, SendGiftResult, WhatsappStatus } from '@/lib/types';
+import type { Gift, JackpotResult, LuckyConfig, Message, SendGiftResult, WhatsappStatus } from '@/lib/types';
 
 const COUNTS = [1, 10, 99, 520];
 const COMBOS = [1, 10, 20, 50, 100]; // Lucky Gift: combo tap
@@ -231,19 +231,6 @@ export function GiftSheet({
     }
   };
 
-  const showOdds = async () => {
-    try {
-      const c = await api.get<JackpotConfig>('/api/jackpot');
-      const lines = c.table.map((t) => `x${t.mult}  ·  ${t.chancePercent}%`).join('\n');
-      Alert.alert(
-        'Peluang Lucky Gift',
-        `Tiap gift diundi sendiri. Kalau menang, kamu dapat koin sebesar harga gift × pengali.\n\n${lines}\n\nKemenangan maksimal ${number(c.maxWin)} koin per undian.${c.pity > 0 ? `\nSetelah ${c.pity} undian kosong berturut-turut, undian berikutnya pasti menang.` : ''}${c.remainingSpend != null ? `\nSisa belanja Lucky Gift hari ini: ${number(c.remainingSpend)} koin.` : ''}`
-      );
-    } catch (e) {
-      Alert.alert('Peluang', errorMessage(e));
-    }
-  };
-
   const send = async () => {
     if (!selected || sending) return;
     if (!enough) {
@@ -445,13 +432,6 @@ export function GiftSheet({
         {box && !odds && lucky ? (
           <Pressable onPress={() => setOdds(true)} style={s.boxInfo}>
             <Text style={s.hint}>{prize ? `🎉 Dapat ${prize.name}! Buka lagi?` : 'Satu gift acak dari daftar akan terkirim ke host.'}</Text>
-            <Text style={s.topup}>Lihat peluang ›</Text>
-          </Pressable>
-        ) : null}
-
-        {selected?.jackpot && !asHost && !viewOnly && !box ? (
-          <Pressable onPress={showOdds} style={s.boxInfo}>
-            <Text style={s.hint}>🍀 Lucky Gift: tiap gift bisa menang koin kembali.</Text>
             <Text style={s.topup}>Lihat peluang ›</Text>
           </Pressable>
         ) : null}
