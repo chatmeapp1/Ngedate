@@ -168,7 +168,9 @@ export default function LiveHost() {
   // Kecantikan selalu memakai Agora (stabil di semua HP). Nosmai hanya dipakai untuk Filter, dan hanya di HP yang belum pernah crash.
   const [nosBad, setNosBad] = useState(false);
   const nosEngine: BeautyEngine = 'nosmai';
-  const gpuAllowed = !nosBad && gpuSupported(nosEngine);
+  // Nosmai dimatikan di aplikasi: hanya Agora. Ubah NOSMAI_ENABLED ke true untuk menyalakan Filter Nosmai lagi.
+  const NOSMAI_ENABLED = false;
+  const gpuAllowed = NOSMAI_ENABLED && !nosBad && gpuSupported(nosEngine);
   // Saklar "Efek kecantikan": hanya menghidup/matikan efek. Mesin tetap sesuai admin, kamera tidak diganti.
   const [fxOn, setFxOn] = useState(true);
   const fxSaved = useRef<Beauty | null>(null);
