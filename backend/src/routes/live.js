@@ -23,6 +23,17 @@ router.get('/mine', wrap(async (req, res) => {
   res.json({ current: await live.hostCurrent(req.user.id), provider: config.liveProvider, agoraAppId: config.liveProvider === 'agora' ? config.agoraAppId : null, beautyEngine: Number(gs.beauty_gpupixel) >= 1 ? 'nosmai' : 'agora' });
 }));
 
+// Host: gift yang boleh jadi tiket kunci room (sesuai aturan server)
+router.get('/ticket-options', wrap(async (req, res) => {
+  if (req.user.role !== 'host') throw forbidden('Hanya host');
+  const db = require('../db');
+  const { mapGift } = require('./gifts');
+  const st = await settings.getSettings();
+  const min = Number(st.ticket_min_price), max = Number(st.ticket_max_price);
+  const { rows } = await db.query(`SELECT * FROM gifts WHERE active AND NOT jackpot AND host_multiplier <= 1 AND vip_min = 0 AND price BETWEEN $1 AND $2 ORDER BY sort_order, price`, [min, max]);
+  res.json({ min, max, gifts: rows.map(mapGift) });
+}));
+
 // Battle PK (sebelum rute '/:id' supaya 'pk' tidak dianggap id)
 const hostOnly = (req) => { if (req.user.role !== 'host') throw forbidden('Hanya host'); };
 router.get('/pk/candidates', wrap(async (req, res) => { hostOnly(req); res.json({ items: await pk.candidates(req.user.id) }); }));
