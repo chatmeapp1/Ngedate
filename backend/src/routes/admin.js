@@ -565,6 +565,7 @@ router.patch('/settings', wrap(async (req, res) => {
   for (const k of ['first_topup_bonus_percent', 'first_topup_bonus_max']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('ticket_min_price', 'Harga tiket minimal', 1, 1e9);
   whole('ticket_max_price', 'Harga tiket maksimal', 1, 1e9);
+  if (b.ticket_min_price !== undefined && b.ticket_max_price !== undefined && Number(b.ticket_min_price) > Number(b.ticket_max_price)) throw badRequest('Harga tiket minimal tidak boleh lebih besar dari maksimal');
   for (const k of ['ticket_min_price', 'ticket_max_price']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('live_note_minutes', 'Pengumuman host: hilang otomatis (menit)', 0, 1440);
   if (b.live_note_minutes !== undefined) b.live_note_minutes = Math.round(Number(b.live_note_minutes));

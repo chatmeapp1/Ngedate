@@ -181,3 +181,19 @@ test('room tiket: host mengunci dengan gift, penonton harus membayar tiket (host
   sIn.close();
   sFan.close();
 });
+
+test('ticket-options: hanya gift sesuai rentang harga; min > max ditolak admin', async () => {
+  const host = await makeHost('hostopts');
+  const tok = await login('hostopts');
+  const bad = await A('PATCH', '/api/admin/settings', { ticket_min_price: 500, ticket_max_price: 100 });
+  assert.equal(bad.status, 400);
+  await A('PATCH', '/api/admin/settings', { ticket_min_price: 100, ticket_max_price: 1000 });
+  const r = await api('GET', '/api/live/ticket-options', { token: tok });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.min, 100);
+  assert.equal(r.body.max, 1000);
+  assert.ok(r.body.gifts.every((g) => g.price >= 100 && g.price <= 1000 && !g.jackpot && g.vipMin === 0 && g.hostMultiplier <= 1));
+  const fan = await register('fanopts');
+  assert.equal((await api('GET', '/api/live/ticket-options', { token: fan.token })).status, 403);
+  void host;
+});

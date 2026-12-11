@@ -8,6 +8,7 @@ import { BEAUTY_PRESETS, NO_BEAUTY, RESOLUTIONS, sameBeauty, type Beauty, type R
 import { api } from '@/lib/api';
 import { NOTE_STICKERS } from '@/lib/noteStickers';
 import type { Gift } from '@/lib/types';
+import { GiftIcon } from '@/components/GiftIcon';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const PK_ICON = require('../../assets/pk/pk-icon.webp');
@@ -182,8 +183,8 @@ export function LiveHostMenu(p: Props) {
     setView('lock');
     if (!gifts) {
       api
-        .get<Gift[]>('/api/gifts')
-        .then((g) => setGifts(g.filter((x) => !x.jackpot && x.hostMultiplier !== 2 && !x.vipMin).sort((a, b) => a.price - b.price)))
+        .get<{ gifts: Gift[] }>('/api/live/ticket-options')
+        .then((r) => setGifts(r.gifts))
         .catch(() => setGifts([]));
     }
   };
@@ -440,15 +441,24 @@ export function LiveHostMenu(p: Props) {
                 {!gifts ? (
                   <ActivityIndicator color="#C4B5FD" style={{ marginVertical: 16 }} />
                 ) : (
-                  <ScrollView style={{ maxHeight: 200 }} contentContainerStyle={s.chips}>
-                    {gifts.map((g) => (
-                      <Pressable key={g.id} onPress={() => setLock(g.id)} disabled={saving} style={[s.chip, p.ticket?.name === g.name && { borderColor: '#FDE68A' }]}>
-                        <Text style={s.chipText}>
-                          {g.icon ?? '🎁'} {g.name} · {g.price.toLocaleString('id-ID')}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
+                  gifts.length === 0 ? (
+                    <Text style={s.noteHint}>Belum ada gift yang cocok sebagai tiket. Minta admin cek harga tiket minimal/maksimal di Pengaturan.</Text>
+                  ) : (
+                    <ScrollView style={{ maxHeight: 230 }} contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                      {gifts.map((g) => {
+                        const cur = p.ticket?.name === g.name;
+                        return (
+                          <Pressable key={g.id} onPress={() => setLock(g.id)} disabled={saving} style={{ width: '25%', padding: 3 }}>
+                            <View style={{ alignItems: 'center', paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: cur ? '#FDE68A' : 'rgba(255,255,255,0.12)', backgroundColor: cur ? 'rgba(253,230,138,0.14)' : 'rgba(255,255,255,0.06)' }}>
+                              <GiftIcon icon={g.icon} imageUrl={g.imageUrl} size={40} />
+                              <Text style={{ color: '#fff', fontSize: 11, marginTop: 4 }} numberOfLines={1}>{g.name}</Text>
+                              <Text style={{ color: '#FDE68A', fontSize: 10.5 }}>{g.price.toLocaleString('id-ID')}</Text>
+                            </View>
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+                  )
                 )}
                 {p.ticket ? (
                   <Pressable onPress={() => setLock(null)} disabled={saving} style={[s.save, s.saveGhost, saving && { opacity: 0.6 }]}>
