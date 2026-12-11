@@ -91,6 +91,14 @@ class TencentBeautyModule : Module() {
     )
   }
 
+  /** Jejak langkah (ditulis sinkron) supaya setelah app mati terlihat sampai mana prosesnya berjalan */
+  private fun mark(step: String) {
+    try {
+      appContext.reactContext?.getSharedPreferences("tencentbeauty", Context.MODE_PRIVATE)?.edit()
+        ?.putString("step", step + " @" + java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date()))?.commit()
+    } catch (_: Throwable) {}
+  }
+
   private fun iris() = (appContext.reactContext as? ReactContext)?.getNativeModule(AgoraRtcNgModule::class.java)?.irisApiEngine
 
   // Agora menyalin frame di thread internalnya SETELAH panggilan kembali: frame disalin ke cincin buffer tetap
@@ -217,11 +225,15 @@ class TencentBeautyModule : Module() {
   private fun processOnGl(g: TencentGl, w: Int, h: Int) {
     val a = api ?: return
     val t0 = System.nanoTime()
+    val early = processed < 4
+    if (early) mark("7 frame ${processed + 1}: terapkan efek")
     applyPending(a)
+    if (early) mark("8 frame ${processed + 1}: render input")
     val inp = g.renderInput(yBuf!!, uBuf!!, vBuf!!, w, h, rot)
     val tex = inp[0]
     val ow = inp[1]
     val oh = inp[2]
+    if (early) mark("9 frame ${processed + 1}: XmagicApi.process ${ow}x$oh")
     var outTex = a.process(tex, ow, oh)
     if (outTex <= 0) {
       // SDK gagal (mis. lisensi/model belum siap): kirim gambar asli supaya siaran tetap jalan
@@ -230,10 +242,13 @@ class TencentBeautyModule : Module() {
     }
     val need = ow * oh * 4
     if (outBytes.size != need) outBytes = ByteArray(need)
+    if (early) mark("10 frame ${processed + 1}: baca hasil")
     if (!g.readOutput(outTex, ow, oh, flipV, mirror, outBytes)) { dropped++; return }
     lastMs = (System.nanoTime() - t0) / 1_000_000
+    if (early) mark("11 frame ${processed + 1}: kirim ke Agora")
     processed++
     push(outBytes, ow, oh)
+    if (early) mark("12 frame ${processed}: selesai")
   }
 
   private fun applyPending(a: XmagicApi) {
@@ -336,18 +351,22 @@ class TencentBeautyModule : Module() {
         lutDirty = lutPath != null
         glBusy.set(false)
 
+        mark("1 cek lisensi")
         val le = checkLicense(ctx, lic.first, lic.second)
         if (le.isNotEmpty()) { prefs.edit().putBoolean("starting", false).apply(); return@Function le }
+        mark("2 lisensi ok, salin model")
         val resPath = File(ctx.filesDir, "xmagic_res").absolutePath
         val me = prepareModels(ctx, resPath)
         if (me.isNotEmpty()) { prefs.edit().putBoolean("starting", false).apply(); return@Function me }
+        mark("3 model ok, siapkan filter")
         val lutDir = prepareLut(ctx)
         lutBase = lutDir
 
+        mark("4 mulai GL")
         val g = TencentGl()
         val ge = g.start()
         if (ge.isNotEmpty()) { g.release(); prefs.edit().putBoolean("starting", false).apply(); return@Function "GL: $ge" }
-        // XmagicApi harus dibuat di thread GL
+        mark("5 buat XmagicApi")
         var initErr = ""
         val created = g.call(10000) {
           try {
@@ -367,6 +386,7 @@ class TencentBeautyModule : Module() {
           prefs.edit().putBoolean("starting", false).apply()
           return@Function "init Tencent gagal: " + initErr.ifEmpty { "timeout" }
         }
+        mark("6 XmagicApi ok, mulai kamera")
         gl = g
         running = true
         val cam = TencentCamera(ctx) { img, sensor, _ ->
@@ -392,6 +412,7 @@ class TencentBeautyModule : Module() {
 
     Function("status") {
       "mesin=tencent kamera=${camera?.running == true} diproses=$processed gagal=$dropped terkirim=$pushed ms=$lastMs hasil=$lastResult lisensi=$licenseInfo $exitText" +
+        "\nlangkah terakhir: " + (appContext.reactContext?.getSharedPreferences("tencentbeauty", Context.MODE_PRIVATE)?.getString("step", "-") ?: "-") +
         (appContext.reactContext?.getSharedPreferences("tencentbeauty", Context.MODE_PRIVATE)?.getString("javaCrash", "")?.takeIf { it.isNotEmpty() }?.let { "\nCRASH JAVA: $it" } ?: "") +
         (try { "\nriwayat tutup app: " + exitHistory() } catch (_: Throwable) { "" }) +
         (if (lastError.isNotEmpty()) "\nkesalahan: $lastError" else "")
