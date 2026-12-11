@@ -28,6 +28,8 @@ const segColor = (i: number) => {
 /** Tombol bulat untuk tap cepat Lucky Gift: angka combo di atas, cincin titik yang berkurang (sisa waktu), total kemenangan beruntun di bawah. */
 export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { liveId: number; gift: Gift; /** jumlah per tap = jumlah yang dikirim dari panel (x1, x10, ...) */ step?: number; bottom: number; onGone: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [auto, setAuto] = useState(false); // tekan lama = tap otomatis, tekan lagi = berhenti
+  const busyRef = useRef(false);
   const [taps, setTaps] = useState(step); // combo dimulai dari jumlah yang baru dikirim dari panel
   const [won, setWon] = useState(0);
   const [left, setLeft] = useState(1); // sisa waktu 0..1
@@ -49,8 +51,10 @@ export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { live
     return () => clearInterval(t);
   }, [gift.id]);
 
-  const tap = async () => {
-    if (busy) return;
+  /** Kirim satu tap. Mengembalikan true bila berhasil (dipakai mode otomatis untuk lanjut/berhenti). */
+  const tap = async (): Promise<boolean> => {
+    if (busyRef.current) return true; // masih memproses tap sebelumnya
+    busyRef.current = true;
     lastTap.current = Date.now();
     setLeft(1);
     setBusy(true);
@@ -81,6 +85,7 @@ export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { live
         category: gift.category,
         bannerOnly: true,
       });
+      return true;
     } catch (e) {
       if (e instanceof ApiError && e.code === 'INSUFFICIENT_COINS') {
         onGone();
@@ -94,14 +99,41 @@ export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { live
       } else {
         Alert.alert('Gift gagal dikirim', errorMessage(e));
       }
+      return false;
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
+  const tapRef = useRef(tap);
+  tapRef.current = tap;
+
+  // Mode otomatis: kirim tap berulang sampai ditekan lagi, koin habis, batas Lucky tercapai, atau terjadi error
+  useEffect(() => {
+    if (!auto) return;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const run = async () => {
+      if (stop) return;
+      const ok = await tapRef.current();
+      if (stop) return;
+      if (!ok) {
+        setAuto(false);
+        return;
+      }
+      timer = setTimeout(run, 320);
+    };
+    run();
+    return () => {
+      stop = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [auto]);
 
   const filled = SEG * left; // ruas penuh + satu ruas pecahan di ujung supaya berkurangnya mulus
   return (
     <View style={[s.wrap, { bottom }]} pointerEvents="box-none">
+      {auto ? <Text style={s.autoPill}>AUTO · tekan untuk berhenti</Text> : null}
       {taps > 0 ? <Animated.Text style={[s.count, { transform: [{ scale: pop }] }]}>x{taps}</Animated.Text> : null}
       <View style={s.ringBox}>
         {Array.from({ length: SEG }, (_, i) => {
@@ -116,7 +148,15 @@ export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { live
             />
           );
         })}
-        <Pressable onPress={tap} style={({ pressed }) => [s.btnWrap, pressed && { transform: [{ scale: 0.93 }] }]} hitSlop={8}>
+        <Pressable
+          onPress={() => (auto ? setAuto(false) : tap())}
+          onLongPress={() => {
+            if (auto) return;
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+            setAuto(true);
+          }}
+          delayLongPress={450}
+          style={({ pressed }) => [s.btnWrap, pressed && { transform: [{ scale: 0.93 }] }]} hitSlop={8}>
           <LinearGradient colors={['#34D399', '#16A34A', '#0F7A38']} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={s.btn}>
             <View style={s.gloss} pointerEvents="none" />
             {busy ? <ActivityIndicator color="#fff" size="small" /> : <GiftIcon icon={gift.icon} imageUrl={gift.imageUrl} size={28} />}
@@ -138,6 +178,7 @@ const s = StyleSheet.create({
   btnWrap: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, shadowColor: '#22C55E', shadowOpacity: 0.55, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
   btn: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   gloss: { position: 'absolute', top: 2, left: SIZE * 0.14, width: SIZE * 0.72, height: SIZE * 0.34, borderRadius: SIZE * 0.2, backgroundColor: 'rgba(255,255,255,0.2)' },
+  autoPill: { color: '#1a1200', backgroundColor: '#FDE047', fontWeight: '900', fontSize: 9, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1, marginBottom: 3, overflow: 'hidden' },
   count: { color: '#FDE047', fontWeight: '900', fontSize: 18, marginBottom: 2, textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 3 },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
   price: { color: '#fff', fontSize: 11, fontWeight: '800' },
