@@ -468,7 +468,7 @@ export function LiveHostMenu(p: Props) {
                     </Pressable>
                   ))}
                 </View>
-                <TextInput value={noteDraft} onChangeText={setNoteDraft} placeholder="Tulis pengumuman sendiri (maks 40 huruf)" placeholderTextColor="rgba(255,255,255,0.5)" maxLength={40} style={s.input} />
+                <TextInput value={noteDraft} onChangeText={setNoteDraft} placeholder="Tulis pengumuman sendiri (maks 24 huruf)" placeholderTextColor="rgba(255,255,255,0.5)" maxLength={24} style={s.input} />
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   {p.note ? (
                     <Pressable onPress={() => sendNote('')} disabled={saving} style={[s.save, s.saveGhost, saving && { opacity: 0.6 }]}>

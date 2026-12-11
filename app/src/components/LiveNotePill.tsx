@@ -98,10 +98,10 @@ export function LiveNotePill({ note, top }: { note: { text: string; until: strin
             <View style={s.iconBox}>
               <Animated.View style={[s.ring, { opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 2.3] }) }] }]} />
               <View style={s.icon}>
-                <Ionicons name="megaphone" size={11} color="#3B2A00" />
+                <Ionicons name="megaphone" size={9} color="#3B2A00" />
               </View>
             </View>
-            <Text style={s.text} numberOfLines={2}>
+            <Text style={s.text} numberOfLines={1} ellipsizeMode="tail">
               {text}
             </Text>
             <Animated.View pointerEvents="none" style={[s.sheen, { transform: [{ translateX: sheen.interpolate({ inputRange: [0, 1], outputRange: [-70, w + 30] }) }, { rotate: '18deg' }] }]}>
@@ -115,14 +115,14 @@ export function LiveNotePill({ note, top }: { note: { text: string; until: strin
 }
 
 const s = StyleSheet.create({
-  sticker: { width: 104, height: 104 },
-  glow: { position: 'absolute', left: 8, right: 8, top: 14, bottom: 6, borderRadius: 52, backgroundColor: 'rgba(168,85,247,0.28)', shadowColor: '#A855F7', shadowOpacity: 0.8, shadowRadius: 18, shadowOffset: { width: 0, height: 0 } },
+  sticker: { width: 76, height: 76 },
+  glow: { position: 'absolute', left: 6, right: 6, top: 10, bottom: 4, borderRadius: 38, backgroundColor: 'rgba(168,85,247,0.28)', shadowColor: '#A855F7', shadowOpacity: 0.8, shadowRadius: 18, shadowOffset: { width: 0, height: 0 } },
   wrap: { position: 'absolute', right: 10, alignItems: 'flex-end', zIndex: 40 },
-  border: { borderRadius: 18, padding: 1, maxWidth: 230, shadowColor: '#EC4899', shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 6 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 9, paddingRight: 13, paddingVertical: 7, borderRadius: 17, overflow: 'hidden' },
-  iconBox: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
-  ring: { position: 'absolute', width: 20, height: 20, borderRadius: 10, backgroundColor: '#FCD34D' },
-  icon: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#FCD34D', alignItems: 'center', justifyContent: 'center' },
-  text: { color: '#fff', fontSize: 12.5, fontWeight: '600', flexShrink: 1, textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
+  border: { borderRadius: 14, padding: 1, maxWidth: 170, shadowColor: '#EC4899', shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 6 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 6, paddingRight: 10, paddingVertical: 4, borderRadius: 13, overflow: 'hidden' },
+  iconBox: { width: 15, height: 15, alignItems: 'center', justifyContent: 'center' },
+  ring: { position: 'absolute', width: 15, height: 15, borderRadius: 8, backgroundColor: '#FCD34D' },
+  icon: { width: 15, height: 15, borderRadius: 8, backgroundColor: '#FCD34D', alignItems: 'center', justifyContent: 'center' },
+  text: { color: '#fff', fontSize: 11, fontWeight: '600', flexShrink: 1, textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
   sheen: { position: 'absolute', top: -10, bottom: -10, left: 0, width: 36 },
 });

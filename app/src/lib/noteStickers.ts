@@ -10,7 +10,7 @@ export const NOTE_STICKERS: NoteSticker[] = [
   { key: 'kembali', text: '⏳ Segera kembali', match: /segera kembali/i, img: require('../../assets/note/kembali.webp') },
   { key: 'minum', text: '🥤 Minum dulu ya', match: /minum dulu/i, img: require('../../assets/note/minum.webp') },
   { key: 'sinyal', text: '📶 Sinyal kurang bagus', match: /sinyal/i, img: require('../../assets/note/sinyal.webp') },
-  { key: 'terima-kasih', text: '🙏 Terima kasih sudah mampir', match: /terima kasih/i, img: require('../../assets/note/terima-kasih.webp') },
+  { key: 'terima-kasih', text: '🙏 Terima kasih sudah mampir', match: /terima\s?kasih/i, img: require('../../assets/note/terima-kasih.webp') },
 ];
 
 export const stickerForNote = (text: string): NoteSticker | undefined => NOTE_STICKERS.find((s) => s.match.test(text));
