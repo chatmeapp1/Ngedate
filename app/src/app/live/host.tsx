@@ -30,7 +30,7 @@ import { api, errorMessage, getServerUrl, getSiteUrl, imageForm } from '@/lib/ap
 import { pickImage } from '@/lib/pickImage';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
 import { AgoraOpponentView, gpuSupported, hasAgora, hasBeauty, NATURAL_BEAUTY, NO_BEAUTY, useAgoraHost, type Beauty, type BeautyEngine, type ResolutionKey } from '@/lib/agoraLive';
-import { nosmaiBeauty } from '../../../modules/nosmai-beauty';
+import { tencentBeauty } from '../../../modules/tencent-beauty';
 import { storage } from '@/lib/storage';
 import { hasNativePublisher, NativeLive, useLivePublisher } from '@/lib/livePublisher';
 import { onRealtime } from '@/lib/realtime';
@@ -143,7 +143,7 @@ export default function LiveHost() {
   const [snapTick, setSnapTick] = useState(0);
   const [pkSheet, setPkSheet] = useState(false);
   const camOk = !!perm?.granted && (!nativeAvail || micOk);
-  // Beauty (Nosmai) terpisah dari Kecantikan biasa: admin mengizinkan (beautyEngine) dan host memilih sendiri
+  // Beauty (Tencent) terpisah dari Kecantikan biasa: admin mengizinkan (beautyEngine) dan host memilih sendiri
   const [useGpu, setUseGpu] = useState(false);
   useEffect(() => {
     // Pengaman putaran crash: 'amora.live.try' = 1 selama Beauty belum terbukti stabil. Bila masih 1 saat app dibuka,
@@ -165,10 +165,10 @@ export default function LiveHost() {
       })
       .catch(() => {});
   }, []);
-  // Kecantikan selalu memakai Agora (stabil di semua HP). Nosmai hanya dipakai untuk Filter, dan hanya di HP yang belum pernah crash.
+  // Kecantikan selalu memakai Agora (stabil di semua HP). Tencent hanya dipakai untuk Filter, dan hanya di HP yang belum pernah crash.
   const [nosBad, setNosBad] = useState(false);
   const nosEngine: BeautyEngine = 'tencent';
-  // Nosmai dimatikan di aplikasi. Efek Pro memakai Tencent Effect (butuh APK yang memuat modul + lisensi). Ubah ke false untuk mematikan.
+  // Tencent dimatikan di aplikasi. Efek Pro memakai Tencent Effect (butuh APK yang memuat modul + lisensi). Ubah ke false untuk mematikan.
   const PRO_ENABLED = true;
   const gpuAllowed = PRO_ENABLED && !nosBad && gpuSupported(nosEngine);
   // Saklar "Efek kecantikan": hanya menghidup/matikan efek. Mesin tetap sesuai admin, kamera tidak diganti.
@@ -285,7 +285,7 @@ export default function LiveHost() {
     try {
       const r = await api.get<{ current: LiveCurrent | null; provider?: 'mediamtx' | 'agora'; agoraAppId?: string | null; beautyEngine?: BeautyEngine }>('/api/live/mine');
       setProvider(r.provider ?? 'mediamtx');
-      setBeautyEngine(r.beautyEngine === 'nosmai' ? 'nosmai' : 'agora');
+      setBeautyEngine('agora');
       setAgoraAppId(r.agoraAppId ?? null);
       setCur(r.current);
       if (r.current?.snapshotRequested) setSnapTick((n) => n + 1);

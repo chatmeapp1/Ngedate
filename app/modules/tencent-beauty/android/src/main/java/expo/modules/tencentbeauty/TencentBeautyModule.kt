@@ -94,7 +94,7 @@ class TencentBeautyModule : Module() {
   private fun iris() = (appContext.reactContext as? ReactContext)?.getNativeModule(AgoraRtcNgModule::class.java)?.irisApiEngine
 
   // Agora menyalin frame di thread internalnya SETELAH panggilan kembali: frame disalin ke cincin buffer tetap
-  // yang baru ditimpa setelah beberapa frame (sama seperti modul Nosmai).
+  // yang baru ditimpa setelah beberapa frame.
   private val ring = Array(8) { ByteArray(0) }
   private var ringI = 0
   @Volatile private var pausedUntil = 0L

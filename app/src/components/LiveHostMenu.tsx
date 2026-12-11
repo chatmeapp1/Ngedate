@@ -21,7 +21,7 @@ const SHARE_TARGETS: { key: string; label: string; note: string; icon: keyof typ
   { key: 'tt', label: 'TikTok', note: 'Buka TikTok, tempel tautan di bio atau video', icon: 'logo-tiktok', color: '#25F4EE', urls: ['snssdk1233://', 'tiktok://'] },
   { key: 'wa', label: 'WhatsApp Status', note: 'Buka WhatsApp, tempel tautan di Status', icon: 'logo-whatsapp', color: '#25D366', urls: ['whatsapp://'] },
 ];
-const BEAUTY_ROWS: { key: keyof Beauty; label: string; icon: keyof typeof Ionicons.glyphMap; gpu?: boolean; agora?: boolean; nosmai?: boolean; cat?: 'skin' | 'shape' }[] = [
+const BEAUTY_ROWS: { key: keyof Beauty; label: string; icon: keyof typeof Ionicons.glyphMap; gpu?: boolean; agora?: boolean; pro?: boolean; cat?: 'skin' | 'shape' }[] = [
   { key: 'smooth', label: 'Mulus', icon: 'water-outline', cat: 'skin' },
   { key: 'bright', label: 'Cerah', icon: 'sunny-outline', cat: 'skin' },
   { key: 'red', label: 'Merona', icon: 'heart-outline', cat: 'skin' },
@@ -29,12 +29,12 @@ const BEAUTY_ROWS: { key: keyof Beauty; label: string; icon: keyof typeof Ionico
   { key: 'thin', label: 'Tirus', icon: 'ellipse-outline', cat: 'shape', gpu: true },
   { key: 'eye', label: 'Mata besar', icon: 'eye-outline', cat: 'shape', gpu: true },
   { key: 'lip', label: 'Lipstik', icon: 'color-palette-outline', cat: 'skin', gpu: true },
-  // Khusus mesin Nosmai
-  { key: 'teeth', label: 'Gigi putih', icon: 'happy-outline', cat: 'skin', gpu: true, nosmai: true },
-  { key: 'circle', label: 'Lingkar mata', icon: 'contrast-outline', cat: 'skin', gpu: true, nosmai: true },
-  { key: 'nose', label: 'Hidung', icon: 'triangle-outline', cat: 'shape', gpu: true, nosmai: true },
-  { key: 'chin', label: 'Dagu', icon: 'chevron-down-circle-outline', cat: 'shape', gpu: true, nosmai: true },
-  { key: 'jaw', label: 'Rahang', icon: 'remove-circle-outline', cat: 'shape', gpu: true, nosmai: true },
+  // Khusus mesin Tencent
+  { key: 'teeth', label: 'Gigi putih', icon: 'happy-outline', cat: 'skin', gpu: true, pro: true },
+  { key: 'circle', label: 'Lingkar mata', icon: 'contrast-outline', cat: 'skin', gpu: true, pro: true },
+  { key: 'nose', label: 'Hidung', icon: 'triangle-outline', cat: 'shape', gpu: true, pro: true },
+  { key: 'chin', label: 'Dagu', icon: 'chevron-down-circle-outline', cat: 'shape', gpu: true, pro: true },
+  { key: 'jaw', label: 'Rahang', icon: 'remove-circle-outline', cat: 'shape', gpu: true, pro: true },
 ];
 
 /** Slider 0..1: ketuk atau geser. */
@@ -82,23 +82,23 @@ interface Props {
   agoraTools: boolean;
   beauty: Beauty;
   beautyOk: boolean;
-  /** true = kamera & beauty memakai Nosmai (ada efek tambahan); gpuWanted = admin menyalakannya; gpuStatus = diagnosa */
+  /** true = kamera & beauty memakai Tencent (ada efek tambahan); gpuWanted = admin menyalakannya; gpuStatus = diagnosa */
   gpu?: boolean;
   gpuWanted?: boolean;
-  /** mesin beauty eksternal yang dipakai: menampilkan slider tambahan khusus Nosmai */
-  gpuEngine?: 'nosmai' | 'tencent';
+  /** mesin beauty eksternal yang dipakai: menampilkan slider tambahan khusus Tencent */
+  gpuEngine?: 'tencent';
   gpuWhy?: string;
   gpuStatus?: () => string;
   filterList?: () => Promise<{ id: string; name: string; thumb: string; downloaded: boolean }[]>;
   filterApply?: (id: string) => Promise<string>;
   filterClear?: () => void;
-  /** Nosmai sedang aktif (Filter) */
+  /** Tencent sedang aktif (Filter) */
   gpuAllowed?: boolean;
-  /** HP ini boleh memakai Filter Nosmai */
+  /** HP ini boleh memakai Filter Tencent */
   filterOk?: boolean;
   fxOn?: boolean;
   onFx?: (on: boolean) => void;
-  /** pindah mode: true = Beauty (Nosmai), false = Kecantikan biasa. Mengembalikan false bila ditolak (sudah memberi tahu host). */
+  /** pindah mode: true = Beauty (Tencent), false = Kecantikan biasa. Mengembalikan false bila ditolak (sudah memberi tahu host). */
   onGpuMode?: (on: boolean) => boolean;
   onBeauty: (b: Beauty) => void;
   res: ResolutionKey;
@@ -138,7 +138,7 @@ export function LiveHostMenu(p: Props) {
     if (view !== 'gpu' || cat !== 'filter' || !fx || fl || !p.filterList) return;
     let live = true;
     setFlMsg('Memuat filter…');
-    p.filterList().then((r) => { if (live) { setFl(r); setFlMsg(r.length ? '' : 'Belum ada filter. Pastikan HP online dan filter sudah ditambahkan ke proyek Nosmai.'); } }).catch(() => { if (live) { setFl([]); setFlMsg('Gagal memuat filter.'); } });
+    p.filterList().then((r) => { if (live) { setFl(r); setFlMsg(r.length ? '' : 'Belum ada filter. Pastikan HP online dan filter sudah ditambahkan ke proyek Tencent.'); } }).catch(() => { if (live) { setFl([]); setFlMsg('Gagal memuat filter.'); } });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, cat, fx]);
@@ -390,7 +390,7 @@ export function LiveHostMenu(p: Props) {
                   </Pressable>
                   {BEAUTY_ROWS.filter((r) => {
                     const nos = view === 'gpu';
-                    return (r.nosmai ? nos && !!p.gpuEngine : r.gpu ? nos && !(p.gpuEngine === 'tencent' && r.key === 'lip') : r.agora ? !nos : true) && (!nos || r.cat === cat);
+                    return (r.pro ? nos && !!p.gpuEngine : r.gpu ? nos && !(p.gpuEngine === 'tencent' && r.key === 'lip') : r.agora ? !nos : true) && (!nos || r.cat === cat);
                   }).map((r) => (
                     <Pressable key={r.key} onPress={() => setSel(r.key)} style={s.toolItem}>
                       <View style={[s.toolIcon, sel === r.key && { backgroundColor: 'rgba(139,92,246,0.45)' }]}>

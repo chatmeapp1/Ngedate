@@ -3,7 +3,7 @@ name: Build APK (Amora)
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['app/**', '.github/workflows/build-apk.yml', '.github/scripts/fetch-nosmai-aar.sh']
+    paths: ['app/**', '.github/workflows/build-apk.yml']
   workflow_dispatch:
 
 jobs:
@@ -25,13 +25,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      # Nosmai Effects (beauty): AAR proprietary diunduh dari rilis resmi + diverifikasi SHA-256, tidak disimpan di repo/cache.
-      # Kunci lisensi dari secret NOSMAI_LICENSE_KEY; tanpa secret APK tetap jadi tapi mesin Nosmai tidak aktif.
-      - name: Pasang Nosmai Effects (AAR resmi + kunci lisensi)
-        working-directory: .
-        env:
-          NOSMAI_LICENSE_KEY: ${{ secrets.NOSMAI_LICENSE_KEY }}
-        run: .github/scripts/fetch-nosmai-aar.sh app/modules/nosmai-beauty/android
       # Tencent Effect (beauty): SDK dari Maven Central; kunci lisensi dari secret TENCENT_EFFECT_LICENSE_URL dan
       # TENCENT_EFFECT_LICENSE_KEY, ditulis ke aset modul (tidak ada di repo). Tanpa secret, beauty Tencent tidak aktif.
       - name: Pasang lisensi Tencent Effect

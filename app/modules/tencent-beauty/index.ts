@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-/** Beauty Tencent Effect (native). Null di APK lama / selain Android. Bentuknya sama dengan modul Nosmai. */
+/** Beauty Tencent Effect (native). Null di APK lama / selain Android. */
 export interface TencentBeautyNative {
   /** true bila APK memuat kunci lisensi Tencent Effect */
   isAvailable(): boolean;

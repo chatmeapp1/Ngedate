@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { Platform, StyleSheet } from 'react-native';
-import { nosmaiBeauty } from '../../modules/nosmai-beauty';
-import { tencentBeauty } from '../../modules/tencent-beauty';
+import { tencentBeauty, type TencentBeautyNative } from '../../modules/tencent-beauty';
 
 /**
  * Live lewat Agora (react-native-agora). Modul native baru ada di APK terbaru, jadi semuanya dimuat malas
@@ -51,19 +50,19 @@ export interface Beauty {
   bright: number; // cerah
   red: number; // merona
   sharp: number; // tajam (hanya Agora)
-  // Efek bentuk wajah (Nosmai)
+  // Efek bentuk wajah (Tencent)
   thin?: number; // wajah tirus
   eye?: number; // mata besar
   lip?: number; // lipstik
-  // Khusus Nosmai
+  // Khusus Tencent
   teeth?: number; // gigi putih
   circle?: number; // hilangkan lingkar mata
   nose?: number; // hidung kecil
   chin?: number; // dagu
   jaw?: number; // rahang
 }
-/** Mesin beauty: agora = bawaan Agora; nosmai = kamera dipegang modul native, frame didorong ke Agora */
-export type BeautyEngine = 'agora' | 'nosmai' | 'tencent';
+/** Mesin beauty: agora = bawaan Agora; tencent = kamera dipegang modul native, frame didorong ke Agora */
+export type BeautyEngine = 'agora' | 'tencent';
 export const NO_BEAUTY: Beauty = { smooth: 0, bright: 0, red: 0, sharp: 0, thin: 0, eye: 0, lip: 0, teeth: 0, circle: 0, nose: 0, chin: 0, jaw: 0 };
 const EXTRA_KEYS = ['teeth', 'circle', 'nose', 'chin', 'jaw'] as const;
 
@@ -115,8 +114,8 @@ const SNAP_DIR = '/data/user/0/app.amora.chat/cache';
  * Pemancar host. Resolusi 480x848 (<= 409.600 piksel) supaya masuk kelas SD yang lebih murah.
  * appId null = belum dipakai (provider lain / belum diketahui).
  */
-/** true bila APK memuat modul Nosmai dan HP menyatakan mampu menjalankannya */
-export const gpuSupported = (engine: BeautyEngine = 'nosmai'): boolean => {
+/** true bila APK memuat modul Tencent dan HP menyatakan mampu menjalankannya */
+export const gpuSupported = (engine: BeautyEngine = 'tencent'): boolean => {
   try {
     return !!extModule(engine)?.isAvailable();
   } catch {
@@ -125,14 +124,14 @@ export const gpuSupported = (engine: BeautyEngine = 'nosmai'): boolean => {
 };
 
 /** Modul native untuk mesin beauty eksternal (null untuk agora / modul tidak ada di APK ini) */
-const extModule = (engine: BeautyEngine) => (engine === 'nosmai' ? nosmaiBeauty() : engine === 'tencent' ? tencentBeauty() : null);
-const engineName = (engine: BeautyEngine) => (engine === 'tencent' ? 'Tencent' : 'Nosmai');
+const extModule = (engine: BeautyEngine) => (engine === 'tencent' ? tencentBeauty() : null);
+const engineName = (_engine: BeautyEngine) => 'Tencent';
 
 export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 'agora') {
-  const [gp, setGp] = useState(false); // true = kamera & beauty dipegang Nosmai (frame didorong ke Agora)
+  const [gp, setGp] = useState(false); // true = kamera & beauty dipegang Tencent (frame didorong ke Agora)
   const [front, setFront] = useState(true);
   const gpRef = useRef(false);
-  const [gpWhy, setGpWhy] = useState(''); // alasan Nosmai tidak jalan (untuk diagnosa di menu)
+  const [gpWhy, setGpWhy] = useState(''); // alasan Tencent tidak jalan (untuk diagnosa di menu)
   const wantGp = beautyEngine !== 'agora' && !!extModule(beautyEngine)?.isAvailable();
   // Mesin yang SEKARANG menghasilkan video (bisa berbeda dari yang diminta sampai pergantian selesai)
   const activeRef = useRef<BeautyEngine>('agora');
@@ -143,7 +142,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     beautyEngine !== 'agora' && !wantGp
       ? !extModule(beautyEngine)
         ? 'modul ' + engineName(beautyEngine) + ' tidak ada di APK ini (pasang APK terbaru)'
-        : 'modul ' + engineName(beautyEngine) + ' menyatakan tidak tersedia' + (beautyEngine === 'nosmai' ? ' (kunci lisensi tidak ada di APK)' : '')
+        : 'modul ' + engineName(beautyEngine) + ' menyatakan tidak tersedia' + ' (kunci lisensi tidak ada di APK)'
       : '';
   const lastVoiceAt = useRef(Date.now());
   const snapWait = useRef<((p: string | null) => void) | null>(null);
@@ -182,11 +181,11 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       let usedGp = false;
       let why = '';
       // Selalu mulai dari kamera Agora; pindah ke mesin beauty lewat jalur ganti-mesin di bawah (sama dengan ketukan manual,
-      // yang terbukti aman). Memulai Nosmai bersamaan dengan pembuatan mesin Agora membuat app crash saat dibuka ulang.
+      // yang terbukti aman). Memulai Tencent bersamaan dengan pembuatan mesin Agora membuat app crash saat dibuka ulang.
       const want = 'agora' as BeautyEngine;
       const g = extModule(want);
       if (want !== 'agora' && g) {
-        // Kamera dipegang Nosmai; Agora hanya menerima frame lewat sumber video eksternal
+        // Kamera dipegang Tencent; Agora hanya menerima frame lewat sumber video eksternal
         try {
           const media = e.getMediaEngine();
           const r = media.setExternalVideoSource(true, false, a.ExternalVideoSourceType.VideoFrame);
@@ -243,7 +242,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [available, appId]);
 
-  // Ganti mesin beauty (Agora <-> Nosmai), juga saat siaran berjalan: channel tidak diputus,
+  // Ganti mesin beauty (Agora <-> Tencent), juga saat siaran berjalan: channel tidak diputus,
   // hanya sumber video yang dipindah. Ada jeda gambar sekitar 1 detik saat kamera berpindah pemilik.
   useEffect(() => {
     if (ready && unavailableWhy) setGpWhy(unavailableWhy);
@@ -361,7 +360,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     const wasHd = resRef.current === 'hd';
     resRef.current = k;
     setResState(k);
-    // Nosmai: ukuran tangkapan kamera mengikuti resolusi (720p butuh kamera 1280x720), jadi kamera dimulai ulang
+    // Tencent: ukuran tangkapan kamera mengikuti resolusi (720p butuh kamera 1280x720), jadi kamera dimulai ulang
     if (gpRef.current && wasHd !== (k === 'hd')) {
       try {
         const g = extModule(activeRef.current);
@@ -388,10 +387,10 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     beautyRef.current = b;
     setBeautyState(b);
     if (gpRef.current) {
-      // Mesin eksternal: Nosmai tidak punya "tajam"; Nosmai punya (lewat setExtra)
+      // Mesin eksternal: Tencent tidak punya "tajam"; Tencent punya (lewat setExtra)
       const m = extModule(activeRef.current);
       m?.setBeauty(b.smooth, b.bright, b.red, b.lip ?? 0, b.thin ?? 0, b.eye ?? 0);
-      if (activeRef.current === 'nosmai' || activeRef.current === 'tencent') (m as ReturnType<typeof nosmaiBeauty>)?.setExtra(b.teeth ?? 0, b.circle ?? 0, b.nose ?? 0, b.chin ?? 0, b.jaw ?? 0, b.sharp);
+      if (activeRef.current === 'tencent') (m as TencentBeautyNative | null)?.setExtra(b.teeth ?? 0, b.circle ?? 0, b.nose ?? 0, b.chin ?? 0, b.jaw ?? 0, b.sharp);
       setBeautyOk(true);
       return;
     }
