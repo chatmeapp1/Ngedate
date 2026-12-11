@@ -71,7 +71,8 @@ export const BEAUTY_PRESETS: { key: string; label: string; icon: 'sparkles-outli
   { key: 'natural', label: 'Natural', icon: 'leaf-outline', values: { smooth: 0.5, bright: 0.45, red: 0.1, sharp: 0.3 } },
   { key: 'cerah', label: 'Cerah', icon: 'sunny-outline', values: { smooth: 0.55, bright: 0.75, red: 0.15, sharp: 0.3 } },
   { key: 'glamor', label: 'Glamor', icon: 'diamond-outline', values: { smooth: 0.75, bright: 0.65, red: 0.3, sharp: 0.4 } },
-  { key: 'mulus', label: 'Mulus', icon: 'water-outline', values: { smooth: 0.9, bright: 0.5, red: 0.15, sharp: 0.3 } },
+  { key: 'mulus', label: 'Mulus', icon: 'water-outline', values: { smooth: 0.85, bright: 0.55, red: 0.2, sharp: 0.3 } },
+  { key: 'porselen', label: 'Porselen', icon: 'sparkles-outline', values: { smooth: 0.8, bright: 0.7, red: 0.3, sharp: 0.35 } },
 ];
 export const NATURAL_BEAUTY = BEAUTY_PRESETS[0].values;
 export const hasBeauty = (b: Beauty) => b.smooth > 0 || b.bright > 0 || b.red > 0 || b.sharp > 0 || (b.thin ?? 0) > 0 || (b.eye ?? 0) > 0 || (b.lip ?? 0) > 0 || EXTRA_KEYS.some((k) => (b[k] ?? 0) > 0);
@@ -396,12 +397,17 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     if (!a || !engine) return;
     try {
       const on = b.smooth + b.bright + b.red + b.sharp > 0;
+      // Kurva halus: efek mulai terasa sejak geseran kecil, lalu naik lembut (tidak kasar di ujung).
+      const curve = (x: number) => (x <= 0 ? 0 : Math.min(1, 0.12 + 0.88 * Math.pow(x, 0.85)));
+      // Kulit yang dihaluskan banyak kehilangan detail mata/bibir: tambahkan sedikit ketajaman otomatis agar wajah tetap hidup.
+      const sharp = Math.min(1, Math.max(b.sharp, b.smooth * 0.3));
       const r = engine.setBeautyEffectOptions(on, {
-        lighteningContrastLevel: a.LighteningContrastLevel.LighteningContrastNormal,
-        lighteningLevel: b.bright,
-        smoothnessLevel: b.smooth,
-        rednessLevel: b.red,
-        sharpnessLevel: b.sharp,
+        // Kontras rendah = cahaya kulit lembut dan natural (tanpa wajah terlihat pucat/kasar)
+        lighteningContrastLevel: a.LighteningContrastLevel.LighteningContrastLow,
+        lighteningLevel: curve(b.bright),
+        smoothnessLevel: curve(b.smooth),
+        rednessLevel: curve(b.red) * 0.85,
+        sharpnessLevel: sharp,
       });
       setBeautyOk(!on || r >= 0);
     } catch {

@@ -157,24 +157,29 @@ export default function LiveHost() {
           storage.set('amora.live.bad', '1').catch(() => {});
           storage.set('amora.live.try', '0').catch(() => {});
           setUseGpu(false);
+          setNosBad(true);
         } else {
-          setUseGpu(true);
+          setUseGpu(false);
         }
+        if (bad === '1') setNosBad(true);
       })
       .catch(() => {});
   }, []);
-  const gpuAllowed = beautyEngine !== 'agora';
+  // Kecantikan selalu memakai Agora (stabil di semua HP). Nosmai hanya dipakai untuk Filter, dan hanya di HP yang belum pernah crash.
+  const [nosBad, setNosBad] = useState(false);
+  const nosEngine: BeautyEngine = 'nosmai';
+  const gpuAllowed = !nosBad && gpuSupported(nosEngine);
   // Saklar "Efek kecantikan": hanya menghidup/matikan efek. Mesin tetap sesuai admin, kamera tidak diganti.
   const [fxOn, setFxOn] = useState(true);
   const fxSaved = useRef<Beauty | null>(null);
-  const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, gpuAllowed && useGpu ? beautyEngine : 'agora');
+  const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, gpuAllowed && useGpu ? nosEngine : 'agora');
   const setGpuPref = (on: boolean) => {
     setUseGpu(on);
     storage.set('amora.live.gpu', on ? '1' : '0').catch(() => {});
   };
   const gpuMode = (on: boolean): boolean => {
     if (on === useGpu) return true;
-    if (on && !gpuSupported(beautyEngine)) {
+    if (on && !gpuAllowed) {
       return false;
     }
     setGpuPref(on);
@@ -184,7 +189,7 @@ export default function LiveHost() {
   // Syarat gpuWhy terisi mencegah salah baca saat Beauty baru dipilih dan kamera belum dimulai ulang.
   useEffect(() => {
     if (useGpu && agora.ready && !agora.gpuActive && agora.gpuWhy) {
-      if (/dimatikan sementara|app mati/i.test(agora.gpuWhy)) storage.set('amora.live.bad', '1').catch(() => {});
+      if (/dimatikan sementara|app mati/i.test(agora.gpuWhy)) { storage.set('amora.live.bad', '1').catch(() => {}); setNosBad(true); }
       setGpuPref(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -566,6 +571,7 @@ export default function LiveHost() {
           filterApply={agora.filterApply}
           filterClear={agora.filterClear}
           gpuAllowed={gpuAllowed && useGpu}
+          filterOk={gpuAllowed}
           fxOn={fxOn}
           onFx={setFx}
           onGpuMode={gpuMode}
@@ -721,6 +727,7 @@ export default function LiveHost() {
           filterApply={agora.filterApply}
           filterClear={agora.filterClear}
             gpuAllowed={gpuAllowed && useGpu}
+            filterOk={gpuAllowed}
             fxOn={fxOn}
             onFx={setFx}
             onGpuMode={gpuMode}
@@ -830,6 +837,7 @@ export default function LiveHost() {
           filterApply={agora.filterApply}
           filterClear={agora.filterClear}
               gpuAllowed={gpuAllowed && useGpu}
+              filterOk={gpuAllowed}
               fxOn={fxOn}
               onFx={setFx}
               onGpuMode={gpuMode}
