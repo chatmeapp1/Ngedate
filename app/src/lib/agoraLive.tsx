@@ -151,6 +151,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
   const [front, setFront] = useState(true);
   const gpRef = useRef(false);
   const extRef = useRef(false); // true = Tencent jalan sebagai filter Agora (kamera tetap milik Agora)
+  const [extOn, setExtOn] = useState(false);
   const [gpWhy, setGpWhy] = useState(''); // alasan Tencent tidak jalan (untuk diagnosa di menu)
   const wantGp = beautyEngine !== 'agora' && !!extModule(beautyEngine)?.isAvailable();
   // Mesin yang SEKARANG menghasilkan video (bisa berbeda dari yang diminta sampai pergantian selesai)
@@ -319,6 +320,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
             m.stop();
           }
           extRef.current = false;
+          setExtOn(false);
           gpRef.current = false;
           activeRef.current = 'agora';
           setGp(false);
@@ -334,6 +336,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
               setGpWhy('Agora menolak filter Efek Pro (kode ' + r + ')');
             } else {
               extRef.current = true;
+              setExtOn(true);
               gpRef.current = true;
               activeRef.current = to;
               setGp(true);
@@ -628,7 +631,8 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
   const Preview = useCallback(() => {
     const a = agoraLib();
     if (!a || !ready) return null;
-    if (gp) {
+    // Mode filter Agora: kamera tetap milik Agora, jadi pratinjau = kamera biasa (sudah berisi hasil beauty)
+    if (gp && !extOn) {
       return (
         <RenderView
           a={a}
@@ -638,7 +642,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       );
     }
     return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
-  }, [ready, gp, front]);
+  }, [ready, gp, front, extOn]);
 
   return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, filterList: async () => extModule(activeRef.current)?.filters?.() ?? [],
     filterApply: async (id: string) => (await extModule(activeRef.current)?.applyFilter?.(id)) ?? 'Beauty belum aktif',
