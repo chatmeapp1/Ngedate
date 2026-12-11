@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { Platform, StyleSheet } from 'react-native';
 import { nosmaiBeauty } from '../../modules/nosmai-beauty';
+import { tencentBeauty } from '../../modules/tencent-beauty';
 
 /**
  * Live lewat Agora (react-native-agora). Modul native baru ada di APK terbaru, jadi semuanya dimuat malas
@@ -62,7 +63,7 @@ export interface Beauty {
   jaw?: number; // rahang
 }
 /** Mesin beauty: agora = bawaan Agora; nosmai = kamera dipegang modul native, frame didorong ke Agora */
-export type BeautyEngine = 'agora' | 'nosmai';
+export type BeautyEngine = 'agora' | 'nosmai' | 'tencent';
 export const NO_BEAUTY: Beauty = { smooth: 0, bright: 0, red: 0, sharp: 0, thin: 0, eye: 0, lip: 0, teeth: 0, circle: 0, nose: 0, chin: 0, jaw: 0 };
 const EXTRA_KEYS = ['teeth', 'circle', 'nose', 'chin', 'jaw'] as const;
 
@@ -124,8 +125,8 @@ export const gpuSupported = (engine: BeautyEngine = 'nosmai'): boolean => {
 };
 
 /** Modul native untuk mesin beauty eksternal (null untuk agora / modul tidak ada di APK ini) */
-const extModule = (engine: BeautyEngine) => (engine === 'nosmai' ? nosmaiBeauty() : null);
-const engineName = (_engine: BeautyEngine) => 'Nosmai';
+const extModule = (engine: BeautyEngine) => (engine === 'nosmai' ? nosmaiBeauty() : engine === 'tencent' ? tencentBeauty() : null);
+const engineName = (engine: BeautyEngine) => (engine === 'tencent' ? 'Tencent' : 'Nosmai');
 
 export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 'agora') {
   const [gp, setGp] = useState(false); // true = kamera & beauty dipegang Nosmai (frame didorong ke Agora)
@@ -276,7 +277,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     const h = resRef.current === 'hd' ? 720 : 540;
     const publish = (cam: boolean) => {
       try {
-        nosmaiBeauty()?.pause?.(1500);
+        extModule(activeRef.current === 'agora' ? targetRef.current : activeRef.current)?.pause?.(1500);
         e.updateChannelMediaOptions({ publishCameraTrack: cam, publishCustomVideoTrack: !cam });
       } catch {
         /* belum join channel: pengaturan diterapkan saat join */
@@ -390,7 +391,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       // Mesin eksternal: Nosmai tidak punya "tajam"; Nosmai punya (lewat setExtra)
       const m = extModule(activeRef.current);
       m?.setBeauty(b.smooth, b.bright, b.red, b.lip ?? 0, b.thin ?? 0, b.eye ?? 0);
-      if (activeRef.current === 'nosmai') (m as ReturnType<typeof nosmaiBeauty>)?.setExtra(b.teeth ?? 0, b.circle ?? 0, b.nose ?? 0, b.chin ?? 0, b.jaw ?? 0, b.sharp);
+      if (activeRef.current === 'nosmai' || activeRef.current === 'tencent') (m as ReturnType<typeof nosmaiBeauty>)?.setExtra(b.teeth ?? 0, b.circle ?? 0, b.nose ?? 0, b.chin ?? 0, b.jaw ?? 0, b.sharp);
       setBeautyOk(true);
       return;
     }
@@ -434,7 +435,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
         // uid 0 = kualitas sambungan host sendiri (kirim)
         onNetworkQuality: (c: { channelId?: string }, uid: number, tx: number) => {
           if (isMain(c) && uid === 0) {
-            if (tx !== lastTx.current) nosmaiBeauty()?.pause?.(800);
+            if (tx !== lastTx.current) extModule(activeRef.current)?.pause?.(800);
             lastTx.current = tx;
             setNetQuality(tx);
           }
@@ -451,7 +452,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
         },
         onConnectionStateChanged: (c: { channelId?: string }, state: number) => {
           if (!isMain(c)) return;
-          nosmaiBeauty()?.pause?.(1500);
+          extModule(activeRef.current === 'agora' ? targetRef.current : activeRef.current)?.pause?.(1500);
           if (state === a.ConnectionStateType.ConnectionStateConnected) {
             setStreaming(true);
             setReconnecting(false);

@@ -86,7 +86,7 @@ interface Props {
   gpu?: boolean;
   gpuWanted?: boolean;
   /** mesin beauty eksternal yang dipakai: menampilkan slider tambahan khusus Nosmai */
-  gpuEngine?: 'nosmai';
+  gpuEngine?: 'nosmai' | 'tencent';
   gpuWhy?: string;
   gpuStatus?: () => string;
   filterList?: () => Promise<{ id: string; name: string; thumb: string; downloaded: boolean }[]>;
@@ -299,7 +299,7 @@ export function LiveHostMenu(p: Props) {
                 ) : null}
                 {p.gpuAllowed !== undefined && p.filterOk ? (
                   <View style={s.tabs}>
-                    {([['beauty', 'Kecantikan'], ['gpu', 'Filter']] as const).map(([k, label]) => (
+                    {([['beauty', 'Kecantikan'], ['gpu', 'Efek Pro']] as const).map(([k, label]) => (
                       <Pressable
                         key={k}
                         style={[s.tab, view === k && s.tabOn]}
@@ -307,7 +307,7 @@ export function LiveHostMenu(p: Props) {
                           if (view === k) return;
                           if (p.onGpuMode?.(k === 'gpu') === false) return;
                           setView(k);
-                          if (k === 'gpu') setCat('filter');
+                          if (k === 'gpu') { setCat('skin'); setSel('smooth'); }
                         }}
                       >
                         <Text style={[s.tabText, view === k && { color: '#fff' }]}>{label}</Text>
@@ -316,9 +316,21 @@ export function LiveHostMenu(p: Props) {
                   </View>
                 ) : null}
                 {view === 'gpu' && fx ? (
-                  <Text style={s.engine} numberOfLines={1}>
-                    {p.gpu ? 'Beauty aktif' : 'Kecantikan standar'}
-                  </Text>
+                  <View style={s.tabs}>
+                    {([['skin', 'Perawatan Kulit'], ['shape', 'Bentuk Wajah'], ['filter', 'Filter']] as const).map(([k, label]) => (
+                      <Pressable
+                        key={k}
+                        style={[s.tab, cat === k && s.tabOn]}
+                        onPress={() => {
+                          setCat(k);
+                          if (k === 'skin') setSel('smooth');
+                          if (k === 'shape') setSel('thin');
+                        }}
+                      >
+                        <Text style={[s.tabText, cat === k && { color: '#fff' }]}>{label}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
                 ) : null}
                 {view === 'gpu' && !fx ? (
                   <Text style={s.engine}>Efek kecantikan dimatikan. Nyalakan saklar di atas untuk memakainya.</Text>
@@ -378,7 +390,7 @@ export function LiveHostMenu(p: Props) {
                   </Pressable>
                   {BEAUTY_ROWS.filter((r) => {
                     const nos = view === 'gpu';
-                    return (r.nosmai ? nos && p.gpuEngine === 'nosmai' : r.gpu ? nos : r.agora ? !nos : true) && (!nos || r.cat === cat);
+                    return (r.nosmai ? nos && !!p.gpuEngine : r.gpu ? nos && !(p.gpuEngine === 'tencent' && r.key === 'lip') : r.agora ? !nos : true) && (!nos || r.cat === cat);
                   }).map((r) => (
                     <Pressable key={r.key} onPress={() => setSel(r.key)} style={s.toolItem}>
                       <View style={[s.toolIcon, sel === r.key && { backgroundColor: 'rgba(139,92,246,0.45)' }]}>

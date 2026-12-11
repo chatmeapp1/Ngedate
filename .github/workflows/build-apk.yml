@@ -32,6 +32,22 @@ jobs:
         env:
           NOSMAI_LICENSE_KEY: ${{ secrets.NOSMAI_LICENSE_KEY }}
         run: .github/scripts/fetch-nosmai-aar.sh app/modules/nosmai-beauty/android
+      # Tencent Effect (beauty): SDK dari Maven Central; kunci lisensi dari secret TENCENT_EFFECT_LICENSE_URL dan
+      # TENCENT_EFFECT_LICENSE_KEY, ditulis ke aset modul (tidak ada di repo). Tanpa secret, beauty Tencent tidak aktif.
+      - name: Pasang lisensi Tencent Effect
+        working-directory: .
+        env:
+          TE_URL: ${{ secrets.TENCENT_EFFECT_LICENSE_URL }}
+          TE_KEY: ${{ secrets.TENCENT_EFFECT_LICENSE_KEY }}
+        run: |
+          D=app/modules/tencent-beauty/android/src/main/assets
+          mkdir -p "$D"
+          if [ -n "$TE_URL" ] && [ -n "$TE_KEY" ]; then
+            jq -n --arg url "$TE_URL" --arg key "$TE_KEY" '{url:$url,key:$key}' > "$D/tencent_license.json"
+            echo "Lisensi Tencent Effect dipasang dari secret"
+          else
+            echo "::notice::Secret Tencent Effect tidak diisi: beauty Tencent tidak akan aktif"
+          fi
       - run: npm ci
       - run: npx tsc --noEmit
       # Notifikasi push: isi secret GOOGLE_SERVICES_JSON (isi file google-services.json dari Firebase,

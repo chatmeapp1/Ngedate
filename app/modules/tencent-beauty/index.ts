@@ -1,0 +1,38 @@
+import { Platform } from 'react-native';
+
+/** Beauty Tencent Effect (native). Null di APK lama / selain Android. Bentuknya sama dengan modul Nosmai. */
+export interface TencentBeautyNative {
+  /** true bila APK memuat kunci lisensi Tencent Effect */
+  isAvailable(): boolean;
+  /** '' = berhasil; selain itu pesan kesalahan */
+  start(front: boolean, width: number, height: number): string | boolean;
+  stop(): void;
+  status(): string;
+  resetGuard(): void;
+  pause?(ms: number): void;
+  switchCamera(): void;
+  toggleTorch(): boolean;
+  setBeauty(smooth: number, white: number, blush: number, lip: number, thin: number, bigEye: number): void;
+  setExtra(teeth: number, circle: number, nose: number, chin: number, jaw: number, sharp: number): void;
+  filters(): Promise<{ id: string; name: string; thumb: string; downloaded: boolean }[]>;
+  applyFilter(id: string): Promise<string>;
+  clearFilter(): void;
+  /** koreksi arah gambar: flip = balik vertikal, mirror = cermin */
+  setTuning?(flip: boolean, mirror: boolean): void;
+}
+
+let mod: TencentBeautyNative | null | undefined;
+export function tencentBeauty(): TencentBeautyNative | null {
+  if (mod !== undefined) return mod;
+  mod = null;
+  if (Platform.OS === 'android') {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { requireOptionalNativeModule } = require('expo-modules-core');
+      mod = (requireOptionalNativeModule('TencentBeauty') as TencentBeautyNative | null) ?? null;
+    } catch {
+      mod = null;
+    }
+  }
+  return mod;
+}

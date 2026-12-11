@@ -15,3 +15,6 @@ backend/fcm-key.json
 app/google-services.json
 
 backend/apk-files/
+
+# Lisensi Tencent Effect (ditulis CI dari secret)
+app/modules/tencent-beauty/android/src/main/assets/tencent_license.json

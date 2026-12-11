@@ -167,10 +167,10 @@ export default function LiveHost() {
   }, []);
   // Kecantikan selalu memakai Agora (stabil di semua HP). Nosmai hanya dipakai untuk Filter, dan hanya di HP yang belum pernah crash.
   const [nosBad, setNosBad] = useState(false);
-  const nosEngine: BeautyEngine = 'nosmai';
-  // Nosmai dimatikan di aplikasi: hanya Agora. Ubah NOSMAI_ENABLED ke true untuk menyalakan Filter Nosmai lagi.
-  const NOSMAI_ENABLED = false;
-  const gpuAllowed = NOSMAI_ENABLED && !nosBad && gpuSupported(nosEngine);
+  const nosEngine: BeautyEngine = 'tencent';
+  // Nosmai dimatikan di aplikasi. Efek Pro memakai Tencent Effect (butuh APK yang memuat modul + lisensi). Ubah ke false untuk mematikan.
+  const PRO_ENABLED = true;
+  const gpuAllowed = PRO_ENABLED && !nosBad && gpuSupported(nosEngine);
   // Saklar "Efek kecantikan": hanya menghidup/matikan efek. Mesin tetap sesuai admin, kamera tidak diganti.
   const [fxOn, setFxOn] = useState(true);
   const fxSaved = useRef<Beauty | null>(null);
@@ -566,7 +566,7 @@ export default function LiveHost() {
           beautyOk={agora.beautyOk}
           gpu={agora.gpuActive}
           gpuWanted={agora.gpuWanted}
-          gpuEngine="nosmai"
+          gpuEngine="tencent"
           gpuWhy={agora.gpuWhy}
           gpuStatus={agora.gpuStatus}
           filterList={agora.filterList}
@@ -722,7 +722,7 @@ export default function LiveHost() {
             beautyOk={agora.beautyOk}
             gpu={agora.gpuActive}
             gpuWanted={agora.gpuWanted}
-            gpuEngine="nosmai"
+            gpuEngine="tencent"
             gpuWhy={agora.gpuWhy}
             gpuStatus={agora.gpuStatus}
           filterList={agora.filterList}
@@ -832,7 +832,7 @@ export default function LiveHost() {
               beautyOk={agora.beautyOk}
               gpu={agora.gpuActive}
               gpuWanted={agora.gpuWanted}
-              gpuEngine="nosmai"
+              gpuEngine="tencent"
           gpuWhy={agora.gpuWhy}
               gpuStatus={agora.gpuStatus}
           filterList={agora.filterList}
