@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Animated, Pressable, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Text } from '@/components/I18nText';
@@ -12,13 +13,23 @@ import { emitLuckyResult } from '@/lib/luckyFx';
 import type { Gift, JackpotResult } from '@/lib/types';
 
 const IDLE_MS = 12000; // hilang bila tidak di-tap
-const SIZE = 66;
-const DOTS = 28;
-const RING = SIZE + 16;
+const SIZE = 54;
+const SEG = 120; // ruas kecil yang menyatu jadi busur halus
+const RING = SIZE + 14;
+const SEG_W = 3.2;
+const SEG_H = 5;
+// warna busur: emas -> oranye di sepanjang lingkaran
+const segColor = (i: number) => {
+  const t = i / SEG;
+  const r = 253, g = Math.round(224 - 70 * t), b = Math.round(71 - 30 * t);
+  return `rgb(${r},${g},${b})`;
+};
 
 /** Tombol bulat untuk tap cepat Lucky Gift: angka combo di atas, cincin titik yang berkurang (sisa waktu), total kemenangan beruntun di bawah. */
 export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { liveId: number; gift: Gift; /** jumlah per tap = jumlah yang dikirim dari panel (x1, x10, ...) */ step?: number; bottom: number; onGone: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [auto, setAuto] = useState(false); // tekan lama = tap otomatis, tekan lagi = berhenti
+  const busyRef = useRef(false);
   const [taps, setTaps] = useState(step); // combo dimulai dari jumlah yang baru dikirim dari panel
   const [won, setWon] = useState(0);
   const [left, setLeft] = useState(1); // sisa waktu 0..1
@@ -27,7 +38,7 @@ export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { live
   const goneRef = useRef(onGone);
   goneRef.current = onGone;
 
-  // cincin berkurang tiap 200 ms; habis = tombol hilang
+  // busur berkurang halus (tiap 80 ms); habis = tombol hilang
   useEffect(() => {
     lastTap.current = Date.now();
     const t = setInterval(() => {
@@ -36,12 +47,14 @@ export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { live
         clearInterval(t);
         goneRef.current();
       } else setLeft(f);
-    }, 200);
+    }, 80);
     return () => clearInterval(t);
   }, [gift.id]);
 
-  const tap = async () => {
-    if (busy) return;
+  /** Kirim satu tap. Mengembalikan true bila berhasil (dipakai mode otomatis untuk lanjut/berhenti). */
+  const tap = async (): Promise<boolean> => {
+    if (busyRef.current) return true; // masih memproses tap sebelumnya
+    busyRef.current = true;
     lastTap.current = Date.now();
     setLeft(1);
     setBusy(true);
@@ -72,6 +85,7 @@ export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { live
         category: gift.category,
         bannerOnly: true,
       });
+      return true;
     } catch (e) {
       if (e instanceof ApiError && e.code === 'INSUFFICIENT_COINS') {
         onGone();
@@ -85,23 +99,68 @@ export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { live
       } else {
         Alert.alert('Gift gagal dikirim', errorMessage(e));
       }
+      return false;
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
+  const tapRef = useRef(tap);
+  tapRef.current = tap;
 
-  const visible = Math.ceil(DOTS * left);
+  // Mode otomatis: kirim tap berulang sampai ditekan lagi, koin habis, batas Lucky tercapai, atau terjadi error
+  useEffect(() => {
+    if (!auto) return;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const run = async () => {
+      if (stop) return;
+      const ok = await tapRef.current();
+      if (stop) return;
+      if (!ok) {
+        setAuto(false);
+        return;
+      }
+      timer = setTimeout(run, 320);
+    };
+    run();
+    return () => {
+      stop = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [auto]);
+
+  const filled = SEG * left; // ruas penuh + satu ruas pecahan di ujung supaya berkurangnya mulus
   return (
     <View style={[s.wrap, { bottom }]} pointerEvents="box-none">
+      {auto ? <Text style={s.autoPill}>AUTO · tekan untuk berhenti</Text> : null}
       {taps > 0 ? <Animated.Text style={[s.count, { transform: [{ scale: pop }] }]}>x{taps}</Animated.Text> : null}
       <View style={s.ringBox}>
-        {Array.from({ length: DOTS }, (_, i) => {
-          const a = (i / DOTS) * 2 * Math.PI - Math.PI / 2;
-          const r = RING / 2 - 3;
-          return <View key={i} style={[s.dot, { left: RING / 2 + r * Math.cos(a) - 2.5, top: RING / 2 + r * Math.sin(a) - 2.5, opacity: i < visible ? 1 : 0.15 }]} />;
+        {Array.from({ length: SEG }, (_, i) => {
+          const a = (i / SEG) * 360;
+          const rad = (a - 90) * (Math.PI / 180);
+          const r = RING / 2 - SEG_H / 2 - 1;
+          const on = i + 1 <= filled ? 1 : i < filled ? filled - i : 0;
+          return (
+            <View
+              key={i}
+              style={[s.seg, { left: RING / 2 + r * Math.cos(rad) - SEG_W / 2, top: RING / 2 + r * Math.sin(rad) - SEG_H / 2, backgroundColor: on > 0 ? segColor(i) : 'rgba(255,255,255,0.14)', opacity: on > 0 ? 0.35 + 0.65 * on : 1, transform: [{ rotate: `${a}deg` }] }]}
+            />
+          );
         })}
-        <Pressable onPress={tap} style={({ pressed }) => [s.btn, pressed && { transform: [{ scale: 0.92 }] }]} hitSlop={8}>
-          {busy ? <ActivityIndicator color="#fff" size="small" /> : <GiftIcon icon={gift.icon} imageUrl={gift.imageUrl} size={34} />}
+        <Pressable
+          onPress={() => (auto ? setAuto(false) : tap())}
+          onLongPress={() => {
+            if (auto) return;
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+            setAuto(true);
+          }}
+          delayLongPress={450}
+          style={({ pressed }) => [s.btnWrap, pressed && { transform: [{ scale: 0.93 }] }]} hitSlop={8}>
+          <LinearGradient colors={['#34D399', '#16A34A', '#0F7A38']} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={s.btn}>
+            <View style={s.gloss} pointerEvents="none" />
+            {busy ? <ActivityIndicator color="#fff" size="small" /> : <GiftIcon icon={gift.icon} imageUrl={gift.imageUrl} size={28} />}
+          </LinearGradient>
         </Pressable>
       </View>
       <View style={s.priceRow}>
@@ -115,9 +174,12 @@ export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { live
 const s = StyleSheet.create({
   wrap: { position: 'absolute', right: 8, alignItems: 'center' },
   ringBox: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
-  dot: { position: 'absolute', width: 5, height: 5, borderRadius: 3, backgroundColor: '#FDE047' },
-  btn: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, backgroundColor: 'rgba(22,163,74,0.92)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center' },
-  count: { color: '#FDE047', fontWeight: '900', fontSize: 20, marginBottom: 2, textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 3 },
+  seg: { position: 'absolute', width: SEG_W, height: SEG_H, borderRadius: 1.3 },
+  btnWrap: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, shadowColor: '#22C55E', shadowOpacity: 0.55, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
+  btn: { width: SIZE, height: SIZE, borderRadius: SIZE / 2, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  gloss: { position: 'absolute', top: 2, left: SIZE * 0.14, width: SIZE * 0.72, height: SIZE * 0.34, borderRadius: SIZE * 0.2, backgroundColor: 'rgba(255,255,255,0.2)' },
+  autoPill: { color: '#1a1200', backgroundColor: '#FDE047', fontWeight: '900', fontSize: 9, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1, marginBottom: 3, overflow: 'hidden' },
+  count: { color: '#FDE047', fontWeight: '900', fontSize: 18, marginBottom: 2, textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 3 },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2 },
   price: { color: '#fff', fontSize: 11, fontWeight: '800' },
 });
