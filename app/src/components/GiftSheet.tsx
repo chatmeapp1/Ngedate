@@ -327,12 +327,12 @@ export function GiftSheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={s.backdrop} onPress={onClose} />
-      <LinearGradient colors={['#2B1654', '#170D2E', '#10091F']} style={[s.sheet, { paddingBottom: insets.bottom + 10 }]}>
+      <LinearGradient colors={['#34196A', '#1C0F3A', '#0F081F']} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={[s.sheet, { paddingBottom: insets.bottom + 10 }]}>
         <View style={s.handle} />
         <View style={s.header}>
           <Text style={s.title}>{viewOnly ? 'Daftar Gift' : asHost ? 'Minta Gift' : 'Kirim Gift'}{hostName && !viewOnly ? `${asHost ? ' dari' : ' ke'} ${hostName}` : ''}</Text>
-          <Pressable onPress={onClose} hitSlop={10}>
-            <Ionicons name="close" size={20} color="rgba(255,255,255,0.6)" />
+          <Pressable onPress={onClose} hitSlop={10} style={s.closeBtn}>
+            <Ionicons name="close" size={16} color="rgba(255,255,255,0.8)" />
           </Pressable>
         </View>
 
@@ -385,7 +385,7 @@ export function GiftSheet({
         ) : !gifts ? (
           <ActivityIndicator color="#C4B5FD" style={{ marginVertical: 60 }} />
         ) : (
-          <ScrollView style={{ height: 196 }} contentContainerStyle={s.grid}>
+          <ScrollView style={{ height: 208 }} contentContainerStyle={s.grid}>
             {showBox && lucky ? (
               <Pressable
                 testID="gift-lucky"
@@ -488,56 +488,58 @@ export function GiftSheet({
   );
 }
 
+const GOLD = '#F5C451';
 const s = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  sheet: { borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 14, paddingTop: 8, borderTopWidth: 1, borderColor: 'rgba(196,181,253,0.28)' },
-  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', marginBottom: 8 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  title: { fontSize: 14, fontWeight: '500', color: '#fff', flexShrink: 1 },
-  tabs: { flexDirection: 'row', gap: 6, marginBottom: 8 },
-  tab: { paddingHorizontal: 14, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'transparent' },
-  tabOn: { backgroundColor: 'rgba(139,92,246,0.9)', borderColor: 'rgba(253,230,138,0.7)' },
-  tabText: { fontWeight: '500', fontSize: 12, color: 'rgba(255,255,255,0.7)' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
+  sheet: { borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 14, paddingTop: 8, borderTopWidth: 1, borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(245,196,81,0.35)' },
+  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(245,196,81,0.45)', marginBottom: 10 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  title: { fontSize: 15, fontWeight: '700', color: '#fff', flexShrink: 1, letterSpacing: 0.2 },
+  closeBtn: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
+  tabs: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+  tab: { paddingHorizontal: 16, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
+  tabOn: { backgroundColor: '#7C3AED', borderColor: 'rgba(253,230,138,0.85)', shadowColor: '#8B5CF6', shadowOpacity: 0.6, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 4 },
+  tabText: { fontWeight: '600', fontSize: 12, color: 'rgba(255,255,255,0.7)' },
   tabTextOn: { color: '#fff' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 6 },
   cell: {
     width: '23%',
     alignItems: 'center',
-    paddingVertical: 6,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.06)',
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    gap: 2,
+    paddingVertical: 8,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    gap: 3,
   },
-  cellOn: { borderColor: '#F5C451', backgroundColor: 'rgba(245,196,81,0.14)' },
-  tagX2: { position: 'absolute', top: 2, left: 2, width: 34, height: 17, zIndex: 2 },
-  tagVip: { position: 'absolute', top: 2, right: 2, width: 36, height: 14.4, zIndex: 2 },
-  luckyTag: { position: 'absolute', top: 4, right: 4, fontSize: 7, fontWeight: '900', color: '#fff', backgroundColor: '#10B981', paddingHorizontal: 3, borderRadius: 4, overflow: 'hidden' },
-  lux: { position: 'absolute', top: 4, right: 4, fontSize: 7, fontWeight: '900', color: '#B45309', backgroundColor: '#FDE68A', paddingHorizontal: 3, borderRadius: 4, overflow: 'hidden' },
-  name: { fontSize: 11, fontWeight: '500', color: '#fff', maxWidth: '90%' },
-  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  price: { fontSize: 10, fontWeight: '500', color: '#FDE68A' },
+  cellOn: { borderWidth: 1.5, borderColor: GOLD, backgroundColor: 'rgba(245,196,81,0.13)', shadowColor: GOLD, shadowOpacity: 0.45, shadowRadius: 9, shadowOffset: { width: 0, height: 0 }, elevation: 5 },
+  tagX2: { position: 'absolute', top: 3, left: 3, width: 34, height: 17, zIndex: 2 },
+  tagVip: { position: 'absolute', top: 3, right: 3, width: 36, height: 14.4, zIndex: 2 },
+  luckyTag: { position: 'absolute', top: 5, right: 5, fontSize: 7, fontWeight: '900', color: '#fff', backgroundColor: '#10B981', paddingHorizontal: 4, paddingVertical: 1, borderRadius: 6, overflow: 'hidden', zIndex: 2 },
+  lux: { position: 'absolute', top: 5, right: 5, fontSize: 7, fontWeight: '900', color: '#92400E', backgroundColor: '#FDE68A', paddingHorizontal: 4, paddingVertical: 1, borderRadius: 6, overflow: 'hidden', zIndex: 2 },
+  name: { fontSize: 11, fontWeight: '600', color: '#fff', maxWidth: '90%' },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(0,0,0,0.28)', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 1.5 },
+  price: { fontSize: 10, fontWeight: '700', color: '#FDE68A' },
   empty: { color: 'rgba(255,255,255,0.5)', paddingVertical: 30, textAlign: 'center', width: '100%' },
-  counts: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  count: { flex: 1, alignItems: 'center', paddingVertical: 4, borderRadius: radius.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
-  countOn: { borderColor: '#F5C451', backgroundColor: 'rgba(245,196,81,0.16)' },
-  countText: { fontWeight: '500', fontSize: 12, color: 'rgba(255,255,255,0.7)' },
-  countTextOn: { color: '#FDE68A' },
-  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 12 },
-  balance: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  balanceText: { fontWeight: '500', fontSize: 14, color: '#fff' },
-  topup: { color: '#C4B5FD', fontWeight: '500', fontSize: 12, marginLeft: 4 },
-  sendBtn: { height: 36, minWidth: 118, paddingHorizontal: 20, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  sendText: { color: '#fff', fontWeight: '500', fontSize: 13 },
+  counts: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  count: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 32, borderRadius: radius.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', backgroundColor: 'rgba(255,255,255,0.05)' },
+  countOn: { borderColor: GOLD, backgroundColor: 'rgba(245,196,81,0.2)' },
+  countText: { fontWeight: '600', fontSize: 12, color: 'rgba(255,255,255,0.7)' },
+  countTextOn: { color: '#FDE68A', fontWeight: '800' },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, gap: 12 },
+  balance: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
+  balanceText: { fontWeight: '700', fontSize: 14, color: '#fff' },
+  topup: { color: '#C4B5FD', fontWeight: '600', fontSize: 12, marginLeft: 4 },
+  sendBtn: { height: 42, minWidth: 128, paddingHorizontal: 22, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', shadowColor: '#EC4899', shadowOpacity: 0.5, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 6 },
+  sendText: { color: '#fff', fontWeight: '800', fontSize: 14, letterSpacing: 0.3 },
   luckyHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
   luckyCellImg: { width: 44, height: 44 },
   luckyHeadImg: { width: 52, height: 52 },
-  boxInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 8 },
+  boxInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 8, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)' },
   luckyEmoji: { fontSize: 38 },
-  luckyTitle: { fontSize: 14, fontWeight: '500', color: '#fff' },
+  luckyTitle: { fontSize: 14, fontWeight: '700', color: '#fff' },
   oddsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.07)', borderRadius: 12, paddingVertical: 6, paddingHorizontal: 10 },
-  chance: { marginLeft: 'auto', fontSize: 12, fontWeight: '500', color: '#FDE68A' },
-  hint: { flex: 1, color: 'rgba(255,255,255,0.55)', fontSize: 11 },
+  chance: { marginLeft: 'auto', fontSize: 12, fontWeight: '700', color: '#FDE68A' },
+  hint: { flex: 1, color: 'rgba(255,255,255,0.6)', fontSize: 11 },
   warn: { color: '#FCA5A5', fontSize: 11, marginTop: 6, textAlign: 'right' },
 });
