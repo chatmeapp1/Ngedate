@@ -807,6 +807,29 @@ export function AgoraRemoteView({ join, hostUid, onVideo, blur }: { join: AgoraJ
     return () => sub.remove();
   }, [remote, join.appId]);
 
+  // Pratinjau terkunci -> terbuka (atau sebaliknya) tanpa keluar-masuk channel: cukup ganti kualitas & suara
+  const blurRef = useRef(!!blur);
+  useEffect(() => {
+    blurRef.current = !!blur;
+    if (remote == null) return;
+    const e = getEngine(join.appId);
+    try {
+      if (blur) {
+        (e as any)?.setRemoteVideoStreamType?.(remote, (a as any)?.VideoStreamType?.VideoStreamLow ?? 1);
+        (e as any)?.muteRemoteAudioStream?.(remote, true);
+      } else {
+        (e as any)?.muteRemoteAudioStream?.(remote, false);
+        viewerTarget = { appId: join.appId, uid: remote };
+        applyViewerQuality();
+        applyViewerMute();
+      }
+    } catch {
+      /* abaikan */
+    }
+    setRenderKey((k) => k + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blur]);
+
   useEffect(() => {
     onVideo?.(remote != null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -819,7 +842,7 @@ export function AgoraRemoteView({ join, hostUid, onVideo, blur }: { join: AgoraJ
     const h = {
       onUserJoined: (_c: unknown, uid: number) => {
         if (uid !== hostUid) return;
-        if (blur) {
+        if (blurRef.current) {
           // Pratinjau: cukup aliran kecil tanpa suara
           try {
             (e as any)?.setRemoteVideoStreamType?.(uid, (a as any).VideoStreamType?.VideoStreamLow ?? 1);
@@ -833,6 +856,8 @@ export function AgoraRemoteView({ join, hostUid, onVideo, blur }: { join: AgoraJ
           applyViewerMute();
         }
         setRemote(uid);
+        // Selalu buat ulang tampilan video saat host (kembali) terlihat, supaya tidak tertinggal layar gelap
+        setRenderKey((k) => k + 1);
       },
       onUserOffline: (_c: unknown, uid: number) => {
         if (uid !== hostUid) return;
@@ -846,7 +871,7 @@ export function AgoraRemoteView({ join, hostUid, onVideo, blur }: { join: AgoraJ
       channelProfile: a.ChannelProfileType.ChannelProfileLiveBroadcasting,
       clientRoleType: a.ClientRoleType.ClientRoleAudience,
       audienceLatencyLevel: a.AudienceLatencyLevelType.AudienceLatencyLevelLowLatency,
-      autoSubscribeAudio: !blur,
+      autoSubscribeAudio: !blurRef.current,
       autoSubscribeVideo: true,
       publishCameraTrack: false,
       publishMicrophoneTrack: false,
@@ -859,9 +884,10 @@ export function AgoraRemoteView({ join, hostUid, onVideo, blur }: { join: AgoraJ
       } catch {
         /* abaikan */
       }
+      setRemote(null);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [join.appId, join.channel, join.uid, join.token, hostUid, blur]);
+  }, [join.appId, join.channel, join.uid, join.token, hostUid]);
 
   if (!a || remote == null) return null;
   if (blur) {
