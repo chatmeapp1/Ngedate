@@ -140,6 +140,19 @@ class TencentBeautyModule : Module() {
             }
             x.setXmagicLogLevel(Log.ERROR)
             x.setImageOrientation(TEImageOrientation.ROTATION_0)
+            try {
+              x.setAIDataListener(object : XmagicApi.XmagicAIDataListener {
+                override fun onFaceDataUpdated(list: MutableList<com.tencent.xmagic.bean.TEFaceData>?) {
+                  val n = list?.size ?: 0
+                  faces = n
+                  if (n > 0) { lastFaceAt = System.currentTimeMillis(); orientFound = true }
+                }
+                override fun onBodyDataUpdated(list: MutableList<com.tencent.xmagic.bean.TEBodyData>?) {}
+                override fun onAIDataUpdated(json: String?) {}
+                @Suppress("OVERRIDE_DEPRECATION")
+                override fun onHandDataUpdated(list: MutableList<com.tencent.xmagic.bean.TEHandData>?) {}
+              })
+            } catch (e: Throwable) { lastError = "ai: ${e.message}" }
             x.onResume()
             api = x
             true
@@ -177,6 +190,12 @@ class TencentBeautyModule : Module() {
   @Volatile private var extRotOffset = 0
   @Volatile private var extOrient = -1
   @Volatile private var extInfo = ""
+  // Arah wajah otomatis: bila wajah tidak terdeteksi, coba arah lain (0/90/180/270) sampai wajah ketemu
+  @Volatile private var faces = 0
+  @Volatile private var lastFaceAt = 0L
+  @Volatile private var orientTryAt = 0L
+  @Volatile private var orientFound = false
+  @Volatile private var extAuto = true
   private var upBuf: ByteBuffer? = null
   private var extOut = ByteArray(0)
 
@@ -207,6 +226,11 @@ class TencentBeautyModule : Module() {
     val ok = g.call(80) {
       try {
         val a = api ?: return@call false
+        val now = System.currentTimeMillis()
+        if (extAuto && now - lastFaceAt > 1500 && now - orientTryAt > 1000) {
+          if (orientTryAt != 0L) extRotOffset = (extRotOffset + 90) % 360
+          orientTryAt = now
+        }
         val o = ((r + extRotOffset) % 360 + 360) % 360
         if (o != extOrient) {
           extOrient = o
@@ -232,7 +256,7 @@ class TencentBeautyModule : Module() {
     } catch (e: Throwable) { lastError = "tulis: ${e.message}"; return false }
     processed++
     lastMs = (System.nanoTime() - t0) / 1_000_000
-    extInfo = "${w}x$h rot=$r"
+    extInfo = "${w}x$h rot=$r arah=$extOrient wajah=$faces"
     return true
   }
 
@@ -586,7 +610,7 @@ class TencentBeautyModule : Module() {
 
     Function("extNames") { listOf(TencentFilterBridge.PROVIDER, TencentFilterBridge.FILTER) }
 
-    Function("setExtTuning") { flip: Boolean, rotOffset: Int -> extFlip = flip; extRotOffset = rotOffset; extOrient = -1 }
+    Function("setExtTuning") { flip: Boolean, rotOffset: Int -> extFlip = flip; extRotOffset = rotOffset; extOrient = -1; extAuto = rotOffset < 0; if (rotOffset < 0) extRotOffset = 0 }
 
     /** Daftar filter (LUT bawaan, tanpa internet). Tiap item: id, name, thumb, downloaded. */
     AsyncFunction("filters") {
