@@ -25,6 +25,8 @@ export interface TencentBeautyNative {
   extNames?(): string[];
   setExtTuning?(flip: boolean, rotOffset: number): void;
   setExtBypass?(bypass: boolean): void;
+  /** Make-up Tencent: kind = lips|blush|contour|shadow|liner|lash|brow|eyeball, style = berkas gambar SDK ('' = mati), value 0..1 */
+  setMakeup?(kind: string, style: string, value: number): void;
 }
 
 let mod: TencentBeautyNative | null | undefined;

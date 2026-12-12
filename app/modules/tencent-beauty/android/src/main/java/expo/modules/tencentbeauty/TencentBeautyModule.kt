@@ -63,6 +63,10 @@ class TencentBeautyModule : Module() {
   @Volatile private var dirty = true
   @Volatile private var lutPath: String? = null
   @Volatile private var lutDirty = false
+  // Make-up: jenis -> (gaya = nama berkas gambar di aset SDK images/beauty, kekuatan 0..1)
+  private val makeupWanted = HashMap<String, Pair<String, Float>>()
+  private val makeupApplied = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Float>>()
+  @Volatile private var makeupDirty = false
 
   companion object {
     /** Cincin buffer frame untuk Agora: statis & tidak pernah dibebaskan (lihat push) */
@@ -97,11 +101,41 @@ class TencentBeautyModule : Module() {
     )
   }
 
+  /** jenis make-up -> (nama efek Tencent, kunci gambar mask) */
+  private val MAKEUP = mapOf(
+    "lips" to (XmagicConstant.BeautyConstant.BEAUTY_MOUTH_LIPSTICK to XmagicConstant.BeautyConstant.BEAUTY_LIPS_LIPS_MASK),
+    "blush" to (XmagicConstant.BeautyConstant.BEAUTY_FACE_RED_CHEEK to XmagicConstant.BeautyConstant.BEAUTY_MAKEUP_MULTIPLY_MULTIPLY_MASK),
+    "contour" to (XmagicConstant.BeautyConstant.BEAUTY_FACE_SOFTLIGHT to XmagicConstant.BeautyConstant.BEAUTY_SOFTLIGHT_SOFTLIGHT_MASK),
+    "shadow" to (XmagicConstant.BeautyConstant.BEAUTY_FACE_MAKEUP_EYE_SHADOW to XmagicConstant.BeautyConstant.BEAUTY_EYE_SHADOW_MASK),
+    "liner" to (XmagicConstant.BeautyConstant.BEAUTY_FACE_MAKEUP_EYE_LINER to XmagicConstant.BeautyConstant.BEAUTY_EYE_LINER_MASK),
+    "lash" to (XmagicConstant.BeautyConstant.BEAUTY_FACE_MAKEUP_EYELASH to XmagicConstant.BeautyConstant.BEAUTY_EYELASH_MASK),
+    "brow" to (XmagicConstant.BeautyConstant.BEAUTY_FACE_MAKEUP_EYEBROW to XmagicConstant.BeautyConstant.BEAUTY_EYEBROW_MASK),
+    "eyeball" to (XmagicConstant.BeautyConstant.BEAUTY_FACE_MAKEUP_EYEBALL to XmagicConstant.BeautyConstant.BEAUTY_EYEBALL_MASK),
+  )
+
+  private fun applyMakeup(a: XmagicApi) {
+    if (!makeupDirty) return
+    val w: Map<String, Pair<String, Float>>
+    synchronized(lock) { w = HashMap(makeupWanted); makeupDirty = false }
+    for ((kind, v) in w) {
+      if (makeupApplied[kind] == v) continue
+      val (eff, maskKey) = MAKEUP[kind] ?: continue
+      try {
+        val extra = HashMap<String, String>()
+        if (v.first.isNotEmpty()) extra[maskKey] = "images/beauty/" + v.first
+        if (kind == "lips") extra["beauty.lips.lipsType"] = "2"
+        val strength = if (v.first.isEmpty()) 0 else Math.round(v.second.coerceIn(0f, 1f) * 100f)
+        a.setEffect(eff, strength, null, extra)
+        makeupApplied[kind] = v
+      } catch (e: Throwable) { lastError = "makeup $kind: ${e.message}" }
+    }
+  }
+
   /** Lisensi -> model -> filter -> GL -> XmagicApi. Hasil '' = siap (gl & api terisi), selain itu pesan kesalahan. */
   private fun boot(ctx: Context, prefs: android.content.SharedPreferences, lic: Pair<String, String>): String {
         lastError = ""
         processed = 0; dropped = 0; pushed = 0
-        applied = FloatArray(PARAMS) { -1f }; dirty = true
+        applied = FloatArray(PARAMS) { -1f }; makeupApplied.clear(); makeupDirty = true; dirty = true
         lutDirty = lutPath != null
         glBusy.set(false)
 
@@ -456,6 +490,7 @@ class TencentBeautyModule : Module() {
         else a.setEffect(XmagicConstant.EffectName.EFFECT_LUT, 80, p, null)
       } catch (e: Throwable) { lastError = "lut: ${e.message}" }
     }
+    applyMakeup(a)
     if (!dirty) return
     val w: FloatArray
     synchronized(lock) { w = wanted.copyOf(); dirty = false }
@@ -595,7 +630,7 @@ class TencentBeautyModule : Module() {
         g.release()
       }
       glBusy.set(false)
-      applied = FloatArray(PARAMS) { -1f }
+      applied = FloatArray(PARAMS) { -1f }; makeupApplied.clear(); makeupDirty = true
       dirty = true
       lutDirty = lutPath != null
     }
@@ -630,7 +665,7 @@ class TencentBeautyModule : Module() {
     Function("extRegisterDirect") { try { TencentFilterBridge.nativeRegisterDirect() } catch (_: Throwable) { -9 } }
 
     /** Lewati Tencent tanpa mematikannya (pindah ke Kecantikan biasa lalu kembali tanpa menunggu) */
-    Function("setExtBypass") { b: Boolean -> extBypass = b; if (!b) { applied = FloatArray(PARAMS) { -1f }; dirty = true } }
+    Function("setExtBypass") { b: Boolean -> extBypass = b; if (!b) { applied = FloatArray(PARAMS) { -1f }; makeupApplied.clear(); makeupDirty = true; dirty = true } }
 
     Function("extNames") { listOf(TencentFilterBridge.PROVIDER, TencentFilterBridge.FILTER) }
 
@@ -677,6 +712,13 @@ class TencentBeautyModule : Module() {
         wanted[6] = teeth.toFloat(); wanted[7] = circle.toFloat(); wanted[8] = nose.toFloat()
         wanted[9] = chin.toFloat(); wanted[10] = jaw.toFloat(); wanted[11] = sharp.toFloat()
         dirty = true
+      }
+    }
+
+    /** Make-up: kind = lips|blush|contour|shadow|liner|lash|brow|eyeball, style = berkas gambar SDK ('' = mati), value 0..1 */
+    Function("setMakeup") { kind: String, style: String, value: Double ->
+      if (MAKEUP.containsKey(kind) && style.matches(Regex("^[A-Za-z0-9_.-]{0,64}$")) && !style.contains("..")) {
+        synchronized(lock) { makeupWanted[kind] = style to value.toFloat(); makeupDirty = true }
       }
     }
 
