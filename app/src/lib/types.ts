@@ -179,7 +179,7 @@ export interface Message {
     animationUrl: string | null;
     animationBlend: boolean;
     animationAlphaUrl?: string | null;
-    animationAlphaLayout?: 'half' | 'half-r' | null;
+    animationAlphaLayout?: string | null;
     soundUrl: string | null;
     count: number;
   } | null;
@@ -257,7 +257,7 @@ export interface Gift {
   animationUrl: string | null;
   animationBlend: boolean;
     animationAlphaUrl?: string | null;
-    animationAlphaLayout?: 'half' | 'half-r' | null;
+    animationAlphaLayout?: string | null;
   soundUrl: string | null;
   category: string;
   sortOrder: number;
@@ -511,7 +511,7 @@ export interface LiveChatMessage {
   parkWin?: { coins: number; game?: string };
   winInfo?: { coins: number; bestMult: number; giftName?: string; icon: string | null; imageUrl: string | null };
   /** rincian gift (untuk menampilkan gift yang terlewat) */
-  giftInfo?: { id: number; name: string; icon: string | null; imageUrl: string | null; animationUrl: string | null; animationBlend: boolean; animationAlphaUrl?: string | null; animationAlphaLayout?: 'half' | 'half-r' | null; soundUrl: string | null; category: string; price: number; count: number; hostIncome?: number };
+  giftInfo?: { id: number; name: string; icon: string | null; imageUrl: string | null; animationUrl: string | null; animationBlend: boolean; animationAlphaUrl?: string | null; animationAlphaLayout?: string | null; soundUrl: string | null; category: string; price: number; count: number; hostIncome?: number };
   user: { id: number; displayName: string; avatarUrl: string | null; role: string; isHost: boolean; level: number | null; vip?: number };
 }
 export interface AgoraJoinInfo {

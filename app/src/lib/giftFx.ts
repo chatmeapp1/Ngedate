@@ -27,7 +27,7 @@ export type GiftFx =
       blend: boolean;
       /** video dua sisi asli (warna + mask) untuk pemutar alpha native; layout = sisi warna/mask */
       alphaUrl?: string | null;
-      alphaLayout?: 'half' | 'half-r' | null;
+      alphaLayout?: string | null;
       /** layar terang (obrolan): beri latar gelap di belakang efek bermode blend supaya tidak memutih */
       dim?: boolean;
       /** kepekatan lapisan gelap (0-1); bawaan 0.82 */
@@ -76,7 +76,7 @@ export function playGift(args: {
   hostIncome?: number | null;
   blend?: boolean;
   alphaUrl?: string | null;
-  alphaLayout?: 'half' | 'half-r' | null;
+  alphaLayout?: string | null;
   dim?: boolean;
   dimAlpha?: number;
   count: number;
