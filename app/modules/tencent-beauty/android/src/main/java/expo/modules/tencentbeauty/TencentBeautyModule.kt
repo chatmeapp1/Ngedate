@@ -196,6 +196,12 @@ class TencentBeautyModule : Module() {
   @Volatile private var orientTryAt = 0L
   @Volatile private var orientFound = false
   @Volatile private var extAuto = true
+  // Frame hasil terakhir: dipakai ulang bila satu frame telat diproses, supaya gambar tidak berkedip efek <-> normal
+  private var goodBuf = ByteArray(0)
+  @Volatile private var goodW = 0
+  @Volatile private var goodH = 0
+  @Volatile private var goodAt = 0L
+  @Volatile private var reused = 0
   private var upBuf: ByteBuffer? = null
   private var extOut = ByteArray(0)
 
@@ -203,6 +209,21 @@ class TencentBeautyModule : Module() {
    *  disalin balik ke buffer Agora. Thread GL tidak pernah menyentuh memori Agora (aman walau terlambat). */
   private fun processExt(buf: ByteBuffer, w: Int, h: Int, r: Int): Boolean {
     if (!extRunning || extBypass) return false
+    if (processExtOnce(buf, w, h, r)) return true
+    // Gagal/telat: kirim ulang hasil terakhir (maks 0,6 detik) daripada frame mentah tanpa efek
+    if (goodW == w && goodH == h && System.currentTimeMillis() - goodAt < 600) {
+      try {
+        val dst = buf.duplicate()
+        dst.position(0)
+        dst.put(goodBuf, 0, w * h * 4)
+        reused++
+        return true
+      } catch (_: Throwable) {}
+    }
+    return false
+  }
+
+  private fun processExtOnce(buf: ByteBuffer, w: Int, h: Int, r: Int): Boolean {
     val g = gl ?: return false
     val need = w * h * 4
     if (w <= 0 || h <= 0 || buf.capacity() < need) return false
@@ -223,11 +244,11 @@ class TencentBeautyModule : Module() {
       glBusy.set(false); lastError = "salin: ${e.message}"; return false
     }
     val upF = up
-    val ok = g.call(80) {
+    val ok = g.call(150) {
       try {
         val a = api ?: return@call false
         val now = System.currentTimeMillis()
-        if (extAuto && now - lastFaceAt > 1500 && now - orientTryAt > 1000) {
+        if (extAuto && now - lastFaceAt > (if (orientFound) 5000 else 1500) && now - orientTryAt > 1000) {
           if (orientTryAt != 0L) extRotOffset = (extRotOffset + 90) % 360
           orientTryAt = now
         }
@@ -254,9 +275,12 @@ class TencentBeautyModule : Module() {
       dst.position(0)
       dst.put(out, 0, need)
     } catch (e: Throwable) { lastError = "tulis: ${e.message}"; return false }
+    if (goodBuf.size < need) goodBuf = ByteArray(need)
+    System.arraycopy(out, 0, goodBuf, 0, need)
+    goodW = w; goodH = h; goodAt = System.currentTimeMillis()
     processed++
     lastMs = (System.nanoTime() - t0) / 1_000_000
-    extInfo = "${w}x$h rot=$r arah=$extOrient wajah=$faces"
+    extInfo = "${w}x$h rot=$r arah=$extOrient wajah=$faces ulang=$reused"
     return true
   }
 
