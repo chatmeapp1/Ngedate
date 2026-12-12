@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { tencentBeauty, type TencentBeautyNative } from '../../modules/tencent-beauty';
+import { storage } from '@/lib/storage';
 
 /**
  * Live lewat Agora (react-native-agora). Modul native baru ada di APK terbaru, jadi semuanya dimuat malas
@@ -163,6 +164,26 @@ function extEnable(e: Engine, a: AgoraLib, m: TencentBeautyNative, on: boolean):
   return r;
 }
 
+/** Host: video yang dikirim ke penonton dibalik kiri-kanan (cermin). Disimpan di HP. */
+const MIRROR_KEY = 'amora.live.mirrorOut';
+let mirrorOut = false;
+storage
+  .get(MIRROR_KEY)
+  .then((v) => {
+    mirrorOut = v === '1';
+  })
+  .catch(() => {});
+
+function encoderConfig(a: any, k: ResolutionKey) {
+  const M = a?.VideoMirrorModeType;
+  return {
+    dimensions: { width: RESOLUTIONS[k].width, height: RESOLUTIONS[k].height },
+    frameRate: 15,
+    orientationMode: a.OrientationMode.OrientationModeFixedPortrait,
+    mirrorMode: mirrorOut ? (M?.VideoMirrorModeEnabled ?? 1) : (M?.VideoMirrorModeDisabled ?? 2),
+  };
+}
+
 export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 'agora') {
   const [gp, setGp] = useState(false); // true = kamera & beauty dipegang Tencent (frame didorong ke Agora)
   const [front, setFront] = useState(true);
@@ -207,14 +228,10 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     if (!e) return;
     try {
       e.setClientRole(a.ClientRoleType.ClientRoleBroadcaster);
-      e.setVideoEncoderConfiguration({
-        dimensions: { width: RESOLUTIONS[res].width, height: RESOLUTIONS[res].height },
-        frameRate: 15,
-        orientationMode: a.OrientationMode.OrientationModeFixedPortrait,
-      });
+      e.setVideoEncoderConfiguration(encoderConfig(a, res));
       try {
         // Stream kedua yang kecil, untuk penonton di HP lemah / saat animasi gift berat
-        (e as any).enableDualStreamMode?.(true, { dimensions: { width: 216, height: 384 }, kBitrate: 140, framerate: 15 });
+        (e as any).enableDualStreamMode?.(true, { dimensions: { width: 270, height: 480 }, kBitrate: 260, framerate: 15 });
       } catch {
         /* abaikan */
       }
@@ -484,11 +501,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       }
     }
     try {
-      engine?.setVideoEncoderConfiguration({
-        dimensions: { width: RESOLUTIONS[k].width, height: RESOLUTIONS[k].height },
-        frameRate: 15,
-        orientationMode: a!.OrientationMode.OrientationModeFixedPortrait,
-      });
+      engine?.setVideoEncoderConfiguration(encoderConfig(a, k));
     } catch {
       /* abaikan */
     }
@@ -681,7 +694,25 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     if (extReadyRef.current && extRef.current) tencentBeauty()?.setExtBypass?.(!on);
   }, []);
 
-  return { setFxEnabled, available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, filterList: async () => extModule(activeRef.current)?.filters?.() ?? [],
+  const [mirror, setMirrorState] = useState(mirrorOut);
+  useEffect(() => {
+    storage
+      .get(MIRROR_KEY)
+      .then((v) => setMirrorState(v === '1'))
+      .catch(() => {});
+  }, []);
+  const setMirror = useCallback((on: boolean) => {
+    mirrorOut = on;
+    setMirrorState(on);
+    storage.set(MIRROR_KEY, on ? '1' : '0').catch(() => {});
+    try {
+      if (engine) engine.setVideoEncoderConfiguration(encoderConfig(agoraLib(), resRef.current));
+    } catch {
+      /* abaikan */
+    }
+  }, []);
+
+  return { mirror, setMirror, setFxEnabled, available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, filterList: async () => extModule(activeRef.current)?.filters?.() ?? [],
     filterApply: async (id: string) => (await extModule(activeRef.current)?.applyFilter?.(id)) ?? 'Beauty belum aktif',
     filterClear: () => extModule(activeRef.current)?.clearFilter?.(),
     gpuStatus: () =>
@@ -869,6 +900,12 @@ export function AgoraOpponentView({ join, hostUid, audio }: { join: AgoraJoin; h
       onUserJoined: (c: { channelId?: string }, uid: number) => {
         if (c?.channelId !== join.channel || uid !== hostUid) return;
         setRemote(uid);
+        // PK: layar dibagi dua, cukup aliran kecil lawan supaya HP tidak berat mendekode dua video besar
+        try {
+          (e as any).setRemoteVideoStreamTypeEx?.(uid, (a as any).VideoStreamType?.VideoStreamLow ?? 1, conn);
+        } catch {
+          /* abaikan */
+        }
         // Pastikan suara lawan tidak dibisukan dan volumenya penuh (koneksi tambahan tidak otomatis ikut pengaturan utama)
         if (audio) {
           try {
