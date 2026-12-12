@@ -328,6 +328,13 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     const h = resRef.current === 'hd' ? 720 : 540;
     // Jalur filter Agora (baru): tidak memindah kamera, hanya menyalakan/mematikan filter di jalur video Agora
     if ((from === 'agora' && extCapable(to)) || (to === 'agora' && extRef.current)) {
+      const camPublish = () => {
+        try {
+          e.updateChannelMediaOptions({ publishCameraTrack: true, publishCustomVideoTrack: false });
+        } catch {
+          /* belum join: diterapkan saat join */
+        }
+      };
       try {
         if (to === 'agora') {
           // Tencent tidak dimatikan, hanya dilewati: kembali ke Efek Pro jadi instan
@@ -341,6 +348,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
           extModule(to)?.setExtBypass?.(!fxRef.current);
           extRef.current = true;
           setExtOn(true);
+          camPublish();
           gpRef.current = true;
           activeRef.current = to;
           setGp(true);
@@ -359,6 +367,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
               extReadyRef.current = true;
               extRef.current = true;
               setExtOn(true);
+              camPublish();
               gpRef.current = true;
               activeRef.current = to;
               setGp(true);
@@ -577,8 +586,9 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       e.joinChannel(j.token ?? '', j.channel, j.uid, {
         channelProfile: a.ChannelProfileType.ChannelProfileLiveBroadcasting,
         clientRoleType: a.ClientRoleType.ClientRoleBroadcaster,
-        publishCameraTrack: !gpRef.current,
-        publishCustomVideoTrack: gpRef.current,
+        // Mode filter Tencent: kamera Agora yang dikirim (sudah diproses filter), bukan track kustom
+        publishCameraTrack: !gpRef.current || extRef.current,
+        publishCustomVideoTrack: gpRef.current && !extRef.current,
         publishMicrophoneTrack: true,
         autoSubscribeAudio: false,
         autoSubscribeVideo: false,
