@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { prefetchGiftVideos } from '@/lib/giftCache';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -108,6 +109,7 @@ export function GiftSheet({
       .then((g) => {
         cache = g;
         setGifts(g);
+        prefetchGiftVideos(g.map((x) => x.animationUrl));
       })
       .catch(() => {});
   }, [visible]);
@@ -128,6 +130,7 @@ export function GiftSheet({
     if (g) {
       setTab(isLuxury(g) ? 'luxury' : 'normal');
       setSelected(g);
+      prefetchGiftVideos([g.animationUrl], true);
       setCount(1);
     }
   }, [visible, preselect, gifts]);
@@ -404,6 +407,7 @@ export function GiftSheet({
                     if (viewOnly) return;
                     setBox(false);
                     setSelected(g);
+                    prefetchGiftVideos([g.animationUrl], true);
                     if (g.jackpot && !COMBOS.includes(count)) setCount(1);
                     if (!g.jackpot && !COUNTS.includes(count)) setCount(1);
                     Haptics.selectionAsync().catch(() => {});

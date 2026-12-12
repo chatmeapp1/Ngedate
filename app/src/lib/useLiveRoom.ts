@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
 import { playGift } from '@/lib/giftFx';
+import { prefetchGiftVideos } from '@/lib/giftCache';
 import { emitRealtime, isRealtimeConnected, onRealtime, onRealtimeConnect } from '@/lib/realtime';
 import type { PkState } from '@/lib/pk';
 import type { LiveChatMessage, LiveDetail, LiveJoinEvent, LiveStats, LiveViewer } from '@/lib/types';
@@ -141,6 +142,14 @@ export function useLiveRoom(liveId: number | null) {
       setFailed(true);
     }
   }, [liveId]);
+
+  // Simpan video gift di HP sejak masuk room, supaya gift panjang tetap tayang walau internet lambat
+  useEffect(() => {
+    api
+      .get<{ animationUrl: string | null }[]>('/api/gifts')
+      .then((g) => prefetchGiftVideos(g.map((x) => x.animationUrl)))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     gotCount.current = false;
