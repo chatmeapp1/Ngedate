@@ -32,7 +32,22 @@ class AlphaVideoView(context: Context, appContext: AppContext) : ExpoView(contex
   private val onError by EventDispatcher()
 
   var source: String? = null
-  var maskLeft = false
+  // kotak warna dan mask dalam pecahan ukuran video [x, y, w, h], y dari atas
+  @Volatile private var colorRect = floatArrayOf(0f, 0f, 0.5f, 1f)
+  @Volatile private var maskRect = floatArrayOf(0.5f, 0f, 0.5f, 1f)
+
+  fun setLayout(l: String?) {
+    when {
+      l == "half-r" -> { colorRect = floatArrayOf(0.5f, 0f, 0.5f, 1f); maskRect = floatArrayOf(0f, 0f, 0.5f, 1f) }
+      l != null && l.startsWith("vap:") -> {
+        val n = l.removePrefix("vap:").split(",").mapNotNull { it.trim().toFloatOrNull() }
+        if (n.size == 8 && n.all { it in 0f..1f } && n[2] > 0f && n[3] > 0f && n[6] > 0f && n[7] > 0f) {
+          colorRect = floatArrayOf(n[0], n[1], n[2], n[3]); maskRect = floatArrayOf(n[4], n[5], n[6], n[7])
+        }
+      }
+      else -> { colorRect = floatArrayOf(0f, 0f, 0.5f, 1f); maskRect = floatArrayOf(0.5f, 0f, 0.5f, 1f) }
+    }
+  }
   private var muted = false
 
   private val texView = TextureView(context).also {
@@ -188,15 +203,19 @@ class AlphaVideoView(context: Context, appContext: AppContext) : ExpoView(contex
       GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
       if (vidW > 0 && vidH > 0 && outW > 0 && outH > 0) {
         GLES20.glUseProgram(program)
-        // cover: belahan video (lebar/2) memenuhi layar, kelebihan dipotong rata tengah
-        val va = (vidW / 2f) / vidH
+        // cover: bagian warna memenuhi layar, kelebihan dipotong rata tengah
+        val c = colorRect
+        val m = maskRect
+        val va = (vidW * c[2]) / (vidH * c[3])
         val wa = outW.toFloat() / outH
         val sx = if (va > wa) va / wa else 1f
         val sy = if (va > wa) 1f else wa / va
         GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "uScale"), sx, sy)
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uTex"), 1, false, texMatrix, 0)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uColorX"), if (maskLeft) 0.5f else 0f)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uMaskX"), if (maskLeft) 0f else 0.5f)
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(program, "uColor"), c[0], c[1], c[2], c[3])
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(program, "uMask"), m[0], m[1], m[2], m[3])
+        // setengah piksel ke dalam supaya tepi kotak sebelah tidak ikut tercampur
+        GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "uPad"), 1f / vidW, 1f / vidH)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTex)
         GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "sTex"), 0)
@@ -282,14 +301,19 @@ class AlphaVideoView(context: Context, appContext: AppContext) : ExpoView(contex
       precision mediump float;
       uniform samplerExternalOES sTex;
       uniform mat4 uTex;
-      uniform float uColorX;
-      uniform float uMaskX;
+      uniform vec4 uColor;
+      uniform vec4 uMask;
+      uniform vec2 uPad;
       varying vec2 vUv;
+      // vUv (0..1, y=1 di atas) -> koordinat tekstur di dalam kotak r (koordinat gambar, y dari atas)
+      vec2 inRect(vec4 r) {
+        vec2 p = vec2(r.x + vUv.x * r.z, r.y + (1.0 - vUv.y) * r.w);
+        p = clamp(p, r.xy + uPad, r.xy + r.zw - uPad);
+        return (uTex * vec4(p.x, 1.0 - p.y, 0.0, 1.0)).xy;
+      }
       void main() {
-        // sedikit menjauhi garis tengah supaya belahan sebelah tidak ikut tercampur
-        float x = clamp(vUv.x, 0.004, 0.996) * 0.5;
-        vec2 cUv = (uTex * vec4(uColorX + x, vUv.y, 0.0, 1.0)).xy;
-        vec2 mUv = (uTex * vec4(uMaskX + x, vUv.y, 0.0, 1.0)).xy;
+        vec2 cUv = inRect(uColor);
+        vec2 mUv = inRect(uMask);
         vec3 rgb = texture2D(sTex, cUv).rgb;
         float a = clamp((texture2D(sTex, mUv).g - 0.02) / 0.96, 0.0, 1.0);
         gl_FragColor = vec4(rgb * a, a);

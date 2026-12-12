@@ -13,8 +13,8 @@ class AlphaVideoModule : Module() {
     View(AlphaVideoView::class) {
       Events("onReady", "onEnd", "onError")
       Prop("source") { v: AlphaVideoView, s: String? -> v.source = s }
-      // half = warna kiri, mask kanan; half-r = mask kiri, warna kanan
-      Prop("layout") { v: AlphaVideoView, l: String? -> v.maskLeft = l == "half-r" }
+      // half = warna kiri, mask kanan; half-r = mask kiri, warna kanan; vap:cx,cy,cw,ch,mx,my,mw,mh (pecahan 0..1)
+      Prop("layout") { v: AlphaVideoView, l: String? -> v.setLayout(l) }
       Prop("muted") { v: AlphaVideoView, m: Boolean? -> v.setMuted(m == true) }
       OnViewDidUpdateProps { v: AlphaVideoView -> v.maybeStart() }
       OnViewDestroys { v: AlphaVideoView -> v.release() }

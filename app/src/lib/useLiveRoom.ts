@@ -27,7 +27,7 @@ export interface GiftInfo {
   animationUrl: string | null;
   animationBlend: boolean;
   animationAlphaUrl?: string | null;
-  animationAlphaLayout?: 'half' | 'half-r' | null;
+  animationAlphaLayout?: string | null;
   soundUrl: string | null;
   category: string;
   price: number;

@@ -165,9 +165,9 @@ test('video 50/50: salinan dua sisi disimpan untuk pemutar alpha dan ikut di dat
     assert.equal(centerPixel(fs.readFileSync(path.join(dir, up.body.alphaUrl.split('/uploads/')[1]))).size, '128,64');
     assert.equal(centerPixel(fs.readFileSync(path.join(dir, up.body.url.split('/uploads/')[1]))).size, '64,64');
   }
-  // VAP tidak punya salinan alpha
+  // VAP tanpa kotak vapc: tata letak bawaan (warna 2/3 kiri, mask kecil kanan atas)
   const vap = await upload(makeVap('white'), '?layout=vap');
-  assert.equal(vap.body.alphaUrl, undefined);
+  assert.equal(vap.body.alphaLayout, 'vap:0.0000,0.0000,0.6667,1.0000,0.6667,0.0000,0.3333,0.5000');
 
   const up = await upload(makeSbs('white'), '?layout=half');
   const g = await A('POST', '/api/admin/gifts', { name: 'Alpha', price: 10, category: 'luxury', animationUrl: up.body.url, animationBlend: true, animationAlphaUrl: up.body.alphaUrl, animationAlphaLayout: 'half' });
@@ -183,4 +183,28 @@ test('video 50/50: salinan dua sisi disimpan untuk pemutar alpha dan ikut di dat
   const g2 = await A('POST', '/api/admin/gifts', { name: 'Alpha2', price: 10, animationUrl: up.body.url, animationAlphaUrl: up.body.alphaUrl, animationAlphaLayout: 'half' });
   await A('DELETE', `/api/admin/gifts/${g2.body.id}`);
   assert.equal(fs.existsSync(path.join(dir, up.body.alphaUrl.split('/uploads/')[1])), false);
+});
+
+test('video VAP dengan kotak vapc: posisi warna & mask dibaca dari file', { skip: !hasFfmpeg }, async () => {
+  // mask putih 48x64 di KIRI, warna merah 96x64 di kanan (bukan tata letak bawaan)
+  const f = path.join(os.tmpdir(), `vapc-${Date.now()}.mp4`);
+  const r = spawnSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=c=white:s=48x64:d=1:r=10', '-f', 'lavfi', '-i', 'color=c=red:s=96x64:d=1:r=10', '-filter_complex', '[0][1]hstack,format=yuv420p', '-c:v', 'libx264', f]);
+  assert.equal(r.status, 0);
+  const json = Buffer.from(JSON.stringify({ info: { v: 2, f: 10, w: 96, h: 64, fps: 10, videoW: 144, videoH: 64, aFrame: [0, 0, 48, 64], rgbFrame: [48, 0, 96, 64], isVapx: 0, orien: 0 } }));
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(json.length + 8, 0);
+  head.write('vapc', 4, 'latin1');
+  fs.appendFileSync(f, Buffer.concat([head, json]));
+  assert.deepEqual(require('../src/lib/alphaVideo').readVapc(f).rgb, [48, 0, 96, 64]);
+
+  const up = await upload(f, '?layout=vap');
+  assert.equal(up.status, 201, JSON.stringify(up.body));
+  assert.equal(up.body.alphaLayout, 'vap:0.3333,0.0000,0.6667,1.0000,0.0000,0.0000,0.3333,1.0000');
+  const dir = require('../src/lib/storage').UPLOAD_DIR;
+  const px = centerPixel(fs.readFileSync(path.join(dir, up.body.url.split('/uploads/')[1])));
+  assert.equal(px.size, '96,64');
+  assert.ok(px.rgb[0] > 150 && px.rgb[1] < 80, `merah penuh (mask putih): ${px.rgb}`);
+  const g = await A('POST', '/api/admin/gifts', { name: 'Vap', price: 10, animationUrl: up.body.url, animationAlphaUrl: up.body.alphaUrl, animationAlphaLayout: up.body.alphaLayout });
+  assert.equal(g.status, 201, JSON.stringify(g.body));
+  assert.equal((await A('PATCH', `/api/admin/gifts/${g.body.id}`, { animationAlphaLayout: 'vap:1,2,3' })).status, 400);
 });

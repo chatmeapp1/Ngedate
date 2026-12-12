@@ -291,12 +291,13 @@ router.post('/upload-video', storage.singleVideo, wrap(async (req, res) => {
     const s3m = require('../lib/s3media');
     const file = path.join(storage.UPLOAD_DIR, name);
     try {
-      // Kiri/kanan 50:50: simpan juga salinan dua sisi untuk pemutar alpha di app (transparan murni)
+      // Kiri/kanan 50:50 dan VAP: simpan juga salinan dua sisi untuk pemutar alpha di app (transparan murni)
       if (av.ALPHA_LAYOUTS.includes(layout)) {
         const aName = name.replace(/\.mp4$/, '.alpha.mp4');
-        if (await av.packAlpha(file, path.join(storage.UPLOAD_DIR, aName))) {
+        const alphaLayout = await av.alphaLayoutFor(file, layout).catch(() => null); // dibaca dari file asli (kotak vapc)
+        if (alphaLayout && (await av.packAlpha(file, path.join(storage.UPLOAD_DIR, aName)))) {
           await s3m.putFile('uploads', aName, storage.UPLOAD_DIR);
-          alpha = { alphaUrl: url.replace(/\.mp4$/, '.alpha.mp4'), alphaLayout: layout };
+          alpha = { alphaUrl: url.replace(/\.mp4$/, '.alpha.mp4'), alphaLayout };
         }
       }
       await av.convertAlpha(file, layout);
@@ -419,7 +420,7 @@ function giftFields(b, optional) {
     active: v.bool(b.active, 'Aktif', { optional: true }),
     animation_blend: v.bool(b.animationBlend, 'Mode transparan', { optional: true }),
     animation_alpha_url: b.animationAlphaUrl === '' ? null : v.str(b.animationAlphaUrl, 'Video alpha', { max: 500, optional: true }),
-    animation_alpha_layout: b.animationAlphaLayout === '' ? null : v.str(b.animationAlphaLayout, 'Tata letak alpha', { max: 10, optional: true, pattern: /^(half|half-r)$/ }),
+    animation_alpha_layout: b.animationAlphaLayout === '' ? null : v.str(b.animationAlphaLayout, 'Tata letak alpha', { max: 80, optional: true, pattern: /^(half|half-r|vap:[01]\.\d{4}(,[01]\.\d{4}){7})$/ }),
     host_multiplier: v.int(b.hostMultiplier, 'Pengali host', { min: 1, max: 5, optional: true }),
     lucky_weight: v.num(b.luckyWeight, 'Peluang Lucky Box', { min: 0, max: 1e9, optional: true }),
     jackpot: v.bool(b.jackpot, 'Lucky Gift', { optional: true }),
