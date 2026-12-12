@@ -37,7 +37,7 @@ router.get('/users', wrap(async (req, res) => {
     // ID dicocokkan persis (parameter terpisah dari pola LIKE)
     params.push(q);
     const j = params.length;
-    where.push(`(u.username LIKE $${i} OR lower(u.display_name) LIKE $${i} OR u.email LIKE $${i} OR u.id::text = $${j})`);
+    where.push(`(u.username LIKE $${i} OR lower(u.display_name) LIKE $${i} OR u.email LIKE $${i} OR lower(u.google_email) LIKE $${i} OR u.id::text = $${j})`);
   }
   if (role) {
     params.push(role);
@@ -57,6 +57,7 @@ router.get('/users', wrap(async (req, res) => {
   );
   res.json(rows.map((u) => ({
     ...publicUser(u, { self: true }),
+    googleEmail: u.google_email || null,
     lastIp: u.last_ip, lastDeviceId: u.last_device_id, lastLoginAt: u.last_login_at, deviceOthers: u.device_others,
   })));
 }));
