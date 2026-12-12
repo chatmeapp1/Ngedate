@@ -177,6 +177,9 @@ export default function LiveHost() {
   // Saklar "Efek kecantikan": hanya menghidup/matikan efek. Mesin tetap sesuai admin, kamera tidak diganti.
   const [fxOn, setFxOn] = useState(true);
   const fxSaved = useRef<Beauty | null>(null);
+  useEffect(() => {
+    storage.get('amora.live.fx').then((v) => { if (v === '0') setFxOn(false); }).catch(() => {});
+  }, []);
   const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, gpuAllowed && useGpu ? nosEngine : 'agora');
   const setGpuPref = (on: boolean) => {
     setUseGpu(on);
@@ -215,6 +218,10 @@ export default function LiveHost() {
   const setFx = (on: boolean) => {
     if (on === fxOn) return;
     setFxOn(on);
+    storage.set('amora.live.fx', on ? '1' : '0').catch(() => {});
+    agora.setFxEnabled(on);
+    // Tencent: saklar hanya melewati efek, semua pengaturan & filter tetap tersimpan
+    if (agora.gpuActive) return;
     if (!on) {
       fxSaved.current = agora.beauty;
       agora.setBeauty(NO_BEAUTY);
@@ -223,6 +230,8 @@ export default function LiveHost() {
       agora.setBeauty(fxSaved.current);
     }
   };
+  // Saklar Kecantikan diteruskan ke mesin (juga saat nilai tersimpan dimuat)
+  useEffect(() => { agora.setFxEnabled(fxOn); }, [fxOn, agora.setFxEnabled]);
   const useAgora = agoraWanted && agora.available;
   const room = useLiveRoom(nativeAvail ? cur?.id ?? null : null);
 

@@ -291,7 +291,7 @@ export function LiveHostMenu(p: Props) {
 
             {view === 'beauty' || view === 'gpu' || view === 'filter' ? (
               <>
-                {false && view === 'gpu' ? (
+                {view === 'gpu' ? (
                   <View style={s.toggleRow}>
                     <Text style={s.toggleLabel}>Efek kecantikan</Text>
                     <Switch value={fx} onValueChange={(v) => { p.onFx?.(v); }} trackColor={{ false: 'rgba(255,255,255,0.25)', true: '#8B5CF6' }} thumbColor="#fff" />
@@ -334,7 +334,7 @@ export function LiveHostMenu(p: Props) {
                   </View>
                 ) : null}
                 {view === 'gpu' && !fx ? (
-                  <Text style={s.engine}>Efek kecantikan dimatikan. Nyalakan saklar di atas untuk memakainya.</Text>
+                  <Text style={s.engine}>Kecantikan mati: kamera tampil asli. Pengaturanmu tetap tersimpan, nyalakan saklar untuk memakainya lagi.</Text>
                 ) : view === 'gpu' && cat === 'filter' ? (
                   <View>
                     {!p.gpu ? <Text style={s.engine}>Menyiapkan Beauty…</Text> : null}

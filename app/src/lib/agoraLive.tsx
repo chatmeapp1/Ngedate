@@ -152,6 +152,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
   const gpRef = useRef(false);
   const extRef = useRef(false); // true = Tencent jalan sebagai filter Agora (kamera tetap milik Agora)
   const [extOn, setExtOn] = useState(false);
+  const fxRef = useRef(true); // saklar Kecantikan: mati = Tencent dilewati (pengaturan tetap tersimpan)
   const extReadyRef = useRef(false); // filter Tencent sudah terpasang di Agora (tetap hidup saat pindah ke Kecantikan)
   const [gpWhy, setGpWhy] = useState(''); // alasan Tencent tidak jalan (untuk diagnosa di menu)
   const wantGp = beautyEngine !== 'agora' && !!extModule(beautyEngine)?.isAvailable();
@@ -320,7 +321,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
           activeRef.current = 'agora';
           setGp(false);
         } else if (extReadyRef.current) {
-          extModule(to)?.setExtBypass?.(false);
+          extModule(to)?.setExtBypass?.(!fxRef.current);
           extRef.current = true;
           setExtOn(true);
           gpRef.current = true;
@@ -337,6 +338,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
               m.stop();
               setGpWhy('Agora menolak filter Efek Pro (kode ' + r + ')');
             } else {
+              m.setExtBypass?.(!fxRef.current);
               extReadyRef.current = true;
               extRef.current = true;
               setExtOn(true);
@@ -647,7 +649,12 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
   }, [ready, gp, front, extOn]);
 
-  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, filterList: async () => extModule(activeRef.current)?.filters?.() ?? [],
+  const setFxEnabled = useCallback((on: boolean) => {
+    fxRef.current = on;
+    if (extReadyRef.current && extRef.current) tencentBeauty()?.setExtBypass?.(!on);
+  }, []);
+
+  return { setFxEnabled, available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, filterList: async () => extModule(activeRef.current)?.filters?.() ?? [],
     filterApply: async (id: string) => (await extModule(activeRef.current)?.applyFilter?.(id)) ?? 'Beauty belum aktif',
     filterClear: () => extModule(activeRef.current)?.clearFilter?.(),
     gpuStatus: () =>
