@@ -108,21 +108,24 @@ test('room tiket: host mengunci dengan gift, penonton harus membayar tiket (host
   assert.equal(kicked[0].id, liveId);
   assert.equal((await api('GET', `/api/live/${liveId}`, { token: tok })).body.viewers, 0, 'hitungan penonton dikosongkan');
   assert.equal((await api('GET', `/api/live/${liveId}`, { token: inside.token })).body.locked, true);
-  assert.equal((await join(sIn, liveId)).ok, false, 'tidak bisa masuk ulang tanpa tiket');
+  const re = await join(sIn, liveId);
+  assert.equal(re.preview, true, 'tanpa tiket hanya pratinjau');
+  assert.equal((await api('GET', `/api/live/${liveId}`, { token: tok })).body.viewers, 0, 'pratinjau tidak dihitung sebagai penonton');
 
   // tanda kunci di daftar live dan kartu host
   const list = (await api('GET', '/api/live', { token: fan.token })).body;
   assert.equal(list[0].ticket.price, 2000);
   assert.equal((await api('GET', `/api/hosts/${host.id}`, { token: fan.token })).body.liveTicket, 2000);
 
-  // belum bayar: detail hanya info tiket; tidak bisa masuk socket, chat, atau kirim gift lain
+  // belum bayar: pratinjau (video buram di app, obrolan & penonton terlihat); tidak bisa chat atau kirim gift lain
   const d1 = (await api('GET', `/api/live/${liveId}`, { token: fan.token })).body;
   assert.equal(d1.locked, true);
   assert.equal(d1.ticket.name, 'Apple');
-  assert.equal(d1.agora, null);
-  assert.equal(d1.chat.length, 0);
+  assert.ok(Array.isArray(d1.chat));
   const sFan = await connect(fan.token);
-  assert.equal((await join(sFan, liveId)).ok, false, 'belum bayar tidak boleh masuk room');
+  const pv = await join(sFan, liveId);
+  assert.equal(pv.preview, true, 'belum bayar hanya pratinjau');
+  assert.equal((await api('GET', `/api/live/${liveId}/viewers`, { token: fan.token })).status, 200, 'daftar penonton terlihat');
   assert.equal((await api('POST', `/api/live/${liveId}/chat`, { token: fan.token, body: { body: 'halo' } })).status, 403);
   const other = await api('POST', `/api/live/${liveId}/gift`, { token: fan.token, body: { giftId: cheap, count: 1 } });
   assert.equal(other.status, 403);

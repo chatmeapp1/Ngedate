@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { tencentBeauty, type TencentBeautyNative } from '../../modules/tencent-beauty';
 
 /**
@@ -744,8 +744,10 @@ export function holdLowQuality(): () => void {
 }
 
 /** Penonton: masuk channel sebagai audience dan menampilkan video host. */
-export function AgoraRemoteView({ join, hostUid, onVideo }: { join: AgoraJoin; hostUid: number; onVideo?: (on: boolean) => void }) {
+/** blur = pratinjau room tiket yang belum dibayar: aliran kecil, tanpa suara, gambar dibuat buram. */
+export function AgoraRemoteView({ join, hostUid, onVideo, blur }: { join: AgoraJoin; hostUid: number; onVideo?: (on: boolean) => void; blur?: boolean }) {
   const [remote, setRemote] = useState<number | null>(null);
+  const win = useWindowDimensions();
   const [renderKey, setRenderKey] = useState(0);
   const a = agoraLib();
 
@@ -786,9 +788,19 @@ export function AgoraRemoteView({ join, hostUid, onVideo }: { join: AgoraJoin; h
     const h = {
       onUserJoined: (_c: unknown, uid: number) => {
         if (uid !== hostUid) return;
-        viewerTarget = { appId: join.appId, uid };
-        applyViewerQuality();
-        applyViewerMute();
+        if (blur) {
+          // Pratinjau: cukup aliran kecil tanpa suara
+          try {
+            (e as any)?.setRemoteVideoStreamType?.(uid, (a as any).VideoStreamType?.VideoStreamLow ?? 1);
+            (e as any)?.muteRemoteAudioStream?.(uid, true);
+          } catch {
+            /* abaikan */
+          }
+        } else {
+          viewerTarget = { appId: join.appId, uid };
+          applyViewerQuality();
+          applyViewerMute();
+        }
         setRemote(uid);
       },
       onUserOffline: (_c: unknown, uid: number) => {
@@ -803,7 +815,7 @@ export function AgoraRemoteView({ join, hostUid, onVideo }: { join: AgoraJoin; h
       channelProfile: a.ChannelProfileType.ChannelProfileLiveBroadcasting,
       clientRoleType: a.ClientRoleType.ClientRoleAudience,
       audienceLatencyLevel: a.AudienceLatencyLevelType.AudienceLatencyLevelLowLatency,
-      autoSubscribeAudio: true,
+      autoSubscribeAudio: !blur,
       autoSubscribeVideo: true,
       publishCameraTrack: false,
       publishMicrophoneTrack: false,
@@ -818,9 +830,23 @@ export function AgoraRemoteView({ join, hostUid, onVideo }: { join: AgoraJoin; h
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [join.appId, join.channel, join.uid, join.token, hostUid]);
+  }, [join.appId, join.channel, join.uid, join.token, hostUid, blur]);
 
   if (!a || remote == null) return null;
+  if (blur) {
+    // Buram: video digambar sangat kecil lalu diperbesar (TextureView menghaluskan piksel), ditambah lapisan gelap
+    const f = 14;
+    const w = Math.ceil(win.width / f);
+    const h = Math.ceil(win.height / f);
+    return (
+      <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
+        <View style={{ position: 'absolute', width: w, height: h, left: (win.width - w) / 2, top: (win.height - h) / 2, transform: [{ scale: f }] }}>
+          <RenderView key={renderKey} a={a} style={StyleSheet.absoluteFill} canvas={{ uid: remote, renderMode: a.RenderModeType.RenderModeHidden }} />
+        </View>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,6,20,0.35)' }]} />
+      </View>
+    );
+  }
   return <RenderView key={renderKey} a={a} style={StyleSheet.absoluteFill} canvas={{ uid: remote, renderMode: a.RenderModeType.RenderModeHidden }} />;
 }
 

@@ -225,7 +225,9 @@ export function useLiveRoom(liveId: number | null) {
       }),
       // Host mengunci room (tiket): dikeluarkan dari room, muat ulang detail supaya layar tiket muncul
       onRealtime<{ id: number }>('live:locked', (e) => {
-        if (e.id === liveId) load();
+        if (e.id !== liveId) return;
+        load();
+        emitRealtime('live:join', { id: liveId, fresh: false }); // tetap melihat obrolan & penonton sebagai pratinjau
       }),
       onRealtime<{ id: number; note: { text: string; until: string | null } | null }>('live:note', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, note: e.note } : d))),
       onRealtime<{ id: number; title: string }>('live:title', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, title: e.title } : d))),

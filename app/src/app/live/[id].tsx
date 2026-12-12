@@ -191,7 +191,7 @@ export default function LiveRoom() {
       {pkL ? <LinearGradient pointerEvents="none" colors={['#0B0716', '#120A22', '#0B0716']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} /> : null}
       {d?.agora && hasAgora() && !ended ? (
         <View pointerEvents="none" style={pkL ? { position: 'absolute', overflow: 'hidden', ...pkL.vLeft } : StyleSheet.absoluteFill}>
-          <AgoraRemoteView join={d.agora} hostUid={d.host.id} onVideo={setAgoraVideo} />
+          <AgoraRemoteView join={d.agora} hostUid={d.host.id} onVideo={setAgoraVideo} blur={!!d.locked} />
         </View>
       ) : null}
       {/* Battle PK: video host lawan di sebelah kanan */}
@@ -204,7 +204,6 @@ export default function LiveRoom() {
       {url && !ended ? <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} /> : null}
       {!ended && !(d?.agora && hasAgora() ? agoraVideo : url ? hlsReady : false) ? <LiveLoading avatar={d?.host.avatarUrl || avatar} /> : null}
 
-      {d?.locked && !ended ? <LiveTicketGate detail={d} avatar={avatar} onPaid={rejoin} /> : null}
 
       {/* Lapisan UI: bisa disembunyikan dengan geser ke kiri (layar bersih) */}
       <Animated.View pointerEvents={clean ? 'none' : 'box-none'} style={[StyleSheet.absoluteFill, { opacity: ui }]}>
@@ -228,7 +227,7 @@ export default function LiveRoom() {
         <LiveChallengeList
           items={d.challenges}
           top={insets.top + 76}
-          onPick={d && user && d.host.id !== user.id ? (c) => { setPick({ giftId: c.giftId, requestId: 0 }); setGiftOpen(true); } : undefined}
+          onPick={d && user && d.host.id !== user.id && !d.locked ? (c) => { setPick({ giftId: c.giftId, requestId: 0 }); setGiftOpen(true); } : undefined}
         />
       ) : null}
       {/* Saat tidak ada video: area geser di tengah layar (tidak menutupi obrolan) */}
@@ -253,11 +252,13 @@ export default function LiveRoom() {
       ) : null}
 
       {!ended ? <LiveNotePill note={d?.note} top={insets.top + 140} /> : null}
-      {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setToolsOpen(true)} onGame={canPark ? () => setGameListOpen(true) : undefined} onOpenGame={canPark ? (g) => (setGameKey(g === 'Lucky Gem' ? 'gem' : g === 'Teen Pati' ? 'patti' : g === 'Luck 77' ? 'luck' : g === 'Slot 77' ? 'slots' : g === 'Sweet Candy' ? 'candy' : 'park'), setGameOpen(true)) : undefined} onGift={d && user && d.host.id !== user.id ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
+      {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended && !d?.locked} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setToolsOpen(true)} onGame={canPark ? () => setGameListOpen(true) : undefined} onOpenGame={canPark ? (g) => (setGameKey(g === 'Lucky Gem' ? 'gem' : g === 'Teen Pati' ? 'patti' : g === 'Luck 77' ? 'luck' : g === 'Slot 77' ? 'slots' : g === 'Sweet Candy' ? 'candy' : 'park'), setGameOpen(true)) : undefined} onGift={d && user && d.host.id !== user.id && !d.locked ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
       {!ended && !tools.noNotify ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
       {!ended && !tools.noNotify ? <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} /> : null}
       {!ended && quick && !giftOpen ? <LiveQuickGift key={quick.at} liveId={liveId} gift={quick.gift} step={quick.count} bottom={insets.bottom + 235} onGone={() => setQuick(null)} /> : null}
       </Animated.View>
+      {/* Room tiket belum dibayar: kartu kecil di tengah, video tetap buram di belakang, obrolan & penonton terlihat */}
+      {d?.locked && !ended ? <LiveTicketGate detail={d} onPaid={rejoin} /> : null}
       {!ended ? <LuckyWinFx /> : null}
       {!ended ? <LuckyBoxReveal /> : null}
       {gameListOpen && !ended ? <GameList onClose={() => setGameListOpen(false)} onPick={(k) => (setGameListOpen(false), setGameKey(k === 'gem' ? 'gem' : k === 'patti' ? 'patti' : k === 'luck' ? 'luck' : k === 'slots' ? 'slots' : k === 'candy' ? 'candy' : 'park'), setGameOpen(true))} /> : null}
