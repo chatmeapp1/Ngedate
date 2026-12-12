@@ -396,6 +396,22 @@ async function ticketInfoOf(giftId) {
   return { giftId: Number(g.id), name: g.name, icon: g.icon, imageUrl: g.image_url, price: Number(g.price) };
 }
 
+/** Pesan obrolan versi penonton: tanpa angka penghasilan host */
+function viewerChat(m) {
+  return m.giftInfo ? { ...m, giftInfo: { ...m.giftInfo, hostIncome: undefined } } : m.boxInfo ? { ...m, boxInfo: { ...m.boxInfo, hostIncome: undefined } } : m;
+}
+
+/** Room tiket yang belum dibayar: boleh pratinjau (lihat obrolan & penonton) bila siaran masih berjalan. */
+async function previewable(userId, id) {
+  try {
+    const s = await load(id, userId);
+    if (s.status === 'ended') return null;
+    return s;
+  } catch (e) {
+    return null;
+  }
+}
+
 /** Boleh masuk: host, room tidak dikunci, atau sudah punya tiket untuk siaran ini. */
 async function hasAccess(s, userId) {
   if (!s.ticket_gift_id || Number(s.host_id) === Number(userId)) return true;
@@ -420,21 +436,24 @@ async function detail(id, viewerId) {
   const live = s.status !== 'ended';
   const ticket = await ticketInfoOf(s.ticket_gift_id);
   // Room tiket: yang belum bayar hanya melihat info tiket (tanpa token video, obrolan, atau penonton)
+  // Room tiket, belum bayar: pratinjau saja. Video dikirim (aplikasi menampilkannya buram & tanpa suara), obrolan dan
+  // penonton terlihat, tetapi tidak bisa mengirim obrolan / gift lain sampai tiket dibeli.
   if (ticket && !(await hasAccess(s, viewerId))) {
+    const preview = s.status === 'live' && config.liveProvider === 'agora';
     return {
       provider: config.liveProvider,
-      agora: null,
+      agora: preview ? agoraInfo(s, viewerId, false) : null,
       id: Number(s.id),
       title: s.title,
-      note: null,
+      note: s.note && (!s.note_until || new Date(s.note_until) > new Date()) ? { text: s.note, until: s.note_until } : null,
       status: s.status,
       startedAt: s.started_at,
       endedReason: s.ended_reason,
-      viewers: 0,
+      viewers: s.status === 'live' ? realtime.shownCount(Number(s.id)) : 0,
       playbackUrl: null,
       host: hostBrief(s),
       joins: [],
-      chat: [],
+      chat: s.status === 'live' ? (chatBuffers.get(Number(s.id)) || []).map(viewerChat) : [],
       locked: true,
       ticket,
     };
@@ -462,14 +481,14 @@ async function detail(id, viewerId) {
     // penonton yang baru bergabung (60 detik terakhir): layar yang baru tersambung ulang menampilkannya
     joins: (joinBuffers.get(Number(s.id)) || []).filter((j) => Date.now() - new Date(j.at).getTime() < 60_000),
     pk: live_ ? await pk.forStream(Number(s.id), viewerId) : null,
-    chat: (chatBuffers.get(Number(s.id)) || []).map((m) => (Number(s.host_id) === viewerId ? m : m.giftInfo ? { ...m, giftInfo: { ...m.giftInfo, hostIncome: undefined } } : m.boxInfo ? { ...m, boxInfo: { ...m.boxInfo, hostIncome: undefined } } : m)),
+    chat: (chatBuffers.get(Number(s.id)) || []).map((m) => (Number(s.host_id) === viewerId ? m : viewerChat(m))),
   };
 }
 
 /** Dipakai socket (live:join): siaran yang boleh ditonton oleh pengguna ini, atau null. */
 /** Angka ringkas di atas room: total diamond gift siaran ini dan peringkat host jam ini (berdasarkan diamond yang diterima sejak awal jam). */
 async function stats(userId, id) {
-  const s = await watchable(userId, id);
+  const s = (await watchable(userId, id)) || (await previewable(userId, id));
   if (!s) throw notFound('Siaran tidak ditemukan');
   const { rows } = await db.query(
     `WITH h AS (
@@ -575,7 +594,7 @@ async function setNote(hostId, id, textRaw) {
  * penonton lain melihat nilai koin yang dikirim.
  */
 async function viewerList(userId, id) {
-  const s = await watchable(userId, id);
+  const s = (await watchable(userId, id)) || (await previewable(userId, id));
   if (!s) throw notFound('Siaran tidak ditemukan');
   const isHost = Number(s.host_id) === userId;
   const ids = realtime.liveViewerIds(id).slice(-50);
@@ -1073,6 +1092,7 @@ module.exports = {
   liveInfoMap,
   detail,
   watchable,
+  previewable,
   notePeak,
   hostCurrent,
   heartbeat,

@@ -45,6 +45,10 @@ function dropViewer(id, userId) {
 }
 
 function liveLeave(socket, id, { graceful = false } = {}) {
+  if (socket.data.preview && socket.data.preview.has(id)) {
+    socket.data.preview.delete(id);
+    if (!(socket.data.live && socket.data.live.has(id))) socket.leave(`live:${id}`);
+  }
   // Host yang memantau room siarannya sendiri: tidak dihitung sebagai penonton
   if (socket.data.hostLive && socket.data.hostLive.has(id)) {
     socket.data.hostLive.delete(id);
@@ -77,6 +81,7 @@ async function kickViewers(id, exceptUserId, keep = new Set()) {
     if (Number(sk.data.userId) === Number(exceptUserId) || keep.has(Number(sk.data.userId))) continue;
     sk.leave(`live:${id}`);
     if (sk.data.live) sk.data.live.delete(id);
+    if (sk.data.preview) sk.data.preview.delete(id);
     if (sk.data.announced) sk.data.announced.delete(id);
     sk.emit('live:locked', { id });
     n++;
@@ -175,7 +180,16 @@ function attach(httpServer) {
       const id = Number(data && data.id);
       if (!Number.isSafeInteger(id)) return typeof ack === 'function' && ack({ ok: false });
       const s = await require('./services/live').watchable(userId, id);
-      if (!s) return typeof ack === 'function' && ack({ ok: false });
+      if (!s) {
+        // Room tiket belum dibayar: ikut room hanya untuk melihat obrolan & jumlah penonton (tidak dihitung, tidak diumumkan)
+        const p = await require('./services/live').previewable(userId, id);
+        if (!p) return typeof ack === 'function' && ack({ ok: false });
+        socket.data.preview = socket.data.preview || new Set();
+        socket.data.preview.add(id);
+        socket.join(`live:${id}`);
+        return typeof ack === 'function' && ack({ ok: true, count: shownCount(id), preview: true });
+      }
+      if (socket.data.preview && socket.data.preview.has(id)) socket.data.preview.delete(id); // tiket baru dibeli
       if (Number(s.host_id) === userId) {
         // Host: ikut room untuk menerima obrolan & jumlah penonton, tanpa menambah hitungan penonton
         socket.data.hostLive = socket.data.hostLive || new Set();
