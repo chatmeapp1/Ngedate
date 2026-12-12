@@ -527,7 +527,7 @@ export default function LiveHost() {
             <Ionicons name="close" size={22} color="#fff" />
           </Pressable>
         </View>
-        <LiveStatsRow stats={room.stats} top={insets.top + 56} left={14} />
+        <LiveStatsRow stats={room.stats} top={insets.top + 64} left={14} />
         {room.detail?.challenges?.length ? <LiveChallengeList items={room.detail.challenges} top={insets.top + (cur.status === 'live' ? 110 : 78)} left={14} /> : null}
         {cur.status === 'live' ? (
           <View style={[s.timerRow, { top: insets.top + 82 }]} pointerEvents="none">

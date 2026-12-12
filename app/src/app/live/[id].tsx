@@ -225,7 +225,7 @@ export default function LiveRoom() {
         </Pressable>
       </View>
 
-      <LiveStatsRow stats={stats} top={insets.top + 54} />
+      <LiveStatsRow stats={stats} top={insets.top + 62} />
       {!ended && d?.challenges?.length ? (
         <LiveChallengeList
           items={d.challenges}
