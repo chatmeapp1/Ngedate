@@ -26,7 +26,7 @@ import { LiveHostBar } from '@/components/LiveHostBar';
 import { LiveRoomTools } from '@/components/LiveRoomTools';
 import { GameList } from '@/components/GameList';
 import { ParkGame } from '@/components/ParkGame';
-import { setViewerMuted, setViewerSaveData } from '@/lib/agoraLive';
+import { holdLowQuality, setViewerMuted, setViewerSaveData } from '@/lib/agoraLive';
 import { useLiveTools } from '@/lib/liveTools';
 import { useAuth } from '@/context/auth';
 import { AgoraOpponentView, AgoraRemoteView, hasAgora } from '@/lib/agoraLive';
@@ -174,6 +174,9 @@ export default function LiveRoom() {
   // Battle PK: tampil bila PK sedang berjalan (atau baru selesai, untuk menampilkan hasil)
   const pk = d?.pk && d.pk.status !== 'invited' && hasAgora() ? d.pk : null;
   const pkL = pk ? pkLayout(winW, insets.top + 86) : null;
+  // PK: dua video setengah layar; pakai aliran kecil host juga supaya HP tidak berat (tidak patah-patah)
+  const pkOn = pk?.status === 'active';
+  useEffect(() => (pkOn ? holdLowQuality() : undefined), [pkOn]);
 
   if (failed) {
     return (

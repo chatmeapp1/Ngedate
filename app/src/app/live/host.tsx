@@ -575,6 +575,8 @@ export default function LiveHost() {
             setFront((f) => !f);
           }}
           agoraTools={useAgora}
+          mirror={agora.mirror}
+          onMirror={agora.setMirror}
           onPk={useAgora && cur?.status === 'live' && !pk ? () => setPkSheet(true) : undefined}
           beauty={agora.beauty}
           beautyOk={agora.beautyOk}
@@ -732,6 +734,8 @@ export default function LiveHost() {
             onToggleMute={() => {}}
             onFlip={() => {}}
             agoraTools={useAgora}
+          mirror={agora.mirror}
+          onMirror={agora.setMirror}
             beauty={agora.beauty}
             beautyOk={agora.beautyOk}
             gpu={agora.gpuActive}
@@ -842,6 +846,8 @@ export default function LiveHost() {
                 else setFront((f) => !f);
               }}
               agoraTools={useAgora}
+          mirror={agora.mirror}
+          onMirror={agora.setMirror}
               beauty={agora.beauty}
               beautyOk={agora.beautyOk}
               gpu={agora.gpuActive}

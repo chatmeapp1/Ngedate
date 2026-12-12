@@ -198,6 +198,8 @@ export const EN: Record<string, string> = {
  "Kebijakan Siaran Langsung": "Live Streaming Policy",
  "Silakan masukkan judul untuk room live": "Enter a title for your live room",
  "Putar": "Flip",
+ "Cermin: nyala": "Mirror: on",
+ "Cermin: mati": "Mirror: off",
  "Mulai Live": "Go Live",
  "Izinkan kamera": "Allow camera",
  "Izinkan akses kamera untuk mulai live": "Allow camera access to go live",
