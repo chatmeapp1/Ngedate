@@ -9,6 +9,8 @@ export const EN: Record<string, string> = {
  "Masuk": "Sign in",
  "ID pengguna ada di menu Saya. Akun baru dibuat otomatis lewat": "Your user ID is in the Me menu. A new account is created automatically via",
  "Login cepat": "Quick login",
+ "Kirim gift untuk masuk live eksklusif": "Send a gift to enter exclusive live",
+ "Kirim & buka": "Send & unlock",
  ", lalu atur password di Saya &gt; Pengaturan akun.": ", then set a password in Me > Account settings.",
  "Gagal masuk": "Sign in failed",
  "Ngobrol seru dengan teman baru": "Chat with new friends",
