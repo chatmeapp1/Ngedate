@@ -284,7 +284,7 @@ export function LiveHostMenu(p: Props) {
           </View>
         ) : (
           <View style={{ gap: 14 }}>
-            <Pressable onPress={() => setView('main')} style={s.back} hitSlop={8}>
+            <Pressable onPress={() => setView('main')} onLongPress={() => { if (view === 'gpu' || view === 'beauty') Alert.alert('Info teknis', p.gpuStatus?.() ?? '-'); }} style={s.back} hitSlop={8}>
               <Ionicons name="chevron-back" size={18} color="#fff" />
               <Text style={s.title}>{view === 'beauty' || view === 'gpu' || view === 'filter' ? 'Kecantikan' : view === 'res' ? 'Resolusi' : view === 'note' ? 'Pengumuman' : view === 'lock' ? 'Kunci room' : view === 'share' ? 'Bagikan live' : 'Edit ruang'}</Text>
             </Pressable>
@@ -297,7 +297,7 @@ export function LiveHostMenu(p: Props) {
                     <Switch value={fx} onValueChange={(v) => { p.onFx?.(v); }} trackColor={{ false: 'rgba(255,255,255,0.25)', true: '#8B5CF6' }} thumbColor="#fff" />
                   </View>
                 ) : null}
-                {p.gpuAllowed !== undefined && p.filterOk ? (
+                {false && p.gpuAllowed !== undefined && p.filterOk ? (
                   <View style={s.tabs}>
                     {([['beauty', 'Kecantikan'], ['gpu', 'Efek Pro']] as const).map(([k, label]) => (
                       <Pressable

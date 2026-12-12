@@ -156,7 +156,8 @@ export default function LiveHost() {
     // 'amora.live.bad' = 1: HP ini pernah mati saat Beauty menyala, jadi Beauty tidak dicoba lagi otomatis (tidak ada putaran crash).
     Promise.all([storage.get('amora.live.bad'), storage.get('amora.live.try'), apkStamp()])
       .then(([bad, t, st]) => {
-        setUseGpu(false);
+        // Kecantikan langsung memakai Tencent bila tersedia (satu panel, tanpa tab Efek Pro); gagal = otomatis Agora
+        setUseGpu(bad !== st && t !== st);
         if (bad === st) {
           setNosBad(true);
         } else if (t === st) {

@@ -36,6 +36,7 @@ static std::atomic<long> g_frames(0);
 static std::atomic<long> g_done(0);
 static std::atomic<int> g_lastFormat(-1);
 static std::atomic<int> g_started(0);
+static std::atomic<int> g_swap(-1);
 
 static void detachThread(void*) { if (g_vm) g_vm->DetachCurrentThread(); }
 
@@ -58,8 +59,8 @@ class TencentFilter : public IExtensionVideoFilter {
   int stop() override { g_started = 0; return 0; }
   void getVideoFormatWanted(VideoFrameData::Type& type, RawPixelBuffer::Format& format) override {
     type = VideoFrameData::Type::kRawPixels;
-    // Penamaan Agora mengikuti libyuv: kABGR = urutan memori R,G,B,A (sama dengan OpenGL)
-    format = RawPixelBuffer::Format::kABGR;
+    // kRGBA terbukti diterima Agora (kABGR ditolak, kode -3). Urutan byte dideteksi per frame di adaptVideoFrame.
+    format = RawPixelBuffer::Format::kRGBA;
   }
   ProcessResult adaptVideoFrame(agora_refptr<IVideoFrame> in, agora_refptr<IVideoFrame>& out) override {
     out = in;
@@ -68,16 +69,25 @@ class TencentFilter : public IExtensionVideoFilter {
     VideoFrameData d;
     if (in->getVideoFrameData(d) != 0) return kBypass;
     g_lastFormat = (int)d.pixels.format;
-    const bool memRgba = d.pixels.format == RawPixelBuffer::Format::kABGR;  // memori R,G,B,A
-    const bool memAbgr = d.pixels.format == RawPixelBuffer::Format::kRGBA;  // memori A,B,G,R (libyuv "RGBA")
-    if (d.type != VideoFrameData::Type::kRawPixels || !(memRgba || memAbgr)) return kBypass;
+    if (d.type != VideoFrameData::Type::kRawPixels) return kBypass;
+    if (d.pixels.format != RawPixelBuffer::Format::kRGBA && d.pixels.format != RawPixelBuffer::Format::kABGR) return kBypass;
     if (!d.pixels.data || d.width <= 0 || d.height <= 0 || d.pixels.size < d.width * d.height * 4) return kBypass;
     JNIEnv* e = env();
     if (!e || !g_cls || !g_onFrame) return kBypass;
     uint32_t* px = reinterpret_cast<uint32_t*>(d.pixels.data);
     const long np = (long)d.width * d.height;
-    // Ubah ke urutan memori R,G,B,A untuk OpenGL/Tencent, dan alpha penuh (alpha kamera bisa 0)
-    if (memAbgr) { for (long i = 0; i < np; i++) px[i] = __builtin_bswap32(px[i]); }
+    // Cari posisi alpha (byte yang selalu 255) dari sampel piksel: di depan = memori A,B,G,R (penamaan libyuv),
+    // di belakang = memori R,G,B,A. OpenGL/Tencent butuh R,G,B,A.
+    int a0 = 0, a3 = 0, n = 0;
+    for (long i = 0; i < np; i += np / 64 + 1) {
+      const uint8_t* q = d.pixels.data + i * 4;
+      if (q[0] >= 250) a0++;
+      if (q[3] >= 250) a3++;
+      n++;
+    }
+    const bool swap = a0 == n && a3 < n;
+    g_swap = swap ? 1 : 0;
+    if (swap) { for (long i = 0; i < np; i++) px[i] = __builtin_bswap32(px[i]); }
     for (long i = 0; i < np; i++) d.pixels.data[i * 4 + 3] = 255;
     jobject buf = e->NewDirectByteBuffer(d.pixels.data, (jlong)d.width * d.height * 4);
     if (!buf) { e->ExceptionClear(); return kBypass; }
@@ -85,7 +95,7 @@ class TencentFilter : public IExtensionVideoFilter {
     if (e->ExceptionCheck()) { e->ExceptionClear(); ok = JNI_FALSE; }
     e->DeleteLocalRef(buf);
     // Kembalikan ke urutan memori yang diminta Agora
-    if (memAbgr) { for (long i = 0; i < np; i++) px[i] = __builtin_bswap32(px[i]); }
+    if (swap) { for (long i = 0; i < np; i++) px[i] = __builtin_bswap32(px[i]); }
     if (ok) g_done++;
     return kSuccess;
   }
@@ -176,7 +186,7 @@ Java_expo_modules_tencentbeauty_TencentFilterBridge_nativeRegisterDirect(JNIEnv*
 extern "C" JNIEXPORT jstring JNICALL
 Java_expo_modules_tencentbeauty_TencentFilterBridge_nativeStats(JNIEnv* e, jclass) {
   char s[160];
-  snprintf(s, sizeof(s), "ext reg=%d jalan=%d frame=%ld diproses=%ld format=%d",
-           g_regState.load(), g_started.load(), g_frames.load(), g_done.load(), g_lastFormat.load());
+  snprintf(s, sizeof(s), "ext reg=%d jalan=%d frame=%ld diproses=%ld format=%d tukar=%d",
+           g_regState.load(), g_started.load(), g_frames.load(), g_done.load(), g_lastFormat.load(), g_swap.load());
   return e->NewStringUTF(s);
 }
