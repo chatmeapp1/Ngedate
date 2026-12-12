@@ -67,6 +67,7 @@ class TencentBeautyModule : Module() {
   private val makeupWanted = HashMap<String, Pair<String, Float>>()
   private val makeupApplied = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Float>>()
   @Volatile private var makeupDirty = false
+  @Volatile private var makeupInfo = ""
 
   companion object {
     /** Cincin buffer frame untuk Agora: statis & tidak pernah dibebaskan (lihat push) */
@@ -119,13 +120,13 @@ class TencentBeautyModule : Module() {
     synchronized(lock) { w = HashMap(makeupWanted); makeupDirty = false }
     for ((kind, v) in w) {
       if (makeupApplied[kind] == v) continue
-      val (eff, maskKey) = MAKEUP[kind] ?: continue
+      val (eff, _) = MAKEUP[kind] ?: continue
       try {
-        val extra = HashMap<String, String>()
-        if (v.first.isNotEmpty()) extra[maskKey] = "images/beauty/" + v.first
-        if (kind == "lips") extra["beauty.lips.lipsType"] = "2"
-        val strength = if (v.first.isEmpty()) 0 else Math.round(v.second.coerceIn(0f, 1f) * 100f)
-        a.setEffect(eff, strength, null, extra)
+        // SDK membaca gambar make-up dari resourcePath (relatif ke aset LightCore); kosong / 0 = mati
+        val res = if (v.first.isEmpty()) null else "images/beauty/" + v.first
+        val strength = if (res == null) 0 else Math.round(v.second.coerceIn(0f, 1f) * 100f)
+        val ok = a.setEffect(eff, strength, res, null)
+        makeupInfo = "$kind=${if (ok) "ok" else "tolak"}"
         makeupApplied[kind] = v
       } catch (e: Throwable) { lastError = "makeup $kind: ${e.message}" }
     }
@@ -314,7 +315,7 @@ class TencentBeautyModule : Module() {
     goodW = w; goodH = h; goodAt = System.currentTimeMillis()
     processed++
     lastMs = (System.nanoTime() - t0) / 1_000_000
-    extInfo = "${w}x$h rot=$r arah=$extOrient wajah=$faces ulang=$reused"
+    extInfo = "${w}x$h rot=$r arah=$extOrient wajah=$faces ulang=$reused mk=$makeupInfo"
     return true
   }
 
