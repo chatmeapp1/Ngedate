@@ -835,7 +835,7 @@ export function AgoraRemoteView({ join, hostUid, onVideo, blur }: { join: AgoraJ
   if (!a || remote == null) return null;
   if (blur) {
     // Buram: video digambar sangat kecil lalu diperbesar (TextureView menghaluskan piksel), ditambah lapisan gelap
-    const f = 14;
+    const f = 40;
     const w = Math.ceil(win.width / f);
     const h = Math.ceil(win.height / f);
     return (
@@ -843,7 +843,7 @@ export function AgoraRemoteView({ join, hostUid, onVideo, blur }: { join: AgoraJ
         <View style={{ position: 'absolute', width: w, height: h, left: (win.width - w) / 2, top: (win.height - h) / 2, transform: [{ scale: f }] }}>
           <RenderView key={renderKey} a={a} style={StyleSheet.absoluteFill} canvas={{ uid: remote, renderMode: a.RenderModeType.RenderModeHidden }} />
         </View>
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,6,20,0.35)' }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,6,20,0.45)' }]} />
       </View>
     );
   }
