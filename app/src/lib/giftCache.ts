@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
+import { alphaVideoView } from '../../modules/alpha-video';
 
 /**
  * Video gift disimpan di HP lebih dulu, supaya gift berdurasi panjang tetap tayang walau internet lambat.
@@ -95,4 +96,10 @@ export function prefetchGiftVideos(urls: (string | null | undefined)[], first = 
     else queue.push(u);
   }
   pump();
+}
+
+/** Video gift yang akan diputar di HP ini: versi alpha dua sisi (bila APK punya pemutarnya), selain itu versi biasa. */
+export function giftVideosFor(gifts: { animationUrl: string | null; animationAlphaUrl?: string | null; animationAlphaLayout?: string | null }[]) {
+  const alpha = !!alphaVideoView();
+  return gifts.map((g) => (alpha && g.animationAlphaUrl && g.animationAlphaLayout ? g.animationAlphaUrl : g.animationUrl));
 }

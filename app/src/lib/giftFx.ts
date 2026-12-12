@@ -25,6 +25,9 @@ export type GiftFx =
       soundUrl: string | null;
       /** video berlatar hitam: diputar dengan mode screen supaya tampak transparan */
       blend: boolean;
+      /** video dua sisi asli (warna + mask) untuk pemutar alpha native; layout = sisi warna/mask */
+      alphaUrl?: string | null;
+      alphaLayout?: 'half' | 'half-r' | null;
       /** layar terang (obrolan): beri latar gelap di belakang efek bermode blend supaya tidak memutih */
       dim?: boolean;
       /** kepekatan lapisan gelap (0-1); bawaan 0.82 */
@@ -72,6 +75,8 @@ export function playGift(args: {
   soundUrl?: string | null;
   hostIncome?: number | null;
   blend?: boolean;
+  alphaUrl?: string | null;
+  alphaLayout?: 'half' | 'half-r' | null;
   dim?: boolean;
   dimAlpha?: number;
   count: number;
@@ -94,6 +99,8 @@ export function playGift(args: {
     soundUrl: args.soundUrl ?? null,
     hostIncome: args.hostIncome ?? null,
     blend: !!args.blend,
+    alphaUrl: args.alphaUrl ?? null,
+    alphaLayout: args.alphaLayout ?? null,
     dim: !!args.dim,
     dimAlpha: args.dimAlpha,
     count: args.count,
@@ -123,6 +130,8 @@ export function playGiftMessage(m: Message, isHost: boolean, peerName?: string) 
     soundUrl: g.soundUrl,
     hostIncome: isHost ? m.hostIncome ?? null : null,
     blend: g.animationBlend,
+    alphaUrl: g.animationAlphaUrl,
+    alphaLayout: g.animationAlphaLayout,
     dim: true,
     count: g.count,
     price: g.price,

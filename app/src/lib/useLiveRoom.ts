@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/context/auth';
 import { api } from '@/lib/api';
 import { playGift } from '@/lib/giftFx';
-import { prefetchGiftVideos } from '@/lib/giftCache';
+import { giftVideosFor, prefetchGiftVideos } from '@/lib/giftCache';
 import { emitRealtime, isRealtimeConnected, onRealtime, onRealtimeConnect } from '@/lib/realtime';
 import type { PkState } from '@/lib/pk';
 import type { LiveChatMessage, LiveDetail, LiveJoinEvent, LiveStats, LiveViewer } from '@/lib/types';
@@ -26,6 +26,8 @@ export interface GiftInfo {
   imageUrl: string | null;
   animationUrl: string | null;
   animationBlend: boolean;
+  animationAlphaUrl?: string | null;
+  animationAlphaLayout?: 'half' | 'half-r' | null;
   soundUrl: string | null;
   category: string;
   price: number;
@@ -92,6 +94,8 @@ export function useLiveRoom(liveId: number | null) {
       videoUrl: g.animationUrl,
       soundUrl: g.soundUrl,
       blend: g.animationBlend,
+      alphaUrl: g.animationAlphaUrl,
+      alphaLayout: g.animationAlphaLayout,
       dim: true,
       dimAlpha: 0.6,
       count: g.count,
@@ -146,8 +150,8 @@ export function useLiveRoom(liveId: number | null) {
   // Simpan video gift di HP sejak masuk room, supaya gift panjang tetap tayang walau internet lambat
   useEffect(() => {
     api
-      .get<{ animationUrl: string | null }[]>('/api/gifts')
-      .then((g) => prefetchGiftVideos(g.map((x) => x.animationUrl)))
+      .get<{ animationUrl: string | null; animationAlphaUrl?: string | null; animationAlphaLayout?: string | null }[]>('/api/gifts')
+      .then((g) => prefetchGiftVideos(giftVideosFor(g)))
       .catch(() => {});
   }, []);
 

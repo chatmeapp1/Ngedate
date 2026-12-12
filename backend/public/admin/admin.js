@@ -1614,7 +1614,7 @@ async function pageGifts() {
     ...(g && g.animationUrl ? [{ name: 'removeVideo', label: 'Hapus efek MP4 yang ada', type: 'checkbox', value: false }] : []),
     { name: 'sound', label: 'Suara gift (opsional)', type: 'file', accept: 'audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav', maxMB: 2, preview: 'audio', current: g && g.soundUrl, hint: 'MP3/M4A/AAC/OGG/WAV maks 2 MB, sebaiknya 1–4 detik. Diputar di HP penerima dan pengirim saat gift datang.' },
     ...(g && g.soundUrl ? [{ name: 'removeSound', label: 'Hapus suara yang ada', type: 'checkbox', value: false }] : []),
-    { name: 'layout', label: 'Video bermask (alpha dikemas)', type: 'select', value: '', options: [{ value: '', label: 'Bukan — video biasa' }, { value: 'half', label: 'Warna kiri, mask hitam-putih kanan (sama besar, 50/50)' }, { value: 'half-r', label: 'Mask hitam-putih kiri, warna kanan (sama besar, 50/50)' }, { value: 'vap', label: 'Warna 2/3 kiri, mask kecil di kanan atas (format VAP / Baobab)' }], hint: 'Untuk video yang dibuat dengan mask. Server mengubahnya jadi video berlatar hitam yang bersih lalu otomatis memakai mode transparan. Perlu ffmpeg di server. Pilih sesuai tata letak videomu.' },
+    { name: 'layout', label: 'Video bermask (alpha dikemas)', type: 'select', value: '', options: [{ value: '', label: 'Bukan — video biasa' }, { value: 'half', label: 'Warna kiri, mask hitam-putih kanan (sama besar, 50/50)' }, { value: 'half-r', label: 'Mask hitam-putih kiri, warna kanan (sama besar, 50/50)' }, { value: 'vap', label: 'Warna 2/3 kiri, mask kecil di kanan atas (format VAP / Baobab)' }], hint: 'Untuk video yang dibuat dengan mask. Server mengubahnya jadi video berlatar hitam yang bersih lalu otomatis memakai mode transparan. Pilihan 50/50 (kiri/kanan) juga disimpan utuh untuk pemutar alpha di APK baru: transparan murni tanpa latar hitam. Perlu ffmpeg di server. Pilih sesuai tata letak videomu.' },
     { name: 'blend', label: 'Latar video hitam → jadikan transparan', type: 'checkbox', value: g ? g.animationBlend : false },
     { name: 'autoThumb', label: 'Buat gambar gift otomatis dari video (jika gambar kosong)', type: 'checkbox', value: true },
     { name: 'active', label: 'Aktif (tampil di panel gift)', type: 'checkbox', value: g ? g.active : true },
@@ -1628,10 +1628,16 @@ async function pageGifts() {
       imageUrl = (await xhrUpload('/api/admin/upload', r.image, (p) => ui.progress('Mengunggah gambar… ' + Math.round(p * 100) + '%', p))).url;
     } else if (r.removeImage) imageUrl = '';
     let animationUrl;
+    let alpha; // video dua sisi asli untuk pemutar alpha di app ('' = hapus)
     if (r.video) {
       ui.progress('Mengunggah efek MP4…', 0);
-      animationUrl = (await xhrUpload('/api/admin/upload-video' + (r.layout ? '?layout=' + r.layout : ''), r.video, (p) => ui.progress('Mengunggah efek MP4… ' + Math.round(p * 100) + '%', p))).url;
-    } else if (r.removeVideo) animationUrl = '';
+      const up = await xhrUpload('/api/admin/upload-video' + (r.layout ? '?layout=' + r.layout : ''), r.video, (p) => ui.progress('Mengunggah efek MP4… ' + Math.round(p * 100) + '%', p));
+      animationUrl = up.url;
+      alpha = up.alphaUrl ? { url: up.alphaUrl, layout: up.alphaLayout } : { url: '', layout: '' };
+    } else if (r.removeVideo) {
+      animationUrl = '';
+      alpha = { url: '', layout: '' };
+    }
     let soundUrl;
     if (r.sound) {
       ui.progress('Mengunggah suara…', 0);
@@ -1649,6 +1655,10 @@ async function pageGifts() {
     const body = { name: r.name, price: r.price, icon: r.icon || undefined, hostMultiplier: Number(r.hostMultiplier) || 1, category: r.category === 'lucky' ? 'normal' : r.category, jackpot: r.category === 'lucky', sortOrder: r.sortOrder ?? 0, luckyWeight: Number(r.luckyWeight) || 0, vipMin: Number(r.vipMin) || 0, active: r.active, animationBlend: r.blend || (!!r.layout && !!r.video) };
     if (imageUrl !== undefined) body.imageUrl = imageUrl;
     if (animationUrl !== undefined) body.animationUrl = animationUrl;
+    if (alpha) {
+      body.animationAlphaUrl = alpha.url;
+      body.animationAlphaLayout = alpha.layout;
+    }
     if (soundUrl !== undefined) body.soundUrl = soundUrl;
     return g ? patch('/api/admin/gifts/' + g.id, body) : post('/api/admin/gifts', body);
   };

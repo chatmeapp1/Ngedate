@@ -153,3 +153,34 @@ test('video bermask half-r: mask kiri, warna kanan', { skip: !hasFfmpeg }, async
     else assert.ok(px.rgb.every((c) => c < 30), `hitam: ${px.rgb}`);
   }
 });
+
+test('video 50/50: salinan dua sisi disimpan untuk pemutar alpha dan ikut di data gift', { skip: !hasFfmpeg }, async () => {
+  const dir = require('../src/lib/storage').UPLOAD_DIR;
+  for (const layout of ['half', 'half-r']) {
+    const up = await upload(makeSbs('white'), '?layout=' + layout);
+    assert.equal(up.status, 201, JSON.stringify(up.body));
+    assert.equal(up.body.alphaLayout, layout);
+    assert.match(up.body.alphaUrl, /\.alpha\.mp4$/);
+    // salinan alpha tetap dua sisi (lebar penuh), versi utama setengah lebar
+    assert.equal(centerPixel(fs.readFileSync(path.join(dir, up.body.alphaUrl.split('/uploads/')[1]))).size, '128,64');
+    assert.equal(centerPixel(fs.readFileSync(path.join(dir, up.body.url.split('/uploads/')[1]))).size, '64,64');
+  }
+  // VAP tidak punya salinan alpha
+  const vap = await upload(makeVap('white'), '?layout=vap');
+  assert.equal(vap.body.alphaUrl, undefined);
+
+  const up = await upload(makeSbs('white'), '?layout=half');
+  const g = await A('POST', '/api/admin/gifts', { name: 'Alpha', price: 10, category: 'luxury', animationUrl: up.body.url, animationBlend: true, animationAlphaUrl: up.body.alphaUrl, animationAlphaLayout: 'half' });
+  assert.equal(g.status, 201, JSON.stringify(g.body));
+  assert.equal(g.body.animationAlphaLayout, 'half');
+  const list = await api('GET', '/api/gifts', { token: admin });
+  const mine = list.body.find((x) => x.id === g.body.id);
+  assert.equal(mine.animationAlphaUrl, up.body.alphaUrl);
+  assert.equal((await A('PATCH', `/api/admin/gifts/${g.body.id}`, { animationAlphaLayout: 'aneh' })).status, 400);
+  const cleared = await A('PATCH', `/api/admin/gifts/${g.body.id}`, { animationAlphaUrl: '', animationAlphaLayout: '' });
+  assert.equal(cleared.body.animationAlphaUrl, null);
+  // hapus gift: salinan alpha ikut terhapus
+  const g2 = await A('POST', '/api/admin/gifts', { name: 'Alpha2', price: 10, animationUrl: up.body.url, animationAlphaUrl: up.body.alphaUrl, animationAlphaLayout: 'half' });
+  await A('DELETE', `/api/admin/gifts/${g2.body.id}`);
+  assert.equal(fs.existsSync(path.join(dir, up.body.alphaUrl.split('/uploads/')[1])), false);
+});

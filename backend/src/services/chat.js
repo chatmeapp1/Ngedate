@@ -38,6 +38,8 @@ function mapMessage(r) {
           imageUrl: r.gift_image_url,
           animationUrl: r.gift_animation_url,
           animationBlend: !!r.gift_animation_blend,
+          animationAlphaUrl: r.gift_animation_alpha_url || null,
+          animationAlphaLayout: r.gift_animation_alpha_layout || null,
           soundUrl: r.gift_sound_url,
           count: r.gift_count,
         }
@@ -89,7 +91,7 @@ function mapConversation(r, viewerId) {
 const MESSAGE_SELECT = `
   SELECT m.*, g.name AS gift_name, g.image_url AS gift_image_url, g.icon AS gift_icon,
          g.category AS gift_category, g.price AS gift_price,
-         g.animation_url AS gift_animation_url, g.animation_blend AS gift_animation_blend,
+         g.animation_url AS gift_animation_url, g.animation_blend AS gift_animation_blend, g.animation_alpha_url AS gift_animation_alpha_url, g.animation_alpha_layout AS gift_animation_alpha_layout,
          g.sound_url AS gift_sound_url, mu.user_id AS media_unlock_user
   FROM messages m LEFT JOIN gifts g ON g.id = m.gift_id LEFT JOIN media_unlocks mu ON mu.message_id = m.id`;
 

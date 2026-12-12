@@ -1,8 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { giftVideoUri } from '@/lib/giftCache';
+import { alphaVideoView } from '../../modules/alpha-video';
 import { Avatar, Diamond } from '@/components/ui';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, ImageBackground, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { GiftIcon } from '@/components/GiftIcon';
@@ -380,6 +381,59 @@ export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done
           nativeControls={false}
           allowsPictureInPicture={false}
           surfaceType="textureView"
+        />
+      </Animated.View>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Efek video alpha dua sisi (warna + mask) lewat pemutar native: transparan murni tanpa latar hitam.
+// Gagal / APK lama -> onFail, lalu efek video biasa (versi berlatar hitam) dipakai.
+// ---------------------------------------------------------------------------
+export function AlphaVideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; onFail: (key: string) => void }) {
+  const Native = alphaVideoView();
+  const opacity = useRef(new Animated.Value(0)).current;
+  const st = useRef({ started: false, finished: false, release: null as null | (() => void), timers: [] as ReturnType<typeof setTimeout>[] }).current;
+  const alpha = fx.kind === 'gift' ? fx.alphaUrl : null;
+  const layout = fx.kind === 'gift' ? fx.alphaLayout : null;
+
+  const finish = useCallback(() => {
+    if (st.finished) return;
+    st.finished = true;
+    Animated.timing(opacity, { toValue: 0, duration: VIDEO_FADE_OUT_MS, easing: Easing.in(Easing.quad), useNativeDriver: ND }).start(() => onDone(fx.key));
+  }, [st, opacity, onDone, fx.key]);
+
+  useEffect(() => {
+    // Tidak siap dalam 20 detik: pakai video biasa
+    st.timers.push(setTimeout(() => !st.started && !st.finished && onFail(fx.key), 20000));
+    st.timers.push(setTimeout(finish, VIDEO_MAX_MS + 4500));
+    return () => {
+      st.timers.forEach(clearTimeout);
+      st.release?.();
+    };
+  }, [st, finish, onFail, fx.key]);
+
+  if (!Native || !alpha || !layout) return null;
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity }]}>
+        <Native
+          style={StyleSheet.absoluteFill}
+          source={giftVideoUri(alpha)}
+          layout={layout}
+          muted={!!fx.soundUrl}
+          onReady={(e) => {
+            if (st.started || st.finished) return;
+            st.started = true;
+            st.release = holdLowQuality();
+            Animated.timing(opacity, { toValue: 1, duration: 300, useNativeDriver: ND }).start();
+            const d = e.nativeEvent.duration;
+            const dur = d > 0 ? Math.min(d * 1000, VIDEO_MAX_MS) : VIDEO_MAX_MS;
+            st.timers.push(setTimeout(finish, Math.max(900, dur - VIDEO_FADE_OUT_MS)));
+          }}
+          onEnd={finish}
+          onError={() => (st.started ? finish() : onFail(fx.key))}
         />
       </Animated.View>
     </View>
