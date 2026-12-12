@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { Platform, StyleSheet } from 'react-native';
-import { nosmaiBeauty } from '../../modules/nosmai-beauty';
+import { tencentBeauty, type TencentBeautyNative } from '../../modules/tencent-beauty';
 
 /**
  * Live lewat Agora (react-native-agora). Modul native baru ada di APK terbaru, jadi semuanya dimuat malas
@@ -50,19 +50,19 @@ export interface Beauty {
   bright: number; // cerah
   red: number; // merona
   sharp: number; // tajam (hanya Agora)
-  // Efek bentuk wajah (Nosmai)
+  // Efek bentuk wajah (Tencent)
   thin?: number; // wajah tirus
   eye?: number; // mata besar
   lip?: number; // lipstik
-  // Khusus Nosmai
+  // Khusus Tencent
   teeth?: number; // gigi putih
   circle?: number; // hilangkan lingkar mata
   nose?: number; // hidung kecil
   chin?: number; // dagu
   jaw?: number; // rahang
 }
-/** Mesin beauty: agora = bawaan Agora; nosmai = kamera dipegang modul native, frame didorong ke Agora */
-export type BeautyEngine = 'agora' | 'nosmai';
+/** Mesin beauty: agora = bawaan Agora; tencent = kamera dipegang modul native, frame didorong ke Agora */
+export type BeautyEngine = 'agora' | 'tencent';
 export const NO_BEAUTY: Beauty = { smooth: 0, bright: 0, red: 0, sharp: 0, thin: 0, eye: 0, lip: 0, teeth: 0, circle: 0, nose: 0, chin: 0, jaw: 0 };
 const EXTRA_KEYS = ['teeth', 'circle', 'nose', 'chin', 'jaw'] as const;
 
@@ -101,6 +101,16 @@ function getEngine(appId: string): Engine | null {
   }
   engine = a.createAgoraRtcEngine();
   engine.initialize({ appId, channelProfile: a.ChannelProfileType.ChannelProfileLiveBroadcasting });
+  // Filter Tencent harus dimuat & didaftarkan PALING AWAL: setelah extension apa pun aktif (termasuk beauty Agora),
+  // Agora tidak mau memuat extension lain lagi (enableExtension -> -3).
+  try {
+    if (extCapable('tencent')) {
+      engine.loadExtensionProvider(EXT_LIB);
+      engine.registerExtension(EXT_PROVIDER, EXT_FILTER, a.MediaSourceType.PrimaryCameraSource);
+    }
+  } catch {
+    /* abaikan: Efek Pro akan dicoba lagi saat dinyalakan */
+  }
   engine.enableAudio();
   engine.enableVideo();
   engineAppId = appId;
@@ -114,8 +124,8 @@ const SNAP_DIR = '/data/user/0/app.amora.chat/cache';
  * Pemancar host. Resolusi 480x848 (<= 409.600 piksel) supaya masuk kelas SD yang lebih murah.
  * appId null = belum dipakai (provider lain / belum diketahui).
  */
-/** true bila APK memuat modul Nosmai dan HP menyatakan mampu menjalankannya */
-export const gpuSupported = (engine: BeautyEngine = 'nosmai'): boolean => {
+/** true bila APK memuat modul Tencent dan HP menyatakan mampu menjalankannya */
+export const gpuSupported = (engine: BeautyEngine = 'tencent'): boolean => {
   try {
     return !!extModule(engine)?.isAvailable();
   } catch {
@@ -124,14 +134,44 @@ export const gpuSupported = (engine: BeautyEngine = 'nosmai'): boolean => {
 };
 
 /** Modul native untuk mesin beauty eksternal (null untuk agora / modul tidak ada di APK ini) */
-const extModule = (engine: BeautyEngine) => (engine === 'nosmai' ? nosmaiBeauty() : null);
-const engineName = (_engine: BeautyEngine) => 'Nosmai';
+const extModule = (engine: BeautyEngine) => (engine === 'tencent' ? tencentBeauty() : null);
+const engineName = (_engine: BeautyEngine) => 'Tencent';
+/** Mode filter Agora: kamera tetap dipegang Agora, Tencent memproses frame di dalam jalur video Agora (tanpa dorong frame) */
+const extCapable = (engine: BeautyEngine) => engine === 'tencent' && typeof extModule(engine)?.startExt === 'function';
+const EXT_LIB = 'amora_tencent';
+const EXT_PROVIDER = 'AmoraTencent';
+const EXT_FILTER = 'TencentBeauty';
+function extEnable(e: Engine, a: AgoraLib, m: TencentBeautyNative, on: boolean): number {
+  const [prov, name] = m.extNames?.() ?? [EXT_PROVIDER, EXT_FILTER];
+  const src = a.MediaSourceType.PrimaryCameraSource;
+  if (!on) return e.enableExtension(prov, name, false, src);
+  try {
+    e.loadExtensionProvider(EXT_LIB);
+  } catch {
+    /* abaikan: provider bisa juga sudah terdaftar dari library */
+  }
+  try {
+    e.registerExtension(prov, name, src);
+  } catch {
+    /* abaikan */
+  }
+  let r = e.enableExtension(prov, name, true, src);
+  if (r < 0) {
+    m.extRegisterDirect?.();
+    r = e.enableExtension(prov, name, true, src);
+  }
+  return r;
+}
 
 export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 'agora') {
-  const [gp, setGp] = useState(false); // true = kamera & beauty dipegang Nosmai (frame didorong ke Agora)
+  const [gp, setGp] = useState(false); // true = kamera & beauty dipegang Tencent (frame didorong ke Agora)
   const [front, setFront] = useState(true);
   const gpRef = useRef(false);
-  const [gpWhy, setGpWhy] = useState(''); // alasan Nosmai tidak jalan (untuk diagnosa di menu)
+  const extRef = useRef(false); // true = Tencent jalan sebagai filter Agora (kamera tetap milik Agora)
+  const [extOn, setExtOn] = useState(false);
+  const fxRef = useRef(true); // saklar Kecantikan: mati = Tencent dilewati (pengaturan tetap tersimpan)
+  const extReadyRef = useRef(false); // filter Tencent sudah terpasang di Agora (tetap hidup saat pindah ke Kecantikan)
+  const [gpWhy, setGpWhy] = useState(''); // alasan Tencent tidak jalan (untuk diagnosa di menu)
   const wantGp = beautyEngine !== 'agora' && !!extModule(beautyEngine)?.isAvailable();
   // Mesin yang SEKARANG menghasilkan video (bisa berbeda dari yang diminta sampai pergantian selesai)
   const activeRef = useRef<BeautyEngine>('agora');
@@ -142,7 +182,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     beautyEngine !== 'agora' && !wantGp
       ? !extModule(beautyEngine)
         ? 'modul ' + engineName(beautyEngine) + ' tidak ada di APK ini (pasang APK terbaru)'
-        : 'modul ' + engineName(beautyEngine) + ' menyatakan tidak tersedia' + (beautyEngine === 'nosmai' ? ' (kunci lisensi tidak ada di APK)' : '')
+        : 'modul ' + engineName(beautyEngine) + ' menyatakan tidak tersedia' + ' (kunci lisensi tidak ada di APK)'
       : '';
   const lastVoiceAt = useRef(Date.now());
   const snapWait = useRef<((p: string | null) => void) | null>(null);
@@ -181,11 +221,11 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       let usedGp = false;
       let why = '';
       // Selalu mulai dari kamera Agora; pindah ke mesin beauty lewat jalur ganti-mesin di bawah (sama dengan ketukan manual,
-      // yang terbukti aman). Memulai Nosmai bersamaan dengan pembuatan mesin Agora membuat app crash saat dibuka ulang.
+      // yang terbukti aman). Memulai Tencent bersamaan dengan pembuatan mesin Agora membuat app crash saat dibuka ulang.
       const want = 'agora' as BeautyEngine;
       const g = extModule(want);
       if (want !== 'agora' && g) {
-        // Kamera dipegang Nosmai; Agora hanya menerima frame lewat sumber video eksternal
+        // Kamera dipegang Tencent; Agora hanya menerima frame lewat sumber video eksternal
         try {
           const media = e.getMediaEngine();
           const r = media.setExternalVideoSource(true, false, a.ExternalVideoSourceType.VideoFrame);
@@ -223,7 +263,19 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     }
     return () => {
       try {
-        if (gpRef.current) {
+        if (extReadyRef.current) {
+          const m = tencentBeauty();
+          try {
+            if (m) extEnable(e, a, m, false);
+          } catch {
+            /* abaikan */
+          }
+          m?.stop();
+          extReadyRef.current = false;
+          extRef.current = false;
+          gpRef.current = false;
+          activeRef.current = 'agora';
+        } else if (gpRef.current) {
           extModule(activeRef.current)?.stop();
           e.getMediaEngine().setExternalVideoSource(false, false, a.ExternalVideoSourceType.VideoFrame);
           gpRef.current = false;
@@ -242,7 +294,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [available, appId]);
 
-  // Ganti mesin beauty (Agora <-> Nosmai), juga saat siaran berjalan: channel tidak diputus,
+  // Ganti mesin beauty (Agora <-> Tencent), juga saat siaran berjalan: channel tidak diputus,
   // hanya sumber video yang dipindah. Ada jeda gambar sekitar 1 detik saat kamera berpindah pemilik.
   useEffect(() => {
     if (ready && unavailableWhy) setGpWhy(unavailableWhy);
@@ -274,9 +326,70 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     const camFront = frontRef.current;
     const w = resRef.current === 'hd' ? 1280 : 960;
     const h = resRef.current === 'hd' ? 720 : 540;
+    // Jalur filter Agora (baru): tidak memindah kamera, hanya menyalakan/mematikan filter di jalur video Agora
+    if ((from === 'agora' && extCapable(to)) || (to === 'agora' && extRef.current)) {
+      const camPublish = () => {
+        try {
+          e.updateChannelMediaOptions({ publishCameraTrack: true, publishCustomVideoTrack: false });
+        } catch {
+          /* belum join: diterapkan saat join */
+        }
+      };
+      try {
+        if (to === 'agora') {
+          // Tencent tidak dimatikan, hanya dilewati: kembali ke Efek Pro jadi instan
+          extModule(from)?.setExtBypass?.(true);
+          extRef.current = false;
+          setExtOn(false);
+          gpRef.current = false;
+          activeRef.current = 'agora';
+          setGp(false);
+        } else if (extReadyRef.current) {
+          extModule(to)?.setExtBypass?.(!fxRef.current);
+          extRef.current = true;
+          setExtOn(true);
+          camPublish();
+          gpRef.current = true;
+          activeRef.current = to;
+          setGp(true);
+        } else {
+          const m = extModule(to)!;
+          const r0 = m.startExt!();
+          if (r0 !== '') {
+            setGpWhy('start gagal: ' + r0);
+          } else {
+            const r = extEnable(e, a, m, true);
+            if (r < 0) {
+              m.stop();
+              setGpWhy('Agora menolak filter Efek Pro (kode ' + r + ')');
+            } else {
+              m.setExtBypass?.(!fxRef.current);
+              extReadyRef.current = true;
+              extRef.current = true;
+              setExtOn(true);
+              camPublish();
+              gpRef.current = true;
+              activeRef.current = to;
+              setGp(true);
+            }
+          }
+        }
+      } catch (err) {
+        setGpWhy('kesalahan: ' + (err instanceof Error ? err.message : String(err)));
+      } finally {
+        swapBusy.current = false;
+        try {
+          applyBeautyRef.current(beautyRef.current);
+        } catch {
+          /* abaikan */
+        }
+        setSwapTick((t) => t + 1);
+      }
+      return;
+    }
     const publish = (cam: boolean) => {
       try {
-        nosmaiBeauty()?.pause?.(1500);
+        extModule(activeRef.current === 'agora' ? targetRef.current : activeRef.current)?.pause?.(1500);
         e.updateChannelMediaOptions({ publishCameraTrack: cam, publishCustomVideoTrack: !cam });
       } catch {
         /* belum join channel: pengaturan diterapkan saat join */
@@ -360,8 +473,8 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     const wasHd = resRef.current === 'hd';
     resRef.current = k;
     setResState(k);
-    // Nosmai: ukuran tangkapan kamera mengikuti resolusi (720p butuh kamera 1280x720), jadi kamera dimulai ulang
-    if (gpRef.current && wasHd !== (k === 'hd')) {
+    // Tencent: ukuran tangkapan kamera mengikuti resolusi (720p butuh kamera 1280x720), jadi kamera dimulai ulang
+    if (gpRef.current && !extRef.current && wasHd !== (k === 'hd')) {
       try {
         const g = extModule(activeRef.current);
         g?.stop();
@@ -387,10 +500,10 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     beautyRef.current = b;
     setBeautyState(b);
     if (gpRef.current) {
-      // Mesin eksternal: Nosmai tidak punya "tajam"; Nosmai punya (lewat setExtra)
+      // Mesin eksternal: Tencent tidak punya "tajam"; Tencent punya (lewat setExtra)
       const m = extModule(activeRef.current);
       m?.setBeauty(b.smooth, b.bright, b.red, b.lip ?? 0, b.thin ?? 0, b.eye ?? 0);
-      if (activeRef.current === 'nosmai') (m as ReturnType<typeof nosmaiBeauty>)?.setExtra(b.teeth ?? 0, b.circle ?? 0, b.nose ?? 0, b.chin ?? 0, b.jaw ?? 0, b.sharp);
+      if (activeRef.current === 'tencent') (m as TencentBeautyNative | null)?.setExtra(b.teeth ?? 0, b.circle ?? 0, b.nose ?? 0, b.chin ?? 0, b.jaw ?? 0, b.sharp);
       setBeautyOk(true);
       return;
     }
@@ -434,7 +547,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
         // uid 0 = kualitas sambungan host sendiri (kirim)
         onNetworkQuality: (c: { channelId?: string }, uid: number, tx: number) => {
           if (isMain(c) && uid === 0) {
-            if (tx !== lastTx.current) nosmaiBeauty()?.pause?.(800);
+            if (tx !== lastTx.current) extModule(activeRef.current)?.pause?.(800);
             lastTx.current = tx;
             setNetQuality(tx);
           }
@@ -451,7 +564,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
         },
         onConnectionStateChanged: (c: { channelId?: string }, state: number) => {
           if (!isMain(c)) return;
-          nosmaiBeauty()?.pause?.(1500);
+          extModule(activeRef.current === 'agora' ? targetRef.current : activeRef.current)?.pause?.(1500);
           if (state === a.ConnectionStateType.ConnectionStateConnected) {
             setStreaming(true);
             setReconnecting(false);
@@ -473,8 +586,9 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       e.joinChannel(j.token ?? '', j.channel, j.uid, {
         channelProfile: a.ChannelProfileType.ChannelProfileLiveBroadcasting,
         clientRoleType: a.ClientRoleType.ClientRoleBroadcaster,
-        publishCameraTrack: !gpRef.current,
-        publishCustomVideoTrack: gpRef.current,
+        // Mode filter Tencent: kamera Agora yang dikirim (sudah diproses filter), bukan track kustom
+        publishCameraTrack: !gpRef.current || extRef.current,
+        publishCustomVideoTrack: gpRef.current && !extRef.current,
         publishMicrophoneTrack: true,
         autoSubscribeAudio: false,
         autoSubscribeVideo: false,
@@ -497,7 +611,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
 
   const switchCamera = useCallback(() => {
     try {
-      if (gpRef.current) {
+      if (gpRef.current && !extRef.current) {
         extModule(activeRef.current)?.switchCamera();
         setFront((f) => {
           frontRef.current = !f;
@@ -549,7 +663,8 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
   const Preview = useCallback(() => {
     const a = agoraLib();
     if (!a || !ready) return null;
-    if (gp) {
+    // Mode filter Agora: kamera tetap milik Agora, jadi pratinjau = kamera biasa (sudah berisi hasil beauty)
+    if (gp && !extOn) {
       return (
         <RenderView
           a={a}
@@ -559,14 +674,19 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       );
     }
     return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
-  }, [ready, gp, front]);
+  }, [ready, gp, front, extOn]);
 
-  return { available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, filterList: async () => extModule(activeRef.current)?.filters?.() ?? [],
+  const setFxEnabled = useCallback((on: boolean) => {
+    fxRef.current = on;
+    if (extReadyRef.current && extRef.current) tencentBeauty()?.setExtBypass?.(!on);
+  }, []);
+
+  return { setFxEnabled, available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, filterList: async () => extModule(activeRef.current)?.filters?.() ?? [],
     filterApply: async (id: string) => (await extModule(activeRef.current)?.applyFilter?.(id)) ?? 'Beauty belum aktif',
     filterClear: () => extModule(activeRef.current)?.clearFilter?.(),
     gpuStatus: () =>
       'minta=' + beautyEngine + ' aktif=' + activeRef.current + ' modul=' + (extModule(beautyEngine) ? 'ada' : 'TIDAK ADA') + ' tersedia=' + (extModule(beautyEngine)?.isAvailable?.() ? 'ya' : 'tidak') + (gpWhy ? '\nalasan: ' + gpWhy : '') +
-      (extModule(activeRef.current) ? '\n' + (extModule(activeRef.current)?.status?.() ?? '') : '') };
+      (tencentBeauty() ? '\n' + (tencentBeauty()?.status?.() ?? '') : '') };
 }
 
 // Penonton: saat animasi gift MP4 diputar, ambil video host kualitas rendah (stream kecil) supaya HP berspek rendah tidak

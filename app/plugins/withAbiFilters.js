@@ -35,6 +35,10 @@ module.exports = function withAbiFilters(config) {
       const list = AGORA_EXTENSIONS.map((n) => `'**/${n}'`).join(', ');
       g = g.replace(/\nandroid\s*\{/, `\nandroid {\n    packaging { jniLibs { excludes += [${list}] } }`);
     }
+    // SDK beauty (Tencent) dan Agora sama-sama membawa libc++_shared.so: ambil salah satu supaya build tidak gagal
+    if (!g.includes("pickFirsts += ['**/libc++_shared.so']")) {
+      g = g.replace(/\nandroid\s*\{/, "\nandroid {\n    packaging { jniLibs { pickFirsts += ['**/libc++_shared.so'] } }");
+    }
     c.modResults.contents = g;
     return c;
   });

@@ -3,7 +3,7 @@ name: Build APK (Amora)
 on:
   push:
     branches: [main, 'claude/**']
-    paths: ['app/**', '.github/workflows/build-apk.yml', '.github/scripts/fetch-nosmai-aar.sh']
+    paths: ['app/**', '.github/workflows/build-apk.yml']
   workflow_dispatch:
 
 jobs:
@@ -25,13 +25,33 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      # Nosmai Effects (beauty): AAR proprietary diunduh dari rilis resmi + diverifikasi SHA-256, tidak disimpan di repo/cache.
-      # Kunci lisensi dari secret NOSMAI_LICENSE_KEY; tanpa secret APK tetap jadi tapi mesin Nosmai tidak aktif.
-      - name: Pasang Nosmai Effects (AAR resmi + kunci lisensi)
+      # Tencent Effect (beauty): SDK dari Maven Central; kunci lisensi dari secret TENCENT_EFFECT_LICENSE_URL dan
+      # TENCENT_EFFECT_LICENSE_KEY, ditulis ke aset modul (tidak ada di repo). Tanpa secret, beauty Tencent tidak aktif.
+      - name: Pasang lisensi Tencent Effect
         working-directory: .
         env:
-          NOSMAI_LICENSE_KEY: ${{ secrets.NOSMAI_LICENSE_KEY }}
-        run: .github/scripts/fetch-nosmai-aar.sh app/modules/nosmai-beauty/android
+          TE_URL: ${{ secrets.TENCENT_EFFECT_LICENSE_URL }}
+          TE_KEY: ${{ secrets.TENCENT_EFFECT_LICENSE_KEY }}
+        run: |
+          D=app/modules/tencent-beauty/android/src/main/assets
+          mkdir -p "$D"
+          if [ -n "$TE_URL" ] && [ -n "$TE_KEY" ]; then
+            jq -n --arg url "$TE_URL" --arg key "$TE_KEY" '{url:$url,key:$key}' > "$D/tencent_license.json"
+            echo "Lisensi Tencent Effect dipasang dari secret"
+          else
+            echo "::notice::Secret Tencent Effect tidak diisi: beauty Tencent tidak akan aktif"
+          fi
+      # Header C++ Agora 4.6.4 (repo publik AgoraIO/API-Examples) untuk filter video Efek Pro
+      - name: Unduh header Agora untuk filter Efek Pro
+        working-directory: .
+        run: |
+          set -e
+          T=$(mktemp -d)
+          git clone -q --depth 1 --branch 4.6.4 --filter=blob:none --sparse https://github.com/AgoraIO/API-Examples.git "$T/ax"
+          git -C "$T/ax" sparse-checkout set Android/APIExample/agora-simple-filter/src/main/cpp/AgoraRtcKit
+          D=app/modules/tencent-beauty/android/src/main/cpp/AgoraRtcKit
+          rm -rf "$D" && cp -r "$T/ax/Android/APIExample/agora-simple-filter/src/main/cpp/AgoraRtcKit" "$D"
+          ls "$D" | wc -l
       - run: npm ci
       - run: npx tsc --noEmit
       # Notifikasi push: isi secret GOOGLE_SERVICES_JSON (isi file google-services.json dari Firebase,

@@ -1,4 +1,4 @@
-package expo.modules.nosmaibeauty
+package expo.modules.tencentbeauty
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -22,8 +22,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Kamera Camera2 sederhana: setiap frame YUV_420_888 diserahkan ke [onFrame] (gambar harus dipakai sebelum callback selesai).
  */
-class NosmaiCamera(private val context: Context, private val onFrame: (img: android.media.Image, sensor: Int, front: Boolean) -> Unit) {
-  private val tag = "NosmaiCamera"
+class TencentCamera(private val context: Context, private val onFrame: (img: android.media.Image, sensor: Int, front: Boolean) -> Unit) {
+  private val tag = "TencentCamera"
   private var device: CameraDevice? = null
   private var session: CameraCaptureSession? = null
   private var reader: ImageReader? = null
@@ -44,7 +44,7 @@ class NosmaiCamera(private val context: Context, private val onFrame: (img: andr
     front = useFront
     targetW = w
     targetH = h
-    thread = HandlerThread("NosmaiBeautyCamera").also { it.start() }
+    thread = HandlerThread("TencentBeautyCamera").also { it.start() }
     handler = Handler(thread!!.looper)
     running = true
     open()

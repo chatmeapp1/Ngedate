@@ -1,6 +1,7 @@
 import { useKeepScreenOn } from '@/lib/keepAwake';
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as Application from 'expo-application';
 import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -30,7 +31,7 @@ import { api, errorMessage, getServerUrl, getSiteUrl, imageForm } from '@/lib/ap
 import { pickImage } from '@/lib/pickImage';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
 import { AgoraOpponentView, gpuSupported, hasAgora, hasBeauty, NATURAL_BEAUTY, NO_BEAUTY, useAgoraHost, type Beauty, type BeautyEngine, type ResolutionKey } from '@/lib/agoraLive';
-import { nosmaiBeauty } from '../../../modules/nosmai-beauty';
+import { tencentBeauty } from '../../../modules/tencent-beauty';
 import { storage } from '@/lib/storage';
 import { hasNativePublisher, NativeLive, useLivePublisher } from '@/lib/livePublisher';
 import { onRealtime } from '@/lib/realtime';
@@ -79,6 +80,10 @@ function clock(sec: number) {
   const p = (n: number) => String(n).padStart(2, '0');
   return h > 0 ? `${p(h)}:${p(m)}:${p(sec % 60)}` : `${p(m)}:${p(sec % 60)}`;
 }
+
+// Tanda pemasangan APK: tanda crash Beauty hanya berlaku untuk APK yang sama, jadi APK baru otomatis mencoba lagi.
+let stampP: Promise<string> | null = null;
+const apkStamp = () => (stampP ??= Application.getLastUpdateTimeAsync().then((d) => String(d.getTime())).catch(() => '0'));
 
 export default function LiveHost() {
   useKeepScreenOn();
@@ -143,37 +148,38 @@ export default function LiveHost() {
   const [snapTick, setSnapTick] = useState(0);
   const [pkSheet, setPkSheet] = useState(false);
   const camOk = !!perm?.granted && (!nativeAvail || micOk);
-  // Beauty (Nosmai) terpisah dari Kecantikan biasa: admin mengizinkan (beautyEngine) dan host memilih sendiri
+  // Beauty (Tencent) terpisah dari Kecantikan biasa: admin mengizinkan (beautyEngine) dan host memilih sendiri
   const [useGpu, setUseGpu] = useState(false);
   useEffect(() => {
     // Pengaman putaran crash: 'amora.live.try' = 1 selama Beauty belum terbukti stabil. Bila masih 1 saat app dibuka,
     // berarti app mati ketika Beauty menyala, jadi Beauty dimatikan dulu supaya app bisa dipakai.
     // 'amora.live.bad' = 1: HP ini pernah mati saat Beauty menyala, jadi Beauty tidak dicoba lagi otomatis (tidak ada putaran crash).
-    Promise.all([storage.get('amora.live.bad'), storage.get('amora.live.try')])
-      .then(([bad, t]) => {
-        if (bad === '1') {
-          setUseGpu(false);
-        } else if (t === '1') {
-          storage.set('amora.live.bad', '1').catch(() => {});
-          storage.set('amora.live.try', '0').catch(() => {});
-          setUseGpu(false);
+    Promise.all([storage.get('amora.live.bad'), storage.get('amora.live.try'), apkStamp()])
+      .then(([bad, t, st]) => {
+        // Kecantikan langsung memakai Tencent bila tersedia (satu panel, tanpa tab Efek Pro); gagal = otomatis Agora
+        setUseGpu(bad !== st && t !== st);
+        if (bad === st) {
           setNosBad(true);
-        } else {
-          setUseGpu(false);
+        } else if (t === st) {
+          storage.set('amora.live.bad', st).catch(() => {});
+          storage.set('amora.live.try', '0').catch(() => {});
+          setNosBad(true);
         }
-        if (bad === '1') setNosBad(true);
       })
       .catch(() => {});
   }, []);
-  // Kecantikan selalu memakai Agora (stabil di semua HP). Nosmai hanya dipakai untuk Filter, dan hanya di HP yang belum pernah crash.
+  // Kecantikan selalu memakai Agora (stabil di semua HP). Tencent hanya dipakai untuk Filter, dan hanya di HP yang belum pernah crash.
   const [nosBad, setNosBad] = useState(false);
-  const nosEngine: BeautyEngine = 'nosmai';
-  // Nosmai dimatikan di aplikasi: hanya Agora. Ubah NOSMAI_ENABLED ke true untuk menyalakan Filter Nosmai lagi.
-  const NOSMAI_ENABLED = false;
-  const gpuAllowed = NOSMAI_ENABLED && !nosBad && gpuSupported(nosEngine);
+  const nosEngine: BeautyEngine = 'tencent';
+  // Tencent dimatikan di aplikasi. Efek Pro memakai Tencent Effect (butuh APK yang memuat modul + lisensi). Ubah ke false untuk mematikan.
+  const PRO_ENABLED = true;
+  const gpuAllowed = PRO_ENABLED && !nosBad && gpuSupported(nosEngine);
   // Saklar "Efek kecantikan": hanya menghidup/matikan efek. Mesin tetap sesuai admin, kamera tidak diganti.
   const [fxOn, setFxOn] = useState(true);
   const fxSaved = useRef<Beauty | null>(null);
+  useEffect(() => {
+    storage.get('amora.live.fx').then((v) => { if (v === '0') setFxOn(false); }).catch(() => {});
+  }, []);
   const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, gpuAllowed && useGpu ? nosEngine : 'agora');
   const setGpuPref = (on: boolean) => {
     setUseGpu(on);
@@ -191,7 +197,7 @@ export default function LiveHost() {
   // Syarat gpuWhy terisi mencegah salah baca saat Beauty baru dipilih dan kamera belum dimulai ulang.
   useEffect(() => {
     if (useGpu && agora.ready && !agora.gpuActive && agora.gpuWhy) {
-      if (/dimatikan sementara|app mati/i.test(agora.gpuWhy)) { storage.set('amora.live.bad', '1').catch(() => {}); setNosBad(true); }
+      if (/dimatikan sementara|app mati/i.test(agora.gpuWhy)) { apkStamp().then((st) => storage.set('amora.live.bad', st)).catch(() => {}); setNosBad(true); }
       setGpuPref(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -202,7 +208,7 @@ export default function LiveHost() {
       storage.set('amora.live.try', '0').catch(() => {});
       return;
     }
-    storage.set('amora.live.try', '1').catch(() => {});
+    apkStamp().then((st) => storage.set('amora.live.try', st)).catch(() => {});
     const t = agora.gpuActive ? setTimeout(() => storage.set('amora.live.try', '0').catch(() => {}), 4000) : null;
     return () => {
       if (t) clearTimeout(t);
@@ -212,6 +218,10 @@ export default function LiveHost() {
   const setFx = (on: boolean) => {
     if (on === fxOn) return;
     setFxOn(on);
+    storage.set('amora.live.fx', on ? '1' : '0').catch(() => {});
+    agora.setFxEnabled(on);
+    // Tencent: saklar hanya melewati efek, semua pengaturan & filter tetap tersimpan
+    if (agora.gpuActive) return;
     if (!on) {
       fxSaved.current = agora.beauty;
       agora.setBeauty(NO_BEAUTY);
@@ -220,6 +230,8 @@ export default function LiveHost() {
       agora.setBeauty(fxSaved.current);
     }
   };
+  // Saklar Kecantikan diteruskan ke mesin (juga saat nilai tersimpan dimuat)
+  useEffect(() => { agora.setFxEnabled(fxOn); }, [fxOn, agora.setFxEnabled]);
   const useAgora = agoraWanted && agora.available;
   const room = useLiveRoom(nativeAvail ? cur?.id ?? null : null);
 
@@ -285,7 +297,7 @@ export default function LiveHost() {
     try {
       const r = await api.get<{ current: LiveCurrent | null; provider?: 'mediamtx' | 'agora'; agoraAppId?: string | null; beautyEngine?: BeautyEngine }>('/api/live/mine');
       setProvider(r.provider ?? 'mediamtx');
-      setBeautyEngine(r.beautyEngine === 'nosmai' ? 'nosmai' : 'agora');
+      setBeautyEngine('agora');
       setAgoraAppId(r.agoraAppId ?? null);
       setCur(r.current);
       if (r.current?.snapshotRequested) setSnapTick((n) => n + 1);
@@ -566,7 +578,7 @@ export default function LiveHost() {
           beautyOk={agora.beautyOk}
           gpu={agora.gpuActive}
           gpuWanted={agora.gpuWanted}
-          gpuEngine="nosmai"
+          gpuEngine="tencent"
           gpuWhy={agora.gpuWhy}
           gpuStatus={agora.gpuStatus}
           filterList={agora.filterList}
@@ -722,7 +734,7 @@ export default function LiveHost() {
             beautyOk={agora.beautyOk}
             gpu={agora.gpuActive}
             gpuWanted={agora.gpuWanted}
-            gpuEngine="nosmai"
+            gpuEngine="tencent"
             gpuWhy={agora.gpuWhy}
             gpuStatus={agora.gpuStatus}
           filterList={agora.filterList}
@@ -832,7 +844,7 @@ export default function LiveHost() {
               beautyOk={agora.beautyOk}
               gpu={agora.gpuActive}
               gpuWanted={agora.gpuWanted}
-              gpuEngine="nosmai"
+              gpuEngine="tencent"
           gpuWhy={agora.gpuWhy}
               gpuStatus={agora.gpuStatus}
           filterList={agora.filterList}
