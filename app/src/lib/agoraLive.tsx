@@ -101,6 +101,16 @@ function getEngine(appId: string): Engine | null {
   }
   engine = a.createAgoraRtcEngine();
   engine.initialize({ appId, channelProfile: a.ChannelProfileType.ChannelProfileLiveBroadcasting });
+  // Filter Tencent harus dimuat & didaftarkan PALING AWAL: setelah extension apa pun aktif (termasuk beauty Agora),
+  // Agora tidak mau memuat extension lain lagi (enableExtension -> -3).
+  try {
+    if (extCapable('tencent')) {
+      engine.loadExtensionProvider(EXT_LIB);
+      engine.registerExtension(EXT_PROVIDER, EXT_FILTER, a.MediaSourceType.PrimaryCameraSource);
+    }
+  } catch {
+    /* abaikan: Efek Pro akan dicoba lagi saat dinyalakan */
+  }
   engine.enableAudio();
   engine.enableVideo();
   engineAppId = appId;
@@ -129,14 +139,21 @@ const engineName = (_engine: BeautyEngine) => 'Tencent';
 /** Mode filter Agora: kamera tetap dipegang Agora, Tencent memproses frame di dalam jalur video Agora (tanpa dorong frame) */
 const extCapable = (engine: BeautyEngine) => engine === 'tencent' && typeof extModule(engine)?.startExt === 'function';
 const EXT_LIB = 'amora_tencent';
+const EXT_PROVIDER = 'AmoraTencent';
+const EXT_FILTER = 'TencentBeauty';
 function extEnable(e: Engine, a: AgoraLib, m: TencentBeautyNative, on: boolean): number {
-  const [prov, name] = m.extNames?.() ?? ['AmoraTencent', 'TencentBeauty'];
+  const [prov, name] = m.extNames?.() ?? [EXT_PROVIDER, EXT_FILTER];
   const src = a.MediaSourceType.PrimaryCameraSource;
   if (!on) return e.enableExtension(prov, name, false, src);
   try {
     e.loadExtensionProvider(EXT_LIB);
   } catch {
     /* abaikan: provider bisa juga sudah terdaftar dari library */
+  }
+  try {
+    e.registerExtension(prov, name, src);
+  } catch {
+    /* abaikan */
   }
   let r = e.enableExtension(prov, name, true, src);
   if (r < 0) {

@@ -291,7 +291,7 @@ export function LiveHostMenu(p: Props) {
 
             {view === 'beauty' || view === 'gpu' || view === 'filter' ? (
               <>
-                {view === 'gpu' ? (
+                {view === 'gpu' || view === 'beauty' ? (
                   <View style={s.toggleRow}>
                     <Text style={s.toggleLabel}>Efek kecantikan</Text>
                     <Switch value={fx} onValueChange={(v) => { p.onFx?.(v); }} trackColor={{ false: 'rgba(255,255,255,0.25)', true: '#8B5CF6' }} thumbColor="#fff" />
