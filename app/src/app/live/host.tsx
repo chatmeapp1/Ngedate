@@ -33,6 +33,7 @@ import { LIVE_WELCOME } from '@/lib/liveNotice';
 import { AgoraOpponentView, gpuSupported, hasAgora, hasBeauty, NATURAL_BEAUTY, NO_BEAUTY, useAgoraHost, type Beauty, type BeautyEngine, type ResolutionKey } from '@/lib/agoraLive';
 import { tencentBeauty } from '../../../modules/tencent-beauty';
 import { storage } from '@/lib/storage';
+import { applySavedMakeup } from '@/lib/makeup';
 import { hasNativePublisher, NativeLive, useLivePublisher } from '@/lib/livePublisher';
 import { onRealtime } from '@/lib/realtime';
 import { colors, radius } from '@/lib/theme';
@@ -179,6 +180,7 @@ export default function LiveHost() {
   const fxSaved = useRef<Beauty | null>(null);
   useEffect(() => {
     storage.get('amora.live.fx').then((v) => { if (v === '0') setFxOn(false); }).catch(() => {});
+    applySavedMakeup(); // make-up Tencent tersimpan dipasang lagi
   }, []);
   const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, gpuAllowed && useGpu ? nosEngine : 'agora');
   const setGpuPref = (on: boolean) => {

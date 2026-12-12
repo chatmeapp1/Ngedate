@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { NOTE_STICKERS } from '@/lib/noteStickers';
 import type { Gift } from '@/lib/types';
 import { GiftIcon } from '@/components/GiftIcon';
+import { MAKEUP_CATS, makeupSupported, useMakeup, type MakeupKind } from '@/lib/makeup';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const PK_ICON = require('../../assets/pk/pk-icon.webp');
@@ -128,7 +129,10 @@ export function LiveHostMenu(p: Props) {
   const [sel, setSel] = useState<keyof Beauty>('smooth');
   useEffect(() => { if (!fx) { setSel('smooth'); setCat('filter'); } }, [fx]);
   const [showDiag, setShowDiag] = useState(false);
-  const [cat, setCat] = useState<'skin' | 'shape' | 'filter'>('filter');
+  const [cat, setCat] = useState<'skin' | 'shape' | 'makeup' | 'filter'>('filter');
+  const [mk, setMk] = useState<MakeupKind>('lips');
+  const [makeup, setMakeup, resetMakeup] = useMakeup();
+  const mkOk = makeupSupported();
   useEffect(() => { setShowDiag(false); }, [view, cat]); // info diagnosa selalu ringkas saat panel/tab berganti
   const [fl, setFl] = useState<{ id: string; name: string; thumb: string; downloaded: boolean }[] | null>(null);
   const [flBusy, setFlBusy] = useState('');
@@ -317,8 +321,8 @@ export function LiveHostMenu(p: Props) {
                   </View>
                 ) : null}
                 {view === 'gpu' && fx ? (
-                  <View style={s.tabs}>
-                    {([['skin', 'Perawatan Kulit'], ['shape', 'Bentuk Wajah'], ['filter', 'Filter']] as const).map(([k, label]) => (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={s.tabs}>
+                    {([['skin', 'Perawatan Kulit'], ['shape', 'Bentuk Wajah'], ...(mkOk ? ([['makeup', 'Make-up']] as const) : []), ['filter', 'Filter']] as const).map(([k, label]) => (
                       <Pressable
                         key={k}
                         style={[s.tab, cat === k && s.tabOn]}
@@ -331,10 +335,63 @@ export function LiveHostMenu(p: Props) {
                         <Text style={[s.tabText, cat === k && { color: '#fff' }]}>{label}</Text>
                       </Pressable>
                     ))}
-                  </View>
+                  </ScrollView>
                 ) : null}
                 {view === 'gpu' && !fx ? (
                   <Text style={s.engine}>Kecantikan mati: kamera tampil asli. Pengaturanmu tetap tersimpan, nyalakan saklar untuk memakainya lagi.</Text>
+                ) : view === 'gpu' && cat === 'makeup' ? (
+                  (() => {
+                    const c = MAKEUP_CATS.find((x) => x.kind === mk) ?? MAKEUP_CATS[0];
+                    const cur = makeup[c.kind];
+                    return (
+                      <View>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: 6 }}>
+                          <Pressable onPress={() => setMakeup(c.kind, '', 0)} style={s.toolItem}>
+                            <View style={[s.toolIcon, !cur && { backgroundColor: 'rgba(139,92,246,0.45)' }]}>
+                              <Ionicons name="close-circle-outline" size={22} color="#fff" />
+                            </View>
+                            <Text style={s.toolLabel} numberOfLines={1}>Mati</Text>
+                          </Pressable>
+                          {c.styles.map((st) => {
+                            const on = cur?.s === st.id;
+                            return (
+                              <Pressable key={st.id} onPress={() => setMakeup(c.kind, st.id, on ? cur!.v : cur?.v ?? c.def)} style={s.toolItem}>
+                                <View style={[s.toolIcon, on && { borderWidth: 2, borderColor: '#C4B5FD' }]}>
+                                  <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: st.color }} />
+                                </View>
+                                <Text style={[s.toolLabel, on && { color: '#C4B5FD' }]} numberOfLines={1}>{st.label}</Text>
+                              </Pressable>
+                            );
+                          })}
+                        </ScrollView>
+                        {cur ? (
+                          <View style={s.sliderRow}>
+                            <Slider value={cur.v} onChange={(v) => setMakeup(c.kind, cur.s, v)} />
+                            <Text style={s.sliderVal}>{Math.round(cur.v * 100)}</Text>
+                          </View>
+                        ) : (
+                          <Text style={s.engine}>Pilih warna/gaya {c.label.toLowerCase()} di atas.</Text>
+                        )}
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tools}>
+                          <Pressable onPress={resetMakeup} style={s.toolItem}>
+                            <View style={s.toolIcon}>
+                              <Ionicons name="refresh" size={22} color="#fff" />
+                            </View>
+                            <Text style={s.toolLabel} numberOfLines={1}>Reset</Text>
+                          </Pressable>
+                          {MAKEUP_CATS.map((x) => (
+                            <Pressable key={x.kind} onPress={() => setMk(x.kind)} style={s.toolItem}>
+                              <View style={[s.toolIcon, mk === x.kind && { backgroundColor: 'rgba(139,92,246,0.45)' }]}>
+                                <Ionicons name={x.icon} size={22} color={mk === x.kind ? '#C4B5FD' : '#fff'} />
+                                {makeup[x.kind] ? <View style={s.toolDot} /> : null}
+                              </View>
+                              <Text numberOfLines={1} style={[s.toolLabel, mk === x.kind && { color: '#C4B5FD' }]}>{x.label}</Text>
+                            </Pressable>
+                          ))}
+                        </ScrollView>
+                      </View>
+                    );
+                  })()
                 ) : view === 'gpu' && cat === 'filter' ? (
                   <View>
                     {!p.gpu ? <Text style={s.engine}>Menyiapkan Beauty…</Text> : null}
