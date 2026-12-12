@@ -82,4 +82,19 @@ async function convertAlpha(file, layout = 'half') {
   }
 }
 
-module.exports = { convertAlpha, LAYOUTS };
+/**
+ * Salinan video dua sisi apa adanya (hanya diperkecil maks lebar 1080 dan dijadikan H.264 + faststart) untuk pemutar alpha
+ * di app: warna dan mask digabung di GPU sehingga transparan murni. Gagal = null (gift tetap memakai versi berlatar hitam).
+ */
+async function packAlpha(file, out) {
+  try {
+    await run('ffmpeg', ['-y', '-i', file, '-vf', "scale='min(1080,iw)':-2,format=yuv420p", '-map', '0:v:0', '-map', '0:a:0?', '-c:a', 'aac', '-b:a', '96k', '-threads', '2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-movflags', '+faststart', out]);
+    return true;
+  } catch (e) {
+    await fs.promises.unlink(out).catch(() => {});
+    console.error('[alphaVideo] salinan alpha gagal:', e.exitCode ?? e.signal ?? '', String(e.message).slice(-300));
+    return false;
+  }
+}
+
+module.exports = { convertAlpha, packAlpha, LAYOUTS, ALPHA_LAYOUTS: ['half', 'half-r'] };

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { prefetchGiftVideos } from '@/lib/giftCache';
+import { giftVideosFor, prefetchGiftVideos } from '@/lib/giftCache';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -109,7 +109,7 @@ export function GiftSheet({
       .then((g) => {
         cache = g;
         setGifts(g);
-        prefetchGiftVideos(g.map((x) => x.animationUrl));
+        prefetchGiftVideos(giftVideosFor(g));
       })
       .catch(() => {});
   }, [visible]);
@@ -130,7 +130,7 @@ export function GiftSheet({
     if (g) {
       setTab(isLuxury(g) ? 'luxury' : 'normal');
       setSelected(g);
-      prefetchGiftVideos([g.animationUrl], true);
+      prefetchGiftVideos(giftVideosFor([g]), true);
       setCount(1);
     }
   }, [visible, preselect, gifts]);
@@ -208,6 +208,8 @@ export function GiftSheet({
               videoUrl: (g as Gift).animationUrl,
               soundUrl: (g as Gift).soundUrl,
               blend: (g as Gift).animationBlend,
+              alphaUrl: (g as Gift).animationAlphaUrl,
+              alphaLayout: (g as Gift).animationAlphaLayout,
               dim: true,
               dimAlpha: liveId != null ? 0.6 : undefined,
               count: 1,
@@ -262,6 +264,8 @@ export function GiftSheet({
           videoUrl: selected.animationUrl,
           soundUrl: selected.soundUrl,
           blend: selected.animationBlend,
+          alphaUrl: selected.animationAlphaUrl,
+          alphaLayout: selected.animationAlphaLayout,
           dim: true,
           dimAlpha: liveId != null ? 0.6 : undefined,
           count,
@@ -284,6 +288,8 @@ export function GiftSheet({
         videoUrl: selected.animationUrl,
         soundUrl: selected.soundUrl,
         blend: selected.animationBlend,
+        alphaUrl: selected.animationAlphaUrl,
+        alphaLayout: selected.animationAlphaLayout,
         dim: true,
         dimAlpha: liveId != null ? 0.6 : undefined,
         count,
@@ -407,7 +413,7 @@ export function GiftSheet({
                     if (viewOnly) return;
                     setBox(false);
                     setSelected(g);
-                    prefetchGiftVideos([g.animationUrl], true);
+                    prefetchGiftVideos(giftVideosFor([g]), true);
                     if (g.jackpot && !COMBOS.includes(count)) setCount(1);
                     if (!g.jackpot && !COUNTS.includes(count)) setCount(1);
                     Haptics.selectionAsync().catch(() => {});

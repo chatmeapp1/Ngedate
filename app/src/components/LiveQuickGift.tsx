@@ -80,6 +80,8 @@ export function LiveQuickGift({ liveId, gift, step = 1, bottom, onGone }: { live
         videoUrl: gift.animationUrl,
         soundUrl: gift.soundUrl,
         blend: gift.animationBlend,
+        alphaUrl: gift.animationAlphaUrl,
+        alphaLayout: gift.animationAlphaLayout,
         dim: true,
         dimAlpha: 0.6,
         count: step,

@@ -186,6 +186,8 @@ export default function ChatRoom() {
             // Host melihat diamond yang ia terima, bukan harga gift
             hostIncome: isUserRef.current ? null : e.message.hostIncome,
             blend: g.animationBlend,
+            alphaUrl: g.animationAlphaUrl,
+            alphaLayout: g.animationAlphaLayout,
             dim: true,
             count: g.count,
             price: g.price,

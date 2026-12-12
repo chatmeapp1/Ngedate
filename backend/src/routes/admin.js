@@ -284,17 +284,30 @@ router.post('/upload-video', storage.singleVideo, wrap(async (req, res) => {
   const { name, url } = await storage.saveVideo(req);
   // layout=half|vap: video bermask -> dijadikan video berlatar hitam (untuk mode blend); lihat lib/alphaVideo.js
   const layout = req.query.layout;
+  let alpha = null;
   if (layout) {
-    const file = require('path').join(storage.UPLOAD_DIR, name);
+    const path = require('path');
+    const av = require('../lib/alphaVideo');
+    const s3m = require('../lib/s3media');
+    const file = path.join(storage.UPLOAD_DIR, name);
     try {
-      await require('../lib/alphaVideo').convertAlpha(file, layout);
-      await require('../lib/s3media').putFile('uploads', name, storage.UPLOAD_DIR); // versi hasil konversi menggantikan yang asli
+      // Kiri/kanan 50:50: simpan juga salinan dua sisi untuk pemutar alpha di app (transparan murni)
+      if (av.ALPHA_LAYOUTS.includes(layout)) {
+        const aName = name.replace(/\.mp4$/, '.alpha.mp4');
+        if (await av.packAlpha(file, path.join(storage.UPLOAD_DIR, aName))) {
+          await s3m.putFile('uploads', aName, storage.UPLOAD_DIR);
+          alpha = { alphaUrl: url.replace(/\.mp4$/, '.alpha.mp4'), alphaLayout: layout };
+        }
+      }
+      await av.convertAlpha(file, layout);
+      await s3m.putFile('uploads', name, storage.UPLOAD_DIR); // versi hasil konversi menggantikan yang asli
     } catch (e) {
       await storage.remove(url);
+      if (alpha) await storage.remove(alpha.alphaUrl);
       throw e;
     }
   }
-  res.status(201).json({ url });
+  res.status(201).json({ url, ...(alpha || {}) });
 }));
 
 // Efek masuk room per tingkat VIP (1-5): video MP4 transparan yang diputar saat pengguna VIP masuk room
@@ -405,6 +418,8 @@ function giftFields(b, optional) {
     sort_order: v.int(b.sortOrder, 'Urutan', { optional: true }),
     active: v.bool(b.active, 'Aktif', { optional: true }),
     animation_blend: v.bool(b.animationBlend, 'Mode transparan', { optional: true }),
+    animation_alpha_url: b.animationAlphaUrl === '' ? null : v.str(b.animationAlphaUrl, 'Video alpha', { max: 500, optional: true }),
+    animation_alpha_layout: b.animationAlphaLayout === '' ? null : v.str(b.animationAlphaLayout, 'Tata letak alpha', { max: 10, optional: true, pattern: /^(half|half-r)$/ }),
     host_multiplier: v.int(b.hostMultiplier, 'Pengali host', { min: 1, max: 5, optional: true }),
     lucky_weight: v.num(b.luckyWeight, 'Peluang Lucky Box', { min: 0, max: 1e9, optional: true }),
     jackpot: v.bool(b.jackpot, 'Lucky Gift', { optional: true }),
@@ -418,9 +433,9 @@ router.post('/gifts', wrap(async (req, res) => {
     let out;
     await economy.guard(client, {}, async () => {
       out = (await client.query(
-    `INSERT INTO gifts (name, price, image_url, animation_url, sound_url, category, sort_order, active, icon, animation_blend, host_multiplier, jackpot, vip_min)
-     VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'normal'), COALESCE($7, 0), COALESCE($8, true), $9, COALESCE($10, false), COALESCE($11, 1), COALESCE($12, false), COALESCE($13, 0)) RETURNING *`,
-    [f.name, f.price, f.image_url, f.animation_url, f.sound_url, f.category, f.sort_order, f.active, f.icon, f.animation_blend, f.host_multiplier, f.jackpot, f.vip_min]
+    `INSERT INTO gifts (name, price, image_url, animation_url, sound_url, category, sort_order, active, icon, animation_blend, host_multiplier, jackpot, vip_min, animation_alpha_url, animation_alpha_layout)
+     VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'normal'), COALESCE($7, 0), COALESCE($8, true), $9, COALESCE($10, false), COALESCE($11, 1), COALESCE($12, false), COALESCE($13, 0), $14, $15) RETURNING *`,
+    [f.name, f.price, f.image_url, f.animation_url, f.sound_url, f.category, f.sort_order, f.active, f.icon, f.animation_blend, f.host_multiplier, f.jackpot, f.vip_min, f.animation_alpha_url, f.animation_alpha_layout]
       )).rows;
       if (f.jackpot) await jackpotSvc.assertSafe(client, await getSettings(client));
     });
@@ -455,7 +470,7 @@ router.delete('/gifts/:id', wrap(async (req, res) => {
       await jackpotSvc.assertSafe(client, await getSettings(client));
     });
   });
-  if (mode === 'deleted') for (const u of [gift.image_url, gift.animation_url, gift.sound_url]) if (u) await storage.remove(u);
+  if (mode === 'deleted') for (const u of [gift.image_url, gift.animation_url, gift.sound_url, gift.animation_alpha_url]) if (u) await storage.remove(u);
   res.json({ ok: true, mode });
 }));
 

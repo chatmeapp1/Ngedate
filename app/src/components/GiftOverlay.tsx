@@ -6,6 +6,7 @@ import { Animated, Easing, Linking, Pressable, StyleSheet, View, useWindowDimens
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  AlphaVideoEffect,
   DriveEffect,
   effectKind,
   GiftBanner,
@@ -18,6 +19,7 @@ import {
 } from '@/components/GiftEffects';
 import { useAuth } from '@/context/auth';
 import { GiftIcon } from '@/components/GiftIcon';
+import { alphaVideoView } from '../../modules/alpha-video';
 import { compact, number } from '@/lib/format';
 import { setGiftFxListener, type GiftFx } from '@/lib/giftFx';
 import { colors } from '@/lib/theme';
@@ -79,6 +81,8 @@ export function GiftOverlay() {
   // Stabil, supaya animasi tidak diulang saat antrean bertambah
   const done = useCallback((key: string) => setQueue((q) => (q[0]?.key === key ? q.slice(1) : q)), []);
   const failVideo = useCallback((key: string) => setVideoFailed((v) => (v.includes(key) ? v : [...v, key])), []);
+  const [alphaFailed, setAlphaFailed] = useState<string[]>([]);
+  const failAlpha = useCallback((key: string) => setAlphaFailed((v) => (v.includes(key) ? v : [...v, key])), []);
   const bannerGone = useCallback(
     (id: string, until: number) => setBanners((cur) => cur.filter((b) => !(b.id === id && b.until === until))),
     []
@@ -93,7 +97,9 @@ export function GiftOverlay() {
   let effect = null;
   if (current && !skipCurrent) {
     if (current.kind === 'wa') effect = <WaCelebration key={current.key} fx={current} onDone={done} />;
-    else if (current.videoUrl && !videoFailed.includes(current.key)) {
+    else if (current.alphaUrl && current.alphaLayout && alphaVideoView() && !alphaFailed.includes(current.key)) {
+      effect = <AlphaVideoEffect key={current.key + ':a'} fx={current} onDone={done} onFail={failAlpha} />;
+    } else if (current.videoUrl && !videoFailed.includes(current.key)) {
       effect = <VideoEffect key={current.key} fx={current} onDone={done} onFail={failVideo} />;
     } else {
       const kind = effectKind(current);

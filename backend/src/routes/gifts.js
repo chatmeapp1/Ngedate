@@ -14,6 +14,8 @@ function mapGift(g) {
     imageUrl: g.image_url,
     animationUrl: g.animation_url,
     animationBlend: !!g.animation_blend,
+    animationAlphaUrl: g.animation_alpha_url || null,
+    animationAlphaLayout: g.animation_alpha_layout || null,
     soundUrl: g.sound_url,
     category: g.category,
     sortOrder: g.sort_order,
