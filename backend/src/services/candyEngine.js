@@ -23,6 +23,7 @@ const FREE_SPINS = 10;
 const RETRIGGER_SPINS = 5;
 const MAX_FREE_SPINS = 60;
 const LADDER = [1, 2, 3, 5];
+const MAX_ZONK = 7; // paling banyak 7 putaran kosong berturut-turut; putaran ke-8 pasti menang
 
 const PARAMS = {
   weights: [6, 8, 10, 11, 12, 5, 13, 14], // simbol 0..7 (5 = ICE)
@@ -41,8 +42,8 @@ const PARAMS = {
 
 
   // Peluang putaran 'terbuka' (boleh menang). Selain itu papan diundi ulang sampai tanpa kemenangan: kemenangan jarang tapi besar.
-  // Dikalibrasi: menang sekitar 1 dari 5-6 putaran, RTP sekitar 95%
-  gate: 0.33,
+  // Dikalibrasi bersama jaminan menang setelah MAX_ZONK kosong: menang sekitar 1 dari 5-6 putaran, RTP sekitar 95%
+  gate: 0.19,
   gateFree: 0.32,
   goldP: 0.022, // peluang sel kolom 2-4 jadi emas (mode Taruhan Ekstra)
   bigWildP: 0.3,
@@ -204,9 +205,12 @@ function cascade(grid, extra, free) {
   return { steps, total };
 }
 
-function playSpin(extra, free, forceTrigger) {
+function playSpin(extra, free, forceTrigger, forceWin = false) {
   let grid = genGrid(extra);
-  if (!forceTrigger && !chance(free ? PARAMS.gateFree : PARAMS.gate)) {
+  if (forceWin) {
+    // Jaminan menang (setelah beberapa kali kosong): undi ulang sampai papan punya kemenangan
+    for (let i = 0; i < 500 && !evalWays(grid).wins.length; i++) grid = genGrid(extra);
+  } else if (!forceTrigger && !chance(free ? PARAMS.gateFree : PARAMS.gate)) {
     for (let i = 0; i < 300 && evalWays(grid).wins.length; i++) grid = genGrid(extra);
   }
   if (forceTrigger) forceScatters(grid, 3);
@@ -233,8 +237,8 @@ function playFree(extra) {
 }
 
 /** Satu "ronde" bayar: putaran utama (+ putaran gratis jika 3+ scatter). mode: { extra, buy } */
-function play({ extra = false, buy = false } = {}) {
-  const main = playSpin(extra, false, buy);
+function play({ extra = false, buy = false, forceWin = false } = {}) {
+  const main = playSpin(extra, false, buy, forceWin && !buy);
   let free = null;
   let mult = main.mult;
   if (main.scatters >= 3) {
@@ -268,4 +272,4 @@ function play({ extra = false, buy = false } = {}) {
 /** Harga satu ronde (x taruhan) */
 const costX = ({ extra = false, buy = false } = {}) => (buy ? PARAMS.buyX[extra ? 1 : 0] : extra ? 1.5 : 1);
 
-module.exports = { evalWays, cascade, genGrid, COLS, ROWS, SYMBOLS, REG, ICE, SCATTER, WILD, GOLD, FREE_SPINS, RETRIGGER_SPINS, LADDER, PARAMS, setRng, play, costX };
+module.exports = { MAX_ZONK, evalWays, cascade, genGrid, COLS, ROWS, SYMBOLS, REG, ICE, SCATTER, WILD, GOLD, FREE_SPINS, RETRIGGER_SPINS, LADDER, PARAMS, setRng, play, costX };
