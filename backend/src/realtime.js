@@ -157,6 +157,9 @@ function attach(httpServer) {
     const userId = socket.data.userId;
     socket.join(`user:${userId}`);
     db.query(`UPDATE users SET last_seen_at = now() WHERE id = $1`, [userId]).catch(() => {});
+    // Detak jantung dari app: koneksi yang macet (sinyal HP buruk, upload video host penuh) cepat ketahuan lalu disambung ulang
+    socket.on('rt:ping', (ack) => typeof ack === 'function' && ack(Date.now()));
+    socket.emit('rt:hello', { ping: true });
 
     socket.on('typing', async (data) => {
       const convId = Number(data && data.conversationId);

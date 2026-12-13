@@ -30,6 +30,12 @@ export function connectRealtime() {
     listeners.get(CONNECT_EVENT)?.forEach((fn) => fn(undefined));
   });
 
+  // Penjaga koneksi: socket bisa terlihat tersambung padahal macet (sinyal buruk, upload video host penuh) sehingga pesan
+  // baru datang belakangan. Server yang mendukung mengirim rt:hello; app lalu mengirim detak tiap 4 detik dan
+  // menyambung ulang bila 2 detak berturut-turut tidak dijawab (sambung ulang memuat ulang obrolan yang terlewat).
+  socket.on('rt:hello', () => startWatchdog());
+  socket.on('disconnect', () => stopWatchdog());
+
   socket.on('connect_error', async (err) => {
     if (err.message === 'UNAUTHORIZED') {
       // Token kedaluwarsa: panggil API supaya token diperbarui, lalu sambung lagi
@@ -45,7 +51,35 @@ export function connectRealtime() {
   });
 }
 
+let watchdog: ReturnType<typeof setInterval> | null = null;
+let missed = 0;
+function stopWatchdog() {
+  if (watchdog) clearInterval(watchdog);
+  watchdog = null;
+  missed = 0;
+}
+function startWatchdog() {
+  stopWatchdog();
+  watchdog = setInterval(() => {
+    const s = socket;
+    if (!s || !s.connected) return;
+    s.timeout(3000).emit('rt:ping', (err: Error | null) => {
+      if (!err) {
+        missed = 0;
+        return;
+      }
+      missed += 1;
+      if (missed >= 2 && socket === s) {
+        stopWatchdog();
+        s.disconnect();
+        s.connect();
+      }
+    });
+  }, 4000);
+}
+
 export function disconnectRealtime() {
+  stopWatchdog();
   socket?.disconnect();
   socket = null;
 }
@@ -67,6 +101,7 @@ export function isRealtimeConnected() {
   return !!socket?.connected;
 }
 
-export function emitRealtime(event: string, payload: unknown) {
-  socket?.emit(event, payload);
+export function emitRealtime(event: string, payload: unknown, ack?: (res: any) => void) {
+  if (ack) socket?.emit(event, payload, ack);
+  else socket?.emit(event, payload);
 }
