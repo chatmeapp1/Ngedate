@@ -164,9 +164,17 @@ test('obrolan live: hanya saat live, filter kontak, batas kecepatan, blokir, dan
   assert.equal((await api('POST', `/api/live/${info.id}/chat`, { token: blocked.token, body: { body: 'x'.repeat(201) } })).status, 400);
   const hostMsg = await api('POST', `/api/live/${info.id}/chat`, { token: host.token, body: { body: 'Terima kasih sudah mampir' } });
   assert.equal(hostMsg.body.message.user.isHost, true);
+  assert.equal(hostMsg.body.message.mention, undefined);
+  // tag / balas: host men-tag penonton; id tidak dikenal / diri sendiri diabaikan
+  await new Promise((r) => setTimeout(r, 1300));
+  const tagged = await api('POST', `/api/live/${info.id}/chat`, { token: host.token, body: { body: 'makasih ya', replyTo: viewer.id } });
+  assert.deepEqual(tagged.body.message.mention, { id: viewer.id, displayName: 'penontonchat' });
+  await new Promise((r) => setTimeout(r, 1300));
+  const self = await api('POST', `/api/live/${info.id}/chat`, { token: host.token, body: { body: 'tes', replyTo: host.id } });
+  assert.equal(self.body.message.mention, undefined);
 
   const d = (await api('GET', `/api/live/${info.id}`, { token: blocked.token })).body;
-  assert.deepEqual(d.chat.map((m) => m.body), ['Halo kak, semangat!', 'Terima kasih sudah mampir']);
+  assert.deepEqual(d.chat.map((m) => m.body), ['Halo kak, semangat!', 'Terima kasih sudah mampir', 'makasih ya', 'tes']);
 
   // host memblokir pengguna: siaran tidak terlihat & tidak bisa chat
   assert.equal((await api('POST', '/api/blocks', { token: host.token, body: { userId: blocked.id } })).status < 300, true);

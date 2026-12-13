@@ -145,7 +145,7 @@ router.post('/:id/lucky', wrap(async (req, res) => {
 }));
 
 router.post('/:id/chat', wrap(async (req, res) => {
-  const message = await live.sendChat(req.user.id, v.id(req.params.id), req.body && req.body.body);
+  const message = await live.sendChat(req.user.id, v.id(req.params.id), req.body && req.body.body, req.body && req.body.replyTo);
   res.status(201).json({ message });
 }));
 

@@ -664,7 +664,7 @@ async function hostCurrent(hostId) {
   };
 }
 
-async function sendChat(userId, id, bodyRaw) {
+async function sendChat(userId, id, bodyRaw, replyToRaw = null) {
   const body = String(bodyRaw || '').trim();
   if (!body) throw badRequest('Pesan kosong');
   if (body.length > CHAT_MAX) throw badRequest(`Pesan maksimal ${CHAT_MAX} karakter`);
@@ -679,10 +679,18 @@ async function sendChat(userId, id, bodyRaw) {
   const { rows } = await db.query(`SELECT id, display_name, avatar_url, role, topup_total, ${weekIncomeSql('users.id')} AS week_income FROM users WHERE id = $1`, [userId]);
   const u = rows[0];
   const settings = await getSettings(db);
+  // Tag / balas pengguna lain di room: nama ditampilkan "@Nama" di depan pesan dan disorot untuk yang di-tag
+  let mention;
+  const replyTo = Number(replyToRaw);
+  if (Number.isSafeInteger(replyTo) && replyTo > 0 && replyTo !== userId) {
+    const { rows: m } = await db.query(`SELECT id, display_name FROM users WHERE id = $1 AND status = 'active'`, [replyTo]);
+    if (m.length) mention = { id: Number(m[0].id), displayName: m[0].display_name };
+  }
   const message = {
     id: crypto.randomBytes(6).toString('hex'),
     at: new Date().toISOString(),
     body,
+    ...(mention ? { mention } : {}),
     user: {
       id: Number(u.id),
       displayName: u.display_name,

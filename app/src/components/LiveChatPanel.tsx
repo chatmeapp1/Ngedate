@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Diamond } from '@/components/ui';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Keyboard, Pressable, StyleSheet, View, type TextInput as RNTextInput } from 'react-native';
 import { Image } from 'expo-image';
 import { LiveMessagesSheet } from '@/components/LiveMessagesSheet';
 import { useRealtime } from '@/context/realtime';
@@ -15,6 +15,7 @@ import { LIVE_WELCOME } from '@/lib/liveNotice';
 import { useLiveTools } from '@/lib/liveTools';
 import { TranslateLink } from '@/components/TranslateLink';
 import type { LiveChatMessage } from '@/lib/types';
+import { useAuth } from '@/context/auth';
 
 /** Obrolan live: pemberitahuan pembuka, daftar komentar, dan kolom ketik. Dipakai penonton dan host. */
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -34,6 +35,15 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [msgOpen, setMsgOpen] = useState(false);
+  // Tag / balas: ketuk baris obrolan orang lain
+  const [replyTo, setReplyTo] = useState<{ id: number; displayName: string } | null>(null);
+  const inputRef = useRef<RNTextInput>(null);
+  const me = useAuth().user?.id;
+  const tag = (u: LiveChatMessage['user']) => {
+    if (!canSend || u.id === me || u.id <= 0) return;
+    setReplyTo({ id: u.id, displayName: u.displayName });
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
   const { unread } = useRealtime();
   // Android edge-to-edge: layar tidak mengecil saat keyboard muncul, jadi kolom komentar dinaikkan setinggi keyboard
   const [kbH, setKbH] = useState(0);
@@ -61,8 +71,9 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
     if (!body || sending) return;
     setSending(true);
     try {
-      await api.post(`/api/live/${liveId}/chat`, { body });
+      await api.post(`/api/live/${liveId}/chat`, { body, replyTo: replyTo?.id });
       setText('');
+      setReplyTo(null);
     } catch (e) {
       Alert.alert('Pesan tidak terkirim', errorMessage(e));
     } finally {
@@ -164,27 +175,41 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
               </View>
             );
           }
+          const forMe = !!item.mention && item.mention.id === me;
           return (
-            <View style={[s.bubble, vipBubble(u.vip)]}>
+            <Pressable onPress={() => tag(u)} style={[s.bubble, vipBubble(u.vip), forMe && s.bubbleMe]}>
               {badges}
               <Text style={s.bubbleText}>
                 <Text style={[s.bName, u.isHost && { color: '#FDE047' }]}>
                   {u.isHost && u.level == null ? '★ ' : ''}
                   {u.displayName}:{' '}
                 </Text>
+                {item.mention ? <Text style={s.mention}>@{item.mention.displayName} </Text> : null}
                 {item.body}
               </Text>
               {translateOn && item.body ? <TranslateLink text={item.body} light /> : null}
-            </View>
+            </Pressable>
           );
         }}
       />
+      {canSend && replyTo ? (
+        <View style={s.replyBar}>
+          <Ionicons name="return-down-forward" size={14} color="#FDE047" />
+          <Text style={s.replyText} numberOfLines={1}>
+            Membalas <Text style={s.mention}>@{replyTo.displayName}</Text>
+          </Text>
+          <Pressable onPress={() => setReplyTo(null)} hitSlop={10}>
+            <Ionicons name="close-circle" size={18} color="rgba(255,255,255,0.75)" />
+          </Pressable>
+        </View>
+      ) : null}
       {canSend ? (
         <View style={s.composer}>
           <TextInput
+            ref={inputRef}
             value={text}
             onChangeText={setText}
-            placeholder="Ketik komentar…"
+            placeholder={replyTo ? `Balas ${replyTo.displayName}…` : 'Ketik komentar…'}
             placeholderTextColor="rgba(255,255,255,0.6)"
             style={s.input}
             maxLength={200}
@@ -226,6 +251,10 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
 }
 
 const s = StyleSheet.create({
+  mention: { color: '#FDE047', fontWeight: '700' },
+  bubbleMe: { borderWidth: 1.5, borderColor: '#FDE047' },
+  replyBar: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', maxWidth: '85%', marginBottom: 6, marginLeft: 10, paddingHorizontal: 10, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.45)' },
+  replyText: { color: '#fff', fontSize: 12, flexShrink: 1 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12 },
   chatList: { maxHeight: 200, marginBottom: 8 },
   notice: { alignSelf: 'flex-start', backgroundColor: 'rgba(16,64,32,0.8)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 4, maxWidth: '88%' },
