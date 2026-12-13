@@ -116,8 +116,11 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
             return (
               <View style={[s.bubble, s.bubbleBox]}>
                 <Text style={s.boxText}>
-                  Selamat! <Text style={s.boxName}>{u.displayName}</Text> mendapatkan <Text style={s.boxGift}>{item.boxInfo.gift.name} x1</Text> senilai{' '}
-                  <Text style={s.boxGift}>{item.boxInfo.hostIncome != null ? <><Diamond size={12} />{number(item.boxInfo.hostIncome)}</> : number(item.boxInfo.value)}</Text> dari <Text style={s.boxGift}>Lucky Box</Text> untuk host!
+                  Selamat! <Text style={s.boxName}>{u.displayName}</Text>
+                  {(item.boxInfo.boxes ?? 1) > 1 ? <> membuka <Text style={s.boxGift}>{item.boxInfo.boxes} Lucky Box</Text> dan</> : null} mendapatkan{' '}
+                  <Text style={s.boxGift}>{item.boxInfo.items?.length ? item.boxInfo.items.map((it) => `${it.name} x${it.count}`).join(', ') : `${item.boxInfo.gift.name} x1`}</Text> senilai{' '}
+                  <Text style={s.boxGift}>{item.boxInfo.hostIncome != null ? <><Diamond size={12} />{number(item.boxInfo.hostIncome)}</> : number(item.boxInfo.value)}</Text>
+                  {(item.boxInfo.boxes ?? 1) > 1 ? ' untuk host!' : <> dari <Text style={s.boxGift}>Lucky Box</Text> untuk host!</>}
                 </Text>
               </View>
             );

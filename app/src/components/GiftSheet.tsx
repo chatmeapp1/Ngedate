@@ -12,7 +12,7 @@ import { Coin, Diamond } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { compact, number } from '@/lib/format';
-import { emitLuckyResult, playBoxReveal } from '@/lib/luckyFx';
+import { emitLuckyResult, playBoxResults, playBoxReveal } from '@/lib/luckyFx';
 import { LUXURY_PRICE, playGift, playWaUnlocked } from '@/lib/giftFx';
 import { gradients, radius } from '@/lib/theme';
 import type { Gift, JackpotResult, LuckyConfig, Message, SendGiftResult, WhatsappStatus } from '@/lib/types';
@@ -52,6 +52,34 @@ function SendBtn({ label, onPress, loading, disabled }: { label: string; onPress
       <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.sendBtn}>
         {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.sendText}>{label}</Text>}
       </LinearGradient>
+    </Pressable>
+  );
+}
+
+const COMBO_MS = 3000; // jeda tanpa ketukan sebelum kotak combo dikirim
+const MAX_COMBO = 99;
+
+/** Tombol COMBO Lucky Box: tiap ketukan menambah jumlah kotak; angka kecil di tengah tombol, cincin menghitung mundur. */
+function ComboBtn({ count, onTap }: { count: number; onTap: () => void }) {
+  const pop = useRef(new Animated.Value(1)).current;
+  const ring = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    pop.setValue(1.18);
+    Animated.spring(pop, { toValue: 1, friction: 4, tension: 220, useNativeDriver: true }).start();
+    ring.setValue(1);
+    const t = Animated.timing(ring, { toValue: 0, duration: COMBO_MS, easing: Easing.linear, useNativeDriver: true });
+    t.start();
+    return () => t.stop();
+  }, [count, pop, ring]);
+  return (
+    <Pressable onPress={onTap} hitSlop={10} style={s.comboWrap}>
+      <Animated.View style={[s.comboRing, { opacity: ring, transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.16] }) }] }]} />
+      <Animated.View style={{ transform: [{ scale: pop }] }}>
+        <LinearGradient colors={['#FF9BC8', '#F0479A', '#C026D3']} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={s.combo}>
+          <Text style={s.comboCount}>x{count}</Text>
+          <Text style={s.comboText}>COMBO</Text>
+        </LinearGradient>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -101,6 +129,10 @@ export function GiftSheet({
   const [selected, setSelected] = useState<Gift | null>(null);
   const [count, setCount] = useState(1);
   const [sending, setSending] = useState(false);
+  const [combo, setCombo] = useState(0); // Lucky Box: jumlah kotak yang sedang dikumpulkan lewat ketukan combo
+  const comboRef = useRef(0);
+  const comboTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (comboTimer.current) clearTimeout(comboTimer.current); }, []);
 
   useEffect(() => {
     if (!visible) return;
@@ -121,6 +153,9 @@ export function GiftSheet({
       setPrize(null);
       setBox(false);
       setOdds(false);
+      if (comboTimer.current) clearTimeout(comboTimer.current);
+      comboRef.current = 0;
+      setCombo(0);
     }
   }, [visible, asHost, viewOnly]);
 
@@ -162,7 +197,38 @@ export function GiftSheet({
     }
   };
 
-  const openBox = async () => {
+  // Batas combo: saldo, sisa bukaan hari ini, dan maksimal 99 kotak
+  const comboCap = lucky ? Math.max(1, Math.min(MAX_COMBO, Math.floor(coins / Math.max(1, lucky.price)), lucky.remainingToday ?? MAX_COMBO)) : 1;
+  const armCombo = () => {
+    if (comboTimer.current) clearTimeout(comboTimer.current);
+    comboTimer.current = setTimeout(() => {
+      const n = comboRef.current;
+      comboRef.current = 0;
+      setCombo(0);
+      if (n > 0) openBox(n);
+    }, COMBO_MS);
+  };
+  const startCombo = () => {
+    if (!lucky || sending) return;
+    if (coins < lucky.price) return openBox(1); // tampilkan pesan koin kurang
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    comboRef.current = 1;
+    setCombo(1);
+    armCombo();
+  };
+  const tapCombo = () => {
+    if (comboRef.current >= comboCap) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      armCombo();
+      return;
+    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    comboRef.current += 1;
+    setCombo(comboRef.current);
+    armCombo();
+  };
+
+  const openBox = async (n = 1) => {
     if (!lucky || sending) return;
     if (coins < lucky.price) {
       Alert.alert('Koin tidak cukup', `Butuh ${number(lucky.price)} koin, saldo kamu ${number(coins)}.`, [
@@ -176,6 +242,51 @@ export function GiftSheet({
       let convId = 0;
       let key: string | number;
       let prizeId: number;
+      if (liveId != null && n > 1) {
+        const lr = await api.post<{ opened: number; requested: number; stopped: { message: string } | null; prizes: { giftId: number; key: string }[] }>(`/api/live/${liveId}/lucky`, { count: n });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        const find = (id: number) => ((gifts ?? []).find((x) => x.id === id) ?? lucky.gifts.find((x) => x.id === id)) as Gift | undefined;
+        const groups = new Map<number, { g: Gift; count: number; key: string }>();
+        for (const p of lr.prizes) {
+          const g = find(p.giftId);
+          if (!g) continue;
+          const cur = groups.get(p.giftId);
+          if (cur) cur.count += 1;
+          else groups.set(p.giftId, { g, count: 1, key: p.key });
+        }
+        const list = [...groups.values()].sort((a, b) => b.g.price - a.g.price);
+        onClose();
+        playBoxResults({
+          boxes: lr.opened,
+          items: list.map(({ g, count }) => ({ name: g.name, icon: g.icon, imageUrl: g.imageUrl, count })),
+          // setelah daftar hilang: gift yang punya animasi diputar (sekali per jenis gift, dengan jumlahnya)
+          then: () =>
+            list
+              .filter(({ g }) => g.animationUrl || g.animationAlphaUrl || isLuxury(g))
+              .forEach(({ g, count, key: k }) =>
+                playGift({
+                  messageId: `live${k}`,
+                  giftId: g.id,
+                  name: g.name,
+                  icon: g.icon,
+                  imageUrl: g.imageUrl,
+                  videoUrl: g.animationUrl,
+                  soundUrl: g.soundUrl,
+                  blend: g.animationBlend,
+                  alphaUrl: g.animationAlphaUrl,
+                  alphaLayout: g.animationAlphaLayout,
+                  dim: true,
+                  dimAlpha: 0.6,
+                  count,
+                  price: g.price,
+                  category: g.category ?? 'normal',
+                })
+              ),
+        });
+        if (lr.stopped) Alert.alert('Lucky Box', `${lr.opened} dari ${lr.requested} kotak terbuka. ${lr.stopped.message}`);
+        loadLucky();
+        return;
+      }
       if (liveId != null) {
         const lr = await api.post<{ key: string; prizeGiftId: number }>(`/api/live/${liveId}/lucky`, {});
         key = `live${lr.key}`;
@@ -471,7 +582,11 @@ export function GiftSheet({
               <Text style={s.topup}>Top up ›</Text>
             </Pressable>
           )}
-          <SendBtn onPress={box ? openBox : asHost ? request : send} loading={sending} disabled={box ? !lucky || (lucky.remainingToday != null && lucky.remainingToday <= 0) : !selected} label={box ? (lucky && lucky.remainingToday != null && lucky.remainingToday <= 0 ? 'Batas harian habis' : `Buka · ${compact(lucky?.price ?? 0)}`) : asHost ? (selected ? 'Permintaan' : 'Pilih gift') : selected ? `Kirim · ${compact(total)}` : 'Pilih gift'} />
+          {box && combo > 0 ? (
+            <ComboBtn count={combo} onTap={tapCombo} />
+          ) : (
+          <SendBtn onPress={box ? (liveId != null ? startCombo : () => openBox(1)) : asHost ? request : send} loading={sending} disabled={box ? !lucky || (lucky.remainingToday != null && lucky.remainingToday <= 0) : !selected} label={box ? (lucky && lucky.remainingToday != null && lucky.remainingToday <= 0 ? 'Batas harian habis' : `Buka · ${compact(lucky?.price ?? 0)}`) : asHost ? (selected ? 'Permintaan' : 'Pilih gift') : selected ? `Kirim · ${compact(total)}` : 'Pilih gift'} />
+          )}
         </View>
         )}
         {!asHost && !box && selected && !enough ? <Text style={s.warn}>Saldo tidak cukup — top up dulu</Text> : null}
@@ -482,6 +597,11 @@ export function GiftSheet({
 
 const GOLD = '#F5C451';
 const s = StyleSheet.create({
+  comboWrap: { width: 76, height: 76, alignItems: 'center', justifyContent: 'center', marginVertical: -14 },
+  comboRing: { position: 'absolute', width: 76, height: 76, borderRadius: 38, borderWidth: 3, borderColor: '#FFD45A' },
+  combo: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', shadowColor: '#EC4899', shadowOpacity: 0.7, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 6 },
+  comboCount: { color: '#FFD45A', fontSize: 15, fontWeight: '900', fontStyle: 'italic', textShadowColor: '#C2410C', textShadowRadius: 2, textShadowOffset: { width: 0, height: 1 }, lineHeight: 17 },
+  comboText: { color: '#fff', fontSize: 12, fontWeight: '900', fontStyle: 'italic', letterSpacing: 0.5, textShadowColor: 'rgba(120,0,60,0.8)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: { borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 14, paddingTop: 8, borderTopWidth: 1, borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(245,196,81,0.35)' },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(245,196,81,0.45)', marginBottom: 10 },

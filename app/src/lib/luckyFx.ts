@@ -31,3 +31,15 @@ export function playBoxReveal(r: BoxReveal) {
   if (boxListener) boxListener(r);
   else r.then();
 }
+
+/** Hasil Lucky Box beruntun (combo): daftar gift yang keluar beserta jumlahnya, lalu `then` (memutar efek gift ber-animasi). */
+export type BoxResultItem = { name: string; icon: string | null; imageUrl: string | null; count: number };
+export type BoxResults = { boxes: number; items: BoxResultItem[]; then: () => void };
+let resultsListener: ((r: BoxResults) => void) | null = null;
+export function setBoxResultsListener(fn: ((r: BoxResults) => void) | null) {
+  resultsListener = fn;
+}
+export function playBoxResults(r: BoxResults) {
+  if (resultsListener) resultsListener(r);
+  else r.then();
+}
