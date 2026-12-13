@@ -99,7 +99,7 @@ async function userInfo(client, userId, settings) {
 function assertAllowed(settings, info) {
   if (!Number(settings.luck_enabled)) throw new ApiError(403, 'LUCK_OFF', 'Game sedang tidak aktif');
   if (info.role !== 'user') throw new ApiError(403, 'LUCK_ROLE', 'Game hanya untuk penonton');
-  if (info.level < Number(settings.luck_min_level)) throw new ApiError(403, 'LEVEL_TOO_LOW', `Game terbuka mulai level ${settings.luck_min_level}`);
+  if (info.level < Number(settings.game_min_level)) throw new ApiError(403, 'LEVEL_TOO_LOW', `Game terbuka mulai level ${settings.game_min_level}`);
 }
 
 async function state(userId) {

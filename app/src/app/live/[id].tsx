@@ -38,8 +38,8 @@ import { useLiveRoom } from '@/lib/useLiveRoom';
 import { closeMiniLive, openMiniLive } from '@/lib/miniLive';
 
 /** Pemutar siaran: video LL-HLS di belakang, obrolan live di depan. */
-// Level minimal penonton untuk melihat tombol game Taman (server juga memeriksa; angka di panel admin: park_min_level)
-const PARK_MIN_LEVEL = 5;
+// Level minimal penonton untuk ikon game; angka sebenarnya dari server (panel admin: game_min_level), bawaan 2
+const GAME_MIN_LEVEL = 2;
 
 export default function LiveRoom() {
   useKeepScreenOn();
@@ -48,7 +48,7 @@ export default function LiveRoom() {
   const insets = useSafeAreaInsets();
   const { height: winH, width: winW } = useWindowDimensions();
   const { user } = useAuth();
-  const canPark = user?.role === 'user' && (user.membership?.level ?? 0) >= PARK_MIN_LEVEL;
+  const canPark = user?.role === 'user' && (user.membership?.level ?? 0) >= (user.membership?.gameMinLevel ?? GAME_MIN_LEVEL);
   const { detail: d, failed, ended, viewers, viewerList, viewerUnit, stats, chat, giftNotes, joinQueue, doneJoin, rejoin } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
   // Membuka room penuh: jendela kecil (kalau ada) ditutup supaya tidak ada dua koneksi sekaligus
   useEffect(() => {

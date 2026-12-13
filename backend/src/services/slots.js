@@ -11,7 +11,7 @@ const BETS = [500, 1000, 5000, 10000, 30000, 50000];
 function assertAllowed(settings, info) {
   if (!Number(settings.slots_enabled)) throw new ApiError(403, 'SLOTS_OFF', 'Game sedang tidak aktif');
   if (info.role !== 'user') throw new ApiError(403, 'SLOTS_ROLE', 'Game hanya untuk penonton');
-  if (info.level < Number(settings.slots_min_level)) throw new ApiError(403, 'LEVEL_TOO_LOW', `Game terbuka mulai level ${settings.slots_min_level}`);
+  if (info.level < Number(settings.game_min_level)) throw new ApiError(403, 'LEVEL_TOO_LOW', `Game terbuka mulai level ${settings.game_min_level}`);
 }
 
 async function userInfo(client, userId, settings) {

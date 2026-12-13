@@ -87,6 +87,7 @@ async function summary(client, userId, settings) {
     level,
     maxLevel: levels.length - 1,
     levelThresholds: levels,
+    gameMinLevel: Number(s.game_min_level ?? 2), // ikon game di room live muncul mulai level ini
     nextLevelAt,
     levelProgress: progress(total, levels[level], nextLevelAt),
     vip,

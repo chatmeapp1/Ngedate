@@ -78,7 +78,21 @@ const asMain = async (name, level5 = true, coins = 1000000) => {
 const coinsOf = async (id) => Number((await db.query(`SELECT coins FROM users WHERE id = $1`, [id])).rows[0].coins);
 const closeBetting = () => db.query(`UPDATE park_rounds SET bet_until = now() - interval '1 second', ends_at = now() + interval '8 seconds' WHERE ends_at > now()`);
 
-test('Taman: level di bawah 5 dan host ditolak', async () => {
+test('Semua game terbuka mulai level 2 (satu pengaturan game_min_level)', async () => {
+  const lv1 = await register('lvsatu');
+  await db.query(`UPDATE users SET coins = 1000000, topup_total = 2000 WHERE id = $1`, [lv1.id]);
+  const lv2 = await register('lvdua');
+  await db.query(`UPDATE users SET coins = 1000000, topup_total = 30000 WHERE id = $1`, [lv2.id]);
+  for (const g of ['park', 'gem', 'slots', 'candy', 'luck', 'patti']) {
+    assert.equal((await api('GET', `/api/${g}/state`, { token: lv1.token })).body.error?.code, 'LEVEL_TOO_LOW', g);
+    assert.equal((await api('GET', `/api/${g}/state`, { token: lv2.token })).status, 200, g);
+  }
+  // app memakai angka ini untuk menampilkan ikon game
+  const me = await api('GET', '/api/me', { token: lv2.token });
+  assert.equal((me.body.user || me.body).membership.gameMinLevel, 2);
+});
+
+test('Taman: level di bawah minimal dan host ditolak', async () => {
   const low = await asMain('lowlvl', false);
   assert.equal((await api('GET', '/api/park/state', { token: low.token })).body.error.code, 'LEVEL_TOO_LOW');
   assert.equal((await api('POST', '/api/park/bet', { token: low.token, body: { slot: 0, amount: 500 } })).status, 403);
