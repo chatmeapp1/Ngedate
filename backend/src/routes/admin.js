@@ -254,9 +254,7 @@ router.get('/sellers', wrap(async (req, res) => res.json(await sellers.list())))
 router.post('/sellers', wrap(async (req, res) => res.status(201).json(await sellers.setSeller(req.body && req.body.userId, true))));
 router.delete('/sellers/:id', wrap(async (req, res) => res.json(await sellers.setSeller(req.params.id, false))));
 router.post('/sellers/:id/stock', wrap(async (req, res) => {
-  const r = await sellers.adjustStock(req.user.id, req.params.id, req.body && req.body.amount, req.body && req.body.note);
-  realtime.emitTo(Number(req.params.id), 'wallet:update', await wallet.balances(db, Number(req.params.id)));
-  res.json(r);
+  res.json(await sellers.adjustStock(req.user.id, req.params.id, req.body && req.body.amount, req.body && req.body.note));
 }));
 router.get('/seller-transfers', wrap(async (req, res) => res.json(await sellers.transfers(v.int(req.query.sellerId, 'sellerId', { min: 1, optional: true })))));
 

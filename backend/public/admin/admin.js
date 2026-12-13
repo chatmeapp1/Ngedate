@@ -2139,7 +2139,7 @@ async function settingsGroup(gk) {
 // Router & kerangka
 // ---------------------------------------------------------------------------
 async function pageSellers() {
-  const root = h('div', {}, pageHead('Seller koin', 'Seller adalah akun user yang boleh mengirim koin ke user lain lewat menu TF Coin di app. Koin yang dikirim diambil dari saldo seller sendiri, jadi isi stok seller di sini. Bagi penerima, transfer seller dihitung sebagai top up (level/VIP naik). Stok seller tidak menaikkan level seller.'));
+  const root = h('div', {}, pageHead('Seller koin', 'Seller adalah akun user yang boleh mengirim koin ke user lain lewat menu TF Coin di app. Koin yang dikirim diambil dari STOK SELLER, terpisah dari saldo koin pribadi seller (koin game/gift tidak bisa dijual, stok tidak bisa dipakai main). Isi stok di sini. Bagi penerima, transfer seller dihitung sebagai top up (level/VIP naik).'));
   const addId = h('input', { type: 'number', min: 1, placeholder: 'User ID calon seller' });
   const listBox = h('div');
   const historyBox = h('div');
@@ -2168,7 +2168,7 @@ async function pageSellers() {
     const amount = h('input', { type: 'number', min: 1, step: 1, placeholder: 'Jumlah koin' });
     const note = h('input', { type: 'text', placeholder: 'Catatan (mis. bayar transfer BCA 13 Des)', maxlength: 200 });
     const mode = h('select', {}, h('option', { value: 'add' }, 'Tambah stok'), h('option', { value: 'sub' }, 'Kurangi stok'));
-    const bal = h('b', {}, fmt(s.coins) + ' koin');
+    const bal = h('b', {}, fmt(s.stock) + ' koin');
     return h('div', { class: 'card' },
       h('div', { class: 'row', style: 'margin-bottom:10px' },
         avatar(s.avatarUrl, s.displayName),
@@ -2183,11 +2183,11 @@ async function pageSellers() {
         if (!(await confirmModal(sign > 0 ? 'Tambah stok' : 'Kurangi stok', (sign > 0 ? 'Tambah ' : 'Kurangi ') + fmt(n) + ' koin stok ' + s.displayName + '?', 'Ya'))) return;
         const r = await act(() => post('/api/admin/sellers/' + s.id + '/stock', { amount: sign * n, note: note.value.trim() || undefined }));
         if (!r) return;
-        s.coins = r.coins;
-        bal.textContent = fmt(r.coins) + ' koin';
+        s.stock = r.stock;
+        bal.textContent = fmt(r.stock) + ' koin';
         amount.value = '';
         note.value = '';
-        toast('Stok sekarang ' + fmt(r.coins) + ' koin');
+        toast('Stok sekarang ' + fmt(r.stock) + ' koin');
       } },
         h('div', { class: 'row', style: 'gap:8px' }, mode, amount),
         h('div', { style: 'margin-top:8px' }, note),
@@ -2196,7 +2196,7 @@ async function pageSellers() {
           h('button', { class: 'btn sm', type: 'button', onclick: () => drawHistory(s) }, 'Riwayat'),
           h('span', { class: 'sp' }),
           h('button', { class: 'btn sm danger', type: 'button', onclick: async () => {
-            if (!(await confirmModal('Cabut seller', 'Cabut status seller ' + s.displayName + '? Sisa stok tetap ada di saldo akunnya.', 'Cabut'))) return;
+            if (!(await confirmModal('Cabut seller', 'Cabut status seller ' + s.displayName + '? Sisa stok tetap tersimpan dan kembali bisa dipakai jika dijadikan seller lagi.', 'Cabut'))) return;
             if (await act(() => del('/api/admin/sellers/' + s.id))) { toast('Status seller dicabut'); load(); }
           } }, 'Cabut'))));
   }

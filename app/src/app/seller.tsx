@@ -35,7 +35,7 @@ export default function SellerTransfer() {
   const colors = usePalette();
   const s = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  const { user, refreshMe } = useAuth();
+  const { user } = useAuth();
   const [userId, setUserId] = useState('');
   const [amount, setAmount] = useState('');
   const [target, setTarget] = useState<Target | null>(null);
@@ -43,14 +43,15 @@ export default function SellerTransfer() {
   const [targetErr, setTargetErr] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [history, setHistory] = useState<Transfer[] | null>(null);
+  const [stock, setStock] = useState<number | null>(null);
 
   const loadHistory = useCallback(() => {
     api.get<Transfer[]>('/api/seller/history').then(setHistory).catch(() => setHistory((h) => h ?? []));
+    api.get<{ stock: number }>('/api/seller/stock').then((r) => setStock(r.stock)).catch(() => {});
   }, []);
   useFocusEffect(useCallback(() => {
-    refreshMe();
     loadHistory();
-  }, [refreshMe, loadHistory]));
+  }, [loadHistory]));
 
   const check = async (raw = userId) => {
     const id = raw.trim();
@@ -68,7 +69,7 @@ export default function SellerTransfer() {
   };
 
   const n = Math.trunc(Number(amount.replace(/\D/g, '')) || 0);
-  const coins = user?.coins ?? 0;
+  const coins = stock ?? user?.sellerCoins ?? 0;
   const canSend = !!target && n > 0 && n <= coins && !sending;
 
   const send = () => {
@@ -85,7 +86,6 @@ export default function SellerTransfer() {
             setAmount('');
             setUserId('');
             setTarget(null);
-            refreshMe();
             loadHistory();
           } catch (e) {
             Alert.alert('Gagal mengirim', errorMessage(e));
@@ -103,8 +103,9 @@ export default function SellerTransfer() {
       <ScreenHeader dark={colors.dark} title="TF Coin" />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
         <View style={s.balance}>
-          <Text style={s.dim}>Saldo koin kamu</Text>
+          <Text style={s.dim}>Stok coin seller</Text>
           <RawText style={s.balanceNum}>{fmt(coins)}</RawText>
+          <Text style={[s.dim, { marginTop: 4, textAlign: 'center' }]}>Terpisah dari saldo koin pribadi. Diisi oleh admin.</Text>
         </View>
 
         <View style={s.card}>
@@ -151,7 +152,7 @@ export default function SellerTransfer() {
             maxLength={13}
             style={s.input}
           />
-          {n > coins ? <Text style={s.err}>Saldo koin tidak cukup</Text> : null}
+          {n > coins ? <Text style={s.err}>Stok coin seller tidak cukup</Text> : null}
 
           <Pressable onPress={send} disabled={!canSend} style={[s.btn, !canSend && { opacity: 0.45 }]}>
             {sending ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Kirim coin</Text>}
