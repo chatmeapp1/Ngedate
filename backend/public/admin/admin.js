@@ -1991,16 +1991,17 @@ const SETTING_GROUPS = {
   situs: { title: 'Situs & unduhan', keys: ['app_download_url'] },
   pk: { title: 'Battle PK', keys: ['pk_enabled', 'pk_minutes', 'pk_invite_seconds', 'pk_reward_hours', 'pk_user_daily_limit'] },
   luckybox: { title: 'Lucky Box', keys: ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent'] },
-  lucky: { title: 'Lucky Gift', keys: ['jackpot_host_share', 'jackpot_table', 'jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit', 'jackpot_luck_enabled', 'jackpot_luck_good', 'jackpot_luck_bad', 'jackpot_big_enabled', 'jackpot_big_mult', 'jackpot_big_daily', 'jackpot_big_per_user', 'jackpot_big_min_price', 'jackpot_pool_enabled', 'jackpot_pool_percent', 'jackpot_pool_hot', 'jackpot_pool_boost', 'jackpot_room_enabled', 'jackpot_room_global_share', 'jackpot_room_seed', 'jackpot_room_seed_daily', 'jackpot_room_new_minutes', 'jackpot_room_new_boost', 'jackpot_room_hot'] },
+  // basic = yang tampil langsung; sisanya di 'Pengaturan lanjutan' (tertutup)
+  lucky: { title: 'Lucky Gift', basic: ['jackpot_big_enabled', 'jackpot_big_mult', 'jackpot_big_daily', 'jackpot_big_per_user', 'jackpot_luck_good', 'jackpot_luck_bad', 'jackpot_max_win'], keys: ['jackpot_host_share', 'jackpot_table', 'jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit', 'jackpot_luck_enabled', 'jackpot_luck_good', 'jackpot_luck_bad', 'jackpot_big_enabled', 'jackpot_big_mult', 'jackpot_big_daily', 'jackpot_big_per_user', 'jackpot_big_min_price', 'jackpot_pool_enabled', 'jackpot_pool_percent', 'jackpot_pool_hot', 'jackpot_pool_boost', 'jackpot_room_enabled', 'jackpot_room_global_share', 'jackpot_room_seed', 'jackpot_room_seed_daily', 'jackpot_room_new_minutes', 'jackpot_room_new_boost', 'jackpot_room_hot'] },
 };
 
 /** Satu halaman pengaturan per kelompok (menu terpisah di sidebar). */
 async function settingsGroup(gk) {
   const grp = SETTING_GROUPS[gk];
-  const [s, margin, jpState] = await Promise.all([get('/api/admin/settings'), gk === 'keuangan' || gk === 'penarikan' || gk === 'lucky' || gk === 'luckybox' ? get('/api/admin/margin') : null, gk === 'lucky' ? get('/api/admin/jackpot') : null]);
+  const [s, margin, jpState] = await Promise.all([get('/api/admin/settings'), gk === 'keuangan' || gk === 'penarikan' || gk === 'luckybox' ? get('/api/admin/margin') : null, gk === 'lucky' ? get('/api/admin/jackpot') : null]);
   const root = h('div', {}, pageHead('Pengaturan: ' + grp.title, 'Berlaku langsung untuk semua pengguna.'));
   if (margin) root.append(marginCard(margin));
-  if (jpState && jpState.poolState) root.append(poolCard(jpState.poolState, render));
+  if (jpState && jpState.poolState && jpState.poolState.enabled) root.append(poolCard(jpState.poolState, render));
   const allDefs = [
     { k: 'gift_host_share', label: 'Bagian host dari gift (%)', hint: 'Host menerima persen ini dari harga gift (gift bertanda x2 = dua kalinya, diatur di halaman Gift). 10 = harga 1 juta koin → 100 ribu koin ke host.', conv: (v) => v * 100, back: (v) => v / 100, min: 0, max: 100 },
     { k: 'host_share', label: 'Bagian host dari pesan chat (%)', hint: 'Host menerima persen ini dari tiap koin pesan berbayar. Komisi agency (per agency) dibayar dari bagian app, bukan dari host.', conv: (v) => v * 100, back: (v) => v / 100, min: 0, max: 100 },
@@ -2118,7 +2119,7 @@ async function settingsGroup(gk) {
     { k: 'announce_lucky_min', label: 'Pengumuman global: menang Lucky minimal (koin)', hint: 'Kemenangan Lucky sebesar ini atau lebih diumumkan ke semua ruang live. 0 = nonaktif.', min: 0 },
     { k: 'jackpot_host_share', label: 'Lucky Gift: bagian host dari harga gift (%)', hint: 'Host selalu menerima persen ini dari harga gift Lucky (bawaan 1, supaya kemenangan besar pengirim yang diputar ulang ke gift Lucky tidak menggelembungkan penghasilan host). 1 = gift 1000 koin → 10 diamond; dibulatkan ke bawah per kiriman.', conv: (v) => v * 100, back: (v) => v / 100, min: 0, max: 100 },
     { k: 'jackpot_table', list: true, table: true, label: 'Lucky Gift: tabel pengali dan peluang', hint: 'Format pengali:peluang% dipisah koma, mis. 2:12, 3:4, 5:2. Pengirim menang koin = harga gift × pengali. Jumlah peluang maks 100%. Server menolak tabel yang membuat RTP / bagian host kasus terburuk melewati batas.' },
-    { k: 'jackpot_max_win', label: 'Lucky Gift: batas kemenangan per undian (koin)', hint: 'Kemenangan satu undian dipotong sampai batas ini. 0 = tanpa batas.', min: 0 },
+    { k: 'jackpot_max_win', label: 'Batas kemenangan per undian (koin)', hint: 'Kemenangan satu undian dipotong sampai batas ini. 0 = tanpa batas.', min: 0 },
     { k: 'jackpot_pity', label: 'Lucky Gift: jaminan menang setelah N undian kosong', hint: 'Setelah N undian kosong berturut-turut, undian berikutnya pasti menang pengali terkecil. 0 = nonaktif.', min: 0, max: 100000 },
     { k: 'jackpot_rtp_max', label: 'Lucky Gift: RTP maksimal yang diizinkan (%)', hint: 'RTP = rata-rata koin kembali ke pengirim. Tabel dengan RTP di atas ini ditolak.', min: 1, max: 99 },
     { k: 'jackpot_worst_max', label: 'Lucky Gift: batas bagian host kasus terburuk (%)', hint: 'Bagian host ÷ (1 − RTP): total bagian host bila semua kemenangan diputar ulang jadi gift. Di atas batas ini ditolak.', min: 1, max: 100 },
@@ -2126,12 +2127,12 @@ async function settingsGroup(gk) {
     { k: 'jackpot_pool_percent', label: 'Kolam: persen kiriman yang masuk kolam (%)', hint: 'Ini batas RTP sebenarnya (hadiah rata-rata tidak bisa melebihi persen ini). 85 = penonton paling banyak mendapat kembali 85%. Harus tidak melebihi "RTP maksimal".', min: 1, max: 99 },
     { k: 'jackpot_pool_hot', label: 'Kolam: saldo untuk "wangi" (koin)', hint: 'Saat saldo kolam sudah sebesar ini, semua peluang menang dikali pengali di bawah. 0 = tanpa efek wangi.', min: 0 },
     { k: 'jackpot_luck_enabled', label: 'Lucky Gift hari wangi/bau: nyala (1) atau mati (0)', hint: 'Hari wangi pemain sama dengan game slot (jumlahnya diatur di menu Hari wangi / hari bau game). Di hari wangi peluang menang Lucky Gift naik, di hari bau turun.', min: 0, max: 1 },
-    { k: 'jackpot_luck_good', label: 'Lucky Gift: peluang menang di hari wangi (%)', hint: 'Bawaan 140 = peluang 1,4 kali lipat. Rata-rata seminggu ikut dicek batas RTP maksimal; bila lewat, pengaturan ditolak.', min: 0, max: 1000 },
-    { k: 'jackpot_luck_bad', label: 'Lucky Gift: peluang menang di hari bau (%)', hint: 'Bawaan 70 = peluang tinggal 0,7 kali. Dengan 3 hari wangi: (3 x 140 + 4 x 70) / 7 = 100%, jadi rata-rata seminggu sama seperti tabel.', min: 0, max: 1000 },
-    { k: 'jackpot_big_enabled', label: 'Jatah menang besar Lucky: nyala (1) atau mati (0)', hint: 'Tiap hari server membuat jadwal di jam acak. Kiriman Lucky Gift x1 pertama setelah jam itu langsung menang dengan pengali di bawah (tidak dipotong batas kemenangan per undian).', min: 0, max: 1 },
-    { k: 'jackpot_big_mult', label: 'Jatah menang besar: pengali (x)', hint: 'Bawaan 500. Contoh gift 50 x 500 = 25.000 koin; gift 1.000 x 500 = 500.000 koin.', min: 2, max: 10000 },
-    { k: 'jackpot_big_daily', label: 'Jatah menang besar: berapa kali per hari (semua pengguna)', hint: 'Bawaan 3. Jadwal disebar acak sepanjang hari (WIB). Jatah yang tidak terambil hangus di tengah malam.', min: 0, max: 1000 },
-    { k: 'jackpot_big_per_user', label: 'Jatah menang besar: maksimal per pengguna per hari', hint: 'Bawaan 1 (0 = tanpa batas) supaya jatah tersebar ke banyak orang.', min: 0, max: 1000 },
+    { k: 'jackpot_luck_good', label: 'Peluang menang hari wangi (%)', hint: 'Bawaan 140 = peluang 1,4 kali lipat. Rata-rata seminggu ikut dicek batas RTP maksimal; bila lewat, pengaturan ditolak.', min: 0, max: 1000 },
+    { k: 'jackpot_luck_bad', label: 'Peluang menang hari bau (%)', hint: 'Bawaan 70 = peluang tinggal 0,7 kali. Dengan 3 hari wangi: (3 x 140 + 4 x 70) / 7 = 100%, jadi rata-rata seminggu sama seperti tabel.', min: 0, max: 1000 },
+    { k: 'jackpot_big_enabled', label: 'Menang besar harian: nyala (1) / mati (0)', hint: 'Tiap hari server membuat jadwal di jam acak. Kiriman Lucky Gift x1 pertama setelah jam itu langsung menang dengan pengali di bawah (tidak dipotong batas kemenangan per undian).', min: 0, max: 1 },
+    { k: 'jackpot_big_mult', label: 'Menang besar: pengali (x)', hint: 'Bawaan 500. Contoh gift 50 x 500 = 25.000 koin; gift 1.000 x 500 = 500.000 koin.', min: 2, max: 10000 },
+    { k: 'jackpot_big_daily', label: 'Menang besar: berapa kali per hari', hint: 'Bawaan 3. Jadwal disebar acak sepanjang hari (WIB). Jatah yang tidak terambil hangus di tengah malam.', min: 0, max: 1000 },
+    { k: 'jackpot_big_per_user', label: 'Menang besar: maksimal per orang per hari', hint: 'Bawaan 1 (0 = tanpa batas) supaya jatah tersebar ke banyak orang.', min: 0, max: 1000 },
     { k: 'jackpot_big_min_price', label: 'Jatah menang besar: harga gift minimal (koin)', hint: 'Bawaan 0 = semua harga gift Lucky. Isi 1000 bila hanya gift 1.000 ke atas.', min: 0 },
     { k: 'jackpot_pool_boost', label: 'Kolam: pengali peluang saat wangi (%)', hint: '150 = peluang menang 1,5 kali lipat selama saldo kolam di atas batas wangi.', min: 100, max: 1000 },
     { k: 'jackpot_room_enabled', label: 'Kolam per room (1 = aktif, 0 = kolam bersama)', hint: 'Aktif: tiap siaran punya saldo kolam sendiri. Room ramai makin wangi, room sepi makin bau, penonton bisa pindah room. Butuh "Kolam hadiah" aktif. Saldo room kembali ke kolam bersama saat siaran berakhir. Chat 1-1 tetap memakai kolam bersama.', min: 0, max: 1 },
@@ -2163,7 +2164,8 @@ async function settingsGroup(gk) {
     }
     if (await act(() => patch('/api/admin/settings', body), 'Pengaturan disimpan')) render();
   } },
-    defs.map((d) => {
+    (() => {
+      const field = (d) => {
       const input = d.text
         ? h('input', { type: 'text', value: s[d.k] ?? '' })
         : d.list
@@ -2171,7 +2173,15 @@ async function settingsGroup(gk) {
         : h('input', { type: 'number', step: 'any', min: d.min, max: d.max, value: d.conv ? d.conv(Number(s[d.k])) : s[d.k] });
       inputs[d.k] = input;
       return h('label', { class: 'f' }, h('span', {}, d.label), input, d.hint ? h('small', { class: 'hint' }, d.hint) : null);
-    }),
+      };
+      if (!grp.basic) return defs.map(field);
+      const basic = grp.basic.map((k) => defs.find((d) => d.k === k)).filter(Boolean);
+      const rest = defs.filter((d) => !grp.basic.includes(d.k));
+      return [
+        ...basic.map(field),
+        rest.length ? h('details', { style: 'margin:10px 0' }, h('summary', { style: 'cursor:pointer;font-weight:600;margin-bottom:8px' }, 'Pengaturan lanjutan (jarang diubah)'), ...rest.map(field)) : null,
+      ];
+    })(),
     h('button', { class: 'btn pri', type: 'submit' }, 'Simpan'));
   root.append(form);
   return root;
