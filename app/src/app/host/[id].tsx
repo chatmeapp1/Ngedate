@@ -14,6 +14,7 @@ import { HostLevelBadge } from '@/components/Badges';
 import { FramedAvatar } from '@/components/FramedAvatar';
 import { Verified } from '@/components/Verified';
 import { useAuth } from '@/context/auth';
+import { useNoCapture } from '@/lib/noCapture';
 import { api, errorMessage } from '@/lib/api';
 import { countryName, flag } from '@/lib/countries';
 import { compact, lastSeen, number, replyTime } from '@/lib/format';
@@ -29,6 +30,8 @@ export default function HostProfileScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { user } = useAuth();
+  // Pengguna biasa tidak bisa screenshot / rekam layar di sini (host & admin tetap bisa)
+  useNoCapture(user?.role === 'user', 'host-profile');
   const [host, setHost] = useState<HostProfile | null>(null);
   const [wall, setWall] = useState<GiftWall | null>(null);
   const [tab, setTab] = useState<'album' | 'gifts'>('album');
