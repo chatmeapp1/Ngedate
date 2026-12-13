@@ -327,7 +327,16 @@ function formModal({ title, fields, submit = 'Simpan', danger = false, onSubmit 
         input = h('input', { type: 'file', accept: f.accept || 'image/png,image/jpeg,image/webp' });
         extra = h('div');
         wireFile(f, input, extra);
-      } else input = h('input', { type: f.type || 'text', value: f.value ?? '', autocomplete: 'off', step: f.type === 'number' ? 'any' : null });
+      } else input = h('input', {
+        type: f.type || 'text',
+        value: f.value ?? '',
+        // Chrome mengabaikan autocomplete=off untuk pasangan username + password dan mengisinya dengan login admin yang tersimpan
+        autocomplete: f.type === 'password' ? 'new-password' : 'off',
+        name: 'f_' + f.name + '_' + Math.random().toString(36).slice(2, 7),
+        autocapitalize: f.type === 'password' || f.name === 'username' ? 'none' : null,
+        spellcheck: f.type === 'password' || f.name === 'username' ? 'false' : null,
+        step: f.type === 'number' ? 'any' : null,
+      });
       inputs[f.name] = input;
       if (f.type === 'checkbox') return h('label', { class: 'chk' }, input, f.label);
       return h('div', { class: 'f' }, h('label', { class: 'f', style: 'margin:0' }, h('span', {}, f.label), input, f.hint ? h('small', { class: 'hint' }, f.hint) : null), extra);
@@ -830,13 +839,25 @@ async function pageAgency() {
         const r = await formModal({
           title: a.loginSet ? 'Atur login: ' + a.name : 'Buat login: ' + a.name,
           submit: 'Simpan login',
+          // simpan langsung dari formulir: bila gagal, pesan tampil di formulir dan isian tidak hilang
+          onSubmit: async (v) => {
+            const username = v.username.trim();
+            if (!/^[a-zA-Z0-9._-]{4,40}$/.test(username)) throw new Error('Username minimal 4 karakter: huruf, angka, titik, minus, atau garis bawah (tanpa spasi)');
+            if (!a.loginSet && !v.password) throw new Error('Password awal wajib diisi');
+            if (v.password && v.password.length < 8) throw new Error('Password minimal 8 karakter');
+            await put('/api/admin/agencies/' + a.id + '/login', { username, password: v.password || undefined, countryCode: v.countryCode === 'XX' ? ((a.countryCode && a.countryCode !== 'ID') ? a.countryCode : 'US') : 'ID' });
+            return true;
+          },
           fields: [
             { name: 'username', label: 'Username', value: a.username || '', hint: 'Huruf, angka, titik, minus, garis bawah (min 4). Agency masuk di ' + location.origin + '/agency' },
             { name: 'password', label: a.loginSet ? 'Password baru (kosongkan jika tidak diganti)' : 'Password awal', type: 'password', hint: 'Minimal 8 karakter. Sampaikan ke agency lewat jalur aman; agency bisa menggantinya sendiri.' },
             { name: 'countryCode', label: 'Negara (menentukan metode penarikan)', type: 'select', value: (a.countryCode || 'ID') === 'ID' ? 'ID' : 'XX', options: [{ value: 'ID', label: 'Indonesia: bank / e-wallet (Rupiah)' }, { value: 'XX', label: 'Negara lain: USDT TRC20 (USD)' }] },
           ],
         });
-        if (r && await act(() => put('/api/admin/agencies/' + a.id + '/login', { username: r.username, password: r.password || undefined, countryCode: r.countryCode === 'XX' ? ((a.countryCode && a.countryCode !== 'ID') ? a.countryCode : 'US') : 'ID' }), 'Login agency disimpan')) render();
+        if (r) {
+          toast('Login agency disimpan');
+          render();
+        }
       } }, a.loginSet ? 'Atur login' : 'Buat login'), h('button', { class: 'btn sm', onclick: async () => {
         const r = await formModal({ title: 'Ubah agency', fields: fields(a) });
         if (r && await act(() => patch('/api/admin/agencies/' + a.id, { name: r.name, commissionRate: (r.commission ?? 0) / 100, contact: r.contact || undefined, active: r.active }), 'Agency diperbarui')) render();
