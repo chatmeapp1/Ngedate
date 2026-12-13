@@ -86,6 +86,12 @@ h2{font-size:clamp(28px,4vw,42px);line-height:1.15;margin:10px 0 14px;letter-spa
 .list li{display:flex;gap:12px;color:var(--dim)}
 .list li:before{content:"✓";color:#fff;background:var(--grad);width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;flex:none;margin-top:2px}
 .list b{color:#fff}
+.shots{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:40px}
+.shot{text-align:center}
+.mini{width:100%;max-width:230px;margin:0 auto;aspect-ratio:9/18.2;border-radius:34px;padding:8px;background:linear-gradient(160deg,#2a1d52,#150f2b);border:1px solid var(--line);box-shadow:0 24px 60px rgba(139,92,246,.28);transition:transform .2s}
+.mini:hover{transform:translateY(-6px)}
+.mini img{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:27px;display:block}
+.shot h4{margin-top:16px}.shot p{color:var(--dim);font-size:14px}
 .frameimg{display:flex;justify-content:center}
 .frameimg img{width:240px;filter:drop-shadow(0 20px 40px rgba(251,191,36,.35));animation:float 5s ease-in-out infinite}
 .final{text-align:center;padding:90px 20px;border-radius:32px;background:var(--grad);position:relative;overflow:hidden}
@@ -97,7 +103,7 @@ footer a:hover{color:#fff}.fl{display:flex;gap:20px}
 .reveal{opacity:0;transform:translateY(24px);transition:.7s}.reveal.in{opacity:1;transform:none}
 @media(max-width:860px){
   .hero .wrap,.split{grid-template-columns:1fr}.stage{order:-1}
-  .grid{grid-template-columns:1fr}.steps{grid-template-columns:1fr 1fr}.links{display:none}
+  .grid{grid-template-columns:1fr}.shots{grid-template-columns:1fr 1fr;gap:14px}.steps{grid-template-columns:1fr 1fr}.links{display:none}
   .hero{padding-top:40px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
@@ -125,7 +131,7 @@ footer a:hover{color:#fff}.fl{display:flex;gap:20px}
       <p class="note">Tersedia untuk Android.</p>
     </div>
     <div class="stage">
-      <div class="phone"><div class="screen"><img src="/app-screen.jpg" alt="Tampilan aplikasi Amora" width="600" height="1330" /></div></div>
+      <div class="phone"><div class="screen"><img src="/shots/beranda.jpg" alt="Beranda aplikasi Amora" width="540" height="1078" style="object-position:top" /></div></div>
     </div>
   </div>
 </header>
@@ -140,6 +146,17 @@ footer a:hover{color:#fff}.fl{display:flex;gap:20px}
     <div class="card reveal"><div class="ico">⚔️</div><h3>Battle PK</h3><p>Dua host beradu skor dari dukungan penonton. Seru, kompetitif, dan penuh kejutan.</p></div>
     <div class="card reveal"><div class="ico">👑</div><h3>Level & VIP</h3><p>Naik level, buka bingkai avatar eksklusif, dan nikmati keistimewaan khusus anggota VIP.</p></div>
     <div class="card reveal"><div class="ico">🌏</div><h3>Host dari berbagai negara</h3><p>Temukan host berdasarkan negara, yang sedang ramai, atau yang baru bergabung.</p></div>
+  </div>
+</div></section>
+
+<section id="tampilan"><div class="wrap">
+  <div class="reveal"><span class="kicker">Tampilan app</span><h2>Lihat langsung aplikasinya</h2>
+  <p class="sub">Desain ungu-emas yang mewah, ringan dipakai setiap hari.</p></div>
+  <div class="shots">
+    <div class="shot reveal"><div class="mini"><img src="/shots/beranda.jpg" alt="Beranda Amora" loading="lazy" /></div><h4>Beranda</h4><p>Temukan host per wilayah, yang sedang live, atau yang populer.</p></div>
+    <div class="shot reveal"><div class="mini"><img src="/shots/profil.jpg" alt="Profil pengguna dengan level dan VIP" loading="lazy" /></div><h4>Level & VIP</h4><p>Bingkai avatar, level, dan kartu pesan gratis setiap hari.</p></div>
+    <div class="shot reveal"><div class="mini"><img src="/shots/host.jpg" alt="Halaman pendapatan host" loading="lazy" /></div><h4>Pendapatan host</h4><p>Pantau diamond hari ini, level host, dan saldo.</p></div>
+    <div class="shot reveal"><div class="mini"><img src="/shots/gaji.jpg" alt="Halaman gaji pokok host" loading="lazy" /></div><h4>Gaji pokok</h4><p>Progres jam live dan target mingguan secara langsung.</p></div>
   </div>
 </div></section>
 
