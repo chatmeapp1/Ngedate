@@ -221,15 +221,22 @@ export function useLiveRoom(liveId: number | null) {
     // Membuka layar siaran = bergabung (diumumkan ke room, fresh); sambung ulang otomatis sesudahnya tidak diumumkan lagi.
     // Bila koneksi belum tersambung saat layar dibuka, pengumuman dikirim begitu tersambung.
     let announced = false;
-    const join = () => {
-      emitRealtime('live:join', { id: liveId, fresh: !announced });
+    const join = (then?: () => void) => {
+      // load() sesudah server memasukkan kita ke room, supaya pesan di antara keduanya tidak terlewat
+      let done = false;
+      const once = () => {
+        if (done || !then) return;
+        done = true;
+        then();
+      };
+      emitRealtime('live:join', { id: liveId, fresh: !announced }, then ? once : undefined);
+      if (then) setTimeout(once, 3000); // server lama / galat: tetap muat ulang
       announced = true;
     };
     if (isRealtimeConnected()) join();
     const off = [
       onRealtimeConnect(() => {
-        join();
-        load();
+        join(() => load());
       }),
       onRealtime<{ id: number; count: number }>('live:viewers', (e) => {
         if (e.id !== liveId) return;
