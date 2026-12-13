@@ -38,6 +38,8 @@ export interface User {
   mustChangePassword?: boolean;
   /** seller koin: boleh TF Coin ke user lain */
   isSeller?: boolean;
+  /** stok coin seller (terpisah dari saldo koin pribadi) */
+  sellerCoins?: number;
   membership?: Membership;
 }
 

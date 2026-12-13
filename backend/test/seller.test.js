@@ -73,8 +73,13 @@ test('seller: hanya seller yang bisa transfer, stok dari admin, penerima naik le
   // stok
   const st = await api('POST', `/api/admin/sellers/${s.id}/stock`, { token: admin, body: { amount: 50000, note: 'stok awal' } });
   assert.equal(st.status, 200);
-  assert.equal(st.body.coins, 50000);
+  assert.equal(st.body.stock, 50000);
   assert.equal(await topupOf(s.id), 0); // stok tidak menaikkan level seller
+  assert.equal(await coinsOf(s.id), 0); // stok terpisah dari saldo koin pribadi
+  assert.equal((await api('GET', '/api/seller/stock', { token: s.token })).body.stock, 50000);
+  assert.equal((await api('GET', '/api/me', { token: s.token })).body.sellerCoins, 50000);
+  // koin pribadi seller (mis. hasil game) tidak bisa dijual
+  await db.query(`UPDATE users SET coins = 999999 WHERE id = $1`, [s.id]);
 
   // cek tujuan
   assert.equal((await api('GET', `/api/seller/lookup/${u.id}`, { token: s.token })).body.displayName, 'pembeli1');
@@ -84,8 +89,8 @@ test('seller: hanya seller yang bisa transfer, stok dari admin, penerima naik le
   // transfer
   const t = await api('POST', '/api/seller/transfer', { token: s.token, body: { userId: u.id, amount: 30000 } });
   assert.equal(t.status, 201);
-  assert.equal(t.body.coins, 20000);
-  assert.equal(await coinsOf(s.id), 20000);
+  assert.equal(t.body.stock, 20000);
+  assert.equal(await coinsOf(s.id), 999999);
   assert.equal(await coinsOf(u.id), 30000);
   assert.equal(await topupOf(u.id), 30000);
 
@@ -94,7 +99,8 @@ test('seller: hanya seller yang bisa transfer, stok dari admin, penerima naik le
   assert.equal((await api('POST', '/api/seller/transfer', { token: s.token, body: { userId: host.id, amount: 10 } })).status, 422);
   assert.equal((await api('POST', '/api/seller/transfer', { token: s.token, body: { userId: s.id, amount: 10 } })).status, 400);
   assert.equal((await api('POST', '/api/seller/transfer', { token: s.token, body: { userId: u.id, amount: 0 } })).status, 400);
-  assert.equal(await coinsOf(s.id), 20000);
+  assert.equal((await api('GET', '/api/seller/stock', { token: s.token })).body.stock, 20000);
+  assert.equal(await coinsOf(s.id), 999999);
 
   const h = await api('GET', '/api/seller/history', { token: s.token });
   assert.equal(h.body.length, 1);

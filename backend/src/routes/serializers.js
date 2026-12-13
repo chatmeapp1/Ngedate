@@ -42,6 +42,7 @@ function publicUser(u, { self = false } = {}) {
     out.hasRecoveryCode = !!u.recovery_hash;
     out.mustChangePassword = !!u.must_change_password;
     out.isSeller = !!u.is_seller;
+    if (u.is_seller) out.sellerCoins = Number(u.seller_coins || 0);
   }
   return out;
 }

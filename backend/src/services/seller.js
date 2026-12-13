@@ -5,11 +5,32 @@ const membership = require('./membership');
 const { ApiError, badRequest, notFound, forbidden } = require('../lib/errors');
 
 /**
- * Seller koin: akun user yang ditunjuk admin. Seller mengirim koin dari saldonya sendiri ke user lain
- * (tidak bisa mencetak koin). Bagi penerima dihitung seperti top up: total top up naik, jadi level/VIP ikut naik.
- * Stok seller diisi admin (alasan 'seller_stock'), tidak menaikkan level/VIP seller.
+ * Seller koin: akun user yang ditunjuk admin. Seller mengirim koin dari STOK SELLER (users.seller_coins), terpisah dari
+ * saldo koin pribadinya: koin game/gift tidak bisa dijual dan stok tidak bisa dipakai main. Stok diisi admin.
+ * Bagi penerima dihitung seperti top up: total top up naik, jadi level/VIP ikut naik.
  */
 const MAX_TRANSFER = 1e9;
+
+/** Ubah stok seller (dalam transaksi) + catat log. Ditolak bila stok tidak cukup. */
+async function changeStock(client, sellerId, amount, reason, extra = {}) {
+  const { rows } = await client.query(
+    `UPDATE users SET seller_coins = seller_coins + $2 WHERE id = $1 AND seller_coins + $2 >= 0 RETURNING seller_coins`,
+    [sellerId, amount]
+  );
+  if (!rows.length) throw new ApiError(402, 'INSUFFICIENT_STOCK', 'Stok coin seller tidak cukup');
+  const bal = Number(rows[0].seller_coins);
+  await client.query(
+    `INSERT INTO seller_stock_log (seller_id, amount, balance_after, reason, transfer_id, admin_id, note) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [sellerId, amount, bal, reason, extra.transferId || null, extra.adminId || null, extra.note || null]
+  );
+  return bal;
+}
+
+async function stockOf(sellerId) {
+  await assertSeller(db, sellerId);
+  const { rows } = await db.query(`SELECT seller_coins FROM users WHERE id = $1`, [sellerId]);
+  return { stock: Number(rows[0].seller_coins) };
+}
 
 const brief = (u) => ({ id: Number(u.id), displayName: u.display_name, username: u.username, avatarUrl: u.avatar_url, role: u.role });
 
@@ -41,10 +62,10 @@ async function transfer(sellerId, targetIdRaw, amountRaw) {
     await wallet.lockUsers(client, [sellerId, targetId]);
     const { rows: t } = await client.query(`INSERT INTO seller_transfers (seller_id, user_id, amount) VALUES ($1, $2, $3) RETURNING id, created_at`, [sellerId, targetId, amount]);
     const ref = { type: 'seller', id: Number(t[0].id) };
-    const sellerCoins = await wallet.debitCoins(client, sellerId, amount, 'seller_transfer_out', { ...ref, note: `Ke ID ${targetId}` });
+    const stock = await changeStock(client, sellerId, -amount, 'transfer', { transferId: Number(t[0].id), note: `Ke ID ${targetId}` });
     await wallet.creditCoins(client, targetId, amount, 'seller_topup', { ...ref, note: `Dari seller ID ${sellerId}` });
     await membership.addTopup(client, targetId, amount); // dihitung sebagai top up: level/VIP penerima naik
-    return { id: Number(t[0].id), amount, coins: sellerCoins, to: brief(rows[0]), createdAt: t[0].created_at };
+    return { id: Number(t[0].id), amount, stock, to: brief(rows[0]), createdAt: t[0].created_at };
   });
 }
 
@@ -64,12 +85,12 @@ async function history(sellerId, limit = 50) {
 
 async function list() {
   const { rows } = await db.query(
-    `SELECT u.id, u.display_name, u.username, u.avatar_url, u.role, u.coins, u.status,
+    `SELECT u.id, u.display_name, u.username, u.avatar_url, u.role, u.seller_coins, u.status,
             (SELECT COALESCE(SUM(amount), 0) FROM seller_transfers WHERE seller_id = u.id)::bigint AS sent,
             (SELECT COUNT(*) FROM seller_transfers WHERE seller_id = u.id)::int AS count
        FROM users u WHERE u.is_seller ORDER BY u.id`
   );
-  return rows.map((r) => ({ ...brief(r), coins: Number(r.coins), status: r.status, sent: Number(r.sent), count: r.count }));
+  return rows.map((r) => ({ ...brief(r), stock: Number(r.seller_coins), status: r.status, sent: Number(r.sent), count: r.count }));
 }
 
 async function setSeller(userIdRaw, on) {
@@ -90,9 +111,8 @@ async function adjustStock(adminId, sellerIdRaw, amountRaw, noteRaw) {
   return db.tx(async (client) => {
     await assertSeller(client, sellerId);
     await wallet.lockUsers(client, [sellerId]);
-    const ref = { type: 'admin', id: adminId, note };
-    const coins = amount > 0 ? await wallet.creditCoins(client, sellerId, amount, 'seller_stock', ref) : await wallet.debitCoins(client, sellerId, -amount, 'seller_stock', ref);
-    return { coins };
+    const stock = await changeStock(client, sellerId, amount, amount > 0 ? 'admin_add' : 'admin_sub', { adminId, note });
+    return { stock };
   });
 }
 
@@ -117,4 +137,4 @@ async function transfers(sellerId) {
   }));
 }
 
-module.exports = { lookup, transfer, history, list, setSeller, adjustStock, transfers };
+module.exports = { stockOf, lookup, transfer, history, list, setSeller, adjustStock, transfers };
