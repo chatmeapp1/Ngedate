@@ -120,6 +120,12 @@ test('Taman: taruhan memotong koin, validasi, batas per ronde', async () => {
   await setSetting('park_max_bet_round', 6000);
   assert.equal((await api('POST', '/api/park/bet', { token: u.token, body: { slot: 4, amount: 5000 } })).body.error.code, 'BET_LIMIT');
   await setSetting('park_max_bet_round', 200000);
+  // maksimal 6 gambar berbeda per ronde; gambar yang sudah dipasang tetap boleh ditambah
+  assert.equal(s2.maxSlots, 6);
+  for (const slot of [0, 1, 2, 3, 5]) assert.equal((await api('POST', '/api/park/bet', { token: u.token, body: { slot, amount: 500 } })).status, 201);
+  assert.equal((await api('POST', '/api/park/bet', { token: u.token, body: { slot: 6, amount: 500 } })).body.error.code, 'SLOT_LIMIT');
+  assert.equal((await api('POST', '/api/park/bet', { token: u.token, body: { slot: 4, amount: 500 } })).status, 201);
+  await setSetting('park_max_slots', 8); // uji berikutnya bertaruh di semua slot
   // saldo kurang
   const poor = await asMain('poorbettor', true, 100);
   assert.equal((await api('POST', '/api/park/bet', { token: poor.token, body: { slot: 4, amount: 500 } })).status, 402);
