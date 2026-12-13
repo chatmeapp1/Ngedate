@@ -510,6 +510,8 @@ export interface LiveChatMessage {
   join?: boolean;
   /** disimpan untuk sinkron ulang tetapi tidak ditampilkan di daftar obrolan */
   quiet?: boolean;
+  /** pesan ini membalas / men-tag pengguna lain */
+  mention?: { id: number; displayName: string };
   /** Lucky Box: ucapan selamat (nama pemenang di user, gift yang keluar, dan nilainya dalam koin) */
   boxInfo?: { gift: { name: string; icon: string | null; imageUrl: string | null }; value: number; hostIncome?: number; boxes?: number; items?: { name: string; count: number }[] };
   /** Lucky Gift menang: baris ucapan selamat (teks hijau) */
