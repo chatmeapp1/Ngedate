@@ -1957,6 +1957,10 @@ function jackpotCard(jp) {
     h('div', { class: 'dim', style: 'margin:6px 0' }, 'RTP ' + jp.rtp + '% (maks ' + jp.rtpMax + '%) · peluang menang ' + jp.hitChance + '% per undian · host ' + jp.hostShare + '% dari harga · bagian host kasus terburuk ' + jp.worstHost + '% (maks ' + jp.worstMax + '%) · kemenangan maks ' + fmt(jp.maxWin) + ' koin/undian · jaminan menang tiap ' + (jp.pity || 'nonaktif') + ' undian kosong. Tabel & angka diubah di Pengaturan.'),
     h('div', { class: 'dim', style: 'margin-bottom:6px' }, 'Tabel: ' + jp.table.map((t) => 'x' + t.mult + ' ' + t.chance + '%').join(' · ')),
     h('div', { class: 'dim' }, 'RTP per harga (setelah batas kemenangan): ' + jp.prices.map((p) => fmt(p.price) + ' → ' + p.rtp + '%' + (p.maxMult != null && p.maxMult < 500 ? ' (maks x' + p.maxMult + ')' : '')).join(' · ')));
+  if (jp.bigToday) {
+    const b = jp.bigToday;
+    card.append(h('div', { class: 'dim', style: 'margin-top:8px' }, '🎯 Jatah menang besar hari ini: ' + b.claimed + ' dari ' + b.total + ' sudah keluar · total dibayar ' + fmt(b.paid) + ' koin.'));
+  }
   const ps = jp.poolState;
   if (ps) {
     card.append(h('div', { class: 'dim', style: 'margin-top:8px' }, '🏦 Kolam hadiah: ' + (ps.enabled ? 'aktif' : 'mati') + ' · saldo ' + fmt(ps.balance) + ' koin. Atur saldo dan aktifkan di Pengaturan → Lucky Box & Lucky Gift.'));
@@ -1986,7 +1990,7 @@ const SETTING_GROUPS = {
   game: { title: 'Game Taman', keys: ['game_min_level', 'park_enabled', 'park_bet_seconds', 'park_max_bet_round', 'park_max_exposure', 'park_win_notify_min', 'park_max_slots'] },
   situs: { title: 'Situs & unduhan', keys: ['app_download_url'] },
   pk: { title: 'Battle PK', keys: ['pk_enabled', 'pk_minutes', 'pk_invite_seconds', 'pk_reward_hours', 'pk_user_daily_limit'] },
-  lucky: { title: 'Lucky Box & Lucky Gift', keys: ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent', 'jackpot_host_share', 'jackpot_table', 'jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit', 'jackpot_luck_enabled', 'jackpot_luck_good', 'jackpot_luck_bad', 'jackpot_pool_enabled', 'jackpot_pool_percent', 'jackpot_pool_hot', 'jackpot_pool_boost', 'jackpot_room_enabled', 'jackpot_room_global_share', 'jackpot_room_seed', 'jackpot_room_seed_daily', 'jackpot_room_new_minutes', 'jackpot_room_new_boost', 'jackpot_room_hot'] },
+  lucky: { title: 'Lucky Box & Lucky Gift', keys: ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent', 'jackpot_host_share', 'jackpot_table', 'jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit', 'jackpot_luck_enabled', 'jackpot_luck_good', 'jackpot_luck_bad', 'jackpot_big_enabled', 'jackpot_big_mult', 'jackpot_big_daily', 'jackpot_big_per_user', 'jackpot_big_min_price', 'jackpot_pool_enabled', 'jackpot_pool_percent', 'jackpot_pool_hot', 'jackpot_pool_boost', 'jackpot_room_enabled', 'jackpot_room_global_share', 'jackpot_room_seed', 'jackpot_room_seed_daily', 'jackpot_room_new_minutes', 'jackpot_room_new_boost', 'jackpot_room_hot'] },
 };
 
 /** Satu halaman pengaturan per kelompok (menu terpisah di sidebar). */
@@ -2123,6 +2127,11 @@ async function settingsGroup(gk) {
     { k: 'jackpot_luck_enabled', label: 'Lucky Gift hari wangi/bau: nyala (1) atau mati (0)', hint: 'Hari wangi pemain sama dengan game slot (jumlahnya diatur di menu Hari wangi / hari bau game). Di hari wangi peluang menang Lucky Gift naik, di hari bau turun.', min: 0, max: 1 },
     { k: 'jackpot_luck_good', label: 'Lucky Gift: peluang menang di hari wangi (%)', hint: 'Bawaan 140 = peluang 1,4 kali lipat. Rata-rata seminggu ikut dicek batas RTP maksimal; bila lewat, pengaturan ditolak.', min: 0, max: 1000 },
     { k: 'jackpot_luck_bad', label: 'Lucky Gift: peluang menang di hari bau (%)', hint: 'Bawaan 70 = peluang tinggal 0,7 kali. Dengan 3 hari wangi: (3 x 140 + 4 x 70) / 7 = 100%, jadi rata-rata seminggu sama seperti tabel.', min: 0, max: 1000 },
+    { k: 'jackpot_big_enabled', label: 'Jatah menang besar Lucky: nyala (1) atau mati (0)', hint: 'Tiap hari server membuat jadwal di jam acak. Kiriman Lucky Gift x1 pertama setelah jam itu langsung menang dengan pengali di bawah (tidak dipotong batas kemenangan per undian).', min: 0, max: 1 },
+    { k: 'jackpot_big_mult', label: 'Jatah menang besar: pengali (x)', hint: 'Bawaan 500. Contoh gift 50 x 500 = 25.000 koin; gift 1.000 x 500 = 500.000 koin.', min: 2, max: 10000 },
+    { k: 'jackpot_big_daily', label: 'Jatah menang besar: berapa kali per hari (semua pengguna)', hint: 'Bawaan 3. Jadwal disebar acak sepanjang hari (WIB). Jatah yang tidak terambil hangus di tengah malam.', min: 0, max: 1000 },
+    { k: 'jackpot_big_per_user', label: 'Jatah menang besar: maksimal per pengguna per hari', hint: 'Bawaan 1 (0 = tanpa batas) supaya jatah tersebar ke banyak orang.', min: 0, max: 1000 },
+    { k: 'jackpot_big_min_price', label: 'Jatah menang besar: harga gift minimal (koin)', hint: 'Bawaan 0 = semua harga gift Lucky. Isi 1000 bila hanya gift 1.000 ke atas.', min: 0 },
     { k: 'jackpot_pool_boost', label: 'Kolam: pengali peluang saat wangi (%)', hint: '150 = peluang menang 1,5 kali lipat selama saldo kolam di atas batas wangi.', min: 100, max: 1000 },
     { k: 'jackpot_room_enabled', label: 'Kolam per room (1 = aktif, 0 = kolam bersama)', hint: 'Aktif: tiap siaran punya saldo kolam sendiri. Room ramai makin wangi, room sepi makin bau, penonton bisa pindah room. Butuh "Kolam hadiah" aktif. Saldo room kembali ke kolam bersama saat siaran berakhir. Chat 1-1 tetap memakai kolam bersama.', min: 0, max: 1 },
     { k: 'jackpot_room_global_share', label: 'Kolam per room: persen isi kolam yang ke kolam bersama (%)', hint: 'Sisanya masuk ke saldo room. Kolam bersama dipakai sebagai modal awal room baru. 20 = seperlima dari isi kolam.', min: 0, max: 100 },

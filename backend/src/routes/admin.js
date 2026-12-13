@@ -386,7 +386,7 @@ router.get('/gifts', wrap(async (req, res) => {
 
 // Lucky Box: ringkasan peluang dan persen diamond host (untuk halaman Gift)
 router.get('/jackpot', wrap(async (req, res) => {
-  res.json({ ...(await jackpotSvc.stats()), poolState: await jackpotSvc.poolState() });
+  res.json({ ...(await jackpotSvc.stats()), poolState: await jackpotSvc.poolState(), bigToday: await jackpotSvc.bigToday() });
 }));
 
 // Isi atau kurangi saldo kolam hadiah Lucky Gift (modal awal kolam)
@@ -662,6 +662,12 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('jackpot_luck_enabled', 'Lucky Gift hari wangi/bau: aktif', 0, 1);
   whole('jackpot_luck_good', 'Lucky Gift: peluang di hari wangi (%)', 0, 1000);
   whole('jackpot_luck_bad', 'Lucky Gift: peluang di hari bau (%)', 0, 1000);
+  whole('jackpot_big_enabled', 'Jatah menang besar: aktif', 0, 1);
+  whole('jackpot_big_mult', 'Jatah menang besar: pengali', 2, 10000);
+  whole('jackpot_big_daily', 'Jatah menang besar: berapa kali per hari', 0, 1000);
+  whole('jackpot_big_per_user', 'Jatah menang besar: maks per pengguna per hari', 0, 1000);
+  whole('jackpot_big_min_price', 'Jatah menang besar: harga gift minimal', 0, 1e9);
+  for (const k of ['jackpot_big_enabled', 'jackpot_big_mult', 'jackpot_big_daily', 'jackpot_big_per_user', 'jackpot_big_min_price']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   for (const k of ['jackpot_luck_enabled', 'jackpot_luck_good', 'jackpot_luck_bad']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('jackpot_room_enabled', 'Kolam per room', 0, 1);
   whole('jackpot_room_global_share', 'Persen isi kolam ke kolam global', 0, 100);

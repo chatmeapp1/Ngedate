@@ -106,6 +106,13 @@ const DEFAULTS = {
   jackpot_luck_enabled: process.env.NODE_ENV === 'test' ? 0 : 1, // tes lain mengandalkan peluang tabel apa adanya
   jackpot_luck_good: 140,
   jackpot_luck_bad: 70,
+  // Jatah kemenangan besar Lucky Gift: tiap hari jackpot_big_daily kali pengali jackpot_big_mult, dibagikan di jam acak ke kiriman x1 pertama
+  // setelah jam itu (gift harga >= jackpot_big_min_price). Satu pengguna maks jackpot_big_per_user kali per hari (0 = tanpa batas).
+  jackpot_big_enabled: process.env.NODE_ENV === 'test' ? 0 : 1,
+  jackpot_big_mult: 500,
+  jackpot_big_daily: 3,
+  jackpot_big_per_user: 1,
+  jackpot_big_min_price: 0,
   // Kolam hadiah Lucky Gift: aktif = kemenangan dibayar dari kolam yang diisi jackpot_pool_percent (%) dari tiap kiriman.
   // Saat saldo kolam >= jackpot_pool_hot (koin, 0 = nonaktif) peluang menang dikali jackpot_pool_boost (%).
   jackpot_pool_enabled: 0,

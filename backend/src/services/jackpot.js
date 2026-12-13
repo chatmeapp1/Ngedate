@@ -190,6 +190,52 @@ async function assertSpend(client, userId, total, settings) {
   }
 }
 
+const WIB_DAY = `(now() AT TIME ZONE 'Asia/Jakarta')::date`;
+
+/**
+ * Jatah kemenangan besar harian (jackpot_big_*): jadwal jam acak dibuat sekali per hari; jadwal baru ditambah bila jatah dinaikkan
+ * (jam acak antara sekarang dan akhir hari). Mengembalikan pengali bila kiriman ini mendapat jatah, atau 0.
+ */
+async function claimBig(client, userId, gift, settings) {
+  const daily = Math.round(Number(settings.jackpot_big_daily) || 0);
+  const mult = Math.round(Number(settings.jackpot_big_mult) || 0);
+  if (!Number(settings.jackpot_big_enabled) || daily <= 0 || mult <= 0) return 0;
+  if (Number(gift.price) < Number(settings.jackpot_big_min_price || 0)) return 0;
+  await client.query(`SELECT pg_advisory_xact_lock(860086)`);
+  const { rows: st } = await client.query(
+    `SELECT COUNT(*)::int AS total, COUNT(user_id)::int AS claimed, COUNT(*) FILTER (WHERE user_id = $1)::int AS mine
+     FROM jackpot_big_slots WHERE day = ${WIB_DAY}`,
+    [userId]
+  );
+  const { total, claimed, mine } = st[0];
+  if (total < daily) {
+    // Jam acak antara sekarang dan akhir hari (WIB)
+    await client.query(
+      `INSERT INTO jackpot_big_slots (day, release_at)
+       SELECT ${WIB_DAY}, now() + random() * ((${DAY_START} + interval '1 day') - now()) FROM generate_series(1, $1)`,
+      [daily - total]
+    );
+  }
+  if (claimed >= daily) return 0;
+  const perUser = Math.round(Number(settings.jackpot_big_per_user) || 0);
+  if (perUser > 0 && mine >= perUser) return 0;
+  const { rows } = await client.query(
+    `UPDATE jackpot_big_slots SET user_id = $1, gift_id = $2, mult = $3, win = $4, claimed_at = now()
+     WHERE id = (SELECT id FROM jackpot_big_slots WHERE day = ${WIB_DAY} AND user_id IS NULL AND release_at <= now() ORDER BY release_at LIMIT 1)
+     RETURNING id`,
+    [userId, gift.id, mult, Number(gift.price) * mult]
+  );
+  return rows.length ? mult : 0;
+}
+
+/** Ringkasan jatah besar hari ini untuk panel. */
+async function bigToday(client = db) {
+  const { rows } = await client.query(
+    `SELECT COUNT(*)::int AS total, COUNT(user_id)::int AS claimed, COALESCE(SUM(win), 0)::bigint AS paid FROM jackpot_big_slots WHERE day = ${WIB_DAY}`
+  );
+  return { total: rows[0].total, claimed: rows[0].claimed, paid: Number(rows[0].paid) };
+}
+
 /** Di dalam transaksi setelah koin didebit dan host dibayar: undi, kreditkan kemenangan, catat. */
 async function settle(client, { userId, hostId, gift, count, total, hostDiamonds, ctx, ref, settings }) {
   await client.query(`INSERT INTO jackpot_streaks (user_id, dry) VALUES ($1, 0) ON CONFLICT DO NOTHING`, [userId]);
@@ -241,7 +287,11 @@ async function settle(client, { userId, hostId, gift, count, total, hostDiamonds
       };
     }
   }
-  const r = draw(settings, Number(gift.price), count, Number(rows[0].dry), pool, dayFactor(userId, settings));
+  // Kiriman x1 bisa mendapat jatah kemenangan besar hari ini (di luar kolam & batas kemenangan per undian)
+  const big = count === 1 ? await claimBig(client, userId, gift, settings) : 0;
+  const r = big
+    ? { win: Number(gift.price) * big, hits: 1, best: big, dry: 0, balance: pool ? pool.balance : Infinity }
+    : draw(settings, Number(gift.price), count, Number(rows[0].dry), pool, dayFactor(userId, settings));
   if (poolOn && !roomMode) {
     await client.query(`UPDATE jackpot_pool SET balance = $1, in_total = in_total + $2, out_total = out_total + $3, updated_at = now() WHERE id = 1`, [r.balance, inflow, r.win]);
   } else if (roomMode) {
@@ -309,4 +359,4 @@ async function poolAdjust(amount) {
   return poolState();
 }
 
-module.exports = { dayFactor, weekFactor, closeRoom, poolState, poolAdjust, parseTable, tableOf, rtpFor, statsOf, stats, assertSafe, config, draw, assertSpend, settle, pricesOf };
+module.exports = { claimBig, bigToday, dayFactor, weekFactor, closeRoom, poolState, poolAdjust, parseTable, tableOf, rtpFor, statsOf, stats, assertSafe, config, draw, assertSpend, settle, pricesOf };
