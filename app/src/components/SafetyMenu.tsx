@@ -144,7 +144,7 @@ export function SafetyMenu({
   );
 }
 
-function ReportSheet({
+export function ReportSheet({
   visible,
   onClose,
   userId,

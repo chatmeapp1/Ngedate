@@ -44,6 +44,7 @@ export const ENDED_TEXT: Record<string, string> = {
   timeout: 'Live telah berakhir',
   limit: 'Siaran dihentikan karena mencapai batas durasi',
   absent: 'Siaran diakhiri karena host tidak ada di tempat',
+  blocked: 'Kamu tidak bisa lagi masuk ke room ini',
 };
 
 /**
@@ -276,6 +277,8 @@ export function useLiveRoom(liveId: number | null) {
           pkClear.current = setTimeout(() => setDetail((d) => (d ? { ...d, pk: null } : d)), 8000);
         }
       }),
+      // Diblokir host: dikeluarkan dari room
+      onRealtime<{ id: number }>('live:blocked', (e) => e.id === liveId && setEnded(ENDED_TEXT.blocked)),
       onRealtime<{ id: number; reason: string }>('live:ended', (e) => e.id === liveId && setEnded(ENDED_TEXT[e.reason] ?? ENDED_TEXT.host)),
     ];
     return () => {
