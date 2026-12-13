@@ -17,7 +17,6 @@ import { LUXURY_PRICE, playGift, playWaUnlocked } from '@/lib/giftFx';
 import { gradients, radius } from '@/lib/theme';
 import type { Gift, JackpotResult, LuckyConfig, Message, SendGiftResult, WhatsappStatus } from '@/lib/types';
 
-const COUNTS = [1, 10, 99, 520];
 const COMBOS = [1, 3, 9, 99, 199, 999]; // Lucky Gift: combo tap
 let cache: Gift[] | null = null;
 
@@ -552,7 +551,7 @@ export function GiftSheet({
                     setSelected(g);
                     prefetchGiftVideos(giftVideosFor([g]), true);
                     if (g.jackpot && !COMBOS.includes(count)) setCount(1);
-                    if (!g.jackpot && !COUNTS.includes(count)) setCount(1);
+                    if (!g.jackpot) setCount(1); // gift biasa selalu satu per kiriman
                     Haptics.selectionAsync().catch(() => {});
                   }}
                   style={[s.cell, on && s.cellOn]}
@@ -584,9 +583,9 @@ export function GiftSheet({
           </Pressable>
         ) : null}
 
-        {!asHost && !viewOnly && !box ? (
+        {!asHost && !viewOnly && !box && selected?.jackpot ? (
         <View style={s.counts}>
-          {(selected?.jackpot ? COMBOS : COUNTS).map((c) => (
+          {COMBOS.map((c) => (
             <Pressable key={c} onPress={() => setCount(c)} style={[s.count, count === c && s.countOn]}>
               <Text style={[s.countText, count === c && s.countTextOn]}>x{c}</Text>
             </Pressable>
