@@ -101,6 +101,11 @@ const DEFAULTS = {
   jackpot_rtp_max: 75,
   jackpot_worst_max: 35,
   jackpot_daily_spend_limit: 0,
+  // Hari wangi / hari bau Lucky Gift (hari sama dengan game slot, game_luck_days per minggu): peluang menang dikali jackpot_luck_good (%) di hari wangi
+  // dan jackpot_luck_bad (%) di hari bau. Rata-rata seminggu ikut dicek oleh jackpot_rtp_max.
+  jackpot_luck_enabled: process.env.NODE_ENV === 'test' ? 0 : 1, // tes lain mengandalkan peluang tabel apa adanya
+  jackpot_luck_good: 140,
+  jackpot_luck_bad: 70,
   // Kolam hadiah Lucky Gift: aktif = kemenangan dibayar dari kolam yang diisi jackpot_pool_percent (%) dari tiap kiriman.
   // Saat saldo kolam >= jackpot_pool_hot (koin, 0 = nonaktif) peluang menang dikali jackpot_pool_boost (%).
   jackpot_pool_enabled: 0,
@@ -150,7 +155,7 @@ const DEFAULTS = {
   // Hari wangi / hari bau (Lucky Gem, Slot 77, Sweet Candy): tiap pemain dapat game_luck_days hari wangi acak per minggu.
   // Hari wangi: putaran zonk diundi ulang (maks good_rolls kali) selama kemenangan hari itu < good_rtp x taruhan dan untung bersih < good_max_profit.
   // Hari bau: putaran menang diundi ulang dengan peluang bad_chance selama kemenangan hari itu > bad_rtp x taruhan.
-  game_luck_enabled: 1,
+  game_luck_enabled: process.env.NODE_ENV === 'test' ? 0 : 1, // tes lain mengandalkan hasil mesin apa adanya
   game_luck_days: 3,
   game_luck_good_rtp: 1.2,
   game_luck_good_rolls: 2,
