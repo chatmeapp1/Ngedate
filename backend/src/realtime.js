@@ -96,6 +96,33 @@ async function kickViewers(id, exceptUserId, keep = new Set()) {
   return n;
 }
 
+/**
+ * Keluarkan satu pengguna dari room live (diblokir host): socket-nya keluar room, hitungan penonton diperbarui,
+ * dan app pengguna menerima `live:blocked` supaya layar live ditutup.
+ */
+async function removeViewer(id, userId) {
+  id = Number(id);
+  userId = Number(userId);
+  if (!io) return 0;
+  const sockets = await io.in(`user:${userId}`).fetchSockets();
+  let n = 0;
+  for (const sk of sockets) {
+    if (sk.data.live) sk.data.live.delete(id);
+    if (sk.data.preview) sk.data.preview.delete(id);
+    if (sk.data.announced) sk.data.announced.delete(id);
+    sk.leave(`live:${id}`);
+    sk.emit('live:blocked', { id });
+    n++;
+  }
+  const m = liveViewers.get(id);
+  if (m) {
+    m.delete(userId);
+    if (!m.size) liveViewers.delete(id);
+  }
+  io.to(`live:${id}`).emit('live:viewers', { id, count: shownCount(id) });
+  return n;
+}
+
 function emitLive(id, event, payload) {
   if (io) io.to(`live:${id}`).emit(event, payload);
 }
@@ -280,4 +307,4 @@ function presentUserIds() {
   return [...ids];
 }
 
-module.exports = { liveCount, shownCount, setBots, liveViewerIds, kickViewers, emitLive, emitLiveExcept, emitAllLive, closeLiveRoom, presentUserIds, attach, emitTo, isOnline, isPresent, onlineUserIds, disconnectUser };
+module.exports = { liveCount, shownCount, setBots, liveViewerIds, kickViewers, removeViewer, emitLive, emitLiveExcept, emitAllLive, closeLiveRoom, presentUserIds, attach, emitTo, isOnline, isPresent, onlineUserIds, disconnectUser };

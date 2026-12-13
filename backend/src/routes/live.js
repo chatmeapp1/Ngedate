@@ -8,6 +8,7 @@ const pk = require('../services/pk');
 const settings = require('../services/settings');
 const storage = require('../lib/storage');
 const { wrap, forbidden, badRequest } = require('../lib/errors');
+const realtime = require('../realtime');
 
 /** Daftar & tonton live, obrolan live, dan kendali siaran host. Dipasang di /api/live (wajib login). */
 const router = express.Router();
@@ -103,6 +104,23 @@ router.get('/:id/summary', wrap(async (req, res) => {
 
 router.get('/:id/viewers/:userId', wrap(async (req, res) => {
   res.json(await live.viewerProfile(req.user.id, v.id(req.params.id), v.id(req.params.userId, 'userId')));
+}));
+
+// Host memblokir penonton dari room: diblokir (tidak bisa masuk live / chat host ini lagi) dan langsung dikeluarkan dari room
+router.post('/:id/block', wrap(async (req, res) => {
+  if (req.user.role !== 'host') throw forbidden('Hanya host');
+  const id = v.id(req.params.id);
+  const userId = v.id(req.body && req.body.userId, 'userId');
+  const db = require('../db');
+  const { rows } = await db.query(`SELECT 1 FROM live_streams WHERE id = $1 AND host_id = $2`, [id, req.user.id]);
+  if (!rows.length) throw forbidden('Bukan siaran kamu');
+  const { refund } = await require('../services/safety').blockUser(req.user.id, userId);
+  if (refund) {
+    realtime.emitTo(refund.userId, 'chat:refunded', { conversationId: refund.conversationId, amount: refund.amount, messageIds: refund.messageIds });
+    await require('./conversations').pushBalances([refund.userId]);
+  }
+  await realtime.removeViewer(id, userId);
+  res.status(201).json({ ok: true });
 }));
 
 router.get('/:id/viewers', wrap(async (req, res) => {
