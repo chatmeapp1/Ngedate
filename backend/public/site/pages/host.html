@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Fitur Host — Amora Live</title>
+<meta name="description" content="Rincian fitur untuk host Amora: siaran live dengan kecantikan kamera, battle PK, room tiket, chat berbayar, gift animasi, gaji pokok mingguan, dan penarikan diamond." />
+<meta name="theme-color" content="#0f0a1f" />
+<link rel="icon" href="/favicon.png" />
+<style>
+:root{--bg:#0f0a1f;--bg2:#171030;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.1);--text:#f6f2ff;--dim:#b3a8cf;--pink:#ec4899;--gold:#fbbf24;--grad:linear-gradient(135deg,#8b5cf6,#ec4899)}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:radial-gradient(900px 500px at 10% -10%,rgba(139,92,246,.28),transparent),radial-gradient(700px 400px at 100% 20%,rgba(236,72,153,.15),transparent),var(--bg);color:var(--text);line-height:1.6;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:rgba(15,10,31,.75);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:14px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}
+.logo img{width:34px;height:34px;border-radius:10px}
+.links{display:flex;gap:22px;color:var(--dim);font-size:15px}
+.links a:hover{color:#fff}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:999px;font-weight:700;font-size:15px;background:var(--grad);color:#fff;box-shadow:0 10px 30px rgba(236,72,153,.35);transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn.ghost{background:var(--card);border:1px solid var(--line);box-shadow:none}
+header{padding:70px 0 30px}
+.kicker{color:var(--pink);font-weight:700;font-size:13px;letter-spacing:2px;text-transform:uppercase}
+h1{font-size:clamp(34px,5.5vw,56px);line-height:1.1;margin:14px 0;font-weight:800;letter-spacing:-1px}
+.grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--dim);font-size:18px;max-width:640px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:30px}
+.toc a{padding:7px 14px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:14px;color:var(--dim)}
+.toc a:hover{color:#fff;border-color:rgba(236,72,153,.5)}
+section{padding:50px 0;scroll-margin-top:70px}
+h2{font-size:clamp(26px,3.6vw,36px);line-height:1.2;margin:8px 0 10px;letter-spacing:-.5px}
+.sub{color:var(--dim);max-width:640px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:28px}
+.grid.two{grid-template-columns:repeat(2,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px}
+.ico{width:44px;height:44px;border-radius:13px;background:var(--grad);display:grid;place-items:center;font-size:21px;margin-bottom:12px}
+.card h3{font-size:18px;margin-bottom:6px}
+.card p,.card li{color:var(--dim);font-size:15px}
+.card ul{padding-left:18px;margin-top:6px;display:grid;gap:4px}
+.card b{color:#fff}
+.table{margin-top:28px;border:1px solid var(--line);border-radius:20px;overflow:hidden}
+.row{display:grid;grid-template-columns:.7fr 1.3fr 1fr 1fr;gap:10px;padding:14px 18px;border-top:1px solid var(--line);font-size:15px;color:var(--dim)}
+.row:first-child{border-top:0;background:rgba(255,255,255,.04);color:#fff;font-weight:700;font-size:14px}
+.row b{color:#fff}
+.lvl{display:inline-grid;place-items:center;min-width:40px;padding:2px 10px;border-radius:999px;background:var(--grad);color:#fff;font-weight:800;font-size:13px}
+.note{margin-top:14px;font-size:13px;color:var(--dim)}
+.final{text-align:center;padding:60px 20px;border-radius:28px;background:var(--grad);margin-top:30px}
+.final p{opacity:.92;max-width:520px;margin:8px auto 22px}
+.final .btn{background:#fff;color:#6d28d9;box-shadow:none}
+footer{padding:36px 0;color:var(--dim);font-size:14px;border-top:1px solid var(--line);margin-top:70px}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px}
+footer .fl{display:flex;gap:18px;flex-wrap:wrap}
+footer a:hover{color:#fff}
+@media(max-width:860px){.grid,.grid.two{grid-template-columns:1fr}.links{display:none}header{padding-top:40px}
+  .row{grid-template-columns:1fr 1fr}.row span:nth-child(n+3){font-size:14px}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="/"><img src="/icon.png" alt="" />Amora</a>
+  <div class="links"><a href="#siaran">Siaran</a><a href="#penghasilan">Penghasilan</a><a href="#gaji">Gaji pokok</a><a href="#tarik">Penarikan</a></div>
+  <a class="btn" href="/#unduh">Unduh</a>
+</div></nav>
+
+<header><div class="wrap">
+  <span class="kicker">Untuk host</span>
+  <h1>Semua fitur <span class="grad">host Amora</span></h1>
+  <p class="lead">Alat siaran lengkap, banyak sumber diamond, gaji pokok mingguan, dan penarikan langsung ke rekening atau USDT. Ini rinciannya.</p>
+  <div class="cta"><a class="btn" href="/#unduh">Unduh aplikasi</a><a class="btn ghost" href="/host-policy">Kebijakan host</a></div>
+  <div class="toc">
+    <a href="#siaran">🎥 Siaran live</a><a href="#interaksi">⚔️ PK & interaksi</a><a href="#penghasilan">💎 Sumber diamond</a>
+    <a href="#gaji">📅 Gaji pokok</a><a href="#tarik">🏦 Penarikan</a><a href="#lainnya">✨ Lainnya</a>
+  </div>
+</div></header>
+
+<section id="siaran"><div class="wrap">
+  <span class="kicker">Siaran live</span>
+  <h2>Tampil maksimal saat live</h2>
+  <p class="sub">Semua alat siaran ada di menu host, bisa diatur sebelum dan selama live.</p>
+  <div class="grid">
+    <div class="card"><div class="ico">💄</div><h3>Kecantikan kamera</h3><p>Haluskan kulit, cerahkan wajah, rampingkan wajah, make-up, dan filter warna. Pengaturan tersimpan untuk siaran berikutnya.</p></div>
+    <div class="card"><div class="ico">🪞</div><h3>Mode cermin</h3><p>Atur apakah penonton melihat gambar kamera seperti cermin atau tidak, cukup dari menu <b>Cermin: nyala/mati</b>.</p></div>
+    <div class="card"><div class="ico">🔒</div><h3>Room tiket</h3><p>Kunci ruang live dan tetapkan gift sebagai tiket masuk (100 sampai 100.000 koin). Penonton tanpa tiket melihat video yang diburamkan.</p></div>
+    <div class="card"><div class="ico">📌</div><h3>Pengumuman live</h3><p>Pasang pengumuman di layar live yang hilang otomatis setelah 15 menit, atau hapus kapan saja.</p></div>
+    <div class="card"><div class="ico">🔔</div><h3>Notifikasi pengikut</h3><p>Saat kamu mulai live, pengikut otomatis mendapat pemberitahuan agar cepat masuk ke ruanganmu.</p></div>
+    <div class="card"><div class="ico">⏱️</div><h3>Statistik langsung</h3><p>Lihat peringkat per jam dan total diamond yang masuk selama siaran langsung di layar. Satu sesi live maksimal 120 menit dan bisa langsung dimulai lagi.</p></div>
+  </div>
+</div></section>
+
+<section id="interaksi"><div class="wrap">
+  <span class="kicker">PK & interaksi</span>
+  <h2>Ramaikan ruanganmu</h2>
+  <div class="grid">
+    <div class="card"><div class="ico">⚔️</div><h3>Battle PK</h3><p>Tantang host lain beradu skor dari gift penonton selama 5 menit. Pemenang mendapat bingkai avatar <b>Juara PK</b> selama 24 jam.</p></div>
+    <div class="card"><div class="ico">🎁</div><h3>Gift animasi transparan</h3><p>Efek gift layar penuh dengan video transparan dan suara. Gift bernilai besar diumumkan ke semua ruang live.</p></div>
+    <div class="card"><div class="ico">🍀</div><h3>Lucky gift</h3><p>Tab Lucky di daftar gift. Penonton bisa memenangkan koin, dan host tetap mendapat diamond dari setiap Lucky gift.</p></div>
+    <div class="card"><div class="ico">🎮</div><h3>Daftar game</h3><p>Lihat game yang bisa dimainkan penonton (mulai level 2) di ruang live-mu. Host bisa melihat daftarnya, tapi tidak ikut bermain.</p></div>
+    <div class="card"><div class="ico">💬</div><h3>Chat live & pengikut</h3><p>Obrolan langsung dengan penonton dan tombol ikuti agar penonton kembali lagi.</p></div>
+    <div class="card"><div class="ico">🏆</div><h3>Peringkat host</h3><p>Tampil di papan peringkat. Host dengan pengunjung terbanyak mendapat label <b>HOT</b>, dan host baru mendapat label <b>NEW</b> selama 7 hari.</p></div>
+  </div>
+</div></section>
+
+<section id="penghasilan"><div class="wrap">
+  <span class="kicker">Sumber diamond</span>
+  <h2>Banyak cara mendapatkan diamond</h2>
+  <p class="sub">Semua penghasilan masuk sebagai diamond dan bisa dilihat rinciannya di halaman Penghasilan.</p>
+  <div class="grid two">
+    <div class="card"><div class="ico">✉️</div><h3>Chat berbayar</h3><p>Atur sendiri harga pesanmu. Host mendapat <b>30%</b> dari setiap pesan berbayar. Koin ditahan sampai kamu membalas dalam 24 jam, jadi balas tepat waktu supaya diamond masuk.</p></div>
+    <div class="card"><div class="ico">🎁</div><h3>Gift</h3><p>Host mendapat <b>10%</b> dari harga gift. Gift bertanda <b>x2</b> memberi <b>20%</b>. Berlaku untuk gift di live maupun di chat.</p></div>
+    <div class="card"><div class="ico">📸</div><h3>Foto & video privat</h3><p>Kirim foto atau video privat (hingga 5 menit) dengan harga buka pilihanmu, maksimal 30 kiriman per hari.</p></div>
+    <div class="card"><div class="ico">🎫</div><h3>Kartu pesan gratis & tugas</h3><p>Pesan dari kartu gratis VIP tetap memberimu diamond. Selesaikan tugas pemula, harian, dan mingguan untuk hadiah diamond tambahan.</p></div>
+  </div>
+  <p class="note">Persentase di atas berlaku saat ini dan dapat berubah. Perubahan penting akan diumumkan lebih dulu.</p>
+</div></section>
+
+<section id="gaji"><div class="wrap">
+  <span class="kicker">Gaji pokok</span>
+  <h2>Gaji pokok mingguan level A, S, SS</h2>
+  <p class="sub">Program untuk host yang diterima tim admin. Dihitung per minggu (Senin sampai Minggu, WIB) dan dibayar otomatis begitu syarat jam live dan target tercapai.</p>
+  <div class="table">
+    <div class="row"><span>Level</span><span>Jam live</span><span>Target diamond</span><span>Gaji pokok</span></div>
+    <div class="row"><span><span class="lvl">A</span></span><span>3 jam/hari, 5 hari</span><span><b>30.000</b></span><span><b>50.000</b> diamond</span></div>
+    <div class="row"><span><span class="lvl">S</span></span><span>2 jam/hari, 5 hari</span><span><b>100.000</b></span><span><b>150.000</b> diamond</span></div>
+    <div class="row"><span><span class="lvl">SS</span></span><span>2 jam/hari, 5 hari</span><span><b>200.000</b></span><span><b>250.000</b> diamond</span></div>
+  </div>
+  <p class="note">Setiap <b>Senin pukul 01.00 WIB</b> level dievaluasi dari hasil minggu lalu: target tercapai naik satu level, tidak tercapai turun satu level. Angka dapat berubah dengan pemberitahuan.</p>
+</div></section>
+
+<section id="tarik"><div class="wrap">
+  <span class="kicker">Penarikan</span>
+  <h2>Tarik diamond ke rekeningmu</h2>
+  <div class="grid">
+    <div class="card"><div class="ico">🏦</div><h3>Bank & e-wallet</h3><p>Untuk host Indonesia, dibayar dalam Rupiah ke rekening atas nama sendiri. Kurs: 6.667 diamond = US$1 = Rp17.000 (sekitar Rp2,55 per diamond).</p></div>
+    <div class="card"><div class="ico">🪙</div><h3>USDT (TRC20)</h3><p>Untuk host luar negeri, dibayar dalam USD ke alamat USDT jaringan TRC20. Biaya jaringan US$1 per penarikan.</p></div>
+    <div class="card"><div class="ico">📋</div><h3>Aturan singkat</h3><ul><li>Minimal <b>70.000 diamond</b> (sekitar Rp178.000)</li><li>Satu pengajuan per hari</li><li>Diproses 1 sampai 3 hari kerja</li><li>Ganti rekening: tunggu 24 jam</li></ul></div>
+  </div>
+</div></section>
+
+<section id="lainnya"><div class="wrap">
+  <span class="kicker">Lainnya</span>
+  <h2>Fitur pendukung</h2>
+  <div class="grid">
+    <div class="card"><div class="ico">✅</div><h3>Verifikasi wajah</h3><p>Host terverifikasi mendapat centang biru agar lebih dipercaya pengguna.</p></div>
+    <div class="card"><div class="ico">🤝</div><h3>Agency</h3><p>Gabung agency lewat kode agency untuk mendapat pendampingan. Penghasilan tetap dibayar langsung ke rekeningmu.</p></div>
+    <div class="card"><div class="ico">📝</div><h3>Momen & profil</h3><p>Unggah momen di profil untuk menarik pengikut baru, plus riwayat live dan daftar pengikut.</p></div>
+    <div class="card"><div class="ico">📊</div><h3>Penghasilan & level host</h3><p>Pantau penghasilan harian dan level host (0 sampai 10) yang dihitung dari diamond 7 hari terakhir.</p></div>
+    <div class="card"><div class="ico">⚙️</div><h3>Pengaturan host</h3><p>Atur harga chat, tombol WhatsApp untuk penggemar setia, dan preferensi siaran dari satu halaman.</p></div>
+    <div class="card"><div class="ico">🛡️</div><h3>Aman & terkendali</h3><p>Blokir dan laporkan pengguna yang mengganggu. Data pribadimu tidak ditampilkan ke penonton.</p></div>
+  </div>
+  <div class="final">
+    <h2>Siap mulai siaran?</h2>
+    <p>Unduh Amora, lengkapi profil dan verifikasi, lalu mulai live pertamamu hari ini.</p>
+    <a class="btn" href="/#unduh">Unduh untuk Android</a>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <span>© Amora Live</span>
+  <div class="fl"><a href="/host-policy">Kebijakan Host</a><a href="/agency-policy">Kebijakan Agency</a><a href="/privacy">Kebijakan Privasi</a><a href="/terms">Ketentuan Layanan</a></div>
+</div></footer>
+</body></html>
