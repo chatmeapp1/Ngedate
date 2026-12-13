@@ -27,27 +27,29 @@ const LADDER = [1, 2, 3, 5];
 const PARAMS = {
   weights: [6, 8, 10, 11, 12, 5, 13, 14], // simbol 0..7 (5 = ICE)
   scatterW: 1.5,
+  // Bayaran (x taruhan per cara menang) untuk 3 / 4 / 5 kolom. 3x dari tabel lama: menang lebih jarang tapi lebih besar.
   pay: [
-    [0.05, 0.133, 0.333], // stroberi
-    [0.033, 0.083, 0.2], // anggur
-    [0.024, 0.058, 0.133], // pir hijau
-    [0.017, 0.041, 0.1], // pir merah muda
-    [0.013, 0.033, 0.083], // segi lima hijau
-    [0.013, 0.033, 0.083], // ice (biru)
-    [0.008, 0.02, 0.05], // blob merah muda
-    [0.007, 0.017, 0.041], // hati
+    [0.15, 0.4, 1], // stroberi
+    [0.1, 0.25, 0.6], // anggur
+    [0.072, 0.174, 0.4], // pir hijau
+    [0.05, 0.125, 0.3], // pir merah muda
+    [0.04, 0.1, 0.25], // segi lima hijau
+    [0.04, 0.1, 0.25], // ice (biru)
+    [0.025, 0.06, 0.15], // blob merah muda
+    [0.02, 0.05, 0.125], // hati
   ],
 
 
   // Peluang putaran 'terbuka' (boleh menang). Selain itu papan diundi ulang sampai tanpa kemenangan: kemenangan jarang tapi besar.
-  gate: 1,
-  gateFree: 1,
+  // Dikalibrasi: menang sekitar 1 dari 5-6 putaran, RTP sekitar 95%
+  gate: 0.33,
+  gateFree: 0.32,
   goldP: 0.022, // peluang sel kolom 2-4 jadi emas (mode Taruhan Ekstra)
   bigWildP: 0.3,
   buyX: [19, 29], // harga Beli Fitur (x taruhan): biasa, Taruhan Ekstra
   // Beli Fitur: bonus tetap (x harga) + kemenangan putaran gratis dikali buyScale, supaya hasil tidak jauh di bawah harga
   buyBonus: 0,
-  buyScale: [1, 1],
+  buyScale: [0.95, 1.04],
 };
 
 let rand = (n) => crypto.randomInt(0, n);
