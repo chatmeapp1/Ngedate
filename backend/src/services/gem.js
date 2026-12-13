@@ -1,6 +1,7 @@
 const db = require('../db');
 const wallet = require('./wallet');
 const { getSettings } = require('./settings');
+const gameLuck = require('./gameLuck');
 const { levelOf } = require('./membership');
 const { ApiError, badRequest } = require('../lib/errors');
 const engine = require('./gemEngine');
@@ -51,7 +52,7 @@ async function spin(userId, bet, extra, liveId) {
     const info = await userInfo(client, userId, settings);
     assertAllowed(settings, info);
     await wallet.lockUsers(client, [userId]);
-    const r = engine.spin(bet, extra);
+    const r = await gameLuck.decide(client, userId, settings, () => engine.spin(bet, extra), (x) => x.win > 0);
     const cost = r.cost;
     await wallet.debitCoins(client, userId, cost, 'gem_bet', { type: 'gem' });
     const win = Math.min(r.win, Number(settings.gem_max_win));
