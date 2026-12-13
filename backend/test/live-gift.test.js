@@ -146,6 +146,15 @@ test('gift di live: koin penonton dipotong, diamond host naik, animasi ke seisi 
   assert.equal(vlFan.viewers[0].contribution, total);
   sf.close();
 
+  // gift dari live ikut masuk dinding hadiah di profil host (jumlah gift + pengirim terbesar)
+  const wall = await api('GET', `/api/hosts/${host.id}/gifts`, { token: fan.token });
+  assert.equal(wall.status, 200, JSON.stringify(wall.body));
+  const onWall = wall.body.gifts.find((x) => x.id === Number(gift.id));
+  assert.ok(onWall, 'gift live ada di dinding hadiah');
+  assert.equal(onWall.count, 3);
+  assert.equal(wall.body.topSenders[0].user.id, fan.id);
+  assert.equal(wall.body.topSenders[0].total, total);
+
   // jumlah tidak sah
   assert.equal((await api('POST', `/api/live/${a.body.id}/gift`, { token: fan.token, body: { giftId: gift.id, count: 0 } })).status, 400);
   sock.close();

@@ -236,22 +236,29 @@ router.get('/:id', wrap(async (req, res) => {
   });
 }));
 
-// Dinding hadiah: gift yang diterima + pengirim terbesar
+// Dinding hadiah: gift yang diterima (dari chat DAN dari siaran live) + pengirim terbesar
+const RECEIVED = `
+  SELECT m.gift_id, m.gift_count AS cnt, c.user_id AS sender, m.price AS coins
+  FROM messages m JOIN conversations c ON c.id = m.conversation_id
+  WHERE c.host_id = $1 AND m.type = 'gift'
+  UNION ALL
+  SELECT l.gift_id, l.gift_count AS cnt, l.user_id AS sender, l.coins
+  FROM live_gift_log l JOIN live_streams s ON s.id = l.stream_id
+  WHERE s.host_id = $1`;
 router.get('/:id/gifts', wrap(async (req, res) => {
   const hostId = v.id(req.params.id);
   const [gifts, senders] = await Promise.all([
     db.query(
-      `SELECT g.id, g.name, g.icon, g.image_url, g.price, SUM(m.gift_count)::int AS count
-       FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN gifts g ON g.id = m.gift_id
-       WHERE c.host_id = $1 AND m.type = 'gift'
+      `SELECT g.id, g.name, g.icon, g.image_url, g.price, SUM(r.cnt)::int AS count
+       FROM (${RECEIVED}) r JOIN gifts g ON g.id = r.gift_id
        GROUP BY g.id ORDER BY g.price DESC`,
       [hostId]
     ),
     db.query(
-      `SELECT u.*, SUM(m.price)::bigint AS total
-       FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN users u ON u.id = c.user_id
-       WHERE c.host_id = $1 AND m.type = 'gift'
-       GROUP BY u.id ORDER BY total DESC LIMIT 10`,
+      `SELECT u.*, t.total FROM (
+         SELECT r.sender, SUM(r.coins)::bigint AS total FROM (${RECEIVED}) r GROUP BY r.sender
+       ) t JOIN users u ON u.id = t.sender
+       ORDER BY t.total DESC LIMIT 10`,
       [hostId]
     ),
   ]);
