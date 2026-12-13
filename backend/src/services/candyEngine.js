@@ -23,6 +23,7 @@ const FREE_SPINS = 10;
 const RETRIGGER_SPINS = 5;
 const MAX_FREE_SPINS = 60;
 const LADDER = [1, 2, 3, 5];
+const MAX_ZONK = 7; // paling banyak 7 putaran kosong berturut-turut; putaran ke-8 pasti menang
 
 const PARAMS = {
   weights: [6, 8, 10, 11, 12, 5, 13, 14], // simbol 0..7 (5 = ICE)
@@ -41,15 +42,18 @@ const PARAMS = {
 
 
   // Peluang putaran 'terbuka' (boleh menang). Selain itu papan diundi ulang sampai tanpa kemenangan: kemenangan jarang tapi besar.
-  // Dikalibrasi: menang sekitar 1 dari 5-6 putaran, RTP sekitar 95%
-  gate: 0.33,
+  // Dikalibrasi bersama jaminan menang setelah MAX_ZONK kosong: menang sekitar 1 dari 5-6 putaran, RTP sekitar 95%
+  gate: 0.19,
   gateFree: 0.32,
   goldP: 0.022, // peluang sel kolom 2-4 jadi emas (mode Taruhan Ekstra)
   bigWildP: 0.3,
   buyX: [19, 29], // harga Beli Fitur (x taruhan): biasa, Taruhan Ekstra
-  // Beli Fitur: bonus tetap (x harga) + kemenangan putaran gratis dikali buyScale, supaya hasil tidak jauh di bawah harga
-  buyBonus: 0,
-  buyScale: [0.95, 1.04],
+  // Beli Fitur: putaran gratis selalu 'terbuka' (gateBuy), lalu hasil = bonus tetap (buyBonus x harga) + kemenangan x buyScale.
+  // Hasilnya dekat dengan harga beli (umumnya 0,5-1,5x harga), jarang sekali hanya beberapa koin.
+  gateBuy: 1,
+  buyBonus: 0.5,
+  buyScale: [0.164, 0.162],
+  firstBuyX: 2, // Beli Fitur pertama tiap pemain: minimal 2x harga
 };
 
 let rand = (n) => crypto.randomInt(0, n);
@@ -204,9 +208,12 @@ function cascade(grid, extra, free) {
   return { steps, total };
 }
 
-function playSpin(extra, free, forceTrigger) {
+function playSpin(extra, free, forceTrigger, forceWin = false, gate = null) {
   let grid = genGrid(extra);
-  if (!forceTrigger && !chance(free ? PARAMS.gateFree : PARAMS.gate)) {
+  if (forceWin) {
+    // Jaminan menang (setelah beberapa kali kosong): undi ulang sampai papan punya kemenangan
+    for (let i = 0; i < 500 && !evalWays(grid).wins.length; i++) grid = genGrid(extra);
+  } else if (!forceTrigger && !chance(gate != null ? gate : free ? PARAMS.gateFree : PARAMS.gate)) {
     for (let i = 0; i < 300 && evalWays(grid).wins.length; i++) grid = genGrid(extra);
   }
   if (forceTrigger) forceScatters(grid, 3);
@@ -215,7 +222,7 @@ function playSpin(extra, free, forceTrigger) {
   return { grid, scatters, steps, mult: total };
 }
 
-function playFree(extra) {
+function playFree(extra, gate = null) {
   const spins = [];
   let left = FREE_SPINS;
   let done = 0;
@@ -223,7 +230,7 @@ function playFree(extra) {
   while (left > 0 && done < MAX_FREE_SPINS) {
     left--;
     done++;
-    const s = playSpin(extra, true, false);
+    const s = playSpin(extra, true, false, false, gate);
     s.retrigger = s.scatters >= 3 && done + left + RETRIGGER_SPINS <= MAX_FREE_SPINS + FREE_SPINS ? RETRIGGER_SPINS : 0;
     left += s.retrigger;
     total += s.mult;
@@ -233,12 +240,12 @@ function playFree(extra) {
 }
 
 /** Satu "ronde" bayar: putaran utama (+ putaran gratis jika 3+ scatter). mode: { extra, buy } */
-function play({ extra = false, buy = false } = {}) {
-  const main = playSpin(extra, false, buy);
+function play({ extra = false, buy = false, forceWin = false, firstBuy = false } = {}) {
+  const main = playSpin(extra, false, buy, forceWin && !buy);
   let free = null;
   let mult = main.mult;
   if (main.scatters >= 3) {
-    free = playFree(extra);
+    free = playFree(extra, buy ? PARAMS.gateBuy : null);
     mult += free.mult;
   }
   let bonus = 0;
@@ -254,8 +261,14 @@ function play({ extra = false, buy = false } = {}) {
       for (const sp of free.spins) scaleSpin(sp);
       free.mult *= k;
     }
-    bonus = PARAMS.buyBonus * PARAMS.buyX[extra ? 1 : 0];
+    const price = PARAMS.buyX[extra ? 1 : 0];
+    bonus = PARAMS.buyBonus * price;
     mult = mult * k + bonus;
+    // Beli Fitur pertama kali: hasil minimal FIRST_BUY_X x harga
+    if (firstBuy && mult < PARAMS.firstBuyX * price) {
+      bonus += PARAMS.firstBuyX * price - mult;
+      mult = PARAMS.firstBuyX * price;
+    }
     // bonus dibagi rata ke tiap putaran gratis (tidak ada banner bonus terpisah)
     if (free) {
       for (const sp of free.spins) sp.bonus = bonus / free.spins.length;
@@ -268,4 +281,4 @@ function play({ extra = false, buy = false } = {}) {
 /** Harga satu ronde (x taruhan) */
 const costX = ({ extra = false, buy = false } = {}) => (buy ? PARAMS.buyX[extra ? 1 : 0] : extra ? 1.5 : 1);
 
-module.exports = { evalWays, cascade, genGrid, COLS, ROWS, SYMBOLS, REG, ICE, SCATTER, WILD, GOLD, FREE_SPINS, RETRIGGER_SPINS, LADDER, PARAMS, setRng, play, costX };
+module.exports = { MAX_ZONK, evalWays, cascade, genGrid, COLS, ROWS, SYMBOLS, REG, ICE, SCATTER, WILD, GOLD, FREE_SPINS, RETRIGGER_SPINS, LADDER, PARAMS, setRng, play, costX };

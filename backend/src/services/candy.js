@@ -68,7 +68,22 @@ async function spin(userId, bet, opts, liveId) {
     const info = await userInfo(client, userId, settings);
     assertAllowed(settings, info);
     await wallet.lockUsers(client, [userId]);
-    const r = engine.play(mode);
+    // Sudah MAX_ZONK putaran berturut-turut tanpa menang (Beli Fitur tidak dihitung): putaran ini dijamin menang
+    let forceWin = false;
+    if (!mode.buy) {
+      const { rows: last } = await client.query(
+        `SELECT win FROM candy_spins WHERE user_id = $1 AND NOT COALESCE((result->>'buy')::boolean, false) ORDER BY id DESC LIMIT $2`,
+        [userId, engine.MAX_ZONK]
+      );
+      forceWin = last.length >= engine.MAX_ZONK && last.every((x) => Number(x.win) === 0);
+    }
+    // Beli Fitur pertama kali untuk pemain ini: hasil minimal firstBuyX x harga
+    let firstBuy = false;
+    if (mode.buy) {
+      const { rows: prev } = await client.query(`SELECT 1 FROM candy_spins WHERE user_id = $1 AND COALESCE((result->>'buy')::boolean, false) LIMIT 1`, [userId]);
+      firstBuy = !prev.length;
+    }
+    const r = engine.play({ ...mode, forceWin, firstBuy });
     await wallet.debitCoins(client, userId, cost, 'candy_bet', { type: 'candy' });
     const raw = Math.floor(bet * r.mult);
     const win = Math.min(raw, Number(settings.candy_max_win));

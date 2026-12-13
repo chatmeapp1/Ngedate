@@ -174,7 +174,14 @@ test('Candy mesin: RTP semua mode sekitar 95% (simulasi)', () => {
     for (const mode of [{}, { extra: true }, { buy: true }, { buy: true, extra: true }]) {
       const n = mode.buy ? 15000 : 120000;
       let sum = 0;
-      for (let k = 0; k < n; k++) sum += engine.play(mode).mult;
+      let zonk = 0;
+      for (let k = 0; k < n; k++) {
+        // seperti di server: setelah MAX_ZONK putaran kosong, putaran berikutnya dijamin menang (bukan Beli Fitur)
+        const r = engine.play({ ...mode, forceWin: !mode.buy && zonk >= engine.MAX_ZONK });
+        sum += r.mult;
+        zonk = r.mult > 0 ? 0 : zonk + 1;
+        assert.ok(zonk <= engine.MAX_ZONK);
+      }
       const rtp = sum / n / engine.costX(mode);
       assert.ok(rtp > 0.7 && rtp < 1.2, `rtp ${JSON.stringify(mode)} = ${rtp}`);
     }
@@ -235,6 +242,33 @@ test('Candy: saldo = awal - biaya + menang, biaya Taruhan Ekstra x1,5 dan Beli F
   assert.equal(s.todayNet, net);
   assert.equal(s.bets.length, 6);
   assert.equal(s.extraX, 1.5);
+});
+
+test('Candy: setelah 7 putaran kosong berturut-turut, putaran ke-8 pasti menang', async () => {
+  const u = await asMain('candyzonk');
+  for (let i = 0; i < engine.MAX_ZONK; i++) {
+    await db.query(`INSERT INTO candy_spins (user_id, bet, cost, win, result) VALUES ($1, 500, 500, 0, '{"buy":false}')`, [u.id]);
+  }
+  for (let k = 0; k < 5; k++) {
+    const r = await api('POST', '/api/candy/spin', { token: u.token, body: { bet: 500 } });
+    assert.equal(r.status, 201);
+    assert.ok(r.body.win > 0, 'putaran ke-8 harus menang');
+    // siapkan lagi 7 kosong untuk percobaan berikutnya
+    for (let i = 0; i < engine.MAX_ZONK; i++) {
+      await db.query(`INSERT INTO candy_spins (user_id, bet, cost, win, result) VALUES ($1, 500, 500, 0, '{"buy":false}')`, [u.id]);
+    }
+  }
+});
+
+test('Candy: Beli Fitur pertama minimal 2x harga, berikutnya minimal setengah harga', async () => {
+  const u = await asMain('candybuy');
+  const first = await api('POST', '/api/candy/spin', { token: u.token, body: { bet: 500, buy: true } });
+  assert.equal(first.status, 201);
+  assert.ok(first.body.win >= Math.floor(first.body.cost * engine.PARAMS.firstBuyX), `pertama ${first.body.win} / ${first.body.cost}`);
+  for (let k = 0; k < 5; k++) {
+    const r = await api('POST', '/api/candy/spin', { token: u.token, body: { bet: 500, buy: true } });
+    assert.ok(r.body.win >= Math.floor(r.body.cost * engine.PARAMS.buyBonus), `beli ${r.body.win} / ${r.body.cost}`);
+  }
 });
 
 test('Candy: kemenangan dibatasi candy_max_win', async () => {
