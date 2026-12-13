@@ -36,6 +36,8 @@ export interface User {
   hasRecoveryCode?: boolean;
   /** password sementara dari admin: wajib diganti */
   mustChangePassword?: boolean;
+  /** seller koin: boleh TF Coin ke user lain */
+  isSeller?: boolean;
   membership?: Membership;
 }
 

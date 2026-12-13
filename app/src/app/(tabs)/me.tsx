@@ -260,6 +260,7 @@ export default function Me() {
         {!isHost ? <Item icon="bag-handle-outline" label="Ransel saya" onPress={() => router.push('/backpack')} /> : null}
         {!isHost ? <Item icon="people-outline" label="Undang teman" onPress={() => router.push('/invite')} /> : null}
         {!isHost ? <Item icon="gift-outline" label="Imbalan tugas" onPress={() => router.push('/reward-tasks')} /> : null}
+        {!isHost && user?.isSeller ? <Item icon="swap-horizontal-outline" label="TF Coin" onPress={() => router.push('/seller')} /> : null}
         {!isHost ? <Item icon="receipt-outline" label="Detail penagihan" onPress={() => router.push('/billing')} /> : null}
         {isHost ? (
           <>

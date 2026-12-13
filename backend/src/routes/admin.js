@@ -248,6 +248,18 @@ router.post('/users/:id/diamonds', wrap(async (req, res) => {
   res.json({ diamonds });
 }));
 
+// Seller koin (khusus Owner): daftar, tambah/cabut, stok koin, riwayat transfer
+const sellers = require('../services/seller');
+router.get('/sellers', wrap(async (req, res) => res.json(await sellers.list())));
+router.post('/sellers', wrap(async (req, res) => res.status(201).json(await sellers.setSeller(req.body && req.body.userId, true))));
+router.delete('/sellers/:id', wrap(async (req, res) => res.json(await sellers.setSeller(req.params.id, false))));
+router.post('/sellers/:id/stock', wrap(async (req, res) => {
+  const r = await sellers.adjustStock(req.user.id, req.params.id, req.body && req.body.amount, req.body && req.body.note);
+  realtime.emitTo(Number(req.params.id), 'wallet:update', await wallet.balances(db, Number(req.params.id)));
+  res.json(r);
+}));
+router.get('/seller-transfers', wrap(async (req, res) => res.json(await sellers.transfers(v.int(req.query.sellerId, 'sellerId', { min: 1, optional: true })))));
+
 router.get('/diamond-log', wrap(async (req, res) => {
   const userId = v.int(req.query.userId, 'userId', { min: 1, optional: true });
   const params = [];

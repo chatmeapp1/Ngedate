@@ -22,8 +22,8 @@ router.get('/', wrap(async (req, res) => {
 
 // Kelompok alasan transaksi untuk tab di "Detail penagihan"
 const KINDS = {
-  spend: ['chat_hold', 'gift_send', 'media_unlock', 'lucky_box'],
-  topup: ['admin_topup', 'topup', 'first_topup_bonus'],
+  spend: ['chat_hold', 'gift_send', 'media_unlock', 'lucky_box', 'seller_transfer_out'],
+  topup: ['admin_topup', 'topup', 'first_topup_bonus', 'seller_topup', 'seller_stock'],
   reward: ['checkin', 'task_reward', 'salary_reward', 'jackpot_win', 'referral_welcome', 'referral_reward', 'weekly_rank_reward', 'weekly_task', 'weekly_task_fix'],
   refund: ['chat_refund'],
   income: ['chat_income', 'gift_income', 'free_card_income'],
