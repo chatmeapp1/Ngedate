@@ -29,6 +29,7 @@ import { ParkGame } from '@/components/ParkGame';
 import { holdLowQuality, setViewerMuted, setViewerSaveData } from '@/lib/agoraLive';
 import { useLiveTools } from '@/lib/liveTools';
 import { useAuth } from '@/context/auth';
+import { useNoCapture } from '@/lib/noCapture';
 import { AgoraOpponentView, AgoraRemoteView, hasAgora } from '@/lib/agoraLive';
 import { PkOverlay } from '@/components/PkStage';
 import { pkLayout } from '@/lib/pk';
@@ -48,6 +49,8 @@ export default function LiveRoom() {
   const insets = useSafeAreaInsets();
   const { height: winH, width: winW } = useWindowDimensions();
   const { user } = useAuth();
+  // Pengguna biasa tidak bisa screenshot / rekam layar di sini (host & admin tetap bisa)
+  useNoCapture(user?.role === 'user', 'live');
   const canPark = user?.role === 'user' && (user.membership?.level ?? 0) >= (user.membership?.gameMinLevel ?? GAME_MIN_LEVEL);
   const { detail: d, failed, ended, viewers, viewerList, viewerUnit, stats, chat, giftNotes, joinQueue, doneJoin, rejoin } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
   // Membuka room penuh: jendela kecil (kalau ada) ditutup supaya tidak ada dua koneksi sekaligus

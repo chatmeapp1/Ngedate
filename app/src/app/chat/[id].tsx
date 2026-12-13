@@ -18,6 +18,7 @@ import { SafetyMenu } from '@/components/SafetyMenu';
 import { Avatar, Coin, Diamond } from '@/components/ui';
 import { Verified } from '@/components/Verified';
 import { useAuth } from '@/context/auth';
+import { useNoCapture } from '@/lib/noCapture';
 import { useRealtime } from '@/context/realtime';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { compact, lastSeen, number } from '@/lib/format';
@@ -42,6 +43,8 @@ export default function ChatRoom() {
   const convId = Number(id);
   const insets = useSafeAreaInsets();
   const { user, refreshMe } = useAuth();
+  // Pengguna biasa tidak bisa screenshot / rekam layar di sini (host & admin tetap bisa)
+  useNoCapture(user?.role === 'user', 'chat');
   const { refreshUnread } = useRealtime();
 
   const [conv, setConv] = useState<Conversation | null>(null);
