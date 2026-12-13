@@ -216,6 +216,14 @@ export function GiftSheet({
     setCombo(1);
     armCombo();
   };
+  // Kirim sekarang tanpa menunggu hitung mundur combo
+  const flushCombo = () => {
+    if (comboTimer.current) clearTimeout(comboTimer.current);
+    const n = comboRef.current;
+    comboRef.current = 0;
+    setCombo(0);
+    if (n > 0) openBox(n);
+  };
   const tapCombo = () => {
     if (comboRef.current >= comboCap) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
@@ -496,6 +504,7 @@ export function GiftSheet({
         ) : (
           <ScrollView style={{ height: 208 }} contentContainerStyle={s.grid}>
             {showBox && lucky ? (
+              <View style={s.boxWrap}>
               <Pressable
                 testID="gift-lucky"
                 onPress={() => {
@@ -504,7 +513,7 @@ export function GiftSheet({
                   setPrize(null);
                   Haptics.selectionAsync().catch(() => {});
                 }}
-                style={[s.cell, box && s.cellOn]}
+                style={[s.cell, s.cellFull, box && s.cellOn]}
               >
                 <FloatIcon seed={3} active={box}>
                   <Image source={require('../../assets/lucky-box.png')} style={s.luckyCellImg} resizeMode="contain" />
@@ -515,6 +524,13 @@ export function GiftSheet({
                   <Text style={s.price}>{compact(lucky.price)}</Text>
                 </View>
               </Pressable>
+              {/* Tombol COMBO muncul tepat di atas ikon Lucky Box selama combo berjalan */}
+              {box && combo > 0 ? (
+                <View style={s.comboOnBox} pointerEvents="box-none">
+                  <ComboBtn count={combo} onTap={tapCombo} />
+                </View>
+              ) : null}
+              </View>
             ) : null}
             {list.map((g) => {
               const on = !box && selected?.id === g.id;
@@ -583,7 +599,7 @@ export function GiftSheet({
             </Pressable>
           )}
           {box && combo > 0 ? (
-            <ComboBtn count={combo} onTap={tapCombo} />
+            <SendBtn onPress={flushCombo} label={`Kirim · x${combo}`} />
           ) : (
           <SendBtn onPress={box ? (liveId != null ? startCombo : () => openBox(1)) : asHost ? request : send} loading={sending} disabled={box ? !lucky || (lucky.remainingToday != null && lucky.remainingToday <= 0) : !selected} label={box ? (lucky && lucky.remainingToday != null && lucky.remainingToday <= 0 ? 'Batas harian habis' : `Buka · ${compact(lucky?.price ?? 0)}`) : asHost ? (selected ? 'Permintaan' : 'Pilih gift') : selected ? `Kirim · ${compact(total)}` : 'Pilih gift'} />
           )}
@@ -597,7 +613,10 @@ export function GiftSheet({
 
 const GOLD = '#F5C451';
 const s = StyleSheet.create({
-  comboWrap: { width: 76, height: 76, alignItems: 'center', justifyContent: 'center', marginVertical: -14 },
+  boxWrap: { width: '23%' },
+  cellFull: { width: '100%' },
+  comboOnBox: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', zIndex: 5 },
+  comboWrap: { width: 76, height: 76, alignItems: 'center', justifyContent: 'center' },
   comboRing: { position: 'absolute', width: 76, height: 76, borderRadius: 38, borderWidth: 3, borderColor: '#FFD45A' },
   combo: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', shadowColor: '#EC4899', shadowOpacity: 0.7, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 6 },
   comboCount: { color: '#FFD45A', fontSize: 15, fontWeight: '900', fontStyle: 'italic', textShadowColor: '#C2410C', textShadowRadius: 2, textShadowOffset: { width: 0, height: 1 }, lineHeight: 17 },
