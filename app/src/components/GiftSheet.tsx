@@ -44,13 +44,13 @@ function FloatIcon({ seed, active, children }: { seed: number; active: boolean; 
   );
 }
 
-/** Tombol kirim kecil bergradien. */
-function SendBtn({ label, onPress, loading, disabled }: { label: string; onPress: () => void; loading?: boolean; disabled?: boolean }) {
+/** Tombol kirim yang menempel di bawah kotak gift terpilih. */
+function CellSend({ label, onPress, loading, disabled }: { label: string; onPress: () => void; loading?: boolean; disabled?: boolean }) {
   const off = disabled || loading;
   return (
-    <Pressable onPress={onPress} disabled={off} style={({ pressed }) => ({ opacity: off ? 0.45 : pressed ? 0.85 : 1 })}>
-      <LinearGradient colors={gradients.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.sendBtn}>
-        {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.sendText}>{label}</Text>}
+    <Pressable onPress={onPress} disabled={off} hitSlop={4} style={({ pressed }) => [s.cellSend, { opacity: off ? 0.55 : pressed ? 0.85 : 1 }]}>
+      <LinearGradient colors={['#FF5FA8', '#EC4899']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.cellSendIn}>
+        {loading ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.cellSendText} numberOfLines={1}>{label}</Text>}
       </LinearGradient>
     </Pressable>
   );
@@ -523,6 +523,14 @@ export function GiftSheet({
                   <Coin size={11} />
                   <Text style={s.price}>{compact(lucky.price)}</Text>
                 </View>
+                {box ? (
+                  <CellSend
+                    onPress={combo > 0 ? flushCombo : liveId != null ? startCombo : () => openBox(1)}
+                    loading={sending}
+                    disabled={combo === 0 && lucky.remainingToday != null && lucky.remainingToday <= 0}
+                    label={combo > 0 ? `Kirim x${combo}` : lucky.remainingToday != null && lucky.remainingToday <= 0 ? 'Habis' : 'Kirim'}
+                  />
+                ) : null}
               </Pressable>
               {/* Tombol COMBO muncul tepat di atas ikon Lucky Box selama combo berjalan */}
               {box && combo > 0 ? (
@@ -561,6 +569,7 @@ export function GiftSheet({
                     {asHost ? <Diamond size={11} /> : <Coin size={11} />}
                     <Text style={s.price}>{compact(asHost ? g.hostIncome ?? 0 : g.price)}</Text>
                   </View>
+                  {on && !viewOnly ? <CellSend onPress={asHost ? request : send} loading={sending} label={asHost ? 'Minta' : count > 1 ? `Kirim x${count}` : 'Kirim'} /> : null}
                 </Pressable>
               );
             })}
@@ -598,11 +607,6 @@ export function GiftSheet({
               <Text style={s.topup}>Top up ›</Text>
             </Pressable>
           )}
-          {box && combo > 0 ? (
-            <SendBtn onPress={flushCombo} label={`Kirim · x${combo}`} />
-          ) : (
-          <SendBtn onPress={box ? (liveId != null ? startCombo : () => openBox(1)) : asHost ? request : send} loading={sending} disabled={box ? !lucky || (lucky.remainingToday != null && lucky.remainingToday <= 0) : !selected} label={box ? (lucky && lucky.remainingToday != null && lucky.remainingToday <= 0 ? 'Batas harian habis' : `Buka · ${compact(lucky?.price ?? 0)}`) : asHost ? (selected ? 'Permintaan' : 'Pilih gift') : selected ? `Kirim · ${compact(total)}` : 'Pilih gift'} />
-          )}
         </View>
         )}
         {!asHost && !box && selected && !enough ? <Text style={s.warn}>Saldo tidak cukup — top up dulu</Text> : null}
@@ -614,6 +618,9 @@ export function GiftSheet({
 const GOLD = '#F5C451';
 const s = StyleSheet.create({
   boxWrap: { width: '23%' },
+  cellSend: { alignSelf: 'stretch', marginTop: 3, marginBottom: -8, marginHorizontal: -1 },
+  cellSendIn: { height: 24, alignItems: 'center', justifyContent: 'center', borderBottomLeftRadius: 15, borderBottomRightRadius: 15 },
+  cellSendText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   cellFull: { width: '100%' },
   comboOnBox: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', zIndex: 5 },
   comboWrap: { width: 76, height: 76, alignItems: 'center', justifyContent: 'center' },
