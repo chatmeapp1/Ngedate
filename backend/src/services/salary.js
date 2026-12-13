@@ -269,12 +269,21 @@ async function adminSaveLevel(code, body) {
   return { ...(await levels()).find((l) => l.code === ex[0].code), risk: rk };
 }
 
+// Evaluasi level mulai Senin pukul 01.00 WIB (satu jam setelah pergantian minggu, supaya pendapatan Minggu malam sudah tercatat)
+const ROLL_HOUR_WIB = 1;
+/** true = sudah boleh evaluasi: bukan Senin 00.00-00.59 WIB. */
+function rollTime(now = new Date()) {
+  const wib = new Date(now.getTime() + 7 * 3600 * 1000);
+  return !(wib.getUTCDay() === 1 && wib.getUTCHours() < ROLL_HOUR_WIB);
+}
+
 /**
- * Evaluasi level tiap Senin (WIB) atas minggu lalu: pendapatan chat + gift >= target level = naik satu level (SS tetap SS),
- * kurang dari target = turun satu level (A tetap A). Host yang baru didaftarkan minggu ini belum dievaluasi.
+ * Evaluasi level tiap Senin 01.00 WIB atas minggu lalu (Senin-Minggu): pendapatan chat + gift >= target level = naik satu level
+ * (SS tetap SS), kurang dari target = turun satu level (A tetap A). Host yang baru didaftarkan minggu ini belum dievaluasi.
  * Idempoten lewat level_week. Mengembalikan jumlah host yang levelnya berubah.
  */
-async function rollLevels() {
+async function rollLevels({ now } = {}) {
+  if (!rollTime(now)) return 0;
   const { rows: lv } = await db.query(`SELECT * FROM salary_levels ORDER BY rank`);
   if (!lv.length) return 0;
   const byRank = new Map(lv.map((l) => [l.rank, l]));
@@ -330,4 +339,4 @@ async function rollLevels() {
   return changed;
 }
 
-module.exports = { levels, adminSaveLevel, rollLevels, countedHostIds, tick, status, evaluate, sweep, risk, adminList, adminSave, adminRemove };
+module.exports = { levels, adminSaveLevel, rollLevels, rollTime, countedHostIds, tick, status, evaluate, sweep, risk, adminList, adminSave, adminRemove };

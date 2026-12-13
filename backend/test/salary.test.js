@@ -269,6 +269,8 @@ test('level A/S/SS: daftar level, host masuk level, naik/turun tiap Senin berdas
   assert.equal(reg.body.incomeTarget, 30000);
   assert.equal((await A('POST', '/api/admin/salary', { hostId: host.id, level: 'ZZ' })).status, 400);
 
+  // jam evaluasi dicek terpisah di bawah; di sini pakai Selasa siang supaya tes tidak bergantung jam CI
+  const ANYTIME = new Date('2026-12-15T05:00:00Z');
   const hid = Number(host.id);
   const setLevelWeek = (offsetDays) =>
     db.query(
@@ -283,15 +285,15 @@ test('level A/S/SS: daftar level, host masuk level, naik/turun tiap Senin berdas
   const row = async () => (await db.query(`SELECT level, minutes_per_day, days_required, income_target, reward FROM host_salary WHERE host_id = $1`, [hid])).rows[0];
 
   // baru didaftarkan minggu ini: belum dievaluasi
-  assert.equal(await salary.rollLevels(), 0);
+  assert.equal(await salary.rollLevels({ now: ANYTIME }), 0);
   assert.equal((await row()).level, 'A');
 
   // A mencapai target (30.000) -> S, memakai angka S
   await setLevelWeek(7);
   await earnLastWeek(35000);
-  assert.equal(await salary.rollLevels(), 1);
+  assert.equal(await salary.rollLevels({ now: ANYTIME }), 1);
   assert.deepEqual(await row(), { level: 'S', minutes_per_day: 120, days_required: 5, income_target: 100000, reward: 150000 });
-  assert.equal(await salary.rollLevels(), 0, 'sekali per minggu (idempoten)');
+  assert.equal(await salary.rollLevels({ now: ANYTIME }), 0, 'sekali per minggu (idempoten)');
   const notes = (await api('GET', '/api/notifications', { token: host.token })).body;
   assert.ok(notes.some((n) => /Naik ke level S/.test(n.title)));
   const st = await mySalary(host);
@@ -302,27 +304,27 @@ test('level A/S/SS: daftar level, host masuk level, naik/turun tiap Senin berdas
   // S mencapai target (100.000) -> SS
   await setLevelWeek(7);
   await earnLastWeek(120000);
-  assert.equal(await salary.rollLevels(), 1);
+  assert.equal(await salary.rollLevels({ now: ANYTIME }), 1);
   assert.equal((await row()).level, 'SS');
 
   // SS mencapai target lagi -> tetap SS
   await setLevelWeek(7);
   await earnLastWeek(250000);
-  assert.equal(await salary.rollLevels(), 0);
+  assert.equal(await salary.rollLevels({ now: ANYTIME }), 0);
   assert.equal((await row()).level, 'SS');
 
   // SS tidak capai target (200.000) -> S; S tidak capai -> A; A tidak capai -> tetap A
   await setLevelWeek(7);
   await earnLastWeek(50000);
-  assert.equal(await salary.rollLevels(), 1);
+  assert.equal(await salary.rollLevels({ now: ANYTIME }), 1);
   assert.equal((await row()).level, 'S');
   await setLevelWeek(7);
   await earnLastWeek(50000);
-  assert.equal(await salary.rollLevels(), 1);
+  assert.equal(await salary.rollLevels({ now: ANYTIME }), 1);
   assert.deepEqual(await row(), { level: 'A', minutes_per_day: 180, days_required: 5, income_target: 30000, reward: 50000 });
   await setLevelWeek(7);
   await earnLastWeek(100);
-  assert.equal(await salary.rollLevels(), 0);
+  assert.equal(await salary.rollLevels({ now: ANYTIME }), 0);
   assert.equal((await row()).level, 'A');
   const log = (await db.query(`SELECT from_level, to_level, reason FROM salary_level_log WHERE host_id = $1 AND reason <> 'admin' ORDER BY id`, [hid])).rows;
   assert.deepEqual(log.map((l) => l.from_level + '>' + l.to_level + ':' + l.reason), ['A>S:up', 'S>SS:up', 'SS>SS:stay', 'SS>S:down', 'S>A:down', 'A>A:stay']);
@@ -353,4 +355,13 @@ test('pengaman gaji pokok menghitung biaya Agora: penonton banyak = lebih berisi
   assert.equal(m.infra.serverRpMonth, 1500000);
   assert.equal((await A('PATCH', '/api/admin/settings', { infra_avg_viewers: -1 })).status, 400);
   await setInfra(0, 0);
+});
+
+test('Level gaji dievaluasi mulai Senin 01.00 WIB, bukan 00.00', () => {
+  // 2026-12-14 adalah Senin. WIB = UTC+7
+  assert.equal(salary.rollTime(new Date('2026-12-13T17:00:00Z')), false, 'Senin 00.00 WIB');
+  assert.equal(salary.rollTime(new Date('2026-12-13T17:59:59Z')), false, 'Senin 00.59 WIB');
+  assert.equal(salary.rollTime(new Date('2026-12-13T18:00:00Z')), true, 'Senin 01.00 WIB');
+  assert.equal(salary.rollTime(new Date('2026-12-13T16:59:00Z')), true, 'Minggu 23.59 WIB (masih minggu lalu, tidak ada yang dievaluasi)');
+  assert.equal(salary.rollTime(new Date('2026-12-15T17:30:00Z')), true, 'Rabu 00.30 WIB (susulan bila server mati)');
 });

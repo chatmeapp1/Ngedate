@@ -681,7 +681,7 @@ async function pageSalary() {
     h('div', { class: 'dim', style: 'margin-top:8px' }, l.minutesPerDay + ' menit/hari × ' + l.daysRequired + ' hari/minggu'),
     h('div', {}, 'Target ' + l.incomeTarget.toLocaleString('id-ID') + ' diamond'),
     h('div', {}, 'Gaji ' + l.reward.toLocaleString('id-ID') + ' diamond'));
-  root.append(h('div', { class: 'sec' }, 'Level (naik jika target minggu lalu tercapai, turun jika tidak; tiap Senin 00.00 WIB)'), h('div', { class: 'grid g3', style: 'margin-bottom:18px' }, levels.map(levelCard)));
+  root.append(h('div', { class: 'sec' }, 'Level (naik jika target minggu lalu tercapai, turun jika tidak; dievaluasi tiap Senin 01.00 WIB)'), h('div', { class: 'grid g3', style: 'margin-bottom:18px' }, levels.map(levelCard)));
 
   root.append(h('div', { class: 'row', style: 'margin-bottom:14px' },
     h('button', { class: 'btn pri', onclick: async () => {
