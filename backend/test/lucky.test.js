@@ -197,3 +197,28 @@ test('kotak mati saat pengaturan tidak aman atau tidak ada gift yang ikut', asyn
   assert.equal(r.body.error.code, 'LUCKY_UNAVAILABLE');
   await setSetting({ lucky_box_price: 1000 });
 });
+
+test('buka kotak beruntun (combo) di live: tiap kotak dibayar, ucapan digabung satu baris, berhenti saat koin habis', async () => {
+  const hostTok = (await api('POST', '/api/auth/login', { body: { login: 'hostluck', password: 'rahasia123' } })).body.accessToken;
+  const fan = await register('fancombo');
+  await db.query(`UPDATE users SET coins = 3500 WHERE id = $1`, [fan.id]);
+  await setSetting({ lucky_daily_limit: 0 });
+  const live = (await db.query(`SELECT id FROM live_streams WHERE status = 'live' ORDER BY id DESC LIMIT 1`)).rows[0];
+  const r = await api('POST', `/api/live/${live.id}/lucky`, { token: fan.token, body: { count: 5 } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  // harga kotak 1000, koin 3500: hanya 3 kotak terbuka, sisanya dibatalkan
+  assert.equal(r.body.opened, 3);
+  assert.equal(r.body.requested, 5);
+  assert.equal(r.body.stopped.code, 'INSUFFICIENT_COINS');
+  assert.equal(r.body.coins, 500);
+  assert.equal(r.body.prizes.length, 3);
+  assert.equal((await db.query(`SELECT COUNT(*)::int AS n FROM lucky_spins WHERE user_id = $1`, [fan.id])).rows[0].n, 3);
+  const chat = (await api('GET', `/api/live/${live.id}`, { token: fan.token })).body.chat.filter((m) => m.boxInfo && m.user.id === fan.id);
+  assert.equal(chat.length, 1, 'satu baris ucapan untuk combo');
+  assert.equal(chat[0].boxInfo.boxes, 3);
+  assert.equal(chat[0].boxInfo.items.reduce((a, it) => a + it.count, 0), 3);
+  assert.match(chat[0].body, /^Selamat! fancombo membuka 3 Lucky Box dan mendapatkan .+ senilai \d+ untuk host!$/);
+  // jumlah di luar batas ditolak; koin tidak cukup untuk kotak pertama -> galat
+  assert.equal((await api('POST', `/api/live/${live.id}/lucky`, { token: fan.token, body: { count: 100 } })).status, 400);
+  assert.equal((await api('POST', `/api/live/${live.id}/lucky`, { token: fan.token, body: { count: 2 } })).status, 402);
+});

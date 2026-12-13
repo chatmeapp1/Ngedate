@@ -891,7 +891,7 @@ async function historyDetail(hostId, id) {
 const MAX_GIFT_COUNT = 999;
 
 /** Penonton mengirim gift di room live: koin penonton dipotong, diamond host bertambah, animasi dikirim ke seisi room. */
-async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
+async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null, opts = {}) {
   // Lucky Box: gift sudah diundi di luar (lucky = { gift, price, hostDiamonds, dailyLimit }), pengguna membayar harga kotak
   const giftId = lucky ? Number(lucky.gift.id) : v.id(giftIdRaw, 'giftId');
   const count = lucky ? 1 : v.int(countRaw ?? 1, 'Jumlah', { min: 1, max: MAX_GIFT_COUNT });
@@ -988,22 +988,10 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
       realtime.emitAllLive('live:announce', { key: payload.key + 'w', kind: 'lucky', liveId: Number(id), from: who, coins: result.jackpot.winCoins, gift: gi }, await liveHosts());
     }
   }
-  // Lucky Box: ucapan selamat untuk semua orang di room (gift yang keluar beserta nilainya)
-  if (lucky) {
-    const boxMsg = {
-      id: payload.key + 'b',
-      at: new Date().toISOString(),
-      body: `Selamat! ${ur[0].display_name} mendapatkan ${g.name} x1 senilai ${Number(g.price)} dari Lucky Box untuk host!`,
-      boxInfo: { gift: { name: g.name, icon: g.icon, imageUrl: g.image_url }, value: Number(g.price), hostIncome: result.hostIncome },
-      user: message.user,
-    };
-    const bbuf = chatBuffers.get(Number(id)) || [];
-    bbuf.push(boxMsg);
-    if (bbuf.length > CHAT_KEEP) bbuf.shift();
-    chatBuffers.set(Number(id), bbuf);
-    // penonton melihat nilai gift (koin); host melihat diamond yang benar-benar ia terima
-    realtime.emitLiveExcept(Number(id), 'live:chat', { id: Number(id), message: { ...boxMsg, boxInfo: { ...boxMsg.boxInfo, hostIncome: undefined } } }, hostId);
-    realtime.emitTo(hostId, 'live:chat', { id: Number(id), message: boxMsg });
+  // Lucky Box: ucapan selamat untuk semua orang di room (gift yang keluar beserta nilainya).
+  // Buka beruntun (combo): ucapan digabung satu baris oleh openLuckyBoxes, jadi di sini dilewati.
+  if (lucky && !opts.quietBox) {
+    pushBoxMsg(Number(id), hostId, payload.key + 'b', message.user, ur[0].display_name, [{ name: g.name, icon: g.icon, imageUrl: g.image_url, price: Number(g.price), count: 1 }], result.hostIncome, 1);
   }
   // Lucky Gift menang besar (>= lucky_chat_min): satu baris di obrolan live untuk semua orang.
   // Nilai di obrolan = nilai kemenangan yang sama dengan pil (tiap kemenangan berdiri sendiri, tidak dijumlah beruntun)
@@ -1038,6 +1026,82 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null) {
   return { ok: true, key: payload.key, coins: b.coins, hostIncome: result.hostIncome, jackpot: result.jackpot };
 }
 
+/** Baris ucapan Lucky Box di obrolan live. items = gift yang keluar (sudah dikelompokkan), boxes = jumlah kotak yang dibuka. */
+function pushBoxMsg(id, hostId, key, user, name, items, hostIncome, boxes) {
+  const value = items.reduce((a, it) => a + it.price * it.count, 0);
+  const best = items.reduce((a, it) => (it.price > a.price ? it : a), items[0]);
+  const list = items.map((it) => `${it.name} x${it.count}`).join(', ');
+  const boxMsg = {
+    id: key,
+    at: new Date().toISOString(),
+    body: boxes > 1 ? `Selamat! ${name} membuka ${boxes} Lucky Box dan mendapatkan ${list} senilai ${value} untuk host!` : `Selamat! ${name} mendapatkan ${list} senilai ${value} dari Lucky Box untuk host!`,
+    boxInfo: { gift: { name: best.name, icon: best.icon, imageUrl: best.imageUrl }, value, hostIncome, boxes, items: items.map((it) => ({ name: it.name, count: it.count })) },
+    user,
+  };
+  const bbuf = chatBuffers.get(id) || [];
+  bbuf.push(boxMsg);
+  if (bbuf.length > CHAT_KEEP) bbuf.shift();
+  chatBuffers.set(id, bbuf);
+  // penonton melihat nilai gift (koin); host melihat diamond yang benar-benar ia terima
+  realtime.emitLiveExcept(id, 'live:chat', { id, message: { ...boxMsg, boxInfo: { ...boxMsg.boxInfo, hostIncome: undefined } } }, hostId);
+  realtime.emitTo(hostId, 'live:chat', { id, message: boxMsg });
+}
+
+const MAX_BOX_COMBO = 99;
+
+/**
+ * Buka Lucky Box beruntun (combo): tiap kotak diundi dan dikirim sendiri-sendiri (bayar, batas harian, bagian host seperti biasa).
+ * Bila koin habis / batas harian tercapai di tengah jalan, kotak yang sudah terbuka tetap berlaku dan sisanya dibatalkan.
+ */
+async function openLuckyBoxes(userId, id, countRaw) {
+  const n = v.int(countRaw ?? 1, 'Jumlah', { min: 1, max: MAX_BOX_COMBO });
+  const luckySvc = require('./lucky');
+  const prizes = [];
+  let last = null;
+  let stopped = null;
+  for (let i = 0; i < n; i += 1) {
+    try {
+      const lucky = await luckySvc.pick();
+      const r = await sendGift(userId, id, null, 1, lucky, { quietBox: n > 1 });
+      prizes.push({ giftId: Number(lucky.gift.id), key: r.key, hostIncome: r.hostIncome, gift: lucky.gift });
+      last = r;
+    } catch (e) {
+      if (!prizes.length) throw e;
+      stopped = { code: e.code || 'ERROR', message: e.message };
+      break;
+    }
+  }
+  if (n > 1) {
+    const { rows: ur } = await db.query(`SELECT display_name, avatar_url, topup_total FROM users WHERE id = $1`, [userId]);
+    const { rows: hr } = await db.query(`SELECT host_id FROM live_streams WHERE id = $1`, [id]);
+    const gs = await getSettings(db);
+    const groups = new Map();
+    for (const p of prizes) {
+      const k = p.giftId;
+      const cur = groups.get(k) || { name: p.gift.name, icon: p.gift.icon, imageUrl: p.gift.image_url, price: Number(p.gift.price), count: 0 };
+      cur.count += 1;
+      groups.set(k, cur);
+    }
+    const items = [...groups.values()].sort((a, b) => b.price - a.price);
+    const total = ur[0].topup_total || 0;
+    const user = { id: userId, displayName: ur[0].display_name, avatarUrl: ur[0].avatar_url, role: 'user', isHost: false, level: levelOf(Number(total), gs.level_thresholds), vip: vipOf(Number(total), gs.vip_thresholds) };
+    const hostIncome = prizes.reduce((a, p) => a + Number(p.hostIncome || 0), 0);
+    pushBoxMsg(Number(id), Number(hr[0].host_id), crypto.randomBytes(6).toString('hex') + 'b', user, ur[0].display_name, items, hostIncome, prizes.length);
+  }
+  return {
+    ok: true,
+    opened: prizes.length,
+    requested: n,
+    stopped,
+    coins: last.coins,
+    hostIncome: prizes.reduce((a, p) => a + Number(p.hostIncome || 0), 0),
+    prizes: prizes.map((p) => ({ giftId: p.giftId, key: p.key })),
+    // kompatibel dengan app lama (satu kotak)
+    key: prizes[0].key,
+    prizeGiftId: prizes[0].giftId,
+  };
+}
+
 // ---- Admin ----
 async function adminList() {
   const { rows } = await db.query(
@@ -1068,6 +1132,7 @@ async function adminList() {
 }
 
 module.exports = {
+  openLuckyBoxes,
   stats,
   agoraInfo,
   viewerProfile,

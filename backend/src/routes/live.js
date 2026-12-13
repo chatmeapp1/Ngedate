@@ -121,10 +121,9 @@ router.post('/:id/gift', wrap(async (req, res) => {
   res.status(201).json(await live.sendGift(req.user.id, v.id(req.params.id), req.body && req.body.giftId, req.body && req.body.count));
 }));
 
+// Buka Lucky Box di live; body.count (1-99) = buka beruntun (combo)
 router.post('/:id/lucky', wrap(async (req, res) => {
-  const lucky = await require('../services/lucky').pick();
-  const r = await live.sendGift(req.user.id, v.id(req.params.id), null, 1, lucky);
-  res.status(201).json({ ...r, prizeGiftId: Number(lucky.gift.id) });
+  res.status(201).json(await live.openLuckyBoxes(req.user.id, v.id(req.params.id), req.body && req.body.count));
 }));
 
 router.post('/:id/chat', wrap(async (req, res) => {
