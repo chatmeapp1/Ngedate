@@ -4,6 +4,10 @@ import { RawText, Text } from '@/components/I18nText';
 import { api, errorMessage } from '@/lib/api';
 import { getLang } from '@/lib/i18n';
 import { colors } from '@/lib/theme';
+import { useAuth } from '@/context/auth';
+
+/** Fitur terjemah untuk akun pengguna biasa: disembunyikan dulu (belum dibutuhkan). Ubah ke true untuk menampilkan lagi. */
+export const TRANSLATE_FOR_USERS = false;
 
 // Hasil terjemahan yang sudah diminta tetap tersimpan selama app terbuka (tidak minta ulang)
 const done = new Map<string, { text: string; same: boolean }>();
@@ -16,8 +20,10 @@ export function TranslateLink({ text, light }: { text: string; light?: boolean }
   const [show, setShow] = useState(!!done.get(key));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const { user } = useAuth();
 
   if (!text.trim()) return null;
+  if (!TRANSLATE_FOR_USERS && user?.role === 'user') return null;
 
   const run = async () => {
     if (res) return setShow(true);
