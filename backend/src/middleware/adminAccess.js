@@ -8,7 +8,7 @@ const { forbidden } = require('../lib/errors');
  */
 const OWNER_ONLY = [
   /^\/users\/\d+\/(coins|diamonds|role|reset-password|first-topup)$/,
-  /^\/(coin-log|diamond-log|rank-rewards|jackpot|lucky|margin|withdrawals|agency-withdrawals|packages|topup-promos|salary|salary-levels|host-tasks|apk|admins|audit)(\/|$)/,
+  /^\/(coin-log|diamond-log|rank-rewards|jackpot|lucky|margin|withdrawals|agency-withdrawals|packages|topup-promos|salary|salary-levels|host-tasks|apk|admins|audit|sellers|seller-transfers)(\/|$)/,
 ];
 
 // Admin biasa boleh membaca/mengubah Pengaturan "Host & Beranda" saja (GET: ditambah dua angka bagi hasil, hanya baca)

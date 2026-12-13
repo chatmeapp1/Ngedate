@@ -116,6 +116,7 @@ function createApp() {
   app.use('/api/host/challenges', authenticate, requireRole('host'), require('./routes/challenges'));
   app.use('/api/host/settings', authenticate, requireRole('host'), require('./routes/hostSettings'));
   app.use('/api/wallet', authenticate, require('./routes/wallet'));
+  app.use('/api/seller', authenticate, require('./routes/seller'));
   app.use('/api/gifts', authenticate, require('./routes/gifts'));
   app.use('/api/banners', authenticate, require('./routes/banners'));
   app.use('/api/lucky', authenticate, require('./routes/lucky'));

@@ -2138,6 +2138,88 @@ async function settingsGroup(gk) {
 // ---------------------------------------------------------------------------
 // Router & kerangka
 // ---------------------------------------------------------------------------
+async function pageSellers() {
+  const root = h('div', {}, pageHead('Seller koin', 'Seller adalah akun user yang boleh mengirim koin ke user lain lewat menu TF Coin di app. Koin yang dikirim diambil dari saldo seller sendiri, jadi isi stok seller di sini. Bagi penerima, transfer seller dihitung sebagai top up (level/VIP naik). Stok seller tidak menaikkan level seller.'));
+  const addId = h('input', { type: 'number', min: 1, placeholder: 'User ID calon seller' });
+  const listBox = h('div');
+  const historyBox = h('div');
+  root.append(
+    h('form', { class: 'card row', style: 'max-width:520px;margin-bottom:14px;gap:8px', onsubmit: async (e) => {
+      e.preventDefault();
+      const id = Math.trunc(Number(addId.value));
+      if (!(id > 0)) return toast('Isi User ID', true);
+      if (!(await confirmModal('Tambah seller', 'Jadikan User ID ' + id + ' sebagai seller?', 'Tambah'))) return;
+      if (!(await act(() => post('/api/admin/sellers', { userId: id })))) return;
+      addId.value = '';
+      toast('Seller ditambahkan');
+      load();
+    } }, h('div', { class: 'sp' }, addId), h('button', { class: 'btn pri', type: 'submit' }, 'Tambah seller')),
+    listBox, historyBox);
+
+  async function load() {
+    const list = await act(() => get('/api/admin/sellers'));
+    if (!list) return;
+    listBox.replaceChildren(h('div', { class: 'sec' }, 'Daftar seller (' + list.length + ')'),
+      list.length ? h('div', { class: 'grid g2' }, list.map(card)) : empty('Belum ada seller'));
+    drawHistory();
+  }
+
+  function card(s) {
+    const amount = h('input', { type: 'number', min: 1, step: 1, placeholder: 'Jumlah koin' });
+    const note = h('input', { type: 'text', placeholder: 'Catatan (mis. bayar transfer BCA 13 Des)', maxlength: 200 });
+    const mode = h('select', {}, h('option', { value: 'add' }, 'Tambah stok'), h('option', { value: 'sub' }, 'Kurangi stok'));
+    const bal = h('b', {}, fmt(s.coins) + ' koin');
+    return h('div', { class: 'card' },
+      h('div', { class: 'row', style: 'margin-bottom:10px' },
+        avatar(s.avatarUrl, s.displayName),
+        h('div', { class: 'sp', style: 'min-width:0' }, h('b', {}, s.displayName), h('div', { class: 'dim' }, '@' + s.username + ' · ID ' + s.id + (s.status !== 'active' ? ' · ' + s.status : ''))),
+        h('div', { style: 'text-align:right' }, h('div', { class: 'dim' }, 'Stok'), bal)),
+      h('div', { class: 'dim', style: 'margin-bottom:10px' }, 'Sudah dikirim ' + fmt(s.sent) + ' koin dalam ' + fmt(s.count) + ' transfer'),
+      h('form', { onsubmit: async (e) => {
+        e.preventDefault();
+        const n = Math.trunc(Number(amount.value));
+        if (!(n > 0)) return toast('Isi jumlah koin lebih dari 0', true);
+        const sign = mode.value === 'sub' ? -1 : 1;
+        if (!(await confirmModal(sign > 0 ? 'Tambah stok' : 'Kurangi stok', (sign > 0 ? 'Tambah ' : 'Kurangi ') + fmt(n) + ' koin stok ' + s.displayName + '?', 'Ya'))) return;
+        const r = await act(() => post('/api/admin/sellers/' + s.id + '/stock', { amount: sign * n, note: note.value.trim() || undefined }));
+        if (!r) return;
+        s.coins = r.coins;
+        bal.textContent = fmt(r.coins) + ' koin';
+        amount.value = '';
+        note.value = '';
+        toast('Stok sekarang ' + fmt(r.coins) + ' koin');
+      } },
+        h('div', { class: 'row', style: 'gap:8px' }, mode, amount),
+        h('div', { style: 'margin-top:8px' }, note),
+        h('div', { class: 'row', style: 'gap:8px;margin-top:10px' },
+          h('button', { class: 'btn pri sm', type: 'submit' }, 'Simpan stok'),
+          h('button', { class: 'btn sm', type: 'button', onclick: () => drawHistory(s) }, 'Riwayat'),
+          h('span', { class: 'sp' }),
+          h('button', { class: 'btn sm danger', type: 'button', onclick: async () => {
+            if (!(await confirmModal('Cabut seller', 'Cabut status seller ' + s.displayName + '? Sisa stok tetap ada di saldo akunnya.', 'Cabut'))) return;
+            if (await act(() => del('/api/admin/sellers/' + s.id))) { toast('Status seller dicabut'); load(); }
+          } }, 'Cabut'))));
+  }
+
+  async function drawHistory(s) {
+    const list = await act(() => get('/api/admin/seller-transfers' + (s ? '?sellerId=' + s.id : '')));
+    if (!list) return;
+    historyBox.replaceChildren(
+      h('div', { class: 'sec' }, s ? 'Riwayat transfer ' + s.displayName : 'Transfer seller terbaru'),
+      list.length
+        ? h('div', { class: 'card', style: 'padding:6px 16px' }, list.map((r) =>
+            h('div', { class: 'row', style: 'padding:10px 0;border-bottom:1px solid var(--border)' },
+              h('div', { class: 'sp', style: 'min-width:0' },
+                h('b', {}, r.seller.displayName), h('span', { class: 'dim' }, ' → '), h('b', {}, r.to.displayName), h('span', { class: 'dim' }, ' (ID ' + r.to.id + ')'),
+                h('div', { class: 'dim' }, ago(r.createdAt))),
+              h('b', { style: 'color:#15803d' }, fmt(r.amount)))))
+        : empty('Belum ada transfer'));
+  }
+
+  await load();
+  return root;
+}
+
 const pages = {
   dashboard: { title: 'Dashboard', icon: '📊', fn: pageDashboard },
   verifikasi: { title: 'Verifikasi wajah', icon: '🪪', fn: pageVerifikasi, badge: () => stats && stats.pending.verifications },
@@ -2149,6 +2231,7 @@ const pages = {
   daftarhost: { title: 'Host', icon: '🎤', fn: (p) => pageUsers(p, 'host') },
   topup: { title: 'Top up koin', icon: '💰', fn: pageTopup },
   diamond: { title: 'Transfer diamond', icon: '💎', fn: pageDiamond },
+  seller: { title: 'Seller koin', icon: '🏪', fn: pageSellers },
   paket: { title: 'Paket koin', icon: '🪙', fn: pagePackages },
   promo: { title: 'Promo top up', icon: '🎉', fn: pagePromo },
   tugasmingguan: { title: 'Tugas host', icon: '🏆', fn: pageWeeklyTasks },
@@ -2176,7 +2259,7 @@ const pages = {
   set_lucky: { title: SETTING_GROUPS.lucky.title, icon: '🍀', fn: () => settingsGroup('lucky') },
 };
 // Menu khusus Owner (uang, pengaturan, akun admin); admin biasa tidak melihatnya dan servernya juga menolak
-for (const k of ['gaji', 'topup', 'diamond', 'paket', 'promo', 'tugasmingguan', 'penarikan', 'apk', 'admins', 'audit']) if (pages[k]) pages[k].owner = true;
+for (const k of ['gaji', 'topup', 'diamond', 'seller', 'paket', 'promo', 'tugasmingguan', 'penarikan', 'apk', 'admins', 'audit']) if (pages[k]) pages[k].owner = true;
 // Pengaturan hanya Owner, kecuali "Host & Beranda" (admin biasa boleh)
 for (const k of Object.keys(pages)) if (k.startsWith('set_') && k !== 'set_host') pages[k].owner = true;
 // Umpan balik ditangani admin biasa, tidak masuk ke Owner

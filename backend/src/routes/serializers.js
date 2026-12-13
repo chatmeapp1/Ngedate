@@ -41,6 +41,7 @@ function publicUser(u, { self = false } = {}) {
     out.googleLinked = !!u.google_sub;
     out.hasRecoveryCode = !!u.recovery_hash;
     out.mustChangePassword = !!u.must_change_password;
+    out.isSeller = !!u.is_seller;
   }
   return out;
 }
