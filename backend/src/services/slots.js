@@ -1,6 +1,7 @@
 const db = require('../db');
 const wallet = require('./wallet');
 const { getSettings } = require('./settings');
+const gameLuck = require('./gameLuck');
 const { levelOf } = require('./membership');
 const { ApiError, badRequest } = require('../lib/errors');
 const engine = require('./slotsEngine');
@@ -52,7 +53,7 @@ async function spin(userId, bet, liveId) {
     const info = await userInfo(client, userId, settings);
     assertAllowed(settings, info);
     await wallet.lockUsers(client, [userId]);
-    const r = engine.spin(bet);
+    const r = await gameLuck.decide(client, userId, settings, () => engine.spin(bet), (x) => x.win > 0);
     await wallet.debitCoins(client, userId, bet, 'slots_bet', { type: 'slots' });
     const win = Math.min(r.win, Number(settings.slots_max_win));
     let coins;

@@ -616,6 +616,14 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('candy_max_win', 'Sweet Candy: kemenangan maksimal per ronde (koin)', 1000, 1e10);
   whole('candy_win_notify_min', 'Sweet Candy: pengumuman kemenangan (koin)', 0, 1e10);
   for (const k of ['candy_enabled', 'candy_max_win', 'candy_win_notify_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  whole('game_luck_enabled', 'Hari wangi/bau: aktif', 0, 1);
+  whole('game_luck_days', 'Jumlah hari wangi per minggu', 0, 7);
+  whole('game_luck_good_rtp', 'Hari wangi: batas kemenangan', 0, 3);
+  whole('game_luck_good_rolls', 'Hari wangi: kesempatan ulang', 0, 5);
+  whole('game_luck_good_max_profit', 'Hari wangi: untung maksimal per hari', 0, 1e10);
+  whole('game_luck_bad_rtp', 'Hari bau: batas kemenangan', 0, 2);
+  whole('game_luck_bad_chance', 'Hari bau: peluang diundi ulang', 0, 1);
+  for (const k of ['game_luck_enabled', 'game_luck_days', 'game_luck_good_rolls', 'game_luck_good_max_profit']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('park_win_notify_min', 'Game Taman: pengumuman kemenangan (koin)', 0, 1e10);
   whole('park_max_exposure', 'Game Taman: batas pembayaran per slot (koin)', 10000, 1e10);
   whole('park_max_slots', 'Game Taman: maksimal gambar per ronde', 1, 8);

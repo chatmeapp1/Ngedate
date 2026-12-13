@@ -147,6 +147,16 @@ const DEFAULTS = {
   candy_enabled: 1,
   candy_max_win: 5000000,
   candy_win_notify_min: 50000,
+  // Hari wangi / hari bau (Lucky Gem, Slot 77, Sweet Candy): tiap pemain dapat game_luck_days hari wangi acak per minggu.
+  // Hari wangi: putaran zonk diundi ulang (maks good_rolls kali) selama kemenangan hari itu < good_rtp x taruhan dan untung bersih < good_max_profit.
+  // Hari bau: putaran menang diundi ulang dengan peluang bad_chance selama kemenangan hari itu > bad_rtp x taruhan.
+  game_luck_enabled: 1,
+  game_luck_days: 3,
+  game_luck_good_rtp: 1.2,
+  game_luck_good_rolls: 2,
+  game_luck_good_max_profit: 300000,
+  game_luck_bad_rtp: 0.5,
+  game_luck_bad_chance: 0.6,
   // Gaji pokok host: 1 = waktu dihitung saat host SIARAN LIVE, 0 = saat host online di app
   salary_require_live: 1,
   // Batas durasi SEKALI siaran live (menit). 0 = tanpa batas. Siaran diputus otomatis saat batas tercapai; host boleh langsung mulai lagi.

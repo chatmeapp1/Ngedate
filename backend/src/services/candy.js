@@ -1,6 +1,7 @@
 const db = require('../db');
 const wallet = require('./wallet');
 const { getSettings } = require('./settings');
+const gameLuck = require('./gameLuck');
 const { levelOf } = require('./membership');
 const { ApiError, badRequest } = require('../lib/errors');
 const engine = require('./candyEngine');
@@ -83,7 +84,8 @@ async function spin(userId, bet, opts, liveId) {
       const { rows: prev } = await client.query(`SELECT 1 FROM candy_spins WHERE user_id = $1 AND COALESCE((result->>'buy')::boolean, false) LIMIT 1`, [userId]);
       firstBuy = !prev.length;
     }
-    const r = engine.play({ ...mode, forceWin, firstBuy });
+    const costX = engine.costX(mode);
+    const r = await gameLuck.decide(client, userId, settings, () => engine.play({ ...mode, forceWin, firstBuy }), (x) => (mode.buy ? x.mult >= costX : x.mult > 0), { lock: forceWin || firstBuy });
     await wallet.debitCoins(client, userId, cost, 'candy_bet', { type: 'candy' });
     const raw = Math.floor(bet * r.mult);
     const win = Math.min(raw, Number(settings.candy_max_win));
