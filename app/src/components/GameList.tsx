@@ -14,7 +14,8 @@ const GAMES = [
 ];
 
 /** Daftar game di ruang live: setengah layar bawah. Pilih game untuk membukanya. */
-export function GameList({ onClose, onPick }: { onClose: () => void; onPick: (key: string) => void }) {
+/** onPick kosong = hanya lihat (host): game tidak bisa dibuka. */
+export function GameList({ onClose, onPick }: { onClose: () => void; onPick?: (key: string) => void }) {
   const { height } = useWindowDimensions();
   return (
     <View style={[s.wrap, { height: Math.round(height * 0.5) }]}>
@@ -30,10 +31,10 @@ export function GameList({ onClose, onPick }: { onClose: () => void; onPick: (ke
           <Ionicons name="close" size={18} color="#E5E0F5" />
         </Pressable>
       </View>
-      <Text style={s.section}>Pilih game</Text>
+      <Text style={s.section}>{onPick ? 'Pilih game' : 'Game yang bisa dimainkan penonton di live-mu'}</Text>
       <View style={s.grid}>
         {GAMES.map((g) => (
-          <Pressable key={g.key} onPress={() => onPick(g.key)} style={s.item}>
+          <Pressable key={g.key} onPress={onPick ? () => onPick(g.key) : undefined} disabled={!onPick} style={s.item}>
             {g.full ? (
               <View style={s.tileFull}>
                 <Image source={g.icon} style={s.iconFull} contentFit="contain" />

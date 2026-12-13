@@ -11,6 +11,7 @@ import { ActivityIndicator, Alert, BackHandler, Keyboard, KeyboardAvoidingView, 
 import { Text, TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
+import { GameList } from '@/components/GameList';
 import { LuckySummaryHost } from '@/components/LuckySummary';
 import { LuckyTicker } from '@/components/LuckyTicker';
 import { GiftSheet } from '@/components/GiftSheet';
@@ -139,6 +140,7 @@ export default function LiveHost() {
   const [muted, setMuted] = useState(false);
   const [menu, setMenu] = useState(false);
   const [giftList, setGiftList] = useState(false);
+  const [gameList, setGameList] = useState(false); // host hanya melihat daftar game
   // Ringkasan "Live berakhir": tampil setelah siaran yang tadinya berjalan selesai (host, batas durasi, putus, atau admin)
   const [summaryId, setSummaryId] = useState<number | null>(null);
   const lastLiveId = useRef<number | null>(null);
@@ -554,9 +556,10 @@ export default function LiveHost() {
           </Pressable>
         ) : null}
         <LuckyTicker liveId={cur.id} bottom={insets.bottom + 290} />
-        <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setMenu(true)} onGift={() => setGiftList(true)} footer={<LuckySummaryHost liveId={cur.id} />} />
+        <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setMenu(true)} onGift={() => setGiftList(true)} onGame={() => setGameList(true)} footer={<LuckySummaryHost liveId={cur.id} />} />
         <LiveJoinBanner events={room.joinQueue} onDone={room.doneJoin} bottom={insets.bottom + 300} />
         <GiftSheet visible={giftList} onClose={() => setGiftList(false)} asHost viewOnly />
+        {gameList ? <GameList onClose={() => setGameList(false)} /> : null}
         <LiveHostMenu
           shareUrl={user ? `${getSiteUrl()}/share/live?id=${user.id}` : undefined}
           shareText={user ? `Nonton live ${user.displayName} di Amora 🔴 ${getSiteUrl()}/share/live?id=${user.id}` : undefined}

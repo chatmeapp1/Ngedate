@@ -199,6 +199,7 @@ export const EN: Record<string, string> = {
  "Silakan masukkan judul untuk room live": "Enter a title for your live room",
  "Putar": "Flip",
  "Cermin: nyala": "Mirror: on",
+ "Game yang bisa dimainkan penonton di live-mu": "Games viewers can play in your live",
  "Cermin: mati": "Mirror: off",
  "Mulai Live": "Go Live",
  "Izinkan kamera": "Allow camera",
