@@ -124,6 +124,12 @@ const DEFAULTS = {
   park_bet_seconds: 25,
   park_max_bet_round: 5000000,
   park_max_exposure: 10000000,
+  // Bonus beruntung game live: dipicu bila kemenangan hari ini < trigger x taruhan (taruhan >= min), dinaikkan ke rate x taruhan
+  game_bonus_enabled: 1,
+  game_bonus_rate: 0.3,
+  game_bonus_trigger: 0.2,
+  game_bonus_min_spent: 50000,
+  game_bonus_max_day: 500000,
   park_max_slots: 6, // jumlah gambar berbeda yang boleh dipasang satu pengguna per ronde (dari 8)
   // Kemenangan Taman >= nilai ini (koin) diumumkan: baris obrolan di room tempat bermain + pil hijau di semua room live (0 = nonaktif)
   park_win_notify_min: 5000,

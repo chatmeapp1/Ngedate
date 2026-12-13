@@ -619,6 +619,19 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('park_win_notify_min', 'Game Taman: pengumuman kemenangan (koin)', 0, 1e10);
   whole('park_max_exposure', 'Game Taman: batas pembayaran per slot (koin)', 10000, 1e10);
   whole('park_max_slots', 'Game Taman: maksimal gambar per ronde', 1, 8);
+  whole('game_bonus_enabled', 'Bonus beruntung game: aktif', 0, 1);
+  whole('game_bonus_rate', 'Bonus beruntung: dikembalikan sampai (bagian taruhan)', 0, 0.9);
+  whole('game_bonus_trigger', 'Bonus beruntung: dipicu di bawah (bagian taruhan)', 0, 0.9);
+  whole('game_bonus_min_spent', 'Bonus beruntung: taruhan minimal hari ini', 0, 1e10);
+  whole('game_bonus_max_day', 'Bonus beruntung: maksimal per pemain per hari', 0, 1e10);
+  if (b.game_bonus_trigger !== undefined || b.game_bonus_rate !== undefined) {
+    const cur = await getSettings();
+    const rate = Number(b.game_bonus_rate ?? cur.game_bonus_rate);
+    const trig = Number(b.game_bonus_trigger ?? cur.game_bonus_trigger);
+    if (trig > rate) throw badRequest('Bonus beruntung: batas pemicu tidak boleh lebih besar dari batas pengembalian');
+  }
+  for (const k of ['game_bonus_enabled', 'game_bonus_min_spent', 'game_bonus_max_day']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  for (const k of ['game_bonus_rate', 'game_bonus_trigger']) if (b[k] !== undefined) b[k] = Number(b[k]);
   for (const k of ['park_enabled', 'park_bet_seconds', 'park_max_bet_round', 'park_max_exposure', 'park_win_notify_min', 'park_max_slots']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('luck_enabled', 'Luck 77: aktif', 0, 1);
   whole('luck_bet_seconds', 'Luck 77: lama taruhan (detik)', 10, 120);

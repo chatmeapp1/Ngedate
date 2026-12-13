@@ -12,6 +12,7 @@ import { MiniLiveRoot } from '@/components/MiniLive';
 import { PushBridge } from '@/components/PushBridge';
 import { Loading } from '@/components/ui';
 import { UpdateWatcher } from '@/components/UpdateWatcher';
+import { GameBonusToast } from '@/components/GameBonusToast';
 import { AuthProvider, useAuth } from '@/context/auth';
 import { RealtimeProvider } from '@/context/realtime';
 import { loadLang, onLangChange, patchAlert, type Lang } from '@/lib/i18n';
@@ -101,6 +102,7 @@ export default function RootLayout() {
             <LiveAnnounceRoot />
             <CheckinModal />
             <UpdateWatcher />
+            <GameBonusToast />
           </View>
           <PushBridge />
           <AppDialog />

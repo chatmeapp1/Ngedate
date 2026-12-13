@@ -1,8 +1,19 @@
 const express = require('express');
 const slots = require('../services/slots');
 const { wrap } = require('../lib/errors');
+const gameBonus = require('../services/gameBonus');
 
 const router = express.Router();
+
+// Bonus beruntung: diperiksa setelah taruhan/putaran berhasil dan (dibatasi) saat state diminta
+router.use((req, res, next) => {
+  res.on('finish', () => {
+    if (res.statusCode >= 300 || !req.user) return;
+    if (req.method === 'POST') gameBonus.poke(req.user.id, { force: true, notifyDelayMs: 4500 });
+    else gameBonus.poke(req.user.id);
+  });
+  next();
+});
 
 router.get('/state', wrap(async (req, res) => {
   res.json(await slots.state(req.user.id));

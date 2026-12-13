@@ -1982,6 +1982,7 @@ const SETTING_GROUPS = {
   gem: { title: 'Game Lucky Gem', keys: ['gem_enabled', 'gem_max_win', 'gem_win_notify_min'] },
   luck: { title: 'Game Luck 77', keys: ['luck_enabled', 'luck_bet_seconds', 'luck_max_bet_round', 'luck_max_exposure', 'luck_win_notify_min'] },
   patti: { title: 'Game Teen Patti', keys: ['patti_enabled', 'patti_bet_seconds', 'patti_max_bet_round', 'patti_max_exposure', 'patti_win_notify_min'] },
+  bonus: { title: 'Bonus beruntung game', keys: ['game_bonus_enabled', 'game_bonus_trigger', 'game_bonus_rate', 'game_bonus_min_spent', 'game_bonus_max_day'] },
   game: { title: 'Game Taman', keys: ['game_min_level', 'park_enabled', 'park_bet_seconds', 'park_max_bet_round', 'park_max_exposure', 'park_win_notify_min', 'park_max_slots'] },
   situs: { title: 'Situs & unduhan', keys: ['app_download_url'] },
   pk: { title: 'Battle PK', keys: ['pk_enabled', 'pk_minutes', 'pk_invite_seconds', 'pk_reward_hours', 'pk_user_daily_limit'] },
@@ -2072,6 +2073,11 @@ async function settingsGroup(gk) {
     { k: 'park_enabled', label: 'Game Taman: nyala (1) atau mati (0)', hint: 'Roda 8 slot di ruang live untuk penonton. Bila mati, tombol game tidak muncul.', min: 0, max: 1 },
     { k: 'park_bet_seconds', label: 'Game Taman: lama taruhan per ronde (detik)', hint: 'Ditambah sekitar 10 detik untuk putar roda dan tampil hasil. Bawaan 25.', min: 10, max: 120 },
     { k: 'park_max_bet_round', label: 'Game Taman: batas taruhan per pengguna per ronde (koin)', min: 500 },
+    { k: 'game_bonus_enabled', label: 'Bonus beruntung game: nyala (1) atau mati (0)', hint: 'Berlaku untuk semua game di room live (Taman, Teen Patti, Luck 77, Lucky Gem, Slot 77, Sweet Candy), dihitung per pemain per hari (WIB). Bila kemenangan pemain hari ini jauh di bawah taruhannya, sebagian dikembalikan sebagai bonus (muncul pop-up "Bonus beruntung" di app).', min: 0, max: 1 },
+    { k: 'game_bonus_trigger', label: 'Bonus beruntung: dipicu bila kemenangan di bawah (% dari taruhan)', conv: (v) => Math.round(v * 100), back: (v) => v / 100, hint: 'Bawaan 20%. Contoh: taruhan 600.000 dan kemenangan kurang dari 120.000 → bonus diberikan.', min: 0, max: 90 },
+    { k: 'game_bonus_rate', label: 'Bonus beruntung: kemenangan dinaikkan sampai (% dari taruhan)', conv: (v) => Math.round(v * 100), back: (v) => v / 100, hint: 'Bawaan 30%. Contoh: taruhan 600.000, menang 20.000 → bonus 160.000 (total 180.000). Harus ≥ batas pemicu.', min: 0, max: 90 },
+    { k: 'game_bonus_min_spent', label: 'Bonus beruntung: taruhan minimal hari ini (koin)', hint: 'Bonus baru diperiksa setelah total taruhan pemain hari ini mencapai angka ini. Bawaan 50.000.', min: 0 },
+    { k: 'game_bonus_max_day', label: 'Bonus beruntung: maksimal per pemain per hari (koin)', hint: 'Batas total bonus per pemain per hari. Bawaan 500.000.', min: 0 },
     { k: 'park_max_slots', label: 'Game Taman: maksimal gambar yang boleh dipasang per ronde', hint: 'Dari 8 gambar, pemain hanya boleh bertaruh di sebanyak ini per ronde. Bawaan 6.', min: 1, max: 8 },
     { k: 'park_win_notify_min', label: 'Game Taman: kemenangan yang diumumkan (koin)', hint: 'Kemenangan sebesar ini atau lebih tampil sebagai baris obrolan (hanya di room tempat pemain bermain) dan pil hijau (di semua room live). 0 = nonaktif.', min: 0 },
     { k: 'park_max_exposure', label: 'Game Taman: batas pembayaran per slot per ronde (koin)', hint: 'Taruhan ditolak bila total kemenangan yang harus dibayar di satu slot melebihi angka ini. Pengaman supaya app tidak rugi besar.', min: 10000 },
@@ -2278,6 +2284,13 @@ const pages = {
   set_situs: { title: SETTING_GROUPS.situs.title, icon: '🌐', fn: () => settingsGroup('situs') },
   set_pk: { title: SETTING_GROUPS.pk.title, icon: '⚔️', fn: () => settingsGroup('pk') },
   set_lucky: { title: SETTING_GROUPS.lucky.title, icon: '🍀', fn: () => settingsGroup('lucky') },
+  set_bonus: { title: SETTING_GROUPS.bonus.title, icon: '🎯', fn: () => settingsGroup('bonus') },
+  set_game: { title: SETTING_GROUPS.game.title, icon: '🌻', fn: () => settingsGroup('game') },
+  set_patti: { title: SETTING_GROUPS.patti.title, icon: '🃏', fn: () => settingsGroup('patti') },
+  set_luck: { title: SETTING_GROUPS.luck.title, icon: '7️⃣', fn: () => settingsGroup('luck') },
+  set_gem: { title: SETTING_GROUPS.gem.title, icon: '💠', fn: () => settingsGroup('gem') },
+  set_slots: { title: SETTING_GROUPS.slots.title, icon: '🎰', fn: () => settingsGroup('slots') },
+  set_candy: { title: SETTING_GROUPS.candy.title, icon: '🍬', fn: () => settingsGroup('candy') },
 };
 // Menu khusus Owner (uang, pengaturan, akun admin); admin biasa tidak melihatnya dan servernya juga menolak
 for (const k of ['gaji', 'topup', 'diamond', 'seller', 'paket', 'promo', 'tugasmingguan', 'penarikan', 'apk', 'admins', 'audit']) if (pages[k]) pages[k].owner = true;
