@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/I18nText';
 import { api, errorMessage } from '@/lib/api';
 import { setLiveTools, useLiveTools } from '@/lib/liveTools';
+import { useAuth } from '@/context/auth';
+import { TRANSLATE_FOR_USERS } from '@/components/TranslateLink';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -36,6 +38,7 @@ function Tool({ icon, label, on, onPress }: { icon: IconName; label: string; on?
 export function LiveRoomTools({ visible, onClose, hostId, hostName, onClearScreen }: { visible: boolean; onClose: () => void; hostId?: number; hostName?: string; onClearScreen: () => void }) {
   const insets = useSafeAreaInsets();
   const t = useLiveTools();
+  const { user } = useAuth();
   const [step, setStep] = useState<'tools' | 'report'>('tools');
   const [reasons, setReasons] = useState(FALLBACK_REASONS);
 
@@ -68,7 +71,7 @@ export function LiveRoomTools({ visible, onClose, hostId, hostName, onClearScree
             <View style={s.grid}>
               <Tool icon="alert-circle-outline" label="Lapor" onPress={() => setStep('report')} />
               <Tool icon="diamond-outline" label="Isi saldo" onPress={() => { onClose(); router.push('/topup'); }} />
-              <Tool icon="language-outline" label="Terjemah" on={t.translate} onPress={() => setLiveTools({ translate: !t.translate })} />
+              {TRANSLATE_FOR_USERS || user?.role !== 'user' ? <Tool icon="language-outline" label="Terjemah" on={t.translate} onPress={() => setLiveTools({ translate: !t.translate })} /> : null}
               <Tool icon="tv-outline" label="Bersihkan layar" onPress={() => { onClose(); onClearScreen(); }} />
               <Tool icon={t.noNotify ? 'notifications-off' : 'notifications-off-outline'} label="Tanpa notif" on={t.noNotify} onPress={() => setLiveTools({ noNotify: !t.noNotify })} />
               <Tool icon={t.muted ? 'volume-mute' : 'volume-mute-outline'} label="Bisukan suara" on={t.muted} onPress={() => setLiveTools({ muted: !t.muted })} />
