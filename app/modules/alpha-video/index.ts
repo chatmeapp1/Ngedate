@@ -9,7 +9,7 @@ export interface AlphaVideoProps extends ViewProps {
   /** half = warna kiri + mask kanan; half-r = mask kiri + warna kanan; vap:cx,cy,cw,ch,mx,my,mw,mh */
   layout: AlphaLayout;
   muted?: boolean;
-  onReady?: (e: { nativeEvent: { duration: number } }) => void;
+  onReady?: (e: { nativeEvent: { duration: number; width?: number; height?: number } }) => void;
   onEnd?: () => void;
   onError?: (e: { nativeEvent: { message: string } }) => void;
 }
