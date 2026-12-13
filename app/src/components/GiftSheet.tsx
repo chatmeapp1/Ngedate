@@ -18,7 +18,7 @@ import { gradients, radius } from '@/lib/theme';
 import type { Gift, JackpotResult, LuckyConfig, Message, SendGiftResult, WhatsappStatus } from '@/lib/types';
 
 const COUNTS = [1, 10, 99, 520];
-const COMBOS = [1, 10, 20, 50, 100]; // Lucky Gift: combo tap
+const COMBOS = [1, 3, 9, 99, 199, 999]; // Lucky Gift: combo tap
 let cache: Gift[] | null = null;
 
 /** Ikon gift yang melayang pelan (animasi hidup); gift terpilih sedikit membesar. */
@@ -659,7 +659,7 @@ const s = StyleSheet.create({
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(0,0,0,0.28)', borderRadius: 10, paddingHorizontal: 7, paddingVertical: 1.5 },
   price: { fontSize: 10, fontWeight: '700', color: '#FDE68A' },
   empty: { color: 'rgba(255,255,255,0.5)', paddingVertical: 30, textAlign: 'center', width: '100%' },
-  counts: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  counts: { flexDirection: 'row', gap: 6, marginTop: 10 },
   count: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 32, borderRadius: radius.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', backgroundColor: 'rgba(255,255,255,0.05)' },
   countOn: { borderColor: GOLD, backgroundColor: 'rgba(245,196,81,0.2)' },
   countText: { fontWeight: '600', fontSize: 12, color: 'rgba(255,255,255,0.7)' },
