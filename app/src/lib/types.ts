@@ -49,6 +49,8 @@ export interface Membership {
   level: number;
   maxLevel: number;
   levelThresholds: number[];
+  /** ikon game di room live muncul mulai level ini (admin: game_min_level) */
+  gameMinLevel?: number;
   nextLevelAt: number | null;
   levelProgress: number;
   vip: number;
