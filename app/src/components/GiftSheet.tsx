@@ -138,7 +138,7 @@ export function GiftSheet({
   // Lucky (kotak + gift jackpot) hanya di live dan punya tab sendiri; tab Populer/Mewah tidak memuatnya
   // Daftar Gift host (viewOnly): tab Lucky ikut tampil supaya host tahu gift Lucky & diamond yang diterima (tanpa Lucky Box)
   const hasJackpot = (gifts ?? []).some((g) => g.jackpot);
-  const luckyTab = !asHost && (viewOnly ? hasJackpot : liveId != null && (!!lucky?.enabled || hasJackpot));
+  const luckyTab = viewOnly ? hasJackpot : !asHost && liveId != null && (!!lucky?.enabled || hasJackpot);
   const list = (gifts ?? []).filter((g) => (tab === 'lucky' ? !!g.jackpot && luckyTab : !g.jackpot && (tab === 'luxury') === isLuxury(g)));
   const showBox = luckyTab && !viewOnly && !!lucky?.enabled && tab === 'lucky';
   const coins = user?.coins ?? 0;
