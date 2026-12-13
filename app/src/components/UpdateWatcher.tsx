@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Updates from 'expo-updates';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, AppState, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { colors, radius } from '@/lib/theme';
 
@@ -44,6 +44,16 @@ export function UpdateWatcher() {
     return () => sub.remove();
   }, []);
 
+  // Tutup pop-up dulu, baru muat ulang: di Android, reloadAsync yang dipanggil saat Modal masih terbuka bisa macet
+  const restart = () => {
+    setReady(false);
+    setTimeout(() => {
+      Updates.reloadAsync().catch(() => {
+        Alert.alert('Gagal memuat ulang', 'Tutup aplikasi sepenuhnya lalu buka lagi untuk memakai versi baru.');
+      });
+    }, 350);
+  };
+
   if (!ready) return null;
 
   return (
@@ -55,7 +65,7 @@ export function UpdateWatcher() {
           </View>
           <Text style={s.title}>Versi baru Amora sudah siap</Text>
           <Text style={s.sub}>Mulai ulang aplikasi untuk memakai pembaruan terbaru.</Text>
-          <Pressable onPress={() => Updates.reloadAsync().catch(() => {})} style={s.btn}>
+          <Pressable onPress={restart} style={({ pressed }) => [s.btn, pressed && { opacity: 0.8 }]}>
             <Text style={s.btnText}>Mulai ulang</Text>
           </Pressable>
           <Pressable hitSlop={8} onPress={() => setReady(false)} style={{ marginTop: 12 }}>
