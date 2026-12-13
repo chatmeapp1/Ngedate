@@ -359,3 +359,53 @@ test('kolam per room: saldo terpisah per siaran, modal awal sekali per host per 
   await invariant();
   await setSetting({ jackpot_room_enabled: 0, jackpot_pool_enabled: 0 });
 });
+
+test('jatah menang besar harian: kiriman x1 setelah jadwal tiba dapat x500, combo tidak, batas per pengguna & per hari', async () => {
+  const r0 = await setSetting({ jackpot_big_enabled: 1, jackpot_big_mult: 500, jackpot_big_daily: 2, jackpot_big_per_user: 1, jackpot_big_min_price: 0, jackpot_max_win: 50000 });
+  assert.equal(r0.status, 200, JSON.stringify(r0.body));
+  await db.query(`UPDATE users SET coins = 1000000 WHERE id = $1`, [fan.id]);
+  // buat jadwal hari ini, lalu majukan semua jadwal ke masa lalu
+  await db.tx((c) => jackpot.claimBig(c, fan.id, { id: gid, price: 100 }, { jackpot_big_enabled: 1, jackpot_big_mult: 500, jackpot_big_daily: 2, jackpot_big_per_user: 0 }).then(() => c.query(`DELETE FROM jackpot_big_slots`)));
+  await db.query(`INSERT INTO jackpot_big_slots (day, release_at) VALUES ((now() AT TIME ZONE 'Asia/Jakarta')::date, now() - interval '1 minute'), ((now() AT TIME ZONE 'Asia/Jakarta')::date, now() - interval '1 minute')`);
+
+  // combo x3 tidak memakai jatah
+  let r = await api('POST', `/api/conversations/${cid}/gifts`, { token: fan.token, body: { giftId: gid, count: 3 } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal((await jackpot.bigToday()).claimed, 0);
+
+  // x1: menang 100 x 500 = 50.000 (tidak dipotong batas per undian walau sama), sekali per pengguna
+  const before = await coinsOf(fan.id);
+  r = await api('POST', `/api/conversations/${cid}/gifts`, { token: fan.token, body: { giftId: gid, count: 1 } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal(r.body.jackpot.winCoins, 50000);
+  assert.equal(r.body.jackpot.bestMult, 500);
+  assert.equal((await coinsOf(fan.id)) - before, 50000 - 100);
+  r = await api('POST', `/api/conversations/${cid}/gifts`, { token: fan.token, body: { giftId: gid, count: 1 } });
+  assert.equal(r.status, 201);
+  let big = await jackpot.bigToday();
+  assert.equal(big.claimed, 1);
+  assert.equal(big.total, 2);
+  assert.equal(big.paid, 50000);
+
+  // jatah kedua untuk orang lain; setelah itu jatah hari ini habis
+  const fan2 = await register('fanjp2');
+  await db.query(`UPDATE users SET coins = 100000 WHERE id = $1`, [fan2.id]);
+  const cid2 = (await api('POST', '/api/conversations', { token: fan2.token, body: { hostId: host.id } })).body.id;
+  r = await api('POST', `/api/conversations/${cid2}/gifts`, { token: fan2.token, body: { giftId: gid, count: 1 } });
+  assert.equal(r.body.jackpot.winCoins, 50000);
+  await setSetting({ jackpot_big_per_user: 0 });
+  r = await api('POST', `/api/conversations/${cid}/gifts`, { token: fan.token, body: { giftId: gid, count: 1 } });
+  big = await jackpot.bigToday();
+  assert.equal(big.claimed, 2);
+
+  // jadwal yang belum tiba tidak bisa diambil
+  await setSetting({ jackpot_big_daily: 3 });
+  await db.query(`UPDATE jackpot_big_slots SET release_at = now() + interval '1 hour' WHERE user_id IS NULL`);
+  r = await api('POST', `/api/conversations/${cid}/gifts`, { token: fan.token, body: { giftId: gid, count: 1 } });
+  big = await jackpot.bigToday();
+  assert.equal(big.total, 3);
+  assert.equal(big.claimed, 2);
+  const st = await api('GET', '/api/admin/jackpot', { token: admin });
+  assert.equal(st.body.bigToday.claimed, 2);
+  await setSetting({ jackpot_big_enabled: 0 });
+});
