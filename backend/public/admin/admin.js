@@ -1932,7 +1932,7 @@ function luckyCard(lk) {
     h('div', { style: 'display:grid;gap:6px' }, ...(rows.length ? rows : [h('div', { class: 'dim' }, 'Isi bobot lebih dari 0 pada minimal satu gift.')])));
 }
 
-// Kartu kolam hadiah Lucky Gift: saldo, total masuk/keluar, modal awal (di Pengaturan → Lucky Box & Lucky Gift)
+// Kartu kolam hadiah Lucky Gift: saldo, total masuk/keluar, modal awal (di Pengaturan → Lucky Gift)
 function poolCard(ps, rerender) {
   const amount = h('input', { type: 'number', placeholder: 'Jumlah koin (minus = kurangi)', style: 'width:220px' });
   return h('div', { class: 'card', style: 'max-width:520px;margin-bottom:14px' },
@@ -1963,7 +1963,7 @@ function jackpotCard(jp) {
   }
   const ps = jp.poolState;
   if (ps) {
-    card.append(h('div', { class: 'dim', style: 'margin-top:8px' }, '🏦 Kolam hadiah: ' + (ps.enabled ? 'aktif' : 'mati') + ' · saldo ' + fmt(ps.balance) + ' koin. Atur saldo dan aktifkan di Pengaturan → Lucky Box & Lucky Gift.'));
+    card.append(h('div', { class: 'dim', style: 'margin-top:8px' }, '🏦 Kolam hadiah: ' + (ps.enabled ? 'aktif' : 'mati') + ' · saldo ' + fmt(ps.balance) + ' koin. Atur saldo dan aktifkan di Pengaturan → Lucky Gift.'));
   }
   card.append(h('div', { style: 'margin-top:10px' }, h('button', { class: 'btn sm', onclick: async () => {
     if (await act(() => post('/api/admin/jackpot/seed', {}), 'Gift Lucky dibuat (harga 50, 100, 200, 300, 500, 1000)')) render();
@@ -1990,13 +1990,14 @@ const SETTING_GROUPS = {
   game: { title: 'Game Taman', keys: ['game_min_level', 'park_enabled', 'park_bet_seconds', 'park_max_bet_round', 'park_max_exposure', 'park_win_notify_min', 'park_max_slots'] },
   situs: { title: 'Situs & unduhan', keys: ['app_download_url'] },
   pk: { title: 'Battle PK', keys: ['pk_enabled', 'pk_minutes', 'pk_invite_seconds', 'pk_reward_hours', 'pk_user_daily_limit'] },
-  lucky: { title: 'Lucky Box & Lucky Gift', keys: ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent', 'jackpot_host_share', 'jackpot_table', 'jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit', 'jackpot_luck_enabled', 'jackpot_luck_good', 'jackpot_luck_bad', 'jackpot_big_enabled', 'jackpot_big_mult', 'jackpot_big_daily', 'jackpot_big_per_user', 'jackpot_big_min_price', 'jackpot_pool_enabled', 'jackpot_pool_percent', 'jackpot_pool_hot', 'jackpot_pool_boost', 'jackpot_room_enabled', 'jackpot_room_global_share', 'jackpot_room_seed', 'jackpot_room_seed_daily', 'jackpot_room_new_minutes', 'jackpot_room_new_boost', 'jackpot_room_hot'] },
+  luckybox: { title: 'Lucky Box', keys: ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent'] },
+  lucky: { title: 'Lucky Gift', keys: ['jackpot_host_share', 'jackpot_table', 'jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit', 'jackpot_luck_enabled', 'jackpot_luck_good', 'jackpot_luck_bad', 'jackpot_big_enabled', 'jackpot_big_mult', 'jackpot_big_daily', 'jackpot_big_per_user', 'jackpot_big_min_price', 'jackpot_pool_enabled', 'jackpot_pool_percent', 'jackpot_pool_hot', 'jackpot_pool_boost', 'jackpot_room_enabled', 'jackpot_room_global_share', 'jackpot_room_seed', 'jackpot_room_seed_daily', 'jackpot_room_new_minutes', 'jackpot_room_new_boost', 'jackpot_room_hot'] },
 };
 
 /** Satu halaman pengaturan per kelompok (menu terpisah di sidebar). */
 async function settingsGroup(gk) {
   const grp = SETTING_GROUPS[gk];
-  const [s, margin, jpState] = await Promise.all([get('/api/admin/settings'), gk === 'keuangan' || gk === 'penarikan' || gk === 'lucky' ? get('/api/admin/margin') : null, gk === 'lucky' ? get('/api/admin/jackpot') : null]);
+  const [s, margin, jpState] = await Promise.all([get('/api/admin/settings'), gk === 'keuangan' || gk === 'penarikan' || gk === 'lucky' || gk === 'luckybox' ? get('/api/admin/margin') : null, gk === 'lucky' ? get('/api/admin/jackpot') : null]);
   const root = h('div', {}, pageHead('Pengaturan: ' + grp.title, 'Berlaku langsung untuk semua pengguna.'));
   if (margin) root.append(marginCard(margin));
   if (jpState && jpState.poolState) root.append(poolCard(jpState.poolState, render));
@@ -2298,6 +2299,7 @@ const pages = {
   set_situs: { title: SETTING_GROUPS.situs.title, icon: '🌐', fn: () => settingsGroup('situs') },
   set_pk: { title: SETTING_GROUPS.pk.title, icon: '⚔️', fn: () => settingsGroup('pk') },
   set_lucky: { title: SETTING_GROUPS.lucky.title, icon: '🍀', fn: () => settingsGroup('lucky') },
+  set_luckybox: { title: SETTING_GROUPS.luckybox.title, icon: '🎁', fn: () => settingsGroup('luckybox') },
   set_luckday: { title: SETTING_GROUPS.luckday.title, icon: '🍀', fn: () => settingsGroup('luckday') },
   set_game: { title: SETTING_GROUPS.game.title, icon: '🌻', fn: () => settingsGroup('game') },
   set_patti: { title: SETTING_GROUPS.patti.title, icon: '🃏', fn: () => settingsGroup('patti') },
