@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const gameLuck = require('./gameLuck');
 const db = require('../db');
 const { getSettings } = require('./settings');
 const { ApiError, badRequest } = require('../lib/errors');
@@ -41,13 +42,27 @@ function rtpFor(table, price, maxWin) {
 }
 
 /** Ringkasan untuk admin: RTP per harga, peluang menang, kasus terburuk, status. prices = daftar harga gift jackpot aktif. */
+/** Pengali peluang Lucky Gift dari pola hari wangi / hari bau (hari yang sama dengan game slot). */
+function dayFactor(userId, settings, now) {
+  if (!Number(settings.jackpot_luck_enabled)) return 1;
+  return Math.max(0, (gameLuck.isGoodDay(userId, settings, now) ? Number(settings.jackpot_luck_good) : Number(settings.jackpot_luck_bad)) / 100);
+}
+
+/** Rata-rata pengali seminggu (hari wangi x pengali wangi + hari bau x pengali bau) / 7. */
+function weekFactor(settings) {
+  if (!Number(settings.jackpot_luck_enabled)) return 1;
+  const days = Math.max(0, Math.min(7, Math.round(Number(settings.game_luck_days) || 0)));
+  return (days * Number(settings.jackpot_luck_good) + (7 - days) * Number(settings.jackpot_luck_bad)) / 700;
+}
+
 function statsOf(settings, prices) {
   const table = tableOf(settings);
   const maxWin = Number(settings.jackpot_max_win);
   const share = Number(settings.jackpot_host_share);
   const list = prices.length ? prices : [1];
   const perPrice = list.map((price) => ({ price, rtp: rtpFor(table, price, maxWin) }));
-  const rtpTable = Math.max(...perPrice.map((p) => p.rtp));
+  // Pola hari wangi/bau ikut dihitung: RTP rata-rata seminggu
+  const rtpTable = Math.max(...perPrice.map((p) => p.rtp)) * weekFactor(settings);
   // Kolam aktif: hadiah tidak bisa melebihi yang masuk, jadi RTP nyata dibatasi persen kolam
   const poolOn = Number(settings.jackpot_pool_enabled) === 1;
   const poolPct = Number(settings.jackpot_pool_percent) / 100;
@@ -119,7 +134,7 @@ async function config(userId) {
  * pool = { balance } (kolam aktif): kemenangan dibayar dari saldo kolam. Bila saldo tidak cukup untuk pengali yang keluar,
  * hasil diturunkan ke pengali terbesar yang masih terbayar (atau kosong). Saldo kolam >= jackpot_pool_hot menaikkan peluang.
  */
-function draw(settings, price, count, dry, pool = null) {
+function draw(settings, price, count, dry, pool = null, dayF = 1) {
   const table = tableOf(settings);
   const maxWin = Number(settings.jackpot_max_win) > 0 ? Number(settings.jackpot_max_win) : Infinity;
   const pity = Number(settings.jackpot_pity);
@@ -139,7 +154,7 @@ function draw(settings, price, count, dry, pool = null) {
       mult = smallest;
     } else {
       const r = (crypto.randomInt(0, 1_000_000_000) / 1_000_000_000) * 100;
-      const f = Math.max(hot > 0 && balance >= hot ? boost : 1, noveltyBoost);
+      const f = Math.max(hot > 0 && balance >= hot ? boost : 1, noveltyBoost) * dayF;
       let acc = 0;
       for (const t of table) {
         acc += t.chance * f;
@@ -226,7 +241,7 @@ async function settle(client, { userId, hostId, gift, count, total, hostDiamonds
       };
     }
   }
-  const r = draw(settings, Number(gift.price), count, Number(rows[0].dry), pool);
+  const r = draw(settings, Number(gift.price), count, Number(rows[0].dry), pool, dayFactor(userId, settings));
   if (poolOn && !roomMode) {
     await client.query(`UPDATE jackpot_pool SET balance = $1, in_total = in_total + $2, out_total = out_total + $3, updated_at = now() WHERE id = 1`, [r.balance, inflow, r.win]);
   } else if (roomMode) {
@@ -294,4 +309,4 @@ async function poolAdjust(amount) {
   return poolState();
 }
 
-module.exports = { closeRoom, poolState, poolAdjust, parseTable, tableOf, rtpFor, statsOf, stats, assertSafe, config, draw, assertSpend, settle, pricesOf };
+module.exports = { dayFactor, weekFactor, closeRoom, poolState, poolAdjust, parseTable, tableOf, rtpFor, statsOf, stats, assertSafe, config, draw, assertSpend, settle, pricesOf };

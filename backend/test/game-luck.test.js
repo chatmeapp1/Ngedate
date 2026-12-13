@@ -70,3 +70,20 @@ test('dikunci (jaminan menang) atau dimatikan: hasil pertama dipakai', async () 
   assert.equal(await luck.decide(fakeClient(100000, 90000), 9, base, seq([500, 0]), isWin, { now: bad, lock: true }), 500);
   assert.equal(await luck.decide(fakeClient(100000, 0), 9, { ...base, game_luck_enabled: 0 }, seq([0, 500]), isWin, { now: good }), 0);
 });
+
+test('Lucky Gift: peluang naik di hari wangi, turun di hari bau; rata-rata seminggu dihitung', () => {
+  const jackpot = require('../src/services/jackpot');
+  const s = { ...base, jackpot_luck_enabled: 1, jackpot_luck_good: 140, jackpot_luck_bad: 70 };
+  const { good, bad } = findDays(11);
+  assert.equal(jackpot.dayFactor(11, s, good), 1.4);
+  assert.equal(jackpot.dayFactor(11, s, bad), 0.7);
+  assert.equal(jackpot.dayFactor(11, { ...s, jackpot_luck_enabled: 0 }, good), 1);
+  assert.equal(jackpot.weekFactor(s), 1);
+  assert.ok(Math.abs(jackpot.weekFactor({ ...s, jackpot_luck_good: 200 }) - (3 * 200 + 4 * 70) / 700) < 1e-9);
+  const table = { ...s, jackpot_table: [[2, 20]], jackpot_max_win: 0, jackpot_pity: 0 };
+  const N = 20000;
+  const hi = jackpot.draw(table, 100, N, 0, null, 1.4).hits / N;
+  const lo = jackpot.draw(table, 100, N, 0, null, 0.7).hits / N;
+  assert.ok(hi > 0.25 && hi < 0.31, `wangi ${hi}`);
+  assert.ok(lo > 0.11 && lo < 0.17, `bau ${lo}`);
+});

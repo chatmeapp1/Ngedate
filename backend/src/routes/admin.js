@@ -659,6 +659,10 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('jackpot_pool_percent', 'Persen kiriman yang masuk kolam', 1, 99);
   whole('jackpot_pool_hot', 'Saldo kolam untuk peluang naik', 0, 1e12);
   whole('jackpot_pool_boost', 'Pengali peluang saat kolam penuh (%)', 100, 1000);
+  whole('jackpot_luck_enabled', 'Lucky Gift hari wangi/bau: aktif', 0, 1);
+  whole('jackpot_luck_good', 'Lucky Gift: peluang di hari wangi (%)', 0, 1000);
+  whole('jackpot_luck_bad', 'Lucky Gift: peluang di hari bau (%)', 0, 1000);
+  for (const k of ['jackpot_luck_enabled', 'jackpot_luck_good', 'jackpot_luck_bad']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('jackpot_room_enabled', 'Kolam per room', 0, 1);
   whole('jackpot_room_global_share', 'Persen isi kolam ke kolam global', 0, 100);
   whole('jackpot_room_seed', 'Modal awal room baru', 0, 1e9);
@@ -670,7 +674,7 @@ router.patch('/settings', wrap(async (req, res) => {
   for (const k of ['jackpot_pool_enabled', 'jackpot_pool_percent', 'jackpot_pool_hot', 'jackpot_pool_boost']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   for (const k of ['jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   if (b.jackpot_table !== undefined) b.jackpot_table = jackpotSvc.tableOf({ jackpot_table: jackpotSvc.parseTable(b.jackpot_table).map((t) => [t.mult, t.chance]) }).map((t) => [t.mult, t.chance]);
-  if (Object.keys(b).some((k) => k.startsWith('jackpot_'))) {
+  if (Object.keys(b).some((k) => k.startsWith('jackpot_') || k === 'game_luck_days')) {
     await jackpotSvc.assertSafe(db, { ...(await getSettings()), ...b });
   }
   whole('top_host_count', 'Jumlah host teratas berkilau', 0, 10);
