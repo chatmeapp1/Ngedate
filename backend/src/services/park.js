@@ -137,6 +137,7 @@ async function state(userId) {
       slots: SLOTS,
       chips: CHIPS,
       maxBetRound: Number(settings.park_max_bet_round),
+      maxSlots: Number(settings.park_max_slots) || SLOTS.length,
       round: {
         id: Number(round.id),
         phase,
@@ -182,6 +183,10 @@ async function bet(userId, slot, amount, liveId) {
     if (new Date(round.server_now).getTime() >= new Date(round.bet_until).getTime()) throw new ApiError(409, 'BET_CLOSED', 'Taruhan sudah ditutup');
     await wallet.lockUsers(client, [userId]);
     const { rows: mine } = await client.query(`SELECT COALESCE(SUM(amount), 0)::bigint AS total FROM park_bets WHERE round_id = $1 AND user_id = $2`, [round.id, userId]);
+    // Batas jumlah gambar berbeda per ronde (supaya tidak bisa menutup semua slot)
+    const maxSlots = Number(settings.park_max_slots) || SLOTS.length;
+    const { rows: used } = await client.query(`SELECT DISTINCT slot FROM park_bets WHERE round_id = $1 AND user_id = $2`, [round.id, userId]);
+    if (!used.some((x) => Number(x.slot) === slot) && used.length >= maxSlots) throw new ApiError(409, 'SLOT_LIMIT', `Maksimal ${maxSlots} gambar per ronde`);
     if (Number(mine[0].total) + amount > Number(settings.park_max_bet_round)) throw new ApiError(409, 'BET_LIMIT', 'Batas taruhan ronde ini tercapai');
     const { rows: slotTotal } = await client.query(`SELECT COALESCE(SUM(amount), 0)::bigint AS total FROM park_bets WHERE round_id = $1 AND slot = $2`, [round.id, slot]);
     if ((Number(slotTotal[0].total) + amount) * SLOTS[slot].mult > Number(settings.park_max_exposure)) throw new ApiError(409, 'SLOT_FULL', 'Slot ini penuh untuk ronde ini, pilih slot lain');

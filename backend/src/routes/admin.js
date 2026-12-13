@@ -608,7 +608,8 @@ router.patch('/settings', wrap(async (req, res) => {
   for (const k of ['candy_enabled', 'candy_max_win', 'candy_win_notify_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('park_win_notify_min', 'Game Taman: pengumuman kemenangan (koin)', 0, 1e10);
   whole('park_max_exposure', 'Game Taman: batas pembayaran per slot (koin)', 10000, 1e10);
-  for (const k of ['park_enabled', 'park_bet_seconds', 'park_max_bet_round', 'park_max_exposure', 'park_win_notify_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  whole('park_max_slots', 'Game Taman: maksimal gambar per ronde', 1, 8);
+  for (const k of ['park_enabled', 'park_bet_seconds', 'park_max_bet_round', 'park_max_exposure', 'park_win_notify_min', 'park_max_slots']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('luck_enabled', 'Luck 77: aktif', 0, 1);
   whole('luck_bet_seconds', 'Luck 77: lama taruhan (detik)', 10, 120);
   whole('luck_max_bet_round', 'Luck 77: batas taruhan per ronde (koin)', 500, 1e9);
