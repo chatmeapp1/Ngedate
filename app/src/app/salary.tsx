@@ -106,7 +106,7 @@ export default function Salary() {
                 <Text style={s.levelBadge}>Level {st.level}</Text>
                 <Text style={s.note}>
                   Capai target minggu ini{st.upLevel ? ` untuk naik ke level ${st.upLevel} minggu depan` : ' untuk bertahan di level tertinggi'}.
-                  {st.downLevel ? ` Jika target tidak tercapai, kamu turun ke level ${st.downLevel}.` : ''} Level diperbarui tiap Senin 00:00 WIB.
+                  {st.downLevel ? ` Jika target tidak tercapai, kamu turun ke level ${st.downLevel}.` : ''} Level diperbarui tiap Senin 01:00 WIB.
                 </Text>
               </View>
             ) : null}
