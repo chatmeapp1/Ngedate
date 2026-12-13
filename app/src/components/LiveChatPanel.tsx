@@ -57,14 +57,9 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
     };
   }, []);
 
-  // Ikuti pesan terbaru tanpa animasi (animasi + ukuran daftar yang berubah-ubah saat PK membuat daftar naik turun)
-  const data = useMemo(() => chat.filter((m) => !m.quiet), [chat]);
-  // Selalu turun ke pesan terbaru sendiri (daftar dibatasi 80 pesan, jadi panjang tetap sama saat pesan baru masuk)
-  const lastId = data.length ? data[data.length - 1].id : '';
-  useEffect(() => {
-    const id = setTimeout(() => listRef.current?.scrollToEnd({ animated: false }), 30);
-    return () => clearTimeout(id);
-  }, [lastId, data.length]);
+  // Daftar terbalik (inverted): pesan terbaru selalu menempel di bawah tanpa perlu menggulir.
+  // Dulu daftar digulir paksa ke bawah setiap ada pesan + pesan lama dibuang dari atas, membuat chat melompat naik-turun saat ramai.
+  const data = useMemo(() => chat.filter((m) => !m.quiet).reverse(), [chat]);
 
   const send = async () => {
     const body = text.trim();
@@ -86,14 +81,13 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
       <FlatList
         ref={listRef}
         data={data}
-        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-        onLayout={() => listRef.current?.scrollToEnd({ animated: false })}
+        inverted
         removeClippedSubviews={false}
         keyExtractor={(m) => m.id}
         style={[s.chatList, kbH > 0 && kbListMax ? { maxHeight: kbListMax } : listMax ? { maxHeight: listMax } : null]}
         showsVerticalScrollIndicator={false}
-        ListFooterComponent={footer ? <>{footer}</> : null}
-        ListHeaderComponent={
+        ListHeaderComponent={footer ? <>{footer}</> : null}
+        ListFooterComponent={
           <View style={s.notice}>
             <Text style={s.msgText}>
               <Text style={s.noticeTag}>Pemberitahuan  </Text>
