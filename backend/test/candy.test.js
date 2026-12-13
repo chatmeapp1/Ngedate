@@ -260,6 +260,17 @@ test('Candy: setelah 7 putaran kosong berturut-turut, putaran ke-8 pasti menang'
   }
 });
 
+test('Candy: Beli Fitur pertama minimal 2x harga, berikutnya minimal setengah harga', async () => {
+  const u = await asMain('candybuy');
+  const first = await api('POST', '/api/candy/spin', { token: u.token, body: { bet: 500, buy: true } });
+  assert.equal(first.status, 201);
+  assert.ok(first.body.win >= Math.floor(first.body.cost * engine.PARAMS.firstBuyX), `pertama ${first.body.win} / ${first.body.cost}`);
+  for (let k = 0; k < 5; k++) {
+    const r = await api('POST', '/api/candy/spin', { token: u.token, body: { bet: 500, buy: true } });
+    assert.ok(r.body.win >= Math.floor(r.body.cost * engine.PARAMS.buyBonus), `beli ${r.body.win} / ${r.body.cost}`);
+  }
+});
+
 test('Candy: kemenangan dibatasi candy_max_win', async () => {
   const u = await asMain('candycap');
   await setSetting('candy_max_win', 1000);
