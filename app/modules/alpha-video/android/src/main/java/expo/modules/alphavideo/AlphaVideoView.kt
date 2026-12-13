@@ -24,7 +24,7 @@ import java.nio.FloatBuffer
 
 /**
  * Video dua sisi (warna + mask) diputar MediaPlayer ke tekstur OES, lalu digambar ke TextureView tembus pandang:
- * warna dari satu belahan, alpha dari belahan lain (premultiplied). Ukuran = cover (memenuhi layar, dipotong rata tengah).
+ * warna dari satu belahan, alpha dari belahan lain (premultiplied). Ukuran = pas lebar layar, rata tengah (bagian kosong atas/bawah tetap tembus pandang).
  */
 class AlphaVideoView(context: Context, appContext: AppContext) : ExpoView(context, appContext), TextureView.SurfaceTextureListener {
   private val onReady by EventDispatcher()
@@ -151,7 +151,9 @@ class AlphaVideoView(context: Context, appContext: AppContext) : ExpoView(contex
       vidW = it.videoWidth; vidH = it.videoHeight
       it.start()
       val dur = it.duration
-      post { if (!released) onReady(mapOf("duration" to dur / 1000.0)) }
+      val w = it.videoWidth
+      val h = it.videoHeight
+      post { if (!released) onReady(mapOf("duration" to dur / 1000.0, "width" to w, "height" to h)) }
     }
     mp.setOnCompletionListener { post { if (!released) onEnd(mapOf<String, Any>()) } }
     mp.setOnErrorListener { _, what, extra -> fail("player $what/$extra"); true }
@@ -203,13 +205,13 @@ class AlphaVideoView(context: Context, appContext: AppContext) : ExpoView(contex
       GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
       if (vidW > 0 && vidH > 0 && outW > 0 && outH > 0) {
         GLES20.glUseProgram(program)
-        // cover: bagian warna memenuhi layar, kelebihan dipotong rata tengah
+        // pas lebar layar: seluruh lebar video terlihat, rata tengah vertikal (video persegi tidak diperbesar/terpotong)
         val c = colorRect
         val m = maskRect
         val va = (vidW * c[2]) / (vidH * c[3])
         val wa = outW.toFloat() / outH
-        val sx = if (va > wa) va / wa else 1f
-        val sy = if (va > wa) 1f else wa / va
+        val sx = 1f
+        val sy = wa / va
         GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "uScale"), sx, sy)
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uTex"), 1, false, texMatrix, 0)
         GLES20.glUniform4f(GLES20.glGetUniformLocation(program, "uColor"), c[0], c[1], c[2], c[3])
