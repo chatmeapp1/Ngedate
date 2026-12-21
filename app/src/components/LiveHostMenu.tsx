@@ -79,6 +79,9 @@ interface Props {
   muted: boolean;
   onToggleMute: () => void;
   onFlip: () => void;
+  /** Hanya membalik preview host; video penonton tetap normal. */
+  mirror?: boolean;
+  onMirror?: (on: boolean) => void;
   /** Efek & resolusi hanya ada untuk siaran Agora */
   agoraTools: boolean;
   beauty: Beauty;
@@ -280,6 +283,13 @@ export function LiveHostMenu(p: Props) {
               />
             ) : null}
             {p.agoraTools ? <Item icon="contrast-outline" label="Resolusi" onPress={() => setView('res')} /> : null}
+            {p.agoraTools && p.onMirror ? (
+              <Item
+                icon="swap-horizontal-outline"
+                label={p.mirror ? 'Cermin preview: nyala' : 'Cermin preview: mati'}
+                onPress={() => p.onMirror?.(!p.mirror)}
+              />
+            ) : null}
             {p.previewOnly ? null : <Item icon={p.ticket ? 'lock-closed' : 'lock-open-outline'} label={p.ticket ? 'Room terkunci' : 'Kunci room'} onPress={openLock} />}
             {p.onPk ? <Item icon="flash-outline" image={PK_ICON} label="Battle PK" onPress={() => { p.onClose(); p.onPk?.(); }} /> : null}
             {p.previewOnly ? null : <Item icon="megaphone-outline" label="Pengumuman" onPress={() => setView('note')} />}
