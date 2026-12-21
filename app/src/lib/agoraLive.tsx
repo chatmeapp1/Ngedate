@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { storage } from '@/lib/storage';
 import { AppState } from 'react-native';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { tencentBeauty, type TencentBeautyNative } from '../../modules/tencent-beauty';
