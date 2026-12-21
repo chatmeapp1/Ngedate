@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { tencentBeauty, type TencentBeautyNative } from '../../modules/tencent-beauty';
-import { storage } from '@/lib/storage';
 
 /**
  * Live lewat Agora (react-native-agora). Modul native baru ada di APK terbaru, jadi semuanya dimuat malas
@@ -164,23 +163,14 @@ function extEnable(e: Engine, a: AgoraLib, m: TencentBeautyNative, on: boolean):
   return r;
 }
 
-/** Host: video yang dikirim ke penonton dibalik kiri-kanan (cermin). Disimpan di HP. */
-const MIRROR_KEY = 'amora.live.mirrorOut';
-let mirrorOut = false;
-storage
-  .get(MIRROR_KEY)
-  .then((v) => {
-    mirrorOut = v === '1';
-  })
-  .catch(() => {});
+/** Video host dikirim dan ditampilkan tanpa efek cermin. */
 
 function encoderConfig(a: any, k: ResolutionKey) {
-  const M = a?.VideoMirrorModeType;
   return {
     dimensions: { width: RESOLUTIONS[k].width, height: RESOLUTIONS[k].height },
     frameRate: 15,
     orientationMode: a.OrientationMode.OrientationModeFixedPortrait,
-    mirrorMode: mirrorOut ? (M?.VideoMirrorModeEnabled ?? 1) : (M?.VideoMirrorModeDisabled ?? 2),
+    mirrorMode: a.VideoMirrorModeType.VideoMirrorModeDisabled,
   };
 }
 
@@ -682,37 +672,21 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
         <RenderView
           a={a}
           style={StyleSheet.absoluteFill}
-          canvas={{ uid: 0, sourceType: a.VideoSourceType.VideoSourceCustom, renderMode: a.RenderModeType.RenderModeHidden, mirrorMode: front ? a.VideoMirrorModeType.VideoMirrorModeEnabled : a.VideoMirrorModeType.VideoMirrorModeDisabled }}
+          canvas={{ uid: 0, sourceType: a.VideoSourceType.VideoSourceCustom, renderMode: a.RenderModeType.RenderModeHidden, mirrorMode: a.VideoMirrorModeType.VideoMirrorModeDisabled }}
         />
       );
     }
-    return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
-  }, [ready, gp, front, extOn]);
+    return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden, mirrorMode: a.VideoMirrorModeType.VideoMirrorModeDisabled }} />;
+  }, [ready, gp, extOn]);
 
   const setFxEnabled = useCallback((on: boolean) => {
     fxRef.current = on;
     if (extReadyRef.current && extRef.current) tencentBeauty()?.setExtBypass?.(!on);
   }, []);
 
-  const [mirror, setMirrorState] = useState(mirrorOut);
-  useEffect(() => {
-    storage
-      .get(MIRROR_KEY)
-      .then((v) => setMirrorState(v === '1'))
-      .catch(() => {});
-  }, []);
-  const setMirror = useCallback((on: boolean) => {
-    mirrorOut = on;
-    setMirrorState(on);
-    storage.set(MIRROR_KEY, on ? '1' : '0').catch(() => {});
-    try {
-      if (engine) engine.setVideoEncoderConfiguration(encoderConfig(agoraLib(), resRef.current));
-    } catch {
-      /* abaikan */
-    }
-  }, []);
 
-  return { mirror, setMirror, setFxEnabled, available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, filterList: async () => extModule(activeRef.current)?.filters?.() ?? [],
+
+  return { setFxEnabled, available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, filterList: async () => extModule(activeRef.current)?.filters?.() ?? [],
     filterApply: async (id: string) => (await extModule(activeRef.current)?.applyFilter?.(id)) ?? 'Beauty belum aktif',
     filterClear: () => extModule(activeRef.current)?.clearFilter?.(),
     gpuStatus: () =>
