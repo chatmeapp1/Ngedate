@@ -163,31 +163,14 @@ function extEnable(e: Engine, a: AgoraLib, m: TencentBeautyNative, on: boolean):
   return r;
 }
 
-/** Terapkan mirror lokal secara eksplisit. Canvas prop tetap dipakai sebagai pengaturan per-view. */
-function applyLocalMirrorDisabled(e: Engine, a: AgoraLib) {
-  const disabled = a.VideoMirrorModeType.VideoMirrorModeDisabled;
-  try {
-    // API deprecated, tetapi berguna sebagai fallback eksplisit pada SDK 4.x.
-    (e as any).setLocalVideoMirrorMode?.(disabled);
-  } catch {
-    /* abaikan */
-  }
-  try {
-    // Pengaturan renderer lokal; tidak mengubah video yang dipublikasikan.
-    e.setLocalRenderMode(a.RenderModeType.RenderModeHidden, disabled);
-  } catch {
-    /* renderer mungkin belum terpasang; canvas mirrorMode tetap mengatur view */
-  }
-}
-
-/** Video host dikirim dan ditampilkan tanpa efek cermin. */
+/** Video yang dikirim ke penonton selalu normal; preview host diatur terpisah. */
 
 function encoderConfig(a: any, k: ResolutionKey) {
   return {
     dimensions: { width: RESOLUTIONS[k].width, height: RESOLUTIONS[k].height },
     frameRate: 15,
     orientationMode: a.OrientationMode.OrientationModeFixedPortrait,
-    mirrorMode: a?.VideoMirrorModeType?.VideoMirrorModeDisabled ?? 2,
+    mirrorMode: a.VideoMirrorModeType.VideoMirrorModeDisabled,
   };
 }
 
@@ -225,6 +208,17 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
   const frontRef = useRef(true);
   const [beauty, setBeautyState] = useState<Beauty>(NO_BEAUTY);
   const [beautyOk, setBeautyOk] = useState(true); // false = HP / APK tidak mendukung efek kecantikan
+  // Mirror hanya untuk preview host; video ke penonton selalu normal.
+  const [mirror, setMirrorState] = useState(true);
+  useEffect(() => {
+    storage.get('amora.live.previewMirror')
+      .then((v) => setMirrorState(v === null || v === undefined ? true : v === '1'))
+      .catch(() => {});
+  }, []);
+  const setMirror = useCallback((on: boolean) => {
+    setMirrorState(on);
+    storage.set('amora.live.previewMirror', on ? '1' : '0').catch(() => {});
+  }, []);
   const available = !!appId && hasAgora();
 
   // Siapkan mesin dan pratinjau kamera
@@ -512,7 +506,6 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     }
     try {
       engine?.setVideoEncoderConfiguration(encoderConfig(a, k));
-      if (engine && a) applyLocalMirrorDisabled(engine, a);
     } catch {
       /* abaikan */
     }
@@ -644,8 +637,6 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
         return;
       }
       engine?.switchCamera();
-      const a = agoraLib();
-      if (engine && a) applyLocalMirrorDisabled(engine, a);
       setFront((f) => {
         frontRef.current = !f;
         return !f;
@@ -699,12 +690,12 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
         <RenderView
           a={a}
           style={StyleSheet.absoluteFill}
-          canvas={{ uid: 0, sourceType: a.VideoSourceType.VideoSourceCustom, renderMode: a.RenderModeType.RenderModeHidden, mirrorMode: a.VideoMirrorModeType.VideoMirrorModeDisabled }}
+          canvas={{ uid: 0, sourceType: a.VideoSourceType.VideoSourceCustom, renderMode: a.RenderModeType.RenderModeHidden, mirrorMode: mirror ? a.VideoMirrorModeType.VideoMirrorModeEnabled : a.VideoMirrorModeType.VideoMirrorModeDisabled }}
         />
       );
     }
     return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden, mirrorMode: a.VideoMirrorModeType.VideoMirrorModeDisabled }} />;
-  }, [ready, gp, extOn]);
+  }, [ready, gp, extOn, mirror]);
 
   const setFxEnabled = useCallback((on: boolean) => {
     fxRef.current = on;
@@ -713,7 +704,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
 
 
 
-  return { setFxEnabled, available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, filterList: async () => extModule(activeRef.current)?.filters?.() ?? [],
+  return { mirror, setMirror, setFxEnabled, available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, filterList: async () => extModule(activeRef.current)?.filters?.() ?? [],
     filterApply: async (id: string) => (await extModule(activeRef.current)?.applyFilter?.(id)) ?? 'Beauty belum aktif',
     filterClear: () => extModule(activeRef.current)?.clearFilter?.(),
     gpuStatus: () =>
