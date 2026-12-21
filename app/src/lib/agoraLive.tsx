@@ -170,7 +170,7 @@ function encoderConfig(a: any, k: ResolutionKey) {
     dimensions: { width: RESOLUTIONS[k].width, height: RESOLUTIONS[k].height },
     frameRate: 15,
     orientationMode: a.OrientationMode.OrientationModeFixedPortrait,
-    mirrorMode: a.VideoMirrorModeType.VideoMirrorModeDisabled,
+    mirrorMode: a?.VideoMirrorModeType?.VideoMirrorModeDisabled ?? 2,
   };
 }
 
