@@ -276,7 +276,6 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       frontRef.current = true;
       if (!usedGp) {
         e.startPreview();
-        applyLocalMirrorDisabled(e, a);
       }
       setReady(true);
     } catch {
@@ -694,7 +693,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
         />
       );
     }
-    return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden, mirrorMode: a.VideoMirrorModeType.VideoMirrorModeDisabled }} />;
+    return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden, mirrorMode: mirror ? a.VideoMirrorModeType.VideoMirrorModeEnabled : a.VideoMirrorModeType.VideoMirrorModeDisabled }} />;
   }, [ready, gp, extOn, mirror]);
 
   const setFxEnabled = useCallback((on: boolean) => {
