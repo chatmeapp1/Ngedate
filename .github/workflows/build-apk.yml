@@ -2,7 +2,7 @@ name: Build APK (Amora)
 
 on:
   push:
-    branches: [main, 'claude/**']
+    branches: [main, 'claude/**', 'test/**']
     paths: ['app/**', '.github/workflows/build-apk.yml']
   workflow_dispatch:
 
