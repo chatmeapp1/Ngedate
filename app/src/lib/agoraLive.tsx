@@ -163,6 +163,23 @@ function extEnable(e: Engine, a: AgoraLib, m: TencentBeautyNative, on: boolean):
   return r;
 }
 
+/** Terapkan mirror lokal secara eksplisit. Canvas prop tetap dipakai sebagai pengaturan per-view. */
+function applyLocalMirrorDisabled(e: Engine, a: AgoraLib) {
+  const disabled = a.VideoMirrorModeType.VideoMirrorModeDisabled;
+  try {
+    // API deprecated, tetapi berguna sebagai fallback eksplisit pada SDK 4.x.
+    (e as any).setLocalVideoMirrorMode?.(disabled);
+  } catch {
+    /* abaikan */
+  }
+  try {
+    // Pengaturan renderer lokal; tidak mengubah video yang dipublikasikan.
+    e.setLocalRenderMode(a.RenderModeType.RenderModeHidden, disabled);
+  } catch {
+    /* renderer mungkin belum terpasang; canvas mirrorMode tetap mengatur view */
+  }
+}
+
 /** Video host dikirim dan ditampilkan tanpa efek cermin. */
 
 function encoderConfig(a: any, k: ResolutionKey) {
@@ -263,7 +280,10 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
       setGp(usedGp);
       setFront(true);
       frontRef.current = true;
-      if (!usedGp) e.startPreview();
+      if (!usedGp) {
+        e.startPreview();
+        applyLocalMirrorDisabled(e, a);
+      }
       setReady(true);
     } catch {
       setReady(false);
@@ -492,6 +512,7 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
     }
     try {
       engine?.setVideoEncoderConfiguration(encoderConfig(a, k));
+      if (engine && a) applyLocalMirrorDisabled(engine, a);
     } catch {
       /* abaikan */
     }
@@ -623,6 +644,12 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
         return;
       }
       engine?.switchCamera();
+      const a = agoraLib();
+      if (engine && a) applyLocalMirrorDisabled(engine, a);
+      setFront((f) => {
+        frontRef.current = !f;
+        return !f;
+      });
     } catch {
       /* abaikan */
     }
