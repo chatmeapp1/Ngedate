@@ -513,7 +513,7 @@ export default function LiveHost() {
         </Modal>
         <View style={[s.setupTop, { paddingTop: insets.top + 8, gap: 8 }]}>
           <View style={s.hostPill}>
-            <Avatar uri={user?.avatarUrl} name={user?.displayName} size={34} />
+            <Avatar uri={user?.avatarUrl} name={user?.displayName} size={30} />
             <View style={{ maxWidth: 130 }}>
               <Text style={s.hostName} numberOfLines={1}>
                 {user?.displayName ?? ''}
@@ -973,9 +973,9 @@ const s = StyleSheet.create({
   timerPill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(0,0,0,0.4)', paddingHorizontal: 10, height: 26, borderRadius: 13 },
   timerText: { color: '#fff', fontSize: 11, fontWeight: '400' },
   netPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, height: 26, borderRadius: 13 },
-  hostPill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 24, paddingRight: 14, padding: 4 },
-  hostName: { color: '#fff', fontWeight: '500', fontSize: 12 },
-  hostSub: { color: 'rgba(255,255,255,0.8)', fontSize: 10, fontWeight: '400' },
+  hostPill: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 22, paddingRight: 11, padding: 3 },
+  hostName: { color: '#fff', fontWeight: '600', fontSize: 11 },
+  hostSub: { color: 'rgba(255,255,255,0.8)', fontSize: 9, fontWeight: '400' },
   closeBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
   menuSheet: { backgroundColor: '#1A1230', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18 },
   menuRow: { flexDirection: 'row', gap: 10 },
@@ -989,10 +989,10 @@ const s = StyleSheet.create({
   previewLink: { position: 'absolute', right: 22, top: '46%', flexDirection: 'row', alignItems: 'center', gap: 8 },
   previewText: { color: '#fff', fontSize: 13, fontWeight: '400', ...SHADOW },
   pvTop: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 },
-  pvHost: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 26, paddingRight: 16, padding: 4 },
-  pvAvatar: { width: 34, height: 34, borderRadius: 17 },
-  pvName: { color: '#fff', fontWeight: '500', fontSize: 12 },
-  pvSub: { color: 'rgba(255,255,255,0.8)', fontSize: 10, fontWeight: '400' },
+  pvHost: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 22, paddingRight: 11, padding: 3 },
+  pvAvatar: { width: 30, height: 30, borderRadius: 15 },
+  pvName: { color: '#fff', fontWeight: '600', fontSize: 11 },
+  pvSub: { color: 'rgba(255,255,255,0.78)', fontSize: 9, fontWeight: '400' },
   pvGo: { backgroundColor: '#FF3D9A', borderRadius: 18, paddingHorizontal: 14, height: 32, alignItems: 'center', justifyContent: 'center' },
   pvGoText: { color: '#fff', fontWeight: '500', fontSize: 12 },
   pvViews: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(0,0,0,0.4)', paddingHorizontal: 9, height: 26, borderRadius: 13 },
