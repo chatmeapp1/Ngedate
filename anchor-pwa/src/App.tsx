@@ -137,8 +137,9 @@ export default function App() {
       const cameras = await AgoraRTC.getCameras();
       if (cameras.length < 2) { setError('Kamera depan/belakang tidak tersedia.'); return; }
       const nextFacing = cameraFacing === 'user' ? 'environment' : 'user';
-      const device = cameras.find((item) => item.label.toLowerCase().includes(nextFacing === 'user' ? 'front' : 'back'))
-        ?? cameras.find((item) => item.deviceId !== track.getTrackId());
+      const activeDeviceId = track.getMediaStreamTrack().getSettings().deviceId;
+      const device = cameras.find((item) => item.label.toLowerCase().includes(nextFacing === 'user' ? 'front' : 'back') && item.deviceId !== activeDeviceId)
+        ?? cameras.find((item) => item.deviceId !== activeDeviceId);
       if (!device) { setError('Kamera lain tidak ditemukan.'); return; }
       await track.setDevice(device.deviceId);
       setCameraFacing(nextFacing);
@@ -146,7 +147,10 @@ export default function App() {
   }
 
   async function logout() {
+    const activeId = liveIdRef.current;
     await stopTracks();
+    if (activeId != null) await api.post(`/api/live/${activeId}/end`).catch(() => undefined);
+    liveIdRef.current = null;
     saveSession(null);
     setSignedIn(false); setProfile(null); setIsLive(false); setLiveId(null);
   }
