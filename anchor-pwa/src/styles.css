@@ -601,3 +601,11 @@
 .gift-celebration-banner strong{font-size:14px;color:#ffe38a}
 .gift-celebration-banner span{grid-column:1/-1;font-size:12px}
 .gift-celebration>small{position:absolute;bottom:15%;color:#d7c9e8;font-size:11px}
+
+/* Gift images: keep a visible emoji fallback, and use the PNG as the stable chat thumbnail.
+   MP4 gift effects are shown only in the full-screen celebration, never over the chat poster. */
+.chat-gift-art>span{position:relative;z-index:0;display:grid;place-items:center;width:100%;height:100%;font-size:34px}
+.chat-gift-art>.chat-gift-poster{z-index:1}
+.gift-grid .gift-option-art{position:relative;width:42px;height:42px;display:grid;place-items:center;overflow:hidden}
+.gift-grid .gift-option-art b{font-size:25px;font-weight:400}
+.gift-grid .gift-option-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
