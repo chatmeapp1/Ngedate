@@ -193,3 +193,8 @@
 .home-header.moments-hidden{display:none}
 .moments-page{padding-top:4px}
 .moments-page>h2{margin:0 0 12px;font-size:20px;line-height:1.2}
+
+
+/* Moment detail has its own back button; remove the bottom navigation on this screen. */
+.moment-detail-open .bottom-nav{display:none}
+.moment-detail-open .app-scroll{bottom:0}
