@@ -333,3 +333,73 @@
 .chat-hint{background:rgba(42,17,70,.68);color:#e4d1f6}
 .chat-thread{background:rgba(17,7,37,.22)}
 .chat-composer{background:rgba(28,10,53,.78);border-top:1px solid rgba(221,170,255,.25)}
+
+
+/* Inbox landing screen follows the native Amora Messages layout */
+.home-header.messages-hidden{display:none}
+.messages-page:not(:has(.chat-header)){
+  height:auto;min-height:100%;overflow:visible;
+  display:block;padding:0 14px 24px;background:transparent;
+}
+.messages-topbar{
+  height:66px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 4px 2px;color:#fff;
+}
+.messages-topbar h1{margin:0;font-size:25px;line-height:1;font-weight:900;letter-spacing:-.4px}
+.messages-topbar button{width:38px;height:42px;display:grid;place-items:center;border:0;background:transparent;color:#fff}
+.messages-switch{display:flex;align-items:center;gap:10px;margin:7px 4px 17px}
+.messages-switch button{
+  min-height:42px;padding:0 17px;border:1px solid rgba(255,211,119,.48);
+  border-radius:26px;background:rgba(35,13,66,.58);color:#fff;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  font-size:15px;font-weight:800;white-space:nowrap;
+}
+.messages-switch button.active{
+  border-color:#ffd46d;background:linear-gradient(120deg,#ffe17c,#ffc34c);
+  color:#4b2a00;box-shadow:0 3px 12px #18052966;
+}
+.messages-notice{
+  width:100%;min-height:88px;margin:0 0 17px;padding:12px 15px;
+  display:flex;align-items:center;gap:15px;text-align:left;
+  border:1px solid rgba(238,195,255,.34);border-radius:24px;
+  background:rgba(32,12,63,.48);color:#fff;
+  box-shadow:0 4px 14px #10001f25;
+}
+.notice-bell{
+  width:62px;height:62px;flex:0 0 62px;border-radius:50%;
+  display:grid;place-items:center;background:linear-gradient(140deg,#ffe27d,#ffc34e);
+  color:#4d2b00;font-size:29px;font-weight:900;
+}
+.messages-notice>span:nth-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.messages-notice b{font-size:18px;font-weight:850}
+.messages-notice small{font-size:14px;color:#d8c8ed}
+.messages-notice i{
+  width:34px;height:34px;flex:0 0 34px;border-radius:50%;
+  display:grid;place-items:center;background:#e65cae;color:white;font-size:14px;font-style:normal;font-weight:850;
+}
+.messages-page:not(:has(.chat-header)) .conversation-row{
+  min-height:96px;margin:0 0 12px;padding:13px 16px;
+  border:1px solid rgba(238,195,255,.3);border-radius:22px;
+  background:rgba(32,12,63,.42);gap:16px;
+}
+.messages-page:not(:has(.chat-header)) .chat-peer-avatar{
+  width:66px;height:66px;flex-basis:66px;border:0;background:transparent;box-shadow:none;
+}
+.messages-page:not(:has(.chat-header)) .conversation-copy{gap:7px}
+.messages-page:not(:has(.chat-header)) .conversation-copy b{font-size:18px;font-weight:850}
+.messages-page:not(:has(.chat-header)) .conversation-copy small{font-size:14px;color:#d8c8ed}
+.messages-page:not(:has(.chat-header)) .conversation-row i{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:#e65cae;font-size:13px}
+.messages-page:not(:has(.chat-header)) .chat-empty{min-height:100px;color:#e1c9f7}
+@media(max-width:380px){
+ .messages-topbar{height:60px}
+ .messages-topbar h1{font-size:23px}
+ .messages-switch button{min-height:39px;padding:0 13px;font-size:13px}
+ .messages-notice{min-height:80px;border-radius:20px}
+ .notice-bell{width:54px;height:54px;flex-basis:54px}
+ .messages-notice b{font-size:16px}
+ .messages-notice small{font-size:12px}
+ .messages-page:not(:has(.chat-header)) .conversation-row{min-height:84px;border-radius:19px}
+ .messages-page:not(:has(.chat-header)) .chat-peer-avatar{width:56px;height:56px;flex-basis:56px}
+ .messages-page:not(:has(.chat-header)) .conversation-copy b{font-size:16px}
+ .messages-page:not(:has(.chat-header)) .conversation-copy small{font-size:12px}
+}
