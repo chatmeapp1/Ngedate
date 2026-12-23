@@ -79,7 +79,7 @@ interface Props {
   muted: boolean;
   onToggleMute: () => void;
   onFlip: () => void;
-  /** Video ke penonton dibalik kiri-kanan (cermin) */
+  /** Hanya membalik preview host; video penonton tetap normal. */
   mirror?: boolean;
   onMirror?: (on: boolean) => void;
   /** Efek & resolusi hanya ada untuk siaran Agora */
@@ -286,7 +286,7 @@ export function LiveHostMenu(p: Props) {
             {p.agoraTools && p.onMirror ? (
               <Item
                 icon="swap-horizontal-outline"
-                label={p.mirror ? 'Cermin: nyala' : 'Cermin: mati'}
+                label={p.mirror ? 'Cermin preview: nyala' : 'Cermin preview: mati'}
                 onPress={() => p.onMirror?.(!p.mirror)}
               />
             ) : null}
