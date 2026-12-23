@@ -41,7 +41,7 @@ export async function request<T>(path: string, init: RequestInit = {}, retry = t
   if (init.body && !(init.body instanceof FormData)) headers.set('content-type', 'application/json');
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${path}`, { ...init, headers });
+    response = await fetch(`${API_BASE}${path}`, { ...init, headers, cache: init.cache ?? ((!init.method || init.method.toUpperCase() === 'GET') ? 'no-store' : undefined) });
   } catch {
     throw new Error('Tidak dapat terhubung ke server. Periksa koneksi internet.');
   }
