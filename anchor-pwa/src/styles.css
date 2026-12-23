@@ -522,3 +522,24 @@
  .messages-page:has(.chat-header) .chat-composer input{height:43px;font-size:12px;padding:0 13px}
  .messages-page:has(.chat-header) .chat-send{width:43px;height:43px;flex-basis:43px}
 }
+
+
+/* Open conversation as a full-screen view, not a card over the Amora wallpaper */
+.app-shell:has(.messages-page .chat-header) .messages-page{
+  position:fixed!important;inset:0!important;z-index:100!important;
+  width:100vw!important;height:100dvh!important;min-height:100dvh!important;
+  margin:0!important;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+  background:#180f2d!important;
+}
+.app-shell:has(.messages-page .chat-header) .bottom-nav{display:none!important}
+.app-shell:has(.messages-page .chat-header) .messages-page .chat-header{
+  min-height:82px;padding:12px 20px;
+  background:#211638!important;
+}
+.app-shell:has(.messages-page .chat-header) .messages-page .chat-thread{
+  background:#180f2d!important;
+}
+.app-shell:has(.messages-page .chat-header) .messages-page .chat-composer{
+  background:#211638!important;
+}
