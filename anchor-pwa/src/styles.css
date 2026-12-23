@@ -237,3 +237,13 @@
 .profile-message{height:58px;flex:1;border:0;border-radius:32px;background:linear-gradient(105deg,#8b4be9,#e63c9c);color:white;display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px;font-weight:850;box-shadow:0 5px 16px #0005}
 @media(max-width:360px){.profile-name-row h1{font-size:22px}.profile-hero{flex-basis:46%}.profile-message{font-size:14px}.profile-content{padding-inline:14px}}
 
+
+
+/* Profile social actions: like state + compact follow control */
+.profile-actions{gap:9px}
+.profile-like.is-liked{background:#e84f9f;color:#fff;box-shadow:0 3px 14px #e84f9f55}
+.profile-follow{height:58px;min-width:82px;padding:0 13px;flex:0 0 auto;border:1px solid #b77aff;border-radius:30px;background:linear-gradient(145deg,#6e36b9,#3c1d67);color:#fff;display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:800}
+.profile-follow svg{width:19px;height:19px}
+.profile-follow.is-following{background:#302044;border-color:#79549d;color:#d8c4ec}
+.profile-message{min-width:0}
+@media(max-width:360px){.profile-actions{gap:7px}.profile-like{width:52px;height:52px;flex-basis:52px}.profile-follow{height:52px;min-width:68px;padding:0 9px;font-size:11px}.profile-message{height:52px;font-size:12px;gap:6px}}
