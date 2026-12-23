@@ -34,7 +34,7 @@ function AuthGate() {
       if (!inAuth && !isPublic) router.replace('/login');
       return;
     }
-    // Expo Web ini khusus Host; tolak role lain sebelum masuk ke halaman aplikasi.\n    if (Platform.OS === 'web' && user.role !== 'host') {\n      void logout();\n      router.replace('/login');\n      return;\n    }\n    // Wajib lengkapi profil dulu setelah login pertama
+    // Web PWA: akun baru (role user) boleh menyelesaikan onboarding host saja.\n    // Akun user yang sudah selesai onboarding dan role selain host ditolak.\n    const webHostRegistration =\n      Platform.OS === 'web' &&\n      user.role !== 'host' &&\n      !user.profileCompleted &&\n      first === 'onboarding';\n    if (Platform.OS === 'web' && user.role !== 'host' && !webHostRegistration) {\n      void logout();\n      router.replace('/login');\n      return;\n    }\n    // Wajib lengkapi profil dulu setelah login pertama
     const needsProfile = !user.profileCompleted && user.role !== 'admin';
     // Host baru wajib verifikasi wajah (kecuali sedang ditinjau)
     // (host yang sudah disetujui admin, mis. dijadikan host langsung oleh admin, tidak dipaksa)
