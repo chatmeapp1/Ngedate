@@ -693,3 +693,11 @@
     max-width:min(78vw,230px)!important;
   }
 }
+
+
+/* Private media cards in chat: render the uploaded photo/video instead of hiding its URL. */
+.messages-page:has(.chat-header) .chat-private-media{width:min(62vw,220px);min-width:150px;overflow:hidden;border-radius:14px;background:#261638;display:flex;flex-direction:column;gap:0}
+.chat-private-preview{display:block;width:100%;max-height:240px;min-height:90px;object-fit:cover;background:#10091b}
+.chat-private-caption{padding:7px 9px;font-size:11px;line-height:1.35;color:#f0dfff;background:rgba(22,9,39,.92)}
+.chat-private-placeholder{height:100px;display:grid;place-items:center;font-size:32px;color:#d7b8f5}
+.gift-celebration-art video{background:transparent}
