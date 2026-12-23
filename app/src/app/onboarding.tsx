@@ -47,7 +47,8 @@ export default function Onboarding() {
 
   if (!user) return null;
 
-  // PWA hanya menerima pendaftaran host; native tetap menampilkan dua pilihan.\n  const female = Platform.OS === 'web' || gender === 'female';
+  // PWA hanya menerima pendaftaran host; native tetap menampilkan dua pilihan.
+  const female = Platform.OS === 'web' || gender === 'female';
   const total = 3;
 
   const choosePhoto = async () => {
