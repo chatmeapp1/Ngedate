@@ -67,7 +67,7 @@ export default function GiftAlphaVideo({ src, layout, poster, className }: Props
     video.addEventListener('error', () => setFailed(true));
     if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) start();
     return () => { stopped = true; cancelAnimationFrame(raf); video.removeEventListener('loadeddata', start); };
-  }, [src, layout, rendered]);
+  }, [src, layout]);
 
   return <div className={className}>
     {poster && <img className="gift-alpha-poster" src={poster} alt="Gift"/>}
