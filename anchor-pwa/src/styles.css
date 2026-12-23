@@ -183,3 +183,7 @@
 .moment-comment-form button{width:44px;height:44px;border:0;border-radius:50%;background:#7650b5;color:white;display:grid;place-items:center}
 .moment-comment-form button:disabled{opacity:.45}
 .moment-inline-error{position:absolute;bottom:70px;left:12px;right:12px;background:#4a1d32;color:#ffc2d2;padding:9px 12px;border-radius:10px;font-size:12px}
+
+
+/* Moments heading: slightly smaller and lifted to match the Android app */
+.moments-page>h2{font-size:20px;line-height:1.2;margin:-5px 0 14px;font-weight:850}
