@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AgoraRTC, { type IAgoraRTCClient, type ICameraVideoTrack, type IMicrophoneAudioTrack } from 'agora-rtc-sdk-ng';
 import { Camera, CircleStop, LogOut, MessageCircle, Mic, MicOff, Radio, ShieldCheck, Sparkles, UserRound, Video, Crown, Globe, Zap, Gem, Heart, Eye, Send, ArrowLeft, Trash2, CheckCircle2, UserPlus, UserCheck } from 'lucide-react';
-import { api, login, restoreSession, saveSession } from './api';
+import { api, login, request, restoreSession, saveSession } from './api';
 
 type HostProfile = { id: number; displayName?: string; username?: string; role: string; avatarUrl?: string };
 type LiveMine = { current: { id: number; status: string } | null; provider?: 'agora' | 'mediamtx'; agoraAppId?: string | null };
@@ -10,6 +10,9 @@ type Tab = 'home' | 'moments' | 'live' | 'messages' | 'me';
 type Filter = 'all' | 'new' | 'online';
 type Moment = { id:number; body:string|null; imageUrl:string|null; views:number; likes:number; comments:number; liked:boolean; createdAt:string; status:'pending'|'approved'|'rejected'; rejectReason:string|null; host:{id:number;displayName:string;avatarUrl:string|null;verified:boolean} };
 type MomentComment = { id:number; body:string; createdAt:string; user:{id:number;displayName:string;avatarUrl:string|null;verified:boolean;role:string;level:number|null} };
+type Conversation = { id:number; role:string; peer?:{id:number;displayName:string;avatarUrl:string|null;online:boolean}; unread:number; lastMessagePreview:string|null };
+type ChatMessage = { id:number; senderId:number|null; type:string; body:string|null; createdAt:string; gift?:{name:string;icon:string|null;imageUrl:string|null}; mediaPrice:number; mediaPrivate:boolean };
+type GiftItem = { id:number; name:string; icon:string|null; imageUrl:string|null; price:number; category:string; hostIncome?:number|null };
 type PublicUser = { id: string | number; displayName?: string; username?: string; name?: string; age?: number | null; avatarUrl?: string | null; avatar?: string; country?: string; countryCode?: string | null; isOnline?: boolean; online?: boolean; level?: number | null; vip?: number | null; vipLevel?: number | null; checkinFrame?: number | null; frameChoice?: 'vip'|'checkin'|null; bio?: string | null; followingCount?: number; followerCount?: number; likesCount?: number; followers?: number; following?: number; likes?: number; isLiked?: boolean; isFollowing?: boolean; lastActiveAt?: string | null; };
 
 
@@ -51,6 +54,18 @@ export default function App() {
   const [selectedMoment, setSelectedMoment] = useState<Moment|null>(null);
   const [momentComments, setMomentComments] = useState<MomentComment[]>([]);
   const [momentComment, setMomentComment] = useState('');
+  const [conversations,setConversations]=useState<Conversation[]>([]);
+  const [activeConversation,setActiveConversation]=useState<Conversation|null>(null);
+  const [chatMessages,setChatMessages]=useState<ChatMessage[]>([]);
+  const [chatText,setChatText]=useState('');
+  const [chatBusy,setChatBusy]=useState(false);
+  const [chatError,setChatError]=useState('');
+  const [giftOpen,setGiftOpen]=useState(false);
+  const [giftItems,setGiftItems]=useState<GiftItem[]>([]);
+  const [privateOpen,setPrivateOpen]=useState(false);
+  const [privatePrice,setPrivatePrice]=useState('500');
+  const [privateKind,setPrivateKind]=useState<'image'|'video'>('image');
+  const [emojiOpen,setEmojiOpen]=useState(false);
   const [momentBusy, setMomentBusy] = useState(false);
   const videoElement = useRef<HTMLDivElement>(null);
   const clientRef = useRef<IAgoraRTCClient | null>(null);
@@ -171,6 +186,13 @@ export default function App() {
   }, [selectedUser?.id]);
 
 
+  useEffect(()=>{if(!signedIn||tab!=='messages'||activeConversation)return;api.get<Conversation[]>('/api/conversations').then(setConversations).catch(e=>setChatError(e instanceof Error?e.message:'Gagal memuat pesan'));},[signedIn,tab,activeConversation]);
+  async function openConversation(conv:Conversation){setChatBusy(true);setChatError('');try{const pair=await Promise.all([api.get<Conversation>('/api/conversations/'+conv.id),api.get<ChatMessage[]>('/api/conversations/'+conv.id+'/messages?limit=30')]);setActiveConversation(pair[0]);setChatMessages(pair[1]);await api.post('/api/conversations/'+conv.id+'/read');}catch(e){setChatError(e instanceof Error?e.message:'Gagal membuka chat');}finally{setChatBusy(false);}}
+  async function startConversation(user:PublicUser){setChatBusy(true);try{const conv=await api.post<Conversation>('/api/conversations',{userId:Number(user.id)});setSelectedUser(null);setTab('messages');await openConversation(conv);}catch(e){setChatError(e instanceof Error?e.message:'Gagal memulai chat');setTab('messages');}finally{setChatBusy(false);}}
+  async function sendChatMessage(e:React.FormEvent){e.preventDefault();if(!activeConversation||!chatText.trim()||chatBusy)return;setChatBusy(true);try{const r=await api.post<{message:ChatMessage}>('/api/conversations/'+activeConversation.id+'/messages',{body:chatText.trim()});setChatMessages(old=>old.concat(r.message));setChatText('');}catch(e){setChatError(e instanceof Error?e.message:'Pesan gagal dikirim');}finally{setChatBusy(false);}}
+  async function loadGiftPanel(){setGiftOpen(true);if(giftItems.length)return;try{setGiftItems(await api.get<GiftItem[]>('/api/gifts'));}catch(e){setChatError(e instanceof Error?e.message:'Gift gagal dimuat');}}
+  async function requestGift(g:GiftItem){if(!activeConversation||chatBusy)return;setChatBusy(true);try{const r=await api.post<{message:ChatMessage}>('/api/conversations/'+activeConversation.id+'/gift-requests',{giftId:g.id});setChatMessages(old=>old.concat(r.message));setGiftOpen(false);}catch(e){setChatError(e instanceof Error?e.message:'Permintaan gift gagal');}finally{setChatBusy(false);}}
+  async function sendPrivateMedia(file:File){if(!activeConversation||chatBusy)return;const fd=new FormData();fd.append('file',file);fd.append('price',String(Math.max(0,Number(privatePrice)||0)));setChatBusy(true);try{const r=await request<{message:ChatMessage}>('/api/conversations/'+activeConversation.id+'/private-media',{method:'POST',body:fd});setChatMessages(old=>old.concat(r.message));setPrivateOpen(false);}catch(e){setChatError(e instanceof Error?e.message:'Media privat gagal dikirim');}finally{setChatBusy(false);}}
   async function handleLogin(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     try { await login(loginId, password); setPassword(''); setSignedIn(true); }
@@ -297,7 +319,7 @@ export default function App() {
           <p className="profile-bio">{selectedUser.bio||'Belum ada bio'}</p>
           <div className="profile-note"><Sparkles size={17}/><span>Sapaanmu gratis. Kalau pengguna membalas, koin mereka ditahan dan masuk ke kamu setelah kamu membalas lagi.</span></div>
         </div>
-        <div className="profile-actions"><button className={`profile-like ${selectedUser.isLiked ? "is-liked" : ""}`} aria-label={selectedUser.isLiked ? "Batal sukai" : "Sukai"} onClick={toggleProfileLike}><Heart fill={selectedUser.isLiked ? "currentColor" : "none"}/></button><button className={`profile-follow ${selectedUser.isFollowing ? "is-following" : ""}`} aria-label={selectedUser.isFollowing ? "Berhenti mengikuti" : "Ikuti"} onClick={toggleProfileFollow}>{selectedUser.isFollowing ? <UserCheck/> : <UserPlus/>}<span>{selectedUser.isFollowing ? "Diikuti" : "Ikuti"}</span></button><button className="profile-message" onClick={()=>{setSelectedUser(null);setTab('messages')}}><MessageCircle size={19}/> Sapa sekarang · Gratis</button></div>
+        <div className="profile-actions"><button className={`profile-like ${selectedUser.isLiked ? "is-liked" : ""}`} aria-label={selectedUser.isLiked ? "Batal sukai" : "Sukai"} onClick={toggleProfileLike}><Heart fill={selectedUser.isLiked ? "currentColor" : "none"}/></button><button className={`profile-follow ${selectedUser.isFollowing ? "is-following" : ""}`} aria-label={selectedUser.isFollowing ? "Berhenti mengikuti" : "Ikuti"} onClick={toggleProfileFollow}>{selectedUser.isFollowing ? <UserCheck/> : <UserPlus/>}<span>{selectedUser.isFollowing ? "Diikuti" : "Ikuti"}</span></button><button className="profile-message" onClick={()=>void startConversation(selectedUser)}><MessageCircle size={19}/> Sapa sekarang · Gratis</button></div>
       </section> : tab === 'home' && <>
         <div className="filter-tabs">
           <button className={filter === 'all' ? 'selected' : ''} onClick={() => setFilter('all')}><Globe/>Semua</button>
