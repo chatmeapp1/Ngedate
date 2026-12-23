@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AgoraRTC, { type IAgoraRTCClient, type ICameraVideoTrack, type IMicrophoneAudioTrack } from 'agora-rtc-sdk-ng';
-import { Camera, CircleStop, Image, LogOut, MessageCircle, Mic, MicOff, Radio, ShieldCheck, Sparkles, UserRound, Video, Crown, Globe, Zap, Gem } from 'lucide-react';
+import { Camera, CircleStop, Image, LogOut, MessageCircle, Mic, MicOff, Radio, ShieldCheck, Sparkles, UserRound, Video, Crown, Globe, Zap, Gem, Heart, Eye, Send, ArrowLeft, Trash2, CheckCircle2 } from 'lucide-react';
 import { api, login, restoreSession, saveSession } from './api';
 
 type HostProfile = { id: number; displayName?: string; username?: string; role: string; avatarUrl?: string };
@@ -8,6 +8,8 @@ type LiveMine = { current: { id: number; status: string } | null; provider?: 'ag
 type LiveIngest = { id: number; provider: 'agora' | 'mediamtx'; agora?: { appId: string; channel: string; uid: number; token: string | null } };
 type Tab = 'home' | 'moments' | 'live' | 'messages' | 'me';
 type Filter = 'all' | 'new' | 'online';
+type Moment = { id:number; body:string|null; imageUrl:string|null; views:number; likes:number; comments:number; liked:boolean; createdAt:string; status:'pending'|'approved'|'rejected'; rejectReason:string|null; host:{id:number;displayName:string;avatarUrl:string|null;verified:boolean} };
+type MomentComment = { id:number; body:string; createdAt:string; user:{id:number;displayName:string;avatarUrl:string|null;verified:boolean;role:string;level:number|null} };
 type PublicUser = { id: string | number; displayName?: string; username?: string; name?: string; age?: number | null; avatarUrl?: string | null; avatar?: string; country?: string; countryCode?: string | null; isOnline?: boolean; online?: boolean; level?: number | null; vip?: number | null; vipLevel?: number | null };
 
 const HOME_ASSET = 'https://raw.githubusercontent.com/chatmeapp1/Ngedate/main/app/assets/home/';
@@ -18,6 +20,8 @@ const tabs: { id: Tab; label: string; asset: string }[] = [
   { id: 'messages', label: 'Pesan', asset: 'tab_chat.webp' },
   { id: 'me', label: 'Saya', asset: 'tab_profile.webp' },
 ];
+
+function ChartBars(){ return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V13M10 20V7M16 20V3"/></svg>; }
 
 export default function App() {
   const [signedIn, setSignedIn] = useState(restoreSession());
@@ -38,6 +42,14 @@ export default function App() {
   const [users, setUsers] = useState<PublicUser[]>([]);
   const [usersLoading, setUsersLoading] = useState(false);
   const [usersError, setUsersError] = useState('');
+  const [momentTab, setMomentTab] = useState<'popular'|'new'|'mine'>('popular');
+  const [moments, setMoments] = useState<Moment[]>([]);
+  const [momentsLoading, setMomentsLoading] = useState(false);
+  const [momentsError, setMomentsError] = useState('');
+  const [selectedMoment, setSelectedMoment] = useState<Moment|null>(null);
+  const [momentComments, setMomentComments] = useState<MomentComment[]>([]);
+  const [momentComment, setMomentComment] = useState('');
+  const [momentBusy, setMomentBusy] = useState(false);
   const videoElement = useRef<HTMLDivElement>(null);
   const clientRef = useRef<IAgoraRTCClient | null>(null);
   const audioRef = useRef<IMicrophoneAudioTrack | null>(null);
@@ -86,6 +98,57 @@ export default function App() {
       .finally(() => { if (active) setUsersLoading(false); });
     return () => { active = false; };
   }, [signedIn, tab, filter]);
+
+
+  useEffect(() => {
+    if (!signedIn || tab !== 'moments' || selectedMoment) return;
+    let active = true;
+    setMomentsLoading(true); setMomentsError('');
+    api.get<{items:Moment[];hasMore:boolean}>('/api/moments?tab=' + momentTab)
+      .then((r) => { if (active) setMoments(r.items); })
+      .catch((e:unknown) => { if (active) setMomentsError(e instanceof Error ? e.message : 'Gagal memuat Momen'); })
+      .finally(() => { if (active) setMomentsLoading(false); });
+    return () => { active = false; };
+  }, [signedIn, tab, momentTab, selectedMoment]);
+
+  async function openMoment(moment:Moment) {
+    setSelectedMoment(moment); setMomentComments([]);
+    try {
+      const detail = await api.get<Moment>('/api/moments/' + moment.id);
+      setSelectedMoment(detail);
+      const comments = await api.get<MomentComment[]>('/api/moments/' + moment.id + '/comments');
+      setMomentComments(comments);
+    } catch (e) { setMomentsError(e instanceof Error ? e.message : 'Gagal membuka Momen'); }
+  }
+  async function likeMoment() {
+    if (!selectedMoment) return;
+    const current = selectedMoment;
+    setSelectedMoment({...current,liked:!current.liked,likes:current.likes+(current.liked?-1:1)});
+    try {
+      const result = await api.post<{liked:boolean;likes:number}>('/api/moments/' + current.id + '/like');
+      setSelectedMoment((m)=>m?{...m,liked:result.liked,likes:result.likes}:m);
+    } catch { setSelectedMoment(current); }
+  }
+  async function sendMomentComment() {
+    if (!selectedMoment || !momentComment.trim() || momentBusy) return;
+    setMomentBusy(true);
+    try {
+      await api.post('/api/moments/' + selectedMoment.id + '/comments',{body:momentComment.trim()});
+      setMomentComment('');
+      const comments = await api.get<MomentComment[]>('/api/moments/' + selectedMoment.id + '/comments');
+      setMomentComments(comments);
+      setSelectedMoment((m)=>m?{...m,comments:m.comments+1}:m);
+    } catch(e) { setMomentsError(e instanceof Error?e.message:'Komentar gagal dikirim'); }
+    finally { setMomentBusy(false); }
+  }
+  async function deleteMoment() {
+    if (!selectedMoment || selectedMoment.host.id !== profile?.id || momentBusy) return;
+    if (!window.confirm('Hapus Momen ini?')) return;
+    setMomentBusy(true);
+    try { await api.del('/api/moments/' + selectedMoment.id); setSelectedMoment(null); setMoments((items)=>items.filter((m)=>m.id!==selectedMoment.id)); }
+    catch(e) { setMomentsError(e instanceof Error?e.message:'Gagal menghapus Momen'); }
+    finally { setMomentBusy(false); }
+  }
 
   useEffect(() => {
     if (!isLive || liveId == null) return;
@@ -185,7 +248,24 @@ export default function App() {
             <button className="user-chat" aria-label={`Pesan ${userName(u)}`} onClick={() => setTab('messages')}><MessageCircle size={19}/></button>
           </article>)}</div> : <div className="home-state">Belum ada pengguna untuk ditampilkan.</div>}
       </>}
-      {tab === 'moments' && <section className="simple-page"><Image size={34}/><h2>Momen</h2><p>Fitur Momen akan ditampilkan di sini.</p></section>}
+      {tab === 'moments' && (selectedMoment ? <section className="moment-detail">
+        <header className="moment-detail-header"><button onClick={()=>{setSelectedMoment(null);setMomentsError('');}} aria-label="Kembali"><ArrowLeft/></button><h2>Momen</h2>{selectedMoment.host.id===profile?.id?<button onClick={deleteMoment} disabled={momentBusy} aria-label="Hapus"><Trash2/></button>:<span/>}</header>
+        <div className="moment-detail-scroll">
+          <div className="moment-author"><div className="moment-avatar">{selectedMoment.host.avatarUrl?<img src={selectedMoment.host.avatarUrl} alt=""/>:<UserRound/>}</div><div className="moment-author-info"><b>{selectedMoment.host.displayName}{selectedMoment.host.verified?<CheckCircle2 size={15}/>:null}</b><span>{new Date(selectedMoment.createdAt).toLocaleDateString('id-ID',{month:'2-digit',day:'2-digit'})} {new Date(selectedMoment.createdAt).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</span></div><div className="moment-views"><ChartBars/> {selectedMoment.views}</div></div>
+          {selectedMoment.body&&<p className="moment-body">{selectedMoment.body}</p>}
+          {selectedMoment.body&&<button className="translate-link" type="button">Terjemah</button>}
+          {selectedMoment.imageUrl&&<img className="moment-detail-image" src={selectedMoment.imageUrl} alt="Momen"/>}
+          {selectedMoment.status!=='approved'&&<p className="moment-status">{selectedMoment.status==='pending'?'Menunggu persetujuan admin':'Ditolak admin'}</p>}
+          <div className="moment-stats"><button onClick={likeMoment}><Heart fill={selectedMoment.liked?'currentColor':'none'} className={selectedMoment.liked?'liked':''}/>{selectedMoment.likes}</button><span><MessageCircle/>{selectedMoment.comments}</span><span><Eye/>{selectedMoment.views}</span></div>
+          <h3 className="moment-comments-title">Komentar</h3>
+          {momentComments.length?momentComments.map((item)=><div className="moment-comment" key={item.id}><div className="moment-comment-avatar">{item.user.avatarUrl?<img src={item.user.avatarUrl} alt=""/>:<UserRound/>}</div><div><b>{item.user.displayName}</b><small>{new Date(item.createdAt).toLocaleString('id-ID')}</small><p>{item.body}</p></div></div>):<p className="moment-no-comments">Belum ada komentar</p>}
+        </div>
+        <form className="moment-comment-form" onSubmit={(e)=>{e.preventDefault();void sendMomentComment();}}><input value={momentComment} onChange={(e)=>setMomentComment(e.target.value)} placeholder="Tulis komentar…" maxLength={300}/><button disabled={!momentComment.trim()||momentBusy}><Send/></button></form>
+        {momentsError&&<p className="moment-inline-error">{momentsError}</p>}
+      </section> : <section className="moments-page">
+        <h2>Momen</h2><div className="moment-tabs">{([['popular','Populer'],['new','Baru'],['mine','Punya saya']] as const).map(([key,label])=><button key={key} className={momentTab===key?'active':''} onClick={()=>setMomentTab(key)}>{label}</button>)}</div>
+        {momentsLoading?<div className="moments-empty">Memuat Momen…</div>:momentsError?<div className="moments-empty">{momentsError}<button onClick={()=>setMomentTab(momentTab)}>Coba lagi</button></div>:moments.length?<div className="moment-grid">{moments.map((m)=> <button className="moment-card" key={m.id} onClick={()=>void openMoment(m)}><span className="moment-card-inner">{m.imageUrl?<img src={m.imageUrl} alt="Momen"/>:<span className="moment-text-card">{m.body}</span>}{m.status!=='approved'&&<span className="moment-pending">{m.status==='pending'?'Menunggu persetujuan':'Ditolak'}</span>}<span className="moment-card-foot"><span><ChartBars/>{m.views}</span><span><Heart fill="currentColor"/>{m.likes}</span></span></span></button>)}</div>:<div className="moments-empty">Belum ada Momen</div>}
+      </section>)}
       {tab === 'messages' && <section className="simple-page"><MessageCircle size={34}/><h2>Pesan</h2><p>Menu pesan Amora Live.</p></section>}
       {tab === 'me' && <section className="simple-page"><UserRound size={34}/><h2>{profile?.displayName || profile?.username || 'Host'}</h2><p>Akun Host Amora Live</p><button className="secondary-button" onClick={logout}><LogOut size={17}/> Keluar</button></section>}
       {tab === 'live' && <section className="live-page">
