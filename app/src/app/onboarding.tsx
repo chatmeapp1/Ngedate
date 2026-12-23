@@ -56,7 +56,7 @@ export default function Onboarding() {
     if (!asset) return;
     setUploading(true);
     try {
-      setUser(await api.post<User>('/api/me/avatar', imageForm(asset.uri, asset.mimeType)));
+      setUser(await api.post<User>('/api/me/avatar', await imageForm(asset.uri, asset.mimeType, asset.file)));
     } catch (e) {
       Alert.alert('Gagal mengunggah', errorMessage(e));
     } finally {
