@@ -40,3 +40,30 @@
   .nav-icon{width:28px;height:27px}
   .nav-item.live-nav .nav-icon{width:52px;height:52px}
 }
+
+
+/* Second mobile refinement: compact all decorative controls to better match the APK scale */
+.home-header{min-height:94px;padding-top:2px}
+.amora-wordmark{width:148px;height:50px}
+.home-header p{font-size:13px;margin-top:4px}
+.header-actions{top:0;gap:5px}
+.header-actions button{width:28px;height:30px}
+.filter-tabs{gap:6px;margin:0 0 14px}
+.filter-tabs button{height:36px;font-size:12px;gap:5px;padding:0 5px}
+.filter-tabs button svg{width:14px;height:14px}
+.online-ring{width:13px;height:13px}
+.app-scroll{inset:0 0 64px;padding-left:12px;padding-right:12px}
+.bottom-nav{height:calc(62px + env(safe-area-inset-bottom));padding:4px 5px calc(4px + env(safe-area-inset-bottom))}
+.nav-item{gap:2px;padding:1px 0}
+.nav-icon{width:25px;height:24px}
+.nav-item small{font-size:8px}
+.nav-item.live-nav{transform:translateY(-5px)}
+.nav-item.live-nav .nav-icon{width:46px;height:46px;box-shadow:0 0 0 3px #17052f,0 3px 12px #c44bff33}
+@media(max-width:360px){
+ .home-header{min-height:88px}
+ .amora-wordmark{width:136px;height:46px}
+ .header-actions button{width:25px;height:27px}
+ .filter-tabs button{height:34px;font-size:11px}
+ .nav-icon{width:22px;height:22px}
+ .nav-item.live-nav .nav-icon{width:42px;height:42px}
+}
