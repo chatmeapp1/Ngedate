@@ -10,7 +10,8 @@ type Tab = 'home' | 'moments' | 'live' | 'messages' | 'me';
 type Filter = 'all' | 'new' | 'online';
 type Moment = { id:number; body:string|null; imageUrl:string|null; views:number; likes:number; comments:number; liked:boolean; createdAt:string; status:'pending'|'approved'|'rejected'; rejectReason:string|null; host:{id:number;displayName:string;avatarUrl:string|null;verified:boolean} };
 type MomentComment = { id:number; body:string; createdAt:string; user:{id:number;displayName:string;avatarUrl:string|null;verified:boolean;role:string;level:number|null} };
-type PublicUser = { id: string | number; displayName?: string; username?: string; name?: string; age?: number | null; avatarUrl?: string | null; avatar?: string; country?: string; countryCode?: string | null; isOnline?: boolean; online?: boolean; level?: number | null; vip?: number | null; vipLevel?: number | null };
+type PublicUser = { id: string | number; displayName?: string; username?: string; name?: string; age?: number | null; avatarUrl?: string | null; avatar?: string; country?: string; countryCode?: string | null; isOnline?: boolean; online?: boolean; level?: number | null; vip?: number | null; vipLevel?: number | null; bio?: string | null; followingCount?: number; followerCount?: number; likesCount?: number; lastActiveAt?: string | null; };
+
 
 const HOME_ASSET = 'https://raw.githubusercontent.com/chatmeapp1/Ngedate/main/app/assets/home/';
 const tabs: { id: Tab; label: string; asset: string }[] = [
@@ -40,6 +41,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home');
   const [filter, setFilter] = useState<Filter>('all');
   const [users, setUsers] = useState<PublicUser[]>([]);
+  const [selectedUser, setSelectedUser] = useState<PublicUser | null>(null);
   const [usersLoading, setUsersLoading] = useState(false);
   const [usersError, setUsersError] = useState('');
   const [momentTab, setMomentTab] = useState<'popular'|'new'|'mine'>('popular');
@@ -226,14 +228,34 @@ export default function App() {
   const visibleUsers = users;
   const userName = (u: PublicUser) => u.displayName || u.name || u.username || 'Pengguna Amora';
   const avatar = (u: PublicUser) => u.avatarUrl || u.avatar || '';
-  return <main className={`app-shell ${tab === 'moments' && selectedMoment ? 'moment-detail-open' : ''}`}>
+  return <main className={`app-shell ${tab === 'moments' && selectedMoment ? 'moment-detail-open' : ''} ${selectedUser ? 'profile-open' : ''}`}>
     <div className="app-scroll">
       <header className={`home-header ${tab === 'moments' ? 'moments-hidden' : ''}`}>
         <div className="amora-wordmark"><img src={HOME_ASSET + 'logo.webp'} alt="Amora"/></div>
         <div className="header-actions"><button aria-label="Peringkat"><img src={HOME_ASSET + 'trophy.webp'} alt=""/></button><button aria-label="Cari"><img src={HOME_ASSET + 'search.webp'} alt=""/></button></div>
         <p>Sapa pengguna yang sedang online</p>
       </header>
-      {tab === 'home' && <>
+      {selectedUser ? <section className="public-profile">
+        <div className="profile-hero" style={avatar(selectedUser)?{backgroundImage:`linear-gradient(180deg,#13092322,#160b2bf2),url("${avatar(selectedUser)}")`}:undefined}>
+          <button className="profile-back" onClick={()=>setSelectedUser(null)} aria-label="Kembali"><ArrowLeft/></button>
+          <button className="profile-more" aria-label="Lainnya">•••</button>
+          <div className="profile-identity">
+            <div className="profile-crest">{avatar(selectedUser)?<img src={avatar(selectedUser)} alt=""/>:<UserRound/>}</div>
+            <div className="profile-name-row"><h1>{userName(selectedUser)}</h1>{selectedUser.age!=null&&<span>{selectedUser.age}</span>}
+              {selectedUser.level!=null&&<span className={`level-badge level-${Math.max(0,Math.min(10,selectedUser.level))}`}><Gem size={12}/>{selectedUser.level}</span>}
+              {(selectedUser.vip||selectedUser.vipLevel)&&<span className="vip-badge"><Crown size={12}/> VIP {selectedUser.vip||selectedUser.vipLevel}</span>}
+            </div>
+            <div className="profile-chips"><span>🇮🇩 {selectedUser.country||selectedUser.countryCode||'Indonesia'}</span><span><i className={selectedUser.isOnline||selectedUser.online?'online-dot':''}/>{selectedUser.isOnline||selectedUser.online?'Online':'Aktif baru-baru ini'}</span></div>
+            <span className="profile-id">ID {selectedUser.id}</span>
+          </div>
+        </div>
+        <div className="profile-content">
+          <div className="profile-stats"><div><b>{selectedUser.followingCount??0}</b><span>Mengikuti</span></div><div><b>{selectedUser.followerCount??0}</b><span>Pengikut</span></div><div><b>{selectedUser.likesCount??0}</b><span>Disukai</span></div></div>
+          <p className="profile-bio">{selectedUser.bio||'Belum ada bio'}</p>
+          <div className="profile-note"><Sparkles size={17}/><span>Sapaanmu gratis. Kalau pengguna membalas, koin mereka ditahan dan masuk ke kamu setelah kamu membalas lagi.</span></div>
+        </div>
+        <div className="profile-actions"><button className="profile-like" aria-label="Sukai"><Heart/></button><button className="profile-message" onClick={()=>{setSelectedUser(null);setTab('messages')}}><MessageCircle size={19}/> Sapa sekarang · Gratis</button></div>
+      </section> : tab === 'home' && <>
         <div className="filter-tabs">
           <button className={filter === 'all' ? 'selected' : ''} onClick={() => setFilter('all')}><Globe/>Semua</button>
           <button className={filter === 'new' ? 'selected' : ''} onClick={() => setFilter('new')}><Zap/>Baru</button>
@@ -241,7 +263,7 @@ export default function App() {
         </div>
         {usersLoading ? <div className="home-state">Memuat pengguna Amora…</div> : usersError ? <div className="home-state"><p>{usersError}</p><button onClick={() => setTab('home')}>Coba lagi</button><small>Endpoint daftar pengguna perlu disesuaikan dengan API aplikasi utama.</small></div> :
           visibleUsers.length ? <div className="user-grid">{visibleUsers.map((u) => <article className="user-card" key={u.id}>
-            {avatar(u) ? <img src={avatar(u)} alt={userName(u)}/> : <div className="user-avatar-fallback">{userName(u).slice(0,1).toUpperCase()}</div>}
+            {avatar(u) ? <img className="user-card-photo" src={avatar(u)} alt={userName(u)} onClick={()=>setSelectedUser(u)}/> : <div className="user-avatar-fallback" onClick={()=>setSelectedUser(u)}>{userName(u).slice(0,1).toUpperCase()}</div>}
             <div className="country-chip">🇮🇩 {u.country || u.countryCode || 'Indonesia'}</div>
             <span className={u.isOnline || u.online ? 'user-online active' : 'user-online'}/>
             <div className="user-meta"><div className="member-badges">{u.level != null ? <span className={`level-badge level-${Math.max(0, Math.min(10, u.level))}`}><Gem size={10}/> {u.level}</span> : null}{(u.vip || u.vipLevel) ? <span className="vip-badge"><Crown size={10}/> VIP {u.vip || u.vipLevel}</span> : null}</div><div className="member-name"><b>{userName(u)}</b>{u.age ? <span>{u.age}</span> : null}</div></div>
