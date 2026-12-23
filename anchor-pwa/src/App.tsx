@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AgoraRTC, { type IAgoraRTCClient, type ICameraVideoTrack, type IMicrophoneAudioTrack } from 'agora-rtc-sdk-ng';
-import { Camera, CircleStop, LogOut, MessageCircle, Mic, MicOff, Radio, ShieldCheck, Sparkles, UserRound, Video, Crown, Globe, Zap, Gem, Heart, Eye, Send, ArrowLeft, Trash2, CheckCircle2 } from 'lucide-react';
+import { Camera, CircleStop, LogOut, MessageCircle, Mic, MicOff, Radio, ShieldCheck, Sparkles, UserRound, Video, Crown, Globe, Zap, Gem, Heart, Eye, Send, ArrowLeft, Trash2, CheckCircle2, UserPlus, UserCheck } from 'lucide-react';
 import { api, login, restoreSession, saveSession } from './api';
 
 type HostProfile = { id: number; displayName?: string; username?: string; role: string; avatarUrl?: string };
@@ -10,7 +10,7 @@ type Tab = 'home' | 'moments' | 'live' | 'messages' | 'me';
 type Filter = 'all' | 'new' | 'online';
 type Moment = { id:number; body:string|null; imageUrl:string|null; views:number; likes:number; comments:number; liked:boolean; createdAt:string; status:'pending'|'approved'|'rejected'; rejectReason:string|null; host:{id:number;displayName:string;avatarUrl:string|null;verified:boolean} };
 type MomentComment = { id:number; body:string; createdAt:string; user:{id:number;displayName:string;avatarUrl:string|null;verified:boolean;role:string;level:number|null} };
-type PublicUser = { id: string | number; displayName?: string; username?: string; name?: string; age?: number | null; avatarUrl?: string | null; avatar?: string; country?: string; countryCode?: string | null; isOnline?: boolean; online?: boolean; level?: number | null; vip?: number | null; vipLevel?: number | null; checkinFrame?: number | null; frameChoice?: 'vip'|'checkin'|null; bio?: string | null; followingCount?: number; followerCount?: number; likesCount?: number; lastActiveAt?: string | null; };
+type PublicUser = { id: string | number; displayName?: string; username?: string; name?: string; age?: number | null; avatarUrl?: string | null; avatar?: string; country?: string; countryCode?: string | null; isOnline?: boolean; online?: boolean; level?: number | null; vip?: number | null; vipLevel?: number | null; checkinFrame?: number | null; frameChoice?: 'vip'|'checkin'|null; bio?: string | null; followingCount?: number; followerCount?: number; likesCount?: number; followers?: number; following?: number; likes?: number; isLiked?: boolean; isFollowing?: boolean; lastActiveAt?: string | null; };
 
 
 const HOME_ASSET = 'https://raw.githubusercontent.com/chatmeapp1/Ngedate/main/app/assets/home/';
@@ -228,6 +228,48 @@ export default function App() {
   const visibleUsers = users;
   const userName = (u: PublicUser) => u.displayName || u.name || u.username || 'Pengguna Amora';
   const avatar = (u: PublicUser) => u.avatarUrl || u.avatar || '';
+
+  useEffect(() => {
+    if (!selectedUser) return;
+    let active = true;
+    api.get<PublicUser>(`/api/members/${selectedUser.id}`)
+      .then((detail) => { if (active) setSelectedUser((current) => current && String(current.id) === String(detail.id) ? { ...current, ...detail } : current); })
+      .catch((e: unknown) => { if (active) setUsersError(e instanceof Error ? e.message : 'Gagal memuat profil pengguna'); });
+    return () => { active = false; };
+  }, [selectedUser?.id]);
+
+  async function toggleProfileLike() {
+    if (!selectedUser) return;
+    const current = selectedUser;
+    const wasLiked = !!current.isLiked;
+    setSelectedUser({ ...current, isLiked: !wasLiked, likes: Math.max(0, Number(current.likes ?? current.likesCount ?? 0) + (wasLiked ? -1 : 1)), likesCount: Math.max(0, Number(current.likes ?? current.likesCount ?? 0) + (wasLiked ? -1 : 1)) });
+    try {
+      const result = wasLiked
+        ? await api.del<{ isLiked: boolean; likes: number }>(`/api/users/${current.id}/like`)
+        : await api.post<{ isLiked: boolean; likes: number; matched?: boolean }>(`/api/users/${current.id}/like`);
+      setSelectedUser((u) => u && String(u.id) === String(current.id) ? { ...u, isLiked: result.isLiked, likes: result.likes, likesCount: result.likes } : u);
+    } catch (e) {
+      setSelectedUser(current);
+      setUsersError(e instanceof Error ? e.message : 'Gagal memperbarui suka');
+    }
+  }
+
+  async function toggleProfileFollow() {
+    if (!selectedUser) return;
+    const current = selectedUser;
+    const wasFollowing = !!current.isFollowing;
+    const count = Number(current.followers ?? current.followerCount ?? 0);
+    setSelectedUser({ ...current, isFollowing: !wasFollowing, followers: Math.max(0, count + (wasFollowing ? -1 : 1)), followerCount: Math.max(0, count + (wasFollowing ? -1 : 1)) });
+    try {
+      const result = wasFollowing
+        ? await api.del<{ isFollowing: boolean; followers: number; likes: number }>(`/api/users/${current.id}/follow`)
+        : await api.post<{ isFollowing: boolean; followers: number; likes: number }>(`/api/users/${current.id}/follow`);
+      setSelectedUser((u) => u && String(u.id) === String(current.id) ? { ...u, isFollowing: result.isFollowing, followers: result.followers, followerCount: result.followers } : u);
+    } catch (e) {
+      setSelectedUser(current);
+      setUsersError(e instanceof Error ? e.message : 'Gagal memperbarui ikuti');
+    }
+  }
   return <main className={`app-shell ${tab === 'moments' && selectedMoment ? 'moment-detail-open' : ''} ${selectedUser ? 'profile-open' : ''}`}>
     <div className="app-scroll">
       <header className={`home-header ${tab === 'moments' ? 'moments-hidden' : ''}`}>
@@ -250,11 +292,11 @@ export default function App() {
           </div>
         </div>
         <div className="profile-content">
-          <div className="profile-stats"><div><b>{selectedUser.followingCount??0}</b><span>Mengikuti</span></div><div><b>{selectedUser.followerCount??0}</b><span>Pengikut</span></div><div><b>{selectedUser.likesCount??0}</b><span>Disukai</span></div></div>
+          <div className="profile-stats"><div><b>{selectedUser.following??selectedUser.followingCount??0}</b><span>Mengikuti</span></div><div><b>{selectedUser.followers??selectedUser.followerCount??0}</b><span>Pengikut</span></div><div><b>{selectedUser.likes??selectedUser.likesCount??0}</b><span>Disukai</span></div></div>
           <p className="profile-bio">{selectedUser.bio||'Belum ada bio'}</p>
           <div className="profile-note"><Sparkles size={17}/><span>Sapaanmu gratis. Kalau pengguna membalas, koin mereka ditahan dan masuk ke kamu setelah kamu membalas lagi.</span></div>
         </div>
-        <div className="profile-actions"><button className="profile-like" aria-label="Sukai"><Heart/></button><button className="profile-message" onClick={()=>{setSelectedUser(null);setTab('messages')}}><MessageCircle size={19}/> Sapa sekarang · Gratis</button></div>
+        <div className="profile-actions"><button className={`profile-like ${selectedUser.isLiked ? "is-liked" : ""}`} aria-label={selectedUser.isLiked ? "Batal sukai" : "Sukai"} onClick={toggleProfileLike}><Heart fill={selectedUser.isLiked ? "currentColor" : "none"}/></button><button className={`profile-follow ${selectedUser.isFollowing ? "is-following" : ""}`} aria-label={selectedUser.isFollowing ? "Berhenti mengikuti" : "Ikuti"} onClick={toggleProfileFollow}>{selectedUser.isFollowing ? <UserCheck/> : <UserPlus/>}<span>{selectedUser.isFollowing ? "Diikuti" : "Ikuti"}</span></button><button className="profile-message" onClick={()=>{setSelectedUser(null);setTab('messages')}}><MessageCircle size={19}/> Sapa sekarang · Gratis</button></div>
       </section> : tab === 'home' && <>
         <div className="filter-tabs">
           <button className={filter === 'all' ? 'selected' : ''} onClick={() => setFilter('all')}><Globe/>Semua</button>
