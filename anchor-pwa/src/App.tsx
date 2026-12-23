@@ -305,6 +305,16 @@ export default function App() {
       window.removeEventListener('pageshow', refreshOnReturn);
     };
   }, [signedIn, tab, activeConversation?.id, profile?.id]);
+  async function backToInbox(){
+    setActiveConversation(null);
+    setChatError('');
+    try {
+      const latest = await api.get<Conversation[]>('/api/conversations');
+      setConversations(latest);
+    } catch (e) {
+      setChatError(e instanceof Error ? e.message : 'Gagal memperbarui daftar pesan');
+    }
+  }
   async function openConversation(conv:Conversation){setChatBusy(true);setChatError('');try{const pair=await Promise.all([api.get<Conversation>('/api/conversations/'+conv.id),api.get<ChatMessage[]>('/api/conversations/'+conv.id+'/messages?limit=30')]);setActiveConversation(pair[0]);setChatMessages(pair[1]);await api.post('/api/conversations/'+conv.id+'/read');}catch(e){setChatError(e instanceof Error?e.message:'Gagal membuka chat');}finally{setChatBusy(false);}}
   async function startConversation(user:PublicUser){setChatBusy(true);try{const conv=await api.post<Conversation>('/api/conversations',{userId:Number(user.id)});setSelectedUser(null);setTab('messages');await openConversation(conv);}catch(e){setChatError(e instanceof Error?e.message:'Gagal memulai chat');setTab('messages');}finally{setChatBusy(false);}}
   async function sendChatMessage(e:React.FormEvent){e.preventDefault();if(!activeConversation||!chatText.trim()||chatBusy)return;setChatBusy(true);try{const r=await api.post<{message:ChatMessage}>('/api/conversations/'+activeConversation.id+'/messages',{body:chatText.trim()});setChatMessages(old=>old.concat(r.message));setChatText('');}catch(e){setChatError(e instanceof Error?e.message:'Pesan gagal dikirim');}finally{setChatBusy(false);}}
@@ -473,7 +483,7 @@ export default function App() {
       </section>)}
       {tab === 'messages' && <section className="messages-page">
 {activeConversation ? <>
-<header className="chat-header"><button onClick={()=>setActiveConversation(null)} aria-label="Kembali"><ArrowLeft size={18}/></button><div className="chat-peer-avatar">{activeConversation.peer?.avatarUrl ? <img src={activeConversation.peer.avatarUrl} alt=""/> : <UserRound size={17}/>}</div><div className="chat-peer-title"><b>{activeConversation.peer?.displayName || 'Pengguna'}</b><small>{activeConversation.peer?.online ? 'Online' : 'Aktif baru-baru ini'}</small></div></header>
+<header className="chat-header"><button onClick={()=>void backToInbox()} aria-label="Kembali"><ArrowLeft size={18}/></button><div className="chat-peer-avatar">{activeConversation.peer?.avatarUrl ? <img src={activeConversation.peer.avatarUrl} alt=""/> : <UserRound size={17}/>}</div><div className="chat-peer-title"><b>{activeConversation.peer?.displayName || 'Pengguna'}</b><small>{activeConversation.peer?.online ? 'Online' : 'Aktif baru-baru ini'}</small></div></header>
 <div className="chat-hint">Pesanmu gratis. Koin masuk saat kamu membalas pesan dari pengguna.</div>
 <div className="chat-thread">{chatMessages.map(m=><div key={m.id} className={'chat-bubble '+(m.senderId===profile?.id?'mine':'theirs')}>{m.type==='gift' ? <div className="chat-gift-card"><div className="chat-gift-art">{m.gift?.animationAlphaUrl && m.gift?.animationAlphaLayout ? <GiftAlphaVideo className="chat-gift-alpha" src={mediaAssetUrl(m.gift.animationAlphaUrl)} poster={mediaAssetUrl(m.gift.imageUrl || '')} layout={m.gift.animationAlphaLayout}/> : m.gift?.animationUrl ? <video className="chat-gift-animation" src={mediaAssetUrl(m.gift.animationUrl)} poster={mediaAssetUrl(m.gift.imageUrl||'')} autoPlay muted loop playsInline preload="metadata" onError={e=>{e.currentTarget.style.display='none';}}/> : m.gift?.imageUrl ? <img src={mediaAssetUrl(m.gift.imageUrl)} alt={m.gift.name||'Gift'} loading="lazy" onError={e=>{e.currentTarget.style.display='none';}}/> : <span>{m.gift?.icon||'🎁'}</span>}</div><div className="chat-gift-info"><b>{m.gift?.name||'Gift'} x{m.gift?.count||1}</b><strong>💎 {m.hostIncome ?? m.gift?.price ?? 0}</strong></div></div> : m.type==='image'||m.type==='video' ? '🔒 Media privat · '+m.mediaPrice+' koin' : m.type==='giftreq' ? '🎁 Permintaan gift' : m.body}<small>{new Date(m.createdAt).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</small></div>)}</div>
 {emojiOpen && <div className="chat-emoji-panel">{'😀 😃 😄 😁 😆 😅 😂 🤣 😍 🥰 😘 😎 ❤️ 💕 🔥 ✨ 👍 👏 🙏 🎉 🎁 🍔 🐱 ⚽ 💎 👑'.split(' ').map((e,i)=><button type="button" key={i} onClick={()=>setChatText(t=>t+e)}>{e}</button>)}</div>}
