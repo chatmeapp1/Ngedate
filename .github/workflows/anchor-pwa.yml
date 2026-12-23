@@ -1,0 +1,29 @@
+name: Anchor PWA build
+
+on:
+  push:
+    branches: [feature/anchor-pwa]
+    paths:
+      - "anchor-pwa/**"
+      - ".github/workflows/anchor-pwa.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "anchor-pwa/**"
+      - ".github/workflows/anchor-pwa.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: anchor-pwa
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: anchor-pwa/package.json
+      - run: npm install
+      - run: npm run build
