@@ -67,3 +67,24 @@
  .nav-icon{width:22px;height:22px}
  .nav-item.live-nav .nav-icon{width:42px;height:42px}
 }
+
+
+/* Refined user-card chat action */
+.user-chat{
+  width:36px;
+  height:36px;
+  right:12px;
+  bottom:12px;
+  border:1.5px solid #ffd77a;
+  background:linear-gradient(145deg,#c64de7,#7832c8);
+  box-shadow:0 2px 8px #0008, inset 0 1px 2px #ffffff35;
+}
+.user-chat svg{
+  width:18px;
+  height:18px;
+  stroke-width:2;
+}
+@media(max-width:360px){
+  .user-chat{width:33px;height:33px;right:10px;bottom:10px}
+  .user-chat svg{width:16px;height:16px}
+}
