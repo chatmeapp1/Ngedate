@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createElement, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,6 +25,35 @@ export function BirthDatePicker({ value, onChange, children }: { value: string |
     setShow(Platform.OS === 'ios');
     if (e.type === 'set' && d) onChange(toIsoDate(d));
   };
+  if (Platform.OS === 'web') {
+    return (
+      <>
+        {createElement('input', {
+          type: 'date',
+          value: value ?? '',
+          min: '1940-01-01',
+          max: toIsoDate(maxBirthDate()),
+          onChange: (event: { currentTarget: { value: string } }) => {
+            if (event.currentTarget.value) onChange(event.currentTarget.value);
+          },
+          'aria-label': 'Tanggal lahir',
+          style: {
+            width: '100%',
+            minHeight: 52,
+            boxSizing: 'border-box',
+            border: '1px solid #e5e7eb',
+            borderRadius: 14,
+            background: '#ffffff',
+            padding: '0 14px',
+            color: '#242033',
+            fontSize: 16,
+            fontFamily: 'inherit',
+          },
+        } as any)}
+      </>
+    );
+  }
+
   return (
     <>
       {children(() => setShow(true))}
