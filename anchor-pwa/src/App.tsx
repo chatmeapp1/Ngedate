@@ -229,30 +229,47 @@ export default function App() {
       } catch { /* polling tetap menjadi cadangan */ }
     };
 
-    const onNewMessage = (event: {conversationId?:number;message?:ChatMessage;conversation?:Conversation}) => {
-      const message = event?.message;
-      const conversationId = Number(event?.conversationId);
-      if (!alive || !message || !Number.isFinite(conversationId)) return;
+    const onNewMessage = async (event: {conversationId?:number;message?:ChatMessage;conversation?:Conversation} | ChatMessage) => {
+      const wrapped = event as {conversationId?:number;message?:ChatMessage;conversation?:Conversation};
+      const message = wrapped?.message || event as ChatMessage;
+      const conversationId = Number(wrapped?.conversationId ?? message?.conversationId);
+      if (!alive || !message || !Number.isFinite(conversationId) || !message.id) return;
 
-      // Perbarui inbox secara immutable agar React selalu menerima state terbaru.
-      if (event.conversation) {
+      const isGift = String(message.type || '').toLowerCase() === 'gift' || !!message.gift;
+      const normalizedMessage = {...message, type: isGift ? 'gift' : message.type};
+      if (wrapped.conversation) {
         setConversations(current => [
-          {...event.conversation!, unread: activeConversationRef.current?.id === conversationId ? 0 : event.conversation!.unread},
+          {...wrapped.conversation!, unread: activeConversationRef.current?.id === conversationId ? 0 : wrapped.conversation!.unread},
           ...current.filter(c => c.id !== conversationId),
         ]);
       } else {
         setConversations(current => current.map(c => c.id === conversationId
-          ? {...c, lastMessagePreview: message.body || (message.type === 'gift' ? '🎁 Gift' : c.lastMessagePreview)}
+          ? {...c, lastMessagePreview: normalizedMessage.body || (isGift ? '🎁 Gift' : c.lastMessagePreview)}
           : c));
       }
 
-      // Tambahkan ke array chat yang sedang ditampilkan; functional update menghindari stale state.
       if (activeConversationRef.current?.id === conversationId) {
-        if (message.type === 'gift' && message.senderId !== profileIdRef.current) setGiftCelebration(message);
-        setChatMessages(current => current.some(m => m.id === message.id)
-          ? current
-          : [...current, message].sort((x,y) => new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime()));
-        if (message.senderId !== profileIdRef.current) {
+        setChatMessages(current => current.some(m => m.id === normalizedMessage.id)
+          ? current.map(m => m.id === normalizedMessage.id ? {...m, ...normalizedMessage} : m)
+          : [...current, normalizedMessage].sort((x,y) => new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime()));
+
+        // Ambil ulang data dari API agar objek gift (gambar, video animasi, diamond) lengkap.
+        if (isGift) {
+          try {
+            const latest = await api.get<ChatMessage[]>('/api/conversations/' + conversationId + '/messages?limit=100');
+            if (!alive || activeConversationRef.current?.id !== conversationId) return;
+            setChatMessages(current => {
+              const byId = new Map<number, ChatMessage>();
+              [...current, ...latest].forEach(item => byId.set(item.id, item));
+              return [...byId.values()].sort((x,y) => new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime());
+            });
+            const fullGift = latest.find(item => item.id === normalizedMessage.id) || normalizedMessage;
+            if (fullGift.senderId !== profileIdRef.current) setGiftCelebration({...fullGift, type:'gift'});
+          } catch {
+            if (normalizedMessage.senderId !== profileIdRef.current) setGiftCelebration({...normalizedMessage, type:'gift'});
+          }
+        }
+        if (normalizedMessage.senderId !== profileIdRef.current) {
           api.post('/api/conversations/' + conversationId + '/read').catch(() => undefined);
         }
       }
