@@ -164,23 +164,13 @@ function extEnable(e: Engine, a: AgoraLib, m: TencentBeautyNative, on: boolean):
   return r;
 }
 
-/** Host: video yang dikirim ke penonton dibalik kiri-kanan (cermin). Disimpan di HP. */
-const MIRROR_KEY = 'amora.live.mirrorOut';
-let mirrorOut = false;
-storage
-  .get(MIRROR_KEY)
-  .then((v) => {
-    mirrorOut = v === '1';
-  })
-  .catch(() => {});
-
+/** Video siaran selalu normal; pengaturan cermin hanya berlaku untuk preview host. */
 function encoderConfig(a: any, k: ResolutionKey) {
-  const M = a?.VideoMirrorModeType;
   return {
     dimensions: { width: RESOLUTIONS[k].width, height: RESOLUTIONS[k].height },
     frameRate: 15,
     orientationMode: a.OrientationMode.OrientationModeFixedPortrait,
-    mirrorMode: mirrorOut ? (M?.VideoMirrorModeEnabled ?? 1) : (M?.VideoMirrorModeDisabled ?? 2),
+    mirrorMode: a.VideoMirrorModeType.VideoMirrorModeDisabled,
   };
 }
 
@@ -218,6 +208,17 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
   const frontRef = useRef(true);
   const [beauty, setBeautyState] = useState<Beauty>(NO_BEAUTY);
   const [beautyOk, setBeautyOk] = useState(true); // false = HP / APK tidak mendukung efek kecantikan
+  // Mirror hanya untuk preview host; video ke penonton selalu normal.
+  const [mirror, setMirrorState] = useState(true);
+  useEffect(() => {
+    storage.get('amora.live.previewMirror')
+      .then((v) => setMirrorState(v === null || v === undefined ? true : v === '1'))
+      .catch(() => {});
+  }, []);
+  const setMirror = useCallback((on: boolean) => {
+    setMirrorState(on);
+    storage.set('amora.live.previewMirror', on ? '1' : '0').catch(() => {});
+  }, []);
   const available = !!appId && hasAgora();
 
   // Siapkan mesin dan pratinjau kamera
@@ -682,34 +683,16 @@ export function useAgoraHost(appId: string | null, beautyEngine: BeautyEngine = 
         <RenderView
           a={a}
           style={StyleSheet.absoluteFill}
-          canvas={{ uid: 0, sourceType: a.VideoSourceType.VideoSourceCustom, renderMode: a.RenderModeType.RenderModeHidden, mirrorMode: front ? a.VideoMirrorModeType.VideoMirrorModeEnabled : a.VideoMirrorModeType.VideoMirrorModeDisabled }}
+          canvas={{ uid: 0, sourceType: a.VideoSourceType.VideoSourceCustom, renderMode: a.RenderModeType.RenderModeHidden, mirrorMode: mirror ? a.VideoMirrorModeType.VideoMirrorModeEnabled : a.VideoMirrorModeType.VideoMirrorModeDisabled }}
         />
       );
     }
-    return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden }} />;
-  }, [ready, gp, front, extOn]);
+    return <RenderView a={a} style={StyleSheet.absoluteFill} canvas={{ uid: 0, renderMode: a.RenderModeType.RenderModeHidden, mirrorMode: mirror ? a.VideoMirrorModeType.VideoMirrorModeEnabled : a.VideoMirrorModeType.VideoMirrorModeDisabled }} />;
+  }, [ready, gp, extOn, mirror]);
 
   const setFxEnabled = useCallback((on: boolean) => {
     fxRef.current = on;
     if (extReadyRef.current && extRef.current) tencentBeauty()?.setExtBypass?.(!on);
-  }, []);
-
-  const [mirror, setMirrorState] = useState(mirrorOut);
-  useEffect(() => {
-    storage
-      .get(MIRROR_KEY)
-      .then((v) => setMirrorState(v === '1'))
-      .catch(() => {});
-  }, []);
-  const setMirror = useCallback((on: boolean) => {
-    mirrorOut = on;
-    setMirrorState(on);
-    storage.set(MIRROR_KEY, on ? '1' : '0').catch(() => {});
-    try {
-      if (engine) engine.setVideoEncoderConfiguration(encoderConfig(agoraLib(), resRef.current));
-    } catch {
-      /* abaikan */
-    }
   }, []);
 
   return { mirror, setMirror, setFxEnabled, available, ready, streaming, connecting, reconnecting, netQuality, start, stop, switchCamera, mute, snapshot, silentMs, Preview, res, setResolution, beauty, setBeauty, beautyOk, gpuActive: gp, gpuWanted: beautyEngine !== 'agora', gpuWhy: gpWhy, filterList: async () => extModule(activeRef.current)?.filters?.() ?? [],
