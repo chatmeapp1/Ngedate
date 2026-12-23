@@ -234,3 +234,8 @@
 .profile-like svg{width:27px;height:27px}
 .profile-message{height:58px;flex:1;border:0;border-radius:32px;background:linear-gradient(105deg,#8b4be9,#e63c9c);color:white;display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px;font-weight:850;box-shadow:0 5px 16px #0005}
 @media(max-width:360px){.profile-name-row h1{font-size:22px}.profile-hero{flex-basis:46%}.profile-message{font-size:14px}.profile-content{padding-inline:14px}}
+
+/* Decorative rank/avatar frame from the Android app assets */
+.profile-crest{position:relative;overflow:visible;border:0;background:transparent;box-shadow:none;isolation:isolate}
+.profile-crest img{position:relative;z-index:0;width:100%;height:100%;object-fit:cover;border-radius:50%;border:2px solid #f4cf69;box-shadow:0 3px 12px #0009}
+.profile-crest:after{content:"";position:absolute;z-index:2;inset:-12px;background:url("https://raw.githubusercontent.com/chatmeapp1/Ngedate/main/app/assets/rank-frame.png") center/100% 100% no-repeat;pointer-events:none}
