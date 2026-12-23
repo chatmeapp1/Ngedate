@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AgoraRTC, { type IAgoraRTCClient, type ICameraVideoTrack, type IMicrophoneAudioTrack } from 'agora-rtc-sdk-ng';
-import { Camera, CircleStop, Image, LogOut, MessageCircle, Mic, MicOff, Radio, ShieldCheck, Sparkles, UserRound, Video, Crown, Globe, Zap } from 'lucide-react';
+import { Camera, CircleStop, Image, LogOut, MessageCircle, Mic, MicOff, Radio, ShieldCheck, Sparkles, UserRound, Video, Crown, Globe, Zap, Gem } from 'lucide-react';
 import { api, login, restoreSession, saveSession } from './api';
 
 type HostProfile = { id: number; displayName?: string; username?: string; role: string; avatarUrl?: string };
@@ -8,7 +8,7 @@ type LiveMine = { current: { id: number; status: string } | null; provider?: 'ag
 type LiveIngest = { id: number; provider: 'agora' | 'mediamtx'; agora?: { appId: string; channel: string; uid: number; token: string | null } };
 type Tab = 'home' | 'moments' | 'live' | 'messages' | 'me';
 type Filter = 'all' | 'new' | 'online';
-type PublicUser = { id: string | number; displayName?: string; username?: string; name?: string; age?: number | null; avatarUrl?: string | null; avatar?: string; country?: string; countryCode?: string | null; isOnline?: boolean; online?: boolean; vipLevel?: number; vip?: number; level?: number };
+type PublicUser = { id: string | number; displayName?: string; username?: string; name?: string; age?: number | null; avatarUrl?: string | null; avatar?: string; country?: string; countryCode?: string | null; isOnline?: boolean; online?: boolean; level?: number | null; vip?: number | null; vipLevel?: number | null };
 
 const HOME_ASSET = 'https://raw.githubusercontent.com/chatmeapp1/Ngedate/main/app/assets/home/';
 const tabs: { id: Tab; label: string; asset: string }[] = [
@@ -181,7 +181,7 @@ export default function App() {
             {avatar(u) ? <img src={avatar(u)} alt={userName(u)}/> : <div className="user-avatar-fallback">{userName(u).slice(0,1).toUpperCase()}</div>}
             <div className="country-chip">🇮🇩 {u.country || u.countryCode || 'Indonesia'}</div>
             <span className={u.isOnline || u.online ? 'user-online active' : 'user-online'}/>
-            <div className="user-meta">{(u.vipLevel || u.vip || u.level) ? <span className="vip-badge"><Crown size={12}/> VIP {u.vipLevel || u.vip || u.level}</span> : null}<b>{userName(u)}</b>{u.age ? <span>{u.age}</span> : null}</div>
+            <div className="user-meta">{u.level != null ? <span className={`level-badge level-${Math.max(0, Math.min(10, u.level))}`}><Gem size={12}/> {u.level}</span> : null}{(u.vip || u.vipLevel) ? <span className="vip-badge"><Crown size={12}/> VIP {u.vip || u.vipLevel}</span> : null}<b>{userName(u)}</b>{u.age ? <span>{u.age}</span> : null}</div>
             <button className="user-chat" aria-label={`Pesan ${userName(u)}`} onClick={() => setTab('messages')}><MessageCircle size={19}/></button>
           </article>)}</div> : <div className="home-state">Belum ada pengguna untuk ditampilkan.</div>}
       </>}
