@@ -1,0 +1,9 @@
+{
+  "name": "Amora Live Host Studio",
+  "short_name": "Amora Host",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#100b1d",
+  "theme_color": "#100b1d",
+  "description": "Studio live khusus Host Amora Live"
+}
