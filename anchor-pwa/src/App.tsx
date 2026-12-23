@@ -226,7 +226,7 @@ export default function App() {
   const visibleUsers = users;
   const userName = (u: PublicUser) => u.displayName || u.name || u.username || 'Pengguna Amora';
   const avatar = (u: PublicUser) => u.avatarUrl || u.avatar || '';
-  return <main className="app-shell">
+  return <main className={`app-shell ${tab === 'moments' && selectedMoment ? 'moment-detail-open' : ''}`}>
     <div className="app-scroll">
       <header className={`home-header ${tab === 'moments' ? 'moments-hidden' : ''}`}>
         <div className="amora-wordmark"><img src={HOME_ASSET + 'logo.webp'} alt="Amora"/></div>
