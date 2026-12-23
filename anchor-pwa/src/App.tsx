@@ -181,7 +181,7 @@ export default function App() {
             {avatar(u) ? <img src={avatar(u)} alt={userName(u)}/> : <div className="user-avatar-fallback">{userName(u).slice(0,1).toUpperCase()}</div>}
             <div className="country-chip">🇮🇩 {u.country || u.countryCode || 'Indonesia'}</div>
             <span className={u.isOnline || u.online ? 'user-online active' : 'user-online'}/>
-            <div className="user-meta">{u.level != null ? <span className={`level-badge level-${Math.max(0, Math.min(10, u.level))}`}><Gem size={12}/> {u.level}</span> : null}{(u.vip || u.vipLevel) ? <span className="vip-badge"><Crown size={12}/> VIP {u.vip || u.vipLevel}</span> : null}<b>{userName(u)}</b>{u.age ? <span>{u.age}</span> : null}</div>
+            <div className="user-meta"><div className="member-badges">{u.level != null ? <span className={`level-badge level-${Math.max(0, Math.min(10, u.level))}`}><Gem size={10}/> {u.level}</span> : null}{(u.vip || u.vipLevel) ? <span className="vip-badge"><Crown size={10}/> VIP {u.vip || u.vipLevel}</span> : null}</div><div className="member-name"><b>{userName(u)}</b>{u.age ? <span>{u.age}</span> : null}</div></div>
             <button className="user-chat" aria-label={`Pesan ${userName(u)}`} onClick={() => setTab('messages')}><MessageCircle size={19}/></button>
           </article>)}</div> : <div className="home-state">Belum ada pengguna untuk ditampilkan.</div>}
       </>}
