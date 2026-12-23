@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
-type Props = { src: string; layout: string; className?: string };
+type Props = { src: string; layout: string; poster?: string; className?: string };
 
 // Browser equivalent of Android AlphaVideoView: color plane + green-channel alpha mask.
-export default function GiftAlphaVideo({ src, layout, className }: Props) {
+export default function GiftAlphaVideo({ src, layout, poster, className }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
+  const [rendered, setRendered] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -56,6 +57,7 @@ export default function GiftAlphaVideo({ src, layout, className }: Props) {
           }
           ctx.clearRect(0,0,W,H);
           ctx.putImageData(pixels,0,0);
+          if (!rendered) setRendered(true);
         } catch { setFailed(true); stopped = true; return; }
       }
       raf = requestAnimationFrame(draw);
@@ -65,11 +67,12 @@ export default function GiftAlphaVideo({ src, layout, className }: Props) {
     video.addEventListener('error', () => setFailed(true));
     if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) start();
     return () => { stopped = true; cancelAnimationFrame(raf); video.removeEventListener('loadeddata', start); };
-  }, [src, layout]);
+  }, [src, layout, rendered]);
 
   return <div className={className}>
+    {poster && <img className="gift-alpha-poster" src={poster} alt="Gift"/>}
     <video ref={videoRef} src={src} muted autoPlay loop playsInline crossOrigin="anonymous" preload="auto" />
-    <canvas ref={canvasRef} />
+    <canvas ref={canvasRef} style={{ opacity: rendered && !failed ? 1 : 0 }}/>
     {failed && <span className="gift-alpha-fallback">🎁</span>}
   </div>;
 }
