@@ -10,12 +10,13 @@ type Tab = 'home' | 'moments' | 'live' | 'messages' | 'me';
 type Filter = 'all' | 'new' | 'online';
 type PublicUser = { id: string | number; displayName?: string; username?: string; name?: string; age?: number; avatarUrl?: string; avatar?: string; country?: string; isOnline?: boolean; online?: boolean; vipLevel?: number; level?: number };
 
-const tabs: { id: Tab; label: string; Icon: typeof Home }[] = [
-  { id: 'home', label: 'Beranda', Icon: Home },
-  { id: 'moments', label: 'Momen', Icon: Image },
-  { id: 'live', label: 'Live', Icon: Video },
-  { id: 'messages', label: 'Pesan', Icon: MessageCircle },
-  { id: 'me', label: 'Saya', Icon: UserRound },
+const HOME_ASSET = 'https://raw.githubusercontent.com/chatmeapp1/Ngedate/main/app/assets/home/';
+const tabs: { id: Tab; label: string; asset: string }[] = [
+  { id: 'home', label: 'Beranda', asset: 'tab_home.webp' },
+  { id: 'moments', label: 'Momen', asset: 'tab_gallery.webp' },
+  { id: 'live', label: 'Live', asset: 'tab_heart.webp' },
+  { id: 'messages', label: 'Pesan', asset: 'tab_chat.webp' },
+  { id: 'me', label: 'Saya', asset: 'tab_profile.webp' },
 ];
 
 export default function App() {
@@ -166,8 +167,8 @@ export default function App() {
   return <main className="app-shell">
     <div className="app-scroll">
       <header className="home-header">
-        <div className="amora-wordmark"><span className="crown">♛</span><b>Amora</b></div>
-        <div className="header-actions"><button aria-label="Peringkat"><Crown/></button><button aria-label="Cari"><Search/></button></div>
+        <div className="amora-wordmark"><img src={HOME_ASSET + 'logo.webp'} alt="Amora"/></div>
+        <div className="header-actions"><button aria-label="Peringkat"><img src={HOME_ASSET + 'trophy.webp'} alt=""/></button><button aria-label="Cari"><img src={HOME_ASSET + 'search.webp'} alt=""/></button></div>
         <p>Sapa pengguna yang sedang online</p>
       </header>
       {tab === 'home' && <>
@@ -195,6 +196,6 @@ export default function App() {
           <section className="live-controls"><p className="live-caption">Siaran sedang berlangsung</p><div className="control-row"><button className="control-button" onClick={() => { audioRef.current?.setMuted(!muted); setMuted(!muted); }}><span>{muted ? <MicOff/> : <Mic/>}</span>{muted ? 'Nyalakan suara' : 'Bisukan'}</button><button className="control-button" onClick={switchCamera}><span><Camera/></span>Balik kamera</button><button className="control-button danger" disabled={busy} onClick={endLive}><span><CircleStop/></span>Akhiri Live</button></div>{error && <p className="error">{error}</p>}</section>}
       </section>}
     </div>
-    <nav className="bottom-nav">{tabs.map(({id,label,Icon}) => <button key={id} className={`nav-item ${tab === id ? 'active' : ''} ${id === 'live' ? 'live-nav' : ''}`} onClick={() => setTab(id)}><span className="nav-icon"><Icon/></span><small>{label}</small></button>)}</nav>
+    <nav className="bottom-nav">{tabs.map(({id,label,asset}) => <button key={id} className={`nav-item ${tab === id ? 'active' : ''} ${id === 'live' ? 'live-nav' : ''}`} onClick={() => setTab(id)}><span className="nav-icon"><img src={HOME_ASSET + asset} alt=""/></span><small>{label}</small></button>)}</nav>
   </main>;
 }
