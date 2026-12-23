@@ -55,6 +55,7 @@ export default function App() {
   const [momentComments, setMomentComments] = useState<MomentComment[]>([]);
   const [momentComment, setMomentComment] = useState('');
   const [conversations,setConversations]=useState<Conversation[]>([]);
+  const [messageSection,setMessageSection]=useState<'chats'|'strangers'>('chats');
   const [activeConversation,setActiveConversation]=useState<Conversation|null>(null);
   const [chatMessages,setChatMessages]=useState<ChatMessage[]>([]);
   const [chatText,setChatText]=useState('');
@@ -295,7 +296,7 @@ export default function App() {
   }
   return <main className={`app-shell ${tab === 'moments' && selectedMoment ? 'moment-detail-open' : ''} ${selectedUser ? 'profile-open' : ''}`}>
     <div className="app-scroll">
-      <header className={`home-header ${tab === 'moments' ? 'moments-hidden' : ''}`}>
+      <header className={`home-header ${tab === 'moments' || tab === 'messages' ? 'moments-hidden' : ''}`}>
         <div className="amora-wordmark"><img src={HOME_ASSET + 'logo.webp'} alt="Amora"/></div>
         <div className="header-actions"><button aria-label="Peringkat"><img src={HOME_ASSET + 'trophy.webp'} alt=""/></button><button aria-label="Cari"><img src={HOME_ASSET + 'search.webp'} alt=""/></button></div>
         <p>Sapa pengguna yang sedang online</p>
@@ -361,9 +362,13 @@ export default function App() {
 {emojiOpen && <div className="chat-emoji-panel">{'😀 😃 😄 😁 😆 😅 😂 🤣 😍 🥰 😘 😎 ❤️ 💕 🔥 ✨ 👍 👏 🙏 🎉 🎁 🍔 🐱 ⚽ 💎 👑'.split(' ').map((e,i)=><button type="button" key={i} onClick={()=>setChatText(t=>t+e)}>{e}</button>)}</div>}
 <form className="chat-composer" onSubmit={sendChatMessage}><button type="button" className="chat-tool gift-tool" onClick={()=>void loadGiftPanel()} aria-label="Gift">♔</button><button type="button" className="chat-tool lock-tool" onClick={()=>setPrivateOpen(true)} aria-label="Media privat">♙</button><button type="button" className="chat-tool emoji-tool" onClick={()=>setEmojiOpen(v=>!v)} aria-label="Emoji">☻</button><input value={chatText} onChange={e=>setChatText(e.target.value)} placeholder="Tulis pesan..."/><button className="chat-send" disabled={!chatText.trim()||chatBusy}><Send size={16}/></button></form>
 </> : <>
-<header className="messages-heading"><h2>Pesan</h2></header>
+<header className="messages-topbar"><h1>Pesan</h1><button type="button" aria-label="Hapus notifikasi"><Trash2 size={22}/></button></header>
+<div className="messages-switch"><button type="button" className={messageSection==='chats'?'active':''} onClick={()=>setMessageSection('chats')}><MessageCircle size={17}/> Obrolan</button><button type="button" className={messageSection==='strangers'?'active':''} onClick={()=>setMessageSection('strangers')}><Heart size={17}/> Orang asing</button></div>
+<button type="button" className="messages-notice"><span className="notice-bell">♟</span><span><b>Notifikasi</b><small>{conversations.reduce((sum,c)=>sum+c.unread,0)} pemberitahuan baru</small></span>{conversations.some(c=>c.unread>0)&&<i>{conversations.reduce((sum,c)=>sum+c.unread,0)}</i>}</button>
+{messageSection==='chats' ? <>
 {chatBusy ? <div className="chat-empty">Memuat…</div> : conversations.map(conv=><button className="conversation-row" key={conv.id} onClick={()=>void openConversation(conv)}><span className="chat-peer-avatar">{conv.peer?.avatarUrl ? <img src={conv.peer.avatarUrl} alt=""/> : <UserRound size={18}/>}</span><span className="conversation-copy"><b>{conv.peer?.displayName||'Pengguna'}</b><small>{conv.lastMessagePreview||'Mulai percakapan'}</small></span>{conv.unread>0&&<i>{conv.unread}</i>}</button>)}
 {!conversations.length&&!chatBusy&&<div className="chat-empty">Belum ada pesan</div>}
+</> : <div className="chat-empty">Belum ada pengguna baru untuk diajak mengobrol.</div>}
 </>}
 {chatError&&<p className="chat-error">{chatError}</p>}
 {giftOpen&&<div className="chat-modal-backdrop" onClick={()=>setGiftOpen(false)}><section className="gift-sheet" onClick={e=>e.stopPropagation()}><div className="sheet-grabber"/><header><b>Minta Gift dari {activeConversation?.peer?.displayName||'Pengguna'}</b><button onClick={()=>setGiftOpen(false)}>×</button></header><div className="gift-tabs"><span>Populer</span><span>✨ Mewah</span></div><div className="gift-grid">{giftItems.map(g=><button type="button" key={g.id} onClick={()=>void requestGift(g)} disabled={chatBusy}><span>{g.imageUrl?<img src={g.imageUrl} alt=""/>:g.icon||'🎁'}</span><b>{g.name}</b><small>💎 {g.hostIncome??g.price}</small></button>)}</div></section></div>}
