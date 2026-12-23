@@ -276,7 +276,7 @@
 .gift-sheet,.private-sheet{width:100%;max-height:78%;overflow:auto;background:#21172b;border:1px solid #49345b;border-radius:18px 18px 0 0;padding:12px 13px calc(16px + env(safe-area-inset-bottom));color:#fff}
 .sheet-grabber{width:34px;height:4px;border-radius:5px;background:#806b91;margin:0 auto 12px}
 .gift-sheet header{display:flex;align-items:center;justify-content:space-between;font-size:13px}.gift-sheet header button,.sheet-close{border:0;background:transparent;color:#fff;font-size:21px}
-.gift-tabs,.private-kind-row{display:flex;gap:8px;margin:12px 0}.gift-tabs span,.private-kind-row button{font-size:11px;padding:7px 13px;border-radius:15px;background:#392747;color:#d9c6e8;border:0}
+.gift-tabs,.private-kind-row{display:flex;gap:8px;margin:12px 0}.gift-tabs button,.private-kind-row button{font-size:11px;padding:7px 13px;border-radius:15px;background:#392747;color:#d9c6e8;border:1px solid #574267;cursor:pointer}.gift-tabs button.active{background:#f4c85f;color:#29183b;border-color:#f4c85f;font-weight:700}
 .gift-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .gift-grid button{min-width:0;border:1px solid #493653;border-radius:9px;background:#30213c;color:white;padding:8px 3px;display:flex;flex-direction:column;align-items:center;gap:4px}
 .gift-grid button span{height:38px;display:grid;place-items:center;font-size:26px}.gift-grid img{width:36px;height:36px;object-fit:contain}
