@@ -124,3 +124,62 @@
 .member-name{display:flex;align-items:baseline;gap:7px;min-width:0}
 .member-name b{font-size:15px}
 .member-name>span{font-size:13px}
+
+
+/* Amora APK Moments feed and detail screen */
+.moments-page{padding:0 4px 28px;color:#fff}
+.moments-page>h2{text-align:center;font-size:24px;font-weight:900;margin:4px 0 20px}
+.moment-tabs{display:flex;gap:8px;align-items:center;margin:0 0 18px;overflow-x:auto;scrollbar-width:none}
+.moment-tabs button{flex:0 0 auto;height:40px;padding:0 18px;border-radius:24px;border:1px solid #b78c58;background:#261044bb;color:#f3e8ff;font-size:15px;font-weight:750}
+.moment-tabs button.active{background:linear-gradient(120deg,#ffe18a,#ffc34f);color:#4b2a00;border-color:#ffe39b}
+.moment-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}
+.moment-card{display:block;width:100%;aspect-ratio:0.69;border:0;padding:3px;border-radius:0;background:linear-gradient(135deg,#f5c453,#a855f7,#f5c453);text-align:left;overflow:hidden}
+.moment-card-inner{position:relative;display:block;width:100%;height:100%;overflow:hidden;border-radius:15px;background:#23103f}
+.moment-card-inner>img{width:100%;height:100%;display:block;object-fit:cover}
+.moment-text-card{display:grid;place-items:center;width:100%;height:100%;padding:14px;background:linear-gradient(135deg,#c4b5fd,#f9a8d4);color:white;font-weight:700;font-size:15px}
+.moment-card-inner:after{content:"";position:absolute;left:0;right:0;bottom:0;height:62px;background:linear-gradient(transparent,#10051ee8);pointer-events:none}
+.moment-card-foot{position:absolute;z-index:1;left:12px;right:12px;bottom:12px;display:flex;align-items:center;justify-content:space-between;color:white;font-size:13px;font-weight:700}
+.moment-card-foot>span{display:flex;align-items:center;gap:5px}
+.moment-card-foot svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.5}
+.moment-card-foot>span:last-child svg{width:14px;height:14px;fill:white}
+.moment-pending{position:absolute;z-index:2;top:10px;left:9px;padding:4px 8px;border-radius:12px;background:#160b25c9;color:white;font-size:10px}
+.moments-empty{min-height:40vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#e5d5f5;text-align:center;padding:24px}
+.moments-empty button{border:1px solid #b78cda;border-radius:12px;padding:10px 18px;background:#42205f;color:white}
+.moment-detail{position:absolute;inset:0;background:#140b2a;color:#fff;display:flex;flex-direction:column;z-index:4}
+.moment-detail-header{height:58px;flex:0 0 58px;background:#190d2d;display:grid;grid-template-columns:48px 1fr 48px;align-items:center;padding:0 12px;border-bottom:1px solid #38214e}
+.moment-detail-header h2{text-align:center;font-size:21px;font-weight:850;margin:0}
+.moment-detail-header button{border:0;background:transparent;color:#eee0ff;display:grid;place-items:center;width:40px;height:42px}
+.moment-detail-header button svg{width:23px;height:23px}
+.moment-detail-header button:last-child{justify-self:end}
+.moment-detail-scroll{flex:1;overflow-y:auto;padding-bottom:12px;scrollbar-width:none}
+.moment-author{min-height:82px;padding:13px 18px;display:flex;align-items:center;gap:12px;background:linear-gradient(110deg,#32116c,#1b0d36)}
+.moment-avatar,.moment-comment-avatar{width:48px;height:48px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#3c2356;color:#dfb4ff;flex:0 0 auto}
+.moment-avatar img,.moment-comment-avatar img{width:100%;height:100%;object-fit:cover}
+.moment-author-info{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.moment-author-info b{font-size:17px;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.moment-author-info b svg{color:#38bdf8;fill:#38bdf8;stroke:white}
+.moment-author-info span{font-size:13px;color:#b8a7d0}
+.moment-views{display:flex;align-items:center;gap:6px;color:#e76db8;font-size:17px;font-weight:800}
+.moment-views svg,.moment-card-foot svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.5}
+.moment-body{font-size:19px;line-height:1.45;margin:22px 18px 8px;white-space:pre-wrap}
+.translate-link{display:block;margin:0 18px 20px;padding:0;border:0;background:none;color:#a77bff;font-size:15px;font-weight:750}
+.moment-detail-image{display:block;width:calc(100% - 36px);max-height:none;aspect-ratio:0.78;object-fit:cover;border-radius:22px;margin:0 auto 22px;background:#26163d}
+.moment-status{margin:12px 18px;padding:10px;border-radius:10px;background:#624616;color:#ffe7a5;font-size:12px}
+.moment-stats{display:flex;align-items:center;justify-content:space-between;padding:12px 26px 15px;border-bottom:1px solid #342348;color:#d8c8e9}
+.moment-stats button,.moment-stats span{display:flex;align-items:center;gap:8px;border:0;background:none;color:inherit;font-size:16px}
+.moment-stats svg{width:23px;height:23px}
+.moment-stats .liked{color:#f06ba9}
+.moment-comments-title{font-size:16px;font-weight:750;margin:18px 18px 10px}
+.moment-comment{display:flex;align-items:flex-start;gap:10px;padding:10px 18px}
+.moment-comment-avatar{width:38px;height:38px}
+.moment-comment>div:last-child{min-width:0;display:flex;flex-direction:column;gap:3px}
+.moment-comment b{font-size:14px}
+.moment-comment small{font-size:11px;color:#9f8bb9}
+.moment-comment p{font-size:14px;line-height:1.4;margin:3px 0 0;white-space:pre-wrap}
+.moment-no-comments{text-align:center;color:#a895bd;padding:22px;font-size:13px}
+.moment-comment-form{flex:0 0 auto;display:flex;gap:9px;align-items:center;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#1b1031;border-top:1px solid #3b2850}
+.moment-comment-form input{flex:1;min-width:0;height:44px;border:0;border-radius:24px;background:#2b1d48;color:white;padding:0 16px;font:inherit;outline:none}
+.moment-comment-form input::placeholder{color:#9c8ab8}
+.moment-comment-form button{width:44px;height:44px;border:0;border-radius:50%;background:#7650b5;color:white;display:grid;place-items:center}
+.moment-comment-form button:disabled{opacity:.45}
+.moment-inline-error{position:absolute;bottom:70px;left:12px;right:12px;background:#4a1d32;color:#ffc2d2;padding:9px 12px;border-radius:10px;font-size:12px}
