@@ -287,3 +287,49 @@
 .private-prices{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0}.private-prices button{border:1px solid #5b426c;background:#342441;color:#eee;border-radius:15px;padding:6px 10px;font-size:10px}
 .file-pick{display:block;text-align:center;background:#8544b6;border-radius:9px;padding:10px;color:#fff;font-size:12px!important}.file-pick input{display:none}
 @media(max-width:360px){.chat-tool{width:27px;height:27px;flex-basis:27px}.chat-composer{gap:4px;padding-left:6px;padding-right:6px}.gift-grid{gap:5px}}
+
+
+/* Pesan page: blend into the Amora purple home background instead of a black card */
+.messages-page{
+  background:transparent;
+  color:#fff;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+}
+.messages-heading{
+  padding:10px 12px 11px;
+  border-bottom:1px solid rgba(221,170,255,.28);
+  background:linear-gradient(100deg,rgba(73,25,130,.58),rgba(29,10,62,.34));
+}
+.messages-heading h2{
+  color:#fff;
+  font-size:17px;
+  font-weight:800;
+  text-shadow:0 1px 5px #19052f;
+}
+.conversation-row{
+  min-height:68px;
+  padding:10px 12px;
+  border-bottom:1px solid rgba(221,170,255,.2);
+  background:linear-gradient(100deg,rgba(53,20,91,.48),rgba(21,8,43,.24));
+}
+.conversation-row:active{background:rgba(151,74,218,.28)}
+.chat-peer-avatar{
+  width:42px;height:42px;flex-basis:42px;
+  border:1px solid rgba(240,202,255,.55);
+  box-shadow:0 2px 9px #08001466;
+}
+.conversation-copy b{font-size:13px;color:#fff}
+.conversation-copy small{font-size:11px;color:#d4c0e8}
+.chat-empty{
+  color:#e1c9f7;
+  text-shadow:0 1px 4px #17052c;
+}
+.chat-header{
+  background:linear-gradient(100deg,rgba(73,25,130,.72),rgba(29,10,62,.62));
+  border-bottom:1px solid rgba(221,170,255,.28);
+}
+.chat-hint{background:rgba(42,17,70,.68);color:#e4d1f6}
+.chat-thread{background:rgba(17,7,37,.22)}
+.chat-composer{background:rgba(28,10,53,.78);border-top:1px solid rgba(221,170,255,.25)}
