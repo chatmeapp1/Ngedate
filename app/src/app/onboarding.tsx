@@ -20,7 +20,7 @@ export default function Onboarding() {
   const insets = useSafeAreaInsets();
   const { user, setUser, logout } = useAuth();
   const [step, setStep] = useState(0);
-  const [gender, setGender] = useState<Gender | null>(null);
+  const [gender, setGender] = useState<Gender | null>(Platform.OS === 'web' ? 'female' : null);
   const [uploading, setUploading] = useState(false);
   const [nickname, setNickname] = useState('');
   const [birthDate, setBirthDate] = useState<string | null>(null);
@@ -47,7 +47,7 @@ export default function Onboarding() {
 
   if (!user) return null;
 
-  const female = gender === 'female';
+  // PWA hanya menerima pendaftaran host; native tetap menampilkan dua pilihan.\n  const female = Platform.OS === 'web' || gender === 'female';
   const total = 3;
 
   const choosePhoto = async () => {
@@ -67,7 +67,7 @@ export default function Onboarding() {
     setSaving(true);
     try {
       const me = await api.post<User>('/api/onboarding/complete', {
-        gender,
+        gender: Platform.OS === 'web' ? 'female' : gender,
         displayName: nickname.trim(),
         birthDate,
         ...(female ? { inviteCode: code.trim() } : {}),
@@ -120,14 +120,16 @@ export default function Onboarding() {
           <>
             <Text style={s.title}>Siapa kamu?</Text>
             <Text style={s.sub}>Pilihan ini tidak bisa diubah lagi setelah disimpan.</Text>
-            <GenderCard
-              selected={gender === 'male'}
-              icon="male"
-              color="#3B82F6"
-              title="Pria"
-              desc="Cari teman ngobrol dan kenalan baru"
-              onPress={() => setGender('male')}
-            />
+            {Platform.OS !== 'web' ? (
+              <GenderCard
+                selected={gender === 'male'}
+                icon="male"
+                color="#3B82F6"
+                title="Pria"
+                desc="Cari teman ngobrol dan kenalan baru"
+                onPress={() => setGender('male')}
+              />
+            ) : null}
             <GenderCard
               selected={gender === 'female'}
               icon="female"
