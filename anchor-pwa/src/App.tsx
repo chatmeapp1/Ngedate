@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AgoraRTC, { type IAgoraRTCClient, type ICameraVideoTrack, type IMicrophoneAudioTrack } from 'agora-rtc-sdk-ng';
-import { Camera, CameraOff, CircleStop, Home, Image, LogOut, MessageCircle, Mic, MicOff, Radio, Search, ShieldCheck, Sparkles, UserRound, Video, Crown, Globe, Zap } from 'lucide-react';
+import { Camera, CircleStop, Image, LogOut, MessageCircle, Mic, MicOff, Radio, ShieldCheck, Sparkles, UserRound, Video, Crown, Globe, Zap } from 'lucide-react';
 import { api, login, restoreSession, saveSession } from './api';
 
 type HostProfile = { id: number; displayName?: string; username?: string; role: string; avatarUrl?: string };
