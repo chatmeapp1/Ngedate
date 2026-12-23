@@ -403,3 +403,43 @@
  .messages-page:not(:has(.chat-header)) .conversation-copy b{font-size:16px}
  .messages-page:not(:has(.chat-header)) .conversation-copy small{font-size:12px}
 }
+
+
+/* Compact inbox sizing for mobile, closer to the native app proportions */
+.messages-page:not(:has(.chat-header)){padding-left:12px;padding-right:12px}
+.messages-topbar{height:54px;padding-left:3px;padding-right:3px}
+.messages-topbar h1{font-size:21px;letter-spacing:-.25px}
+.messages-topbar button{width:32px;height:34px}
+.messages-topbar button svg{width:19px;height:19px}
+.messages-switch{gap:8px;margin:5px 3px 13px}
+.messages-switch button{min-height:36px;padding:0 13px;gap:6px;font-size:12px;border-radius:22px}
+.messages-switch button svg{width:15px;height:15px}
+.messages-notice{min-height:72px;margin-bottom:13px;padding:9px 12px;gap:12px;border-radius:19px}
+.notice-bell{width:49px;height:49px;flex-basis:49px;font-size:22px}
+.messages-notice>span:nth-child(2){gap:3px}
+.messages-notice b{font-size:15px}
+.messages-notice small{font-size:12px}
+.messages-notice i{width:27px;height:27px;flex-basis:27px;font-size:12px}
+.messages-page:not(:has(.chat-header)) .conversation-row{
+  min-height:76px;margin-bottom:10px;padding:10px 13px;gap:13px;border-radius:18px
+}
+.messages-page:not(:has(.chat-header)) .chat-peer-avatar{
+  width:51px;height:51px;flex-basis:51px
+}
+.messages-page:not(:has(.chat-header)) .conversation-copy{gap:5px}
+.messages-page:not(:has(.chat-header)) .conversation-copy b{font-size:15px}
+.messages-page:not(:has(.chat-header)) .conversation-copy small{font-size:12px}
+.messages-page:not(:has(.chat-header)) .conversation-row i{width:25px;height:25px;font-size:11px}
+@media(max-width:380px){
+ .messages-topbar{height:50px}
+ .messages-topbar h1{font-size:20px}
+ .messages-switch button{min-height:34px;padding:0 11px;font-size:11px}
+ .messages-notice{min-height:66px;padding:8px 10px;border-radius:17px}
+ .notice-bell{width:45px;height:45px;flex-basis:45px}
+ .messages-notice b{font-size:14px}
+ .messages-notice small{font-size:11px}
+ .messages-page:not(:has(.chat-header)) .conversation-row{min-height:70px;border-radius:16px}
+ .messages-page:not(:has(.chat-header)) .chat-peer-avatar{width:46px;height:46px;flex-basis:46px}
+ .messages-page:not(:has(.chat-header)) .conversation-copy b{font-size:14px}
+ .messages-page:not(:has(.chat-header)) .conversation-copy small{font-size:11px}
+}
