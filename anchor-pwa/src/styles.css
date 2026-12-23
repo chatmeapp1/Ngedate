@@ -187,3 +187,9 @@
 
 /* Moments heading: slightly smaller and lifted to match the Android app */
 .moments-page>h2{font-size:20px;line-height:1.2;margin:-5px 0 14px;font-weight:850}
+
+
+/* Hide home branding on Moments and lift its content. */
+.home-header.moments-hidden{display:none}
+.moments-page{padding-top:4px}
+.moments-page>h2{margin:0 0 12px;font-size:20px;line-height:1.2}
