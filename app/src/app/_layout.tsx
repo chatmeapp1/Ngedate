@@ -2,7 +2,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppDialog } from '@/components/AppDialog';
 import { CheckinModal } from '@/components/CheckinModal';
@@ -20,7 +20,7 @@ import { colors } from '@/lib/theme';
 
 // Arahkan ke halaman login jika belum masuk, dan sebaliknya
 function AuthGate() {
-  const { ready, user } = useAuth();
+  const { ready, user, logout } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -34,7 +34,7 @@ function AuthGate() {
       if (!inAuth && !isPublic) router.replace('/login');
       return;
     }
-    // Wajib lengkapi profil dulu setelah login pertama
+    // Expo Web ini khusus Host; tolak role lain sebelum masuk ke halaman aplikasi.\n    if (Platform.OS === 'web' && user.role !== 'host') {\n      void logout();\n      router.replace('/login');\n      return;\n    }\n    // Wajib lengkapi profil dulu setelah login pertama
     const needsProfile = !user.profileCompleted && user.role !== 'admin';
     // Host baru wajib verifikasi wajah (kecuali sedang ditinjau)
     // (host yang sudah disetujui admin, mis. dijadikan host langsung oleh admin, tidak dipaksa)
@@ -53,7 +53,7 @@ function AuthGate() {
     } else if (inAuth || first === 'onboarding') {
       router.replace('/');
     }
-  }, [ready, user, segments, router]);
+  }, [ready, user, segments, router, logout]);
 
   if (!ready) {
     return (
