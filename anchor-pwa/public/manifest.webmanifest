@@ -5,5 +5,6 @@
   "display": "standalone",
   "background_color": "#100b1d",
   "theme_color": "#100b1d",
-  "description": "Studio live khusus Host Amora Live"
+  "description": "Studio live khusus Host Amora Live",
+  "icons": [{ "src": "/amora-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }
