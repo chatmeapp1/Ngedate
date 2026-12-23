@@ -88,3 +88,26 @@
   .user-chat{width:33px;height:33px;right:10px;bottom:10px}
   .user-chat svg{width:16px;height:16px}
 }
+
+
+/* Member level emblem mirrors the main app LevelBadge; VIP remains a separate badge */
+.level-badge{
+ display:inline-flex;align-items:center;gap:4px;
+ min-width:30px;height:21px;padding:0 8px 0 6px;
+ border:1px solid rgba(255,255,255,.65);border-radius:14px;
+ color:#fff;font-size:11px;font-weight:900;line-height:1;
+ text-shadow:0 1px 2px #0006;
+ box-shadow:0 2px 6px #0005,inset 0 1px 2px #ffffff45;
+}
+.level-0{background:linear-gradient(135deg,#b4bac6,#6b7280);border-color:#e5e7eb}
+.level-1{background:linear-gradient(135deg,#8ea0ff,#4f46e5);border-color:#c7d2fe}
+.level-2{background:linear-gradient(135deg,#4ade9f,#059669);border-color:#a7f3d0}
+.level-3{background:linear-gradient(135deg,#4cc9ff,#2563eb);border-color:#bae6fd}
+.level-4{background:linear-gradient(135deg,#ff7ec2,#db2777);border-color:#fbcfe8}
+.level-5{background:linear-gradient(135deg,#ff8a8a,#dc2626);border-color:#fecaca}
+.level-6{background:linear-gradient(135deg,#ffe066,#f59e0b);border-color:#fef3c7}
+.level-7{background:linear-gradient(135deg,#c58bff,#7c3aed);border-color:#e9d5ff}
+.level-8{background:linear-gradient(135deg,#ffb067,#ea580c);border-color:#fed7aa}
+.level-9{background:linear-gradient(135deg,#ff5c7a,#9f1239);border-color:#fde68a}
+.level-10{background:linear-gradient(135deg,#a855f7,#3b0764);border-color:#fde047}
+.user-meta{row-gap:4px}
