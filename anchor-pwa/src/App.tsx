@@ -284,8 +284,26 @@ export default function App() {
       } finally { loading = false; }
     };
     void syncMessages();
-    const timer = window.setInterval(() => void syncMessages(), activeConversation ? 1800 : 3000);
-    return () => { active = false; window.clearInterval(timer); };
+
+    // Android/Chrome may suspend timers and WebSocket while PWA is backgrounded.
+    // Force an immediate inbox + open-chat refresh as soon as it returns foreground.
+    const refreshOnReturn = () => {
+      if (document.visibilityState === 'visible') void syncMessages();
+    };
+    document.addEventListener('visibilitychange', refreshOnReturn);
+    window.addEventListener('focus', refreshOnReturn);
+    window.addEventListener('pageshow', refreshOnReturn);
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void syncMessages();
+    }, activeConversation ? 1800 : 3000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshOnReturn);
+      window.removeEventListener('focus', refreshOnReturn);
+      window.removeEventListener('pageshow', refreshOnReturn);
+    };
   }, [signedIn, tab, activeConversation?.id, profile?.id]);
   async function openConversation(conv:Conversation){setChatBusy(true);setChatError('');try{const pair=await Promise.all([api.get<Conversation>('/api/conversations/'+conv.id),api.get<ChatMessage[]>('/api/conversations/'+conv.id+'/messages?limit=30')]);setActiveConversation(pair[0]);setChatMessages(pair[1]);await api.post('/api/conversations/'+conv.id+'/read');}catch(e){setChatError(e instanceof Error?e.message:'Gagal membuka chat');}finally{setChatBusy(false);}}
   async function startConversation(user:PublicUser){setChatBusy(true);try{const conv=await api.post<Conversation>('/api/conversations',{userId:Number(user.id)});setSelectedUser(null);setTab('messages');await openConversation(conv);}catch(e){setChatError(e instanceof Error?e.message:'Gagal memulai chat');setTab('messages');}finally{setChatBusy(false);}}
