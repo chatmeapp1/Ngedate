@@ -1,7 +1,7 @@
 import { storage } from '@/lib/storage';
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 const KEY_SERVER = 'amora.server';
 const KEY_SESSION = 'amora.session';
@@ -160,12 +160,22 @@ export const api = {
 };
 
 // Unggah gambar dari URI lokal (hasil image picker)
-export function imageForm(uri: string, mimeType?: string | null) {
+export async function imageForm(uri: string, mimeType?: string | null, webFile?: Blob | null) {
   const type = mimeType ?? 'image/jpeg';
   const ext = type.split('/')[1] ?? 'jpg';
   const form = new FormData();
-  // React Native menerima objek {uri, name, type} sebagai file
-  form.append('file', { uri, name: `foto.${ext}`, type } as unknown as Blob);
+
+  if (Platform.OS === 'web') {
+    // Browser harus mengirim Blob/File asli, bukan objek { uri, name, type } milik React Native.
+    const file = webFile ?? await fetch(uri).then((response) => {
+      if (!response.ok) throw new Error('Tidak bisa membaca file gambar yang dipilih');
+      return response.blob();
+    });
+    form.append('file', file, `foto.${ext}`);
+  } else {
+    // React Native native menerima objek {uri, name, type} sebagai file.
+    form.append('file', { uri, name: `foto.${ext}`, type } as unknown as Blob);
+  }
   return form;
 }
 
