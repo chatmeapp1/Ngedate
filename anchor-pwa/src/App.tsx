@@ -228,7 +228,7 @@ export default function App() {
   const avatar = (u: PublicUser) => u.avatarUrl || u.avatar || '';
   return <main className="app-shell">
     <div className="app-scroll">
-      <header className="home-header">
+      <header className={`home-header ${tab === 'moments' ? 'moments-hidden' : ''}`}>
         <div className="amora-wordmark"><img src={HOME_ASSET + 'logo.webp'} alt="Amora"/></div>
         <div className="header-actions"><button aria-label="Peringkat"><img src={HOME_ASSET + 'trophy.webp'} alt=""/></button><button aria-label="Cari"><img src={HOME_ASSET + 'search.webp'} alt=""/></button></div>
         <p>Sapa pengguna yang sedang online</p>
