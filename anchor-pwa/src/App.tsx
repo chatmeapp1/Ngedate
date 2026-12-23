@@ -161,6 +161,16 @@ export default function App() {
   }, [isLive, liveId]);
   useEffect(() => () => { void stopTracks(); }, [stopTracks]);
 
+  useEffect(() => {
+    if (!selectedUser) return;
+    let active = true;
+    api.get<PublicUser>(`/api/members/${selectedUser.id}`)
+      .then((detail) => { if (active) setSelectedUser((current) => current && String(current.id) === String(detail.id) ? { ...current, ...detail } : current); })
+      .catch((e: unknown) => { if (active) setUsersError(e instanceof Error ? e.message : 'Gagal memuat profil pengguna'); });
+    return () => { active = false; };
+  }, [selectedUser?.id]);
+
+
   async function handleLogin(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     try { await login(loginId, password); setPassword(''); setSignedIn(true); }
@@ -228,15 +238,6 @@ export default function App() {
   const visibleUsers = users;
   const userName = (u: PublicUser) => u.displayName || u.name || u.username || 'Pengguna Amora';
   const avatar = (u: PublicUser) => u.avatarUrl || u.avatar || '';
-
-  useEffect(() => {
-    if (!selectedUser) return;
-    let active = true;
-    api.get<PublicUser>(`/api/members/${selectedUser.id}`)
-      .then((detail) => { if (active) setSelectedUser((current) => current && String(current.id) === String(detail.id) ? { ...current, ...detail } : current); })
-      .catch((e: unknown) => { if (active) setUsersError(e instanceof Error ? e.message : 'Gagal memuat profil pengguna'); });
-    return () => { active = false; };
-  }, [selectedUser?.id]);
 
   async function toggleProfileLike() {
     if (!selectedUser) return;
