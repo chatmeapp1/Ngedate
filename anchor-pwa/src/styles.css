@@ -566,3 +566,10 @@
 .chat-gift-alpha video{display:none}
 .chat-gift-alpha canvas{width:100%;height:100%;object-fit:contain}
 .gift-alpha-fallback{font-size:34px}
+
+/* Gift image remains visible as a poster while the alpha animation is decoded. */
+.chat-gift-alpha{position:relative;width:100%;height:100%;display:block;overflow:hidden}
+.chat-gift-alpha .gift-alpha-poster,.chat-gift-alpha canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.chat-gift-alpha .gift-alpha-poster{z-index:0}
+.chat-gift-alpha canvas{z-index:1;background:transparent}
+.chat-gift-alpha video{display:none}
