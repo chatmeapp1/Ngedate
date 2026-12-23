@@ -111,3 +111,16 @@
 .level-9{background:linear-gradient(135deg,#ff5c7a,#9f1239);border-color:#fde68a}
 .level-10{background:linear-gradient(135deg,#a855f7,#3b0764);border-color:#fde047}
 .user-meta{row-gap:4px}
+
+
+/* Compact inline member badges: level first, VIP second, both before name */
+.user-meta{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.member-badges{display:flex;align-items:center;gap:5px;min-height:17px}
+.level-badge,.vip-badge{
+ height:17px;min-height:17px;padding:0 6px;gap:3px;
+ border-radius:10px;font-size:9px;line-height:1;
+}
+.level-badge svg,.vip-badge svg{width:10px;height:10px;stroke-width:2.2}
+.member-name{display:flex;align-items:baseline;gap:7px;min-width:0}
+.member-name b{font-size:15px}
+.member-name>span{font-size:13px}
