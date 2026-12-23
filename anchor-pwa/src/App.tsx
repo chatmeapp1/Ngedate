@@ -8,7 +8,7 @@ type LiveMine = { current: { id: number; status: string } | null; provider?: 'ag
 type LiveIngest = { id: number; provider: 'agora' | 'mediamtx'; agora?: { appId: string; channel: string; uid: number; token: string | null } };
 type Tab = 'home' | 'moments' | 'live' | 'messages' | 'me';
 type Filter = 'all' | 'new' | 'online';
-type PublicUser = { id: string | number; displayName?: string; username?: string; name?: string; age?: number; avatarUrl?: string; avatar?: string; country?: string; isOnline?: boolean; online?: boolean; vipLevel?: number; level?: number };
+type PublicUser = { id: string | number; displayName?: string; username?: string; name?: string; age?: number | null; avatarUrl?: string | null; avatar?: string; country?: string; countryCode?: string | null; isOnline?: boolean; online?: boolean; vipLevel?: number; vip?: number; level?: number };
 
 const HOME_ASSET = 'https://raw.githubusercontent.com/chatmeapp1/Ngedate/main/app/assets/home/';
 const tabs: { id: Tab; label: string; asset: string }[] = [
@@ -77,16 +77,15 @@ export default function App() {
     if (!signedIn || tab !== 'home') return;
     let active = true;
     setUsersLoading(true); setUsersError('');
-    api.get<PublicUser[] | { users?: PublicUser[]; data?: PublicUser[] }>('/api/users')
-      .then((result) => {
+    api.get<PublicUser[]>(`/api/members?tab=${filter}&page=1`)
+      .then((list) => {
         if (!active) return;
-        const list = Array.isArray(result) ? result : (result.users ?? result.data ?? []);
         setUsers(list);
       })
       .catch((e: unknown) => { if (active) setUsersError(e instanceof Error ? e.message : 'Daftar pengguna belum dapat dimuat.'); })
       .finally(() => { if (active) setUsersLoading(false); });
     return () => { active = false; };
-  }, [signedIn, tab]);
+  }, [signedIn, tab, filter]);
 
   useEffect(() => {
     if (!isLive || liveId == null) return;
@@ -161,7 +160,7 @@ export default function App() {
     <div className="security-note"><ShieldCheck size={17}/> Login PWA akan menggantikan sesi aktif di perangkat lain.</div>
   </section><footer>AMORA LIVE · HOST STUDIO</footer></main>;
 
-  const visibleUsers = users.filter((u) => filter !== 'online' || u.isOnline === true || u.online === true);
+  const visibleUsers = users;
   const userName = (u: PublicUser) => u.displayName || u.name || u.username || 'Pengguna Amora';
   const avatar = (u: PublicUser) => u.avatarUrl || u.avatar || '';
   return <main className="app-shell">
@@ -180,9 +179,9 @@ export default function App() {
         {usersLoading ? <div className="home-state">Memuat pengguna Amora…</div> : usersError ? <div className="home-state"><p>{usersError}</p><button onClick={() => setTab('home')}>Coba lagi</button><small>Endpoint daftar pengguna perlu disesuaikan dengan API aplikasi utama.</small></div> :
           visibleUsers.length ? <div className="user-grid">{visibleUsers.map((u) => <article className="user-card" key={u.id}>
             {avatar(u) ? <img src={avatar(u)} alt={userName(u)}/> : <div className="user-avatar-fallback">{userName(u).slice(0,1).toUpperCase()}</div>}
-            <div className="country-chip">🇮🇩 {u.country || 'Indonesia'}</div>
+            <div className="country-chip">🇮🇩 {u.country || u.countryCode || 'Indonesia'}</div>
             <span className={u.isOnline || u.online ? 'user-online active' : 'user-online'}/>
-            <div className="user-meta">{(u.vipLevel || u.level) ? <span className="vip-badge"><Crown size={12}/> VIP {u.vipLevel || u.level}</span> : null}<b>{userName(u)}</b>{u.age ? <span>{u.age}</span> : null}</div>
+            <div className="user-meta">{(u.vipLevel || u.vip || u.level) ? <span className="vip-badge"><Crown size={12}/> VIP {u.vipLevel || u.vip || u.level}</span> : null}<b>{userName(u)}</b>{u.age ? <span>{u.age}</span> : null}</div>
             <button className="user-chat" aria-label={`Pesan ${userName(u)}`} onClick={() => setTab('messages')}><MessageCircle size={19}/></button>
           </article>)}</div> : <div className="home-state">Belum ada pengguna untuk ditampilkan.</div>}
       </>}
