@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import AgoraRTC, { type IAgoraRTCClient, type ICameraVideoTrack, type IMicrophoneAudioTrack } from 'agora-rtc-sdk-ng';
 import { Camera, CircleStop, LogOut, MessageCircle, Mic, MicOff, Radio, ShieldCheck, Sparkles, UserRound, Video, Crown, Globe, Zap, Gem, Heart, Eye, Send, ArrowLeft, Trash2, CheckCircle2, UserPlus, UserCheck } from 'lucide-react';
 import { api, login, request, restoreSession, saveSession } from './api';
+import { io } from 'socket.io-client';
 import GiftAlphaVideo from './GiftAlphaVideo';
 
 type HostProfile = { id: number; displayName?: string; username?: string; role: string; avatarUrl?: string };
@@ -190,6 +191,69 @@ export default function App() {
     return () => { active = false; };
   }, [selectedUser?.id]);
 
+
+  // Socket.IO realtime: samakan event chat PWA dengan aplikasi Android.
+  useEffect(() => {
+    if (!signedIn) return;
+    let alive = true;
+    const raw = localStorage.getItem('amora.anchor.session');
+    let accessToken = '';
+    try { accessToken = raw ? (JSON.parse(raw) as {accessToken?:string}).accessToken || '' : ''; } catch { accessToken = ''; }
+    if (!accessToken) return;
+
+    const socket = io(API_ORIGIN, {
+      transports: ['websocket'],
+      auth: { token: accessToken },
+      reconnection: true,
+      reconnectionDelayMax: 10000,
+    });
+
+    const syncAfterConnect = async () => {
+      if (!alive) return;
+      try {
+        const list = await api.get<Conversation[]>('/api/conversations');
+        if (!alive) return;
+        setConversations(list);
+        const currentId = activeConversation?.id;
+        if (currentId) {
+          const latest = await api.get<ChatMessage[]>('/api/conversations/' + currentId + '/messages?limit=100');
+          if (!alive) return;
+          setChatMessages(latest);
+          await api.post('/api/conversations/' + currentId + '/read').catch(() => undefined);
+        }
+      } catch { /* polling tetap menjadi cadangan */ }
+    };
+
+    socket.on('connect', syncAfterConnect);
+    socket.on('message:new', (event: {conversationId:number;message:ChatMessage;conversation:Conversation}) => {
+      if (!alive || !event?.message) return;
+      setConversations(current => {
+        const found = current.some(c => c.id === event.conversationId);
+        const next = found
+          ? current.map(c => c.id === event.conversationId ? {...c, ...event.conversation, lastMessagePreview: event.conversation?.lastMessagePreview ?? c.lastMessagePreview} : c)
+          : event.conversation ? [event.conversation, ...current] : current;
+        return [...next].sort((a,b) => (b.id === event.conversationId ? 1 : 0) - (a.id === event.conversationId ? 1 : 0));
+      });
+      if (activeConversation?.id === event.conversationId) {
+        setChatMessages(current => {
+          if (current.some(m => m.id === event.message.id)) return current;
+          return [...current, event.message].sort((a,b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+        });
+        if (event.message.senderId !== profile?.id) {
+          api.post('/api/conversations/' + event.conversationId + '/read').catch(() => undefined);
+        }
+      }
+    });
+    socket.on('connect_error', () => {
+      // Kegagalan socket tidak memutus fungsi chat; polling tetap aktif.
+    });
+
+    return () => {
+      alive = false;
+      socket.removeAllListeners();
+      socket.disconnect();
+    };
+  }, [signedIn, activeConversation?.id, profile?.id]);
 
   // Polling ringan agar inbox dan chat PWA diperbarui tanpa buka-tutup halaman.
   useEffect(() => {
