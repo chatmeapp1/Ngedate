@@ -78,6 +78,10 @@ export default function App() {
   const audioRef = useRef<IMicrophoneAudioTrack | null>(null);
   const videoRef = useRef<ICameraVideoTrack | null>(null);
   const liveIdRef = useRef<number | null>(null);
+  const activeConversationRef = useRef<Conversation | null>(null);
+  const profileIdRef = useRef<number | null>(null);
+  activeConversationRef.current = activeConversation;
+  profileIdRef.current = profile?.id ?? null;
 
   const stopTracks = useCallback(async () => {
     const client = clientRef.current;
@@ -192,15 +196,15 @@ export default function App() {
   }, [selectedUser?.id]);
 
 
-  // Socket.IO realtime: samakan event chat PWA dengan aplikasi Android.
+  // Socket listener tunggal untuk seluruh sesi. Ref mencegah stale closure saat chat dibuka/ditutup.
   useEffect(() => {
     if (!signedIn) return;
-    let alive = true;
     const raw = localStorage.getItem('amora.anchor.session');
     let accessToken = '';
     try { accessToken = raw ? (JSON.parse(raw) as {accessToken?:string}).accessToken || '' : ''; } catch { accessToken = ''; }
     if (!accessToken) return;
 
+    let alive = true;
     const socket = io(API_ORIGIN, {
       transports: ['websocket'],
       auth: { token: accessToken },
@@ -214,38 +218,48 @@ export default function App() {
         const list = await api.get<Conversation[]>('/api/conversations');
         if (!alive) return;
         setConversations(list);
-        const currentId = activeConversation?.id;
+        const currentId = activeConversationRef.current?.id;
         if (currentId) {
           const latest = await api.get<ChatMessage[]>('/api/conversations/' + currentId + '/messages?limit=100');
-          if (!alive) return;
+          if (!alive || activeConversationRef.current?.id !== currentId) return;
           setChatMessages(latest);
           await api.post('/api/conversations/' + currentId + '/read').catch(() => undefined);
         }
       } catch { /* polling tetap menjadi cadangan */ }
     };
 
-    socket.on('connect', syncAfterConnect);
-    socket.on('message:new', (event: {conversationId:number;message:ChatMessage;conversation:Conversation}) => {
-      if (!alive || !event?.message) return;
-      setConversations(current => {
-        const found = current.some(c => c.id === event.conversationId);
-        const next = found
-          ? current.map(c => c.id === event.conversationId ? {...c, ...event.conversation, lastMessagePreview: event.conversation?.lastMessagePreview ?? c.lastMessagePreview} : c)
-          : event.conversation ? [event.conversation, ...current] : current;
-        return [...next].sort((a,b) => (b.id === event.conversationId ? 1 : 0) - (a.id === event.conversationId ? 1 : 0));
-      });
-      if (activeConversation?.id === event.conversationId) {
-        setChatMessages(current => {
-          if (current.some(m => m.id === event.message.id)) return current;
-          return [...current, event.message].sort((a,b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-        });
-        if (event.message.senderId !== profile?.id) {
-          api.post('/api/conversations/' + event.conversationId + '/read').catch(() => undefined);
+    const onNewMessage = (event: {conversationId?:number;message?:ChatMessage;conversation?:Conversation}) => {
+      const message = event?.message;
+      const conversationId = Number(event?.conversationId ?? message?.conversationId);
+      if (!alive || !message || !Number.isFinite(conversationId)) return;
+
+      // Perbarui inbox secara immutable agar React selalu menerima state terbaru.
+      if (event.conversation) {
+        setConversations(current => [
+          {...event.conversation!, unread: activeConversationRef.current?.id === conversationId ? 0 : event.conversation!.unread},
+          ...current.filter(c => c.id !== conversationId),
+        ]);
+      } else {
+        setConversations(current => current.map(c => c.id === conversationId
+          ? {...c, lastMessagePreview: message.body || (message.type === 'gift' ? '🎁 Gift' : c.lastMessagePreview)}
+          : c));
+      }
+
+      // Tambahkan ke array chat yang sedang ditampilkan; functional update menghindari stale state.
+      if (activeConversationRef.current?.id === conversationId) {
+        setChatMessages(current => current.some(m => m.id === message.id)
+          ? current
+          : [...current, message].sort((x,y) => new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime()));
+        if (message.senderId !== profileIdRef.current) {
+          api.post('/api/conversations/' + conversationId + '/read').catch(() => undefined);
         }
       }
-    });
+    };
+
+    socket.on('connect', syncAfterConnect);
+    socket.on('message:new', onNewMessage);
     socket.on('connect_error', () => {
-      // Kegagalan socket tidak memutus fungsi chat; polling tetap aktif.
+      // Polling tetap menjadi cadangan jika socket gagal tersambung.
     });
 
     return () => {
@@ -253,7 +267,7 @@ export default function App() {
       socket.removeAllListeners();
       socket.disconnect();
     };
-  }, [signedIn, activeConversation?.id, profile?.id]);
+  }, [signedIn]);
 
   // Polling ringan agar inbox dan chat PWA diperbarui tanpa buka-tutup halaman.
   useEffect(() => {
