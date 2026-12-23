@@ -230,7 +230,7 @@ export default function App() {
 
     const onNewMessage = (event: {conversationId?:number;message?:ChatMessage;conversation?:Conversation}) => {
       const message = event?.message;
-      const conversationId = Number(event?.conversationId ?? message?.conversationId);
+      const conversationId = Number(event?.conversationId);
       if (!alive || !message || !Number.isFinite(conversationId)) return;
 
       // Perbarui inbox secara immutable agar React selalu menerima state terbaru.
