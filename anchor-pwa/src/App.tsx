@@ -10,7 +10,7 @@ type Tab = 'home' | 'moments' | 'live' | 'messages' | 'me';
 type Filter = 'all' | 'new' | 'online';
 type Moment = { id:number; body:string|null; imageUrl:string|null; views:number; likes:number; comments:number; liked:boolean; createdAt:string; status:'pending'|'approved'|'rejected'; rejectReason:string|null; host:{id:number;displayName:string;avatarUrl:string|null;verified:boolean} };
 type MomentComment = { id:number; body:string; createdAt:string; user:{id:number;displayName:string;avatarUrl:string|null;verified:boolean;role:string;level:number|null} };
-type PublicUser = { id: string | number; displayName?: string; username?: string; name?: string; age?: number | null; avatarUrl?: string | null; avatar?: string; country?: string; countryCode?: string | null; isOnline?: boolean; online?: boolean; level?: number | null; vip?: number | null; vipLevel?: number | null; bio?: string | null; followingCount?: number; followerCount?: number; likesCount?: number; lastActiveAt?: string | null; };
+type PublicUser = { id: string | number; displayName?: string; username?: string; name?: string; age?: number | null; avatarUrl?: string | null; avatar?: string; country?: string; countryCode?: string | null; isOnline?: boolean; online?: boolean; level?: number | null; vip?: number | null; vipLevel?: number | null; checkinFrame?: number | null; frameChoice?: 'vip'|'checkin'|null; bio?: string | null; followingCount?: number; followerCount?: number; likesCount?: number; lastActiveAt?: string | null; };
 
 
 const HOME_ASSET = 'https://raw.githubusercontent.com/chatmeapp1/Ngedate/main/app/assets/home/';
@@ -240,7 +240,7 @@ export default function App() {
           <button className="profile-back" onClick={()=>setSelectedUser(null)} aria-label="Kembali"><ArrowLeft/></button>
           <button className="profile-more" aria-label="Lainnya">•••</button>
           <div className="profile-identity">
-            <div className="profile-crest">{avatar(selectedUser)?<img src={avatar(selectedUser)} alt=""/>:<UserRound/>}</div>
+            {(() => { const vip = Math.max(0, Math.min(5, Number(selectedUser.vipLevel ?? selectedUser.vip ?? 0))); const holes = [0, 0.5, 0.55, 0.53, 0.66, 0.48]; const outer = vip ? (40 / holes[vip]) * 0.97 : 40; return <div className="profile-avatar-wrap"><div className="profile-crest">{avatar(selectedUser)?<img src={avatar(selectedUser)} alt=""/>:<UserRound/>}</div>{vip > 0 && <img className="profile-avatar-frame" src={`https://raw.githubusercontent.com/chatmeapp1/Ngedate/main/app/assets/vip/frame${vip}.png`} alt="" style={{width:outer,height:outer}}/>}</div>; })()}
             <div className="profile-name-row"><h1>{userName(selectedUser)}</h1>{selectedUser.age!=null&&<span>{selectedUser.age}</span>}
               {selectedUser.level!=null&&<span className={`level-badge level-${Math.max(0,Math.min(10,selectedUser.level))}`}><Gem size={12}/>{selectedUser.level}</span>}
               {(selectedUser.vip||selectedUser.vipLevel)&&<span className="vip-badge"><Crown size={12}/> VIP {selectedUser.vip||selectedUser.vipLevel}</span>}
