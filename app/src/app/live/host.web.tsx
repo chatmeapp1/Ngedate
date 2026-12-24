@@ -274,7 +274,7 @@ export default function LiveHostWeb() {
 
       {!liveId ? <>
         <View style={[s.setupTop, { paddingTop: insets.top + 8 }, previewMode && { display: 'none' }]}>
-          <Pressable onPress={() => router.back()} style={s.roundBtn}><Ionicons name="close" size={25} color="#fff" /></Pressable>
+          <Pressable onPress={() => { if (router.canGoBack()) router.back(); else router.replace("/"); }} style={[s.roundBtn, s.setupClose]} hitSlop={12}><Ionicons name="close" size={25} color="#fff" /></Pressable>
           <Pressable onPress={() => setPolicyOpen(true)} style={s.policy}><Text style={s.policyText}>Kebijakan Siaran Langsung</Text></Pressable>
           <View style={{ width: 40 }} />
         </View>
@@ -285,7 +285,7 @@ export default function LiveHostWeb() {
           </Pressable>
           <TextInput value={title} onChangeText={setTitle} maxLength={60} multiline placeholder="Silakan masukkan judul untuk room live" placeholderTextColor="rgba(255,255,255,0.78)" style={s.titleInput}/>
         </View>
-        {!previewMode ? <Pressable onPress={() => setPreviewMode(true)} style={[s.previewLink, !previewReady && { opacity: 0.55 }]} disabled={!previewReady}>
+        {!previewMode && previewReady ? <Pressable onPress={() => setPreviewMode(true)} style={s.previewLink}>
           <Text style={s.previewText}>Pratinjau Live</Text><Ionicons name="arrow-forward" size={20} color="#fff" />
         </Pressable> : null}
         {!previewMode ? <View style={[s.setupBottom, { paddingBottom: insets.bottom + 18 }]}>
@@ -447,9 +447,10 @@ const s = StyleSheet.create({
   close: { color: '#fff', fontSize: 30, lineHeight: 34 },
   policy: { backgroundColor: '#8B5CF6', borderRadius: 18, paddingHorizontal: 15, height: 32, alignItems: 'center', justifyContent: 'center' },
   policyText: { color: '#fff', fontSize: 12, fontWeight: '600' },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 54, marginHorizontal: 32, padding: 8, borderRadius: 16, zIndex:3 },
-  coverEdit:{position:'absolute',left:94,top:68,width:30,height:30,borderRadius:15,backgroundColor:'#8B5CF6',borderWidth:2,borderColor:'#fff',alignItems:'center',justifyContent:'center',zIndex:5},
-  previewLink:{position:'absolute',right:28,top:'46%',flexDirection:'row',alignItems:'center',gap:12,zIndex:3},
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 26, marginHorizontal: 32, padding: 8, borderRadius: 16, zIndex: 8 },
+  setupClose: { zIndex: 20, elevation: 20 },
+  coverEdit:{position:'absolute',left:94,top:40,width:30,height:30,borderRadius:15,backgroundColor:'#8B5CF6',borderWidth:2,borderColor:'#fff',alignItems:'center',justifyContent:'center',zIndex:10,elevation:10},
+  previewLink:{position:'absolute',right:28,bottom:'43%',flexDirection:'row',alignItems:'center',gap:12,zIndex:5,elevation:5},
   previewText:{color:'#fff',fontSize:16},
   setupBottom:{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:22,gap:30,zIndex:4},
   go:{height:58,borderRadius:32,overflow:'hidden'},
