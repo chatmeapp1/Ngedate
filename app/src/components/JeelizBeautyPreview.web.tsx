@@ -46,6 +46,7 @@ export function JeelizBeautyPreview({ onReady, onError }: Props) {
     let stopped = false;
     let output: HTMLCanvasElement | null = null;
     let hidden: HTMLCanvasElement | null = null;
+    let cameraVideo: HTMLVideoElement | null = null;
     let raf = 0;
 
     const cleanup = () => {
@@ -99,6 +100,7 @@ export function JeelizBeautyPreview({ onReady, onError }: Props) {
               return;
             }
             const video = spec?.videoElement;
+            cameraVideo = video || null;
             if (!video) {
               const message = 'Sumber video kamera Jeeliz tidak tersedia.';
               setStatus(message);
@@ -119,8 +121,7 @@ export function JeelizBeautyPreview({ onReady, onError }: Props) {
           },
           callbackTrack: (face: any) => {
             if (stopped || !output || !ctx) return;
-            const video = document.querySelector<HTMLVideoElement>('video');
-            const source = video || null;
+            const source = cameraVideo;
             if (!source || source.readyState < 2) return;
 
             const w = output.width;
