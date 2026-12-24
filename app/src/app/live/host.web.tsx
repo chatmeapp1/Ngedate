@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useAuth } from '@/context/auth';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,12 +14,14 @@ import { LiveChallengeList } from '@/components/LiveChallengeList';
 import { GiftSheet } from '@/components/GiftSheet';
 import { GameList } from '@/components/GameList';
 import { LiveHostMenu } from '@/components/LiveHostMenu';
+import { ChallengeEditor } from '@/components/ChallengeEditor';
 import { LiveSummary } from '@/components/LiveSummary';
 import { NO_BEAUTY, type ResolutionKey } from '@/lib/agoraLive';
 import { LuckyTicker } from '@/components/LuckyTicker';
 import { LuckySummaryHost } from '@/components/LuckySummary';
 import { useLiveRoom } from '@/lib/useLiveRoom';
-import { api, errorMessage, getSiteUrl } from '@/lib/api';
+import { api, errorMessage, getSiteUrl, imageForm } from '@/lib/api';
+import { pickImage } from '@/lib/pickImage';
 import type { AgoraJoinInfo, LiveIngest } from '@/lib/types';
 
 declare global {
@@ -55,6 +59,10 @@ export default function LiveHostWeb() {
   const [elapsed, setElapsed] = useState(0);
   const [previewReady, setPreviewReady] = useState(false);
   const [policyOpen, setPolicyOpen] = useState(false);
+  const [previewMode, setPreviewMode] = useState(false);
+  const [challengeOpen, setChallengeOpen] = useState(false);
+  const [resolutionOpen, setResolutionOpen] = useState(false);
+  const [coverBusy, setCoverBusy] = useState(false);
   const [beautyOpen, setBeautyOpen] = useState(false);
   const [roomMenuOpen, setRoomMenuOpen] = useState(false);
   const [giftListOpen, setGiftListOpen] = useState(false);
@@ -89,6 +97,16 @@ export default function LiveHostWeb() {
     const el = document.getElementById('amora-agora-web-preview');
     if (camera && el) camera.play(el);
   }, []);
+
+  const changeCover = async () => {
+    if (coverBusy) return;
+    const asset = await pickImage([1, 1]);
+    if (!asset) return;
+    setCoverBusy(true);
+    try { await api.post('/api/me/avatar', await imageForm(asset.uri, asset.mimeType)); }
+    catch (e) { setStatus(errorMessage(e)); }
+    finally { setCoverBusy(false); }
+  };
 
   const activateCamera = async () => {
     if (busy || previewReady) return;
@@ -229,24 +247,65 @@ export default function LiveHostWeb() {
   return (
     <View style={s.page}>
       <View nativeID="amora-agora-web-preview" style={s.camera} />
-      {!previewReady && <View style={s.cameraPlaceholder}>
-        <Text style={s.cameraTitle}>AMORA LIVE</Text>
-        <Text style={s.cameraHint}>Pratinjau kamera akan tampil di sini</Text>
+      {!previewReady && !liveId ? <View style={s.cameraPlaceholder}>
         <Pressable onPress={activateCamera} disabled={busy} style={s.activateBtn}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.activateText}>Aktifkan Kamera</Text>}
         </Pressable>
-      </View>}
-
-      {!liveId ? <View style={s.top}>
-        <Pressable onPress={() => router.back()} style={s.roundBtn}><Text style={s.close}>×</Text></Pressable>
-        <Pressable onPress={() => setPolicyOpen(true)} style={s.policy}><Text style={s.policyText}>Kebijakan Siaran Langsung</Text></Pressable>
-        <View style={{ width: 40 }} />
       </View> : null}
 
-      {!liveId ? <View style={s.titleRow}>
-        {user?.avatarUrl ? <Image source={{ uri: user.avatarUrl }} style={s.avatar} /> : <View style={[s.avatar, s.avatarFallback]}><Text style={s.avatarLetter}>{(user?.displayName || 'A').slice(0,1).toUpperCase()}</Text></View>}
-        <TextInput value={title} onChangeText={setTitle} maxLength={60} multiline placeholder="Silakan masukkan judul untuk room live" placeholderTextColor="rgba(255,255,255,0.78)" style={s.titleInput}/>
-      </View> : null}
+      {!liveId ? <>
+        <View style={[s.setupTop, { paddingTop: insets.top + 8 }, previewMode && { display: 'none' }]}>
+          <Pressable onPress={() => router.back()} style={s.roundBtn}><Ionicons name="close" size={25} color="#fff" /></Pressable>
+          <Pressable onPress={() => setPolicyOpen(true)} style={s.policy}><Text style={s.policyText}>Kebijakan Siaran Langsung</Text></Pressable>
+          <View style={{ width: 40 }} />
+        </View>
+        <View style={[s.titleRow, previewMode && { display: 'none' }]}>
+          {user?.avatarUrl ? <Image source={{ uri: user.avatarUrl }} style={s.avatar} /> : <View style={[s.avatar, s.avatarFallback]}><Text style={s.avatarLetter}>{(user?.displayName || 'A').slice(0,1).toUpperCase()}</Text></View>}
+          <Pressable onPress={changeCover} disabled={coverBusy} style={s.coverEdit}>
+            {coverBusy ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="pencil" size={13} color="#fff" />}
+          </Pressable>
+          <TextInput value={title} onChangeText={setTitle} maxLength={60} multiline placeholder="Silakan masukkan judul untuk room live" placeholderTextColor="rgba(255,255,255,0.78)" style={s.titleInput}/>
+        </View>
+        {!previewMode ? <Pressable onPress={() => setPreviewMode(true)} style={[s.previewLink, !previewReady && { opacity: 0.55 }]} disabled={!previewReady}>
+          <Text style={s.previewText}>Pratinjau Live</Text><Ionicons name="arrow-forward" size={20} color="#fff" />
+        </Pressable> : null}
+        {!previewMode ? <View style={[s.setupBottom, { paddingBottom: insets.bottom + 18 }]}>
+          <View style={s.tools}>
+            <Pressable onPress={() => { void flipCamera(); }} disabled={!previewReady || busy} style={s.tool}>
+              <Ionicons name="camera-reverse-outline" size={28} color="#fff" /><Text style={s.toolText}>Putar</Text>
+            </Pressable>
+            <Pressable onPress={() => setChallengeOpen(true)} style={s.tool}>
+              <Ionicons name="gift-outline" size={28} color="#fff" /><Text style={s.toolText}>Hadiah</Text>
+            </Pressable>
+            <Pressable onPress={() => setBeautyOpen(true)} style={s.tool}>
+              <Ionicons name="sparkles" size={29} color="#F9A8D4" /><Text style={[s.toolText,{color:'#F9A8D4'}]}>Cantik</Text>
+            </Pressable>
+            <Pressable onPress={() => setResolutionOpen(true)} style={s.tool}>
+              <Ionicons name="contrast-outline" size={28} color="#fff" /><Text style={s.toolText}>Resolusi</Text>
+            </Pressable>
+          </View>
+          <Pressable onPress={start} disabled={busy || !previewReady} style={[s.go, (busy || !previewReady) && s.disabled]}>
+            <LinearGradient colors={['#FF5FC4','#FF2D7E']} start={{x:0,y:0}} end={{x:1,y:0}} style={s.goBg}>
+              {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.goText}>Mulai Live</Text>}
+            </LinearGradient>
+          </Pressable>
+          {provider && provider !== 'agora' ? <Text style={s.warning}>Backend saat ini melaporkan provider {provider}. PWA membutuhkan provider Agora.</Text> : null}
+        </View> : <View style={[s.previewScreen,{paddingTop:insets.top+10,paddingBottom:insets.bottom+14}]}>
+          <View style={s.previewHeader}>
+            <View style={s.hostPill}>
+              {user?.avatarUrl ? <Image source={{uri:user.avatarUrl}} style={s.hostAvatar}/> : null}
+              <View><Text style={s.liveName}>{user?.displayName || 'Host Amora'}</Text><Text style={s.hostSub}>{title.trim() || 'Live'}</Text></View>
+            </View>
+            <View style={{flex:1}}/>
+            <Pressable onPress={start} disabled={busy || !previewReady} style={s.previewStart}><Text style={s.previewStartText}>Mulai Live</Text></Pressable>
+            <Pressable onPress={()=>setPreviewMode(false)} style={s.roundBtn}><Ionicons name="close" size={24} color="#fff"/></Pressable>
+          </View>
+          <View style={{flex:1}}/>
+          <View style={s.previewNotice}><Text style={s.previewNoticeText}>Pemberitahuan  Selamat datang di room live saya! Platform ini mendorong lingkungan streaming yang positif dan sehat. Silakan berkomunikasi dengan sopan.</Text></View>
+          <View style={s.previewComposer}><Text style={s.previewPlaceholder}>Katakan sesuatu…</Text><Ionicons name="happy-outline" size={23} color="#fff"/><Ionicons name="gift-outline" size={25} color="#fff"/><Ionicons name="ellipsis-horizontal" size={24} color="#fff"/></View>
+        </View>}
+        <ChallengeEditor visible={challengeOpen} onClose={() => setChallengeOpen(false)} />
+      </> : null}
 
       {liveId ? <>
         <View style={[s.liveTop, { paddingTop: insets.top + 8 }]}>
@@ -344,6 +403,8 @@ export default function LiveHostWeb() {
         </View>
       </View> : null}
 
+      {resolutionOpen ? <View style={s.modalBack}><View style={s.modalCard}><Text style={s.modalTitle}>Resolusi</Text><Text style={s.modalText}>Pengaturan resolusi kamera Web akan tersedia setelah dukungan Agora Web disamakan. Saat ini kamera menggunakan 480p.</Text><Pressable onPress={()=>setResolutionOpen(false)} style={s.startBtn}><Text style={s.startText}>Tutup</Text></Pressable></View></View> : null}
+
       {policyOpen ? <View style={s.modalBack}>
         <View style={s.modalCard}>
           <Text style={s.modalTitle}>Kebijakan Siaran Langsung</Text>
@@ -361,17 +422,31 @@ export default function LiveHostWeb() {
 const s = StyleSheet.create({
   page: { flex: 1, minHeight: '100%', backgroundColor: '#08060d', overflow: 'hidden' },
   camera: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#17101f' },
-  cameraPlaceholder: { position: 'absolute', top: '35%', left: 20, right: 20, alignItems: 'center', gap: 12 },
-  cameraTitle: { color: '#e9c6ff', fontSize: 27, fontWeight: '900', letterSpacing: 2 },
-  cameraHint: { color: 'rgba(255,255,255,0.75)', fontSize: 14, textAlign: 'center' },
-  activateBtn: { marginTop: 8, backgroundColor: '#8B5CF6', borderRadius: 24, paddingHorizontal: 24, paddingVertical: 12 },
+  cameraPlaceholder: { position: 'absolute', top: '48%', left: 20, right: 20, alignItems: 'center', zIndex: 2 },
+  activateBtn: { backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 24, paddingHorizontal: 24, paddingVertical: 12 },
   activateText: { color: '#fff', fontWeight: '800' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingTop: 12 },
+  setupTop: { flexDirection:'row', alignItems:'center', justifyContent:'space-between', paddingHorizontal:28, zIndex:4 },
   roundBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 20 },
   close: { color: '#fff', fontSize: 30, lineHeight: 34 },
   policy: { backgroundColor: '#8B5CF6', borderRadius: 18, paddingHorizontal: 15, height: 32, alignItems: 'center', justifyContent: 'center' },
   policyText: { color: '#fff', fontSize: 12, fontWeight: '600' },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 22, marginHorizontal: 18, padding: 8, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.25)' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 54, marginHorizontal: 32, padding: 8, borderRadius: 16, zIndex:3 },
+  coverEdit:{position:'absolute',left:94,top:68,width:30,height:30,borderRadius:15,backgroundColor:'#8B5CF6',borderWidth:2,borderColor:'#fff',alignItems:'center',justifyContent:'center',zIndex:5},
+  previewLink:{position:'absolute',right:28,top:'46%',flexDirection:'row',alignItems:'center',gap:12,zIndex:3},
+  previewText:{color:'#fff',fontSize:16},
+  setupBottom:{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:22,gap:30,zIndex:4},
+  go:{height:58,borderRadius:32,overflow:'hidden'},
+  goBg:{flex:1,alignItems:'center',justifyContent:'center'},
+  goText:{color:'#fff',fontSize:19,fontWeight:'700'},
+  previewScreen:{...StyleSheet.absoluteFillObject,paddingHorizontal:20,zIndex:6},
+  previewHeader:{flexDirection:'row',alignItems:'center',gap:10},
+  previewStart:{backgroundColor:'#FF3D9A',borderRadius:22,paddingHorizontal:16,paddingVertical:10},
+  previewStartText:{color:'#fff',fontWeight:'700'},
+  previewNotice:{backgroundColor:'rgba(0,80,38,0.78)',borderRadius:18,padding:14,marginBottom:14},
+  previewNoticeText:{color:'#fff',fontSize:14,lineHeight:21},
+  previewComposer:{flexDirection:'row',alignItems:'center',gap:22,backgroundColor:'rgba(0,0,0,0.55)',borderRadius:28,padding:15},
+  previewPlaceholder:{color:'rgba(255,255,255,0.75)',flex:1,fontSize:15},
   avatar: { width: 64, height: 64, borderRadius: 14 },
   avatarFallback: { backgroundColor: '#7C3AED', alignItems: 'center', justifyContent: 'center' },
   avatarLetter: { color: '#fff', fontSize: 25, fontWeight: '800' },
@@ -389,10 +464,10 @@ const s = StyleSheet.create({
   beautyIcon: { color: '#F9A8D4', fontSize: 22 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 22, paddingBottom: 28, gap: 20 },
   status: { color: 'rgba(255,255,255,0.82)', fontSize: 12, textAlign: 'center', textShadowColor: '#000', textShadowRadius: 4 },
-  tools: { flexDirection: 'row', justifyContent: 'center', gap: 42 },
-  tool: { alignItems: 'center', gap: 6, minWidth: 55 },
+  tools: { flexDirection: 'row', justifyContent: 'space-around', gap: 12 },
+  tool: { alignItems: 'center', gap: 8, minWidth: 58 },
   toolIcon: { color: '#fff', fontSize: 28 },
-  toolText: { color: '#fff', fontSize: 11, textShadowColor: '#000', textShadowRadius: 4 },
+  toolText: { color: '#fff', fontSize: 14, textShadowColor: '#000', textShadowRadius: 4 },
   startBtn: { height: 48, borderRadius: 28, backgroundColor: '#FF3D9A', alignItems: 'center', justifyContent: 'center' },
   startText: { color: '#fff', fontSize: 15, fontWeight: '800' },
   stopBtn: { height: 48, borderRadius: 28, backgroundColor: '#dc3545', alignItems: 'center', justifyContent: 'center' },
