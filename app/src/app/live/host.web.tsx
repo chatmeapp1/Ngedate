@@ -10,6 +10,7 @@ import { LiveNotePill } from '@/components/LiveNotePill';
 import { LiveJoinBanner } from '@/components/LiveJoinBanner';
 import { LiveChallengeList } from '@/components/LiveChallengeList';
 import { GiftSheet } from '@/components/GiftSheet';
+import { GameList } from '@/components/GameList';
 import { LuckyTicker } from '@/components/LuckyTicker';
 import { LuckySummaryHost } from '@/components/LuckySummary';
 import { useLiveRoom } from '@/lib/useLiveRoom';
@@ -54,6 +55,7 @@ export default function LiveHostWeb() {
   const [beautyOpen, setBeautyOpen] = useState(false);
   const [roomMenuOpen, setRoomMenuOpen] = useState(false);
   const [giftListOpen, setGiftListOpen] = useState(false);
+  const [gameListOpen, setGameListOpen] = useState(false);
   const [endConfirmOpen, setEndConfirmOpen] = useState(false);
   const room = useLiveRoom(liveId);
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user');
@@ -253,10 +255,11 @@ export default function LiveHostWeb() {
         <Pressable onPress={() => setBeautyOpen(true)} style={[s.beautyFab, { top: insets.top + 96 }]}><Text style={s.beautyIcon}>✦</Text></Pressable>
         <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} />
         <LiveChatPanel liveId={liveId} chat={room.chat} bottomInset={insets.bottom + 8}
-          onMore={() => setRoomMenuOpen(true)} onGift={() => setGiftListOpen(true)}
+          onMore={() => setRoomMenuOpen(true)} onGift={() => setGiftListOpen(true)} onGame={() => setGameListOpen(true)} webCompact
           footer={<LuckySummaryHost liveId={liveId} />} />
         <LiveJoinBanner events={room.joinQueue} onDone={room.doneJoin} bottom={insets.bottom + 300} />
         <GiftSheet visible={giftListOpen} onClose={() => setGiftListOpen(false)} asHost viewOnly />
+        {gameListOpen ? <GameList onClose={() => setGameListOpen(false)} /> : null}
         {roomMenuOpen ? <View style={s.modalBack}>
           <View style={s.modalCard}>
             <Text style={s.modalTitle}>Menu Live Host</Text>
