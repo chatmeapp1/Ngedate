@@ -133,10 +133,9 @@ export default function LiveRoomWeb() {
   }, [detail?.agora?.appId, detail?.agora?.channel, detail?.agora?.uid, detail?.agora?.token, detail?.locked, ended, leaveRtc]);
 
   useEffect(() => {
-    if (!tools.muted) return;
     const client = clientRef.current;
     client?.remoteUsers?.forEach((u: any) => {
-      try { u.audioTrack?.setVolume(0); } catch { /* ignore */ }
+      try { u.audioTrack?.setVolume(tools.muted ? 0 : 100); } catch { /* ignore */ }
     });
   }, [tools.muted, rtcReady]);
 
