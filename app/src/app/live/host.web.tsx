@@ -262,9 +262,10 @@ export default function LiveHostWeb() {
       liveIdRef.current = r.id;
       startedAtRef.current = Date.now();
       setElapsed(0);
-      setStatus('LIVE — kamera iPhone tersambung ke Agora.');
+      setStatus(beautyMediaTrack ? 'LIVE — video Beauty Jeeliz dikirim ke Agora.' : 'LIVE — kamera Host tersambung ke Agora.');
     } catch (e) {
       await cleanupRtc();
+      if (beautyStream) { setBeautyStream(null); setBeautyOpen(false); }
       if (createdLiveId) await api.post(`/api/live/${createdLiveId}/end`).catch(() => {});
       setStatus(errorMessage(e));
     } finally { setBusy(false); }
