@@ -147,51 +147,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
           canvasId: hidden.id,
           NNCPath: MODEL_PATH,
           maxFacesDetected: 1,
-          onWebcamAsk: () => setStatus('Meminta izin kamera browser…'),
-          onWebcamGet: (video: HTMLVideoElement) => {
-            if (stopped) return;
-            cameraVideo = video;
-            setStatus('Kamera diterima, menampilkan pratinjau…');
-            // Keep the camera visible even while the face model is loading.
-            const drawRawPreview = () => {
-              if (stopped || trackerReady || !output || !ctx || !cameraVideo) return;
-              if (cameraVideo.readyState >= 2) {
-                const settings = settingsRef.current;
-                const previewFilters: Record<BeautyEffect, string> = {
-                  original: 'none',
-                  natural: 'brightness(1.06) saturate(1.04) contrast(0.98)',
-                  bright: 'brightness(1.16) saturate(1.10) contrast(0.96)',
-                  tokyo: 'brightness(1.08) saturate(1.28) contrast(1.04) hue-rotate(-5deg)',
-                };
-                ctx.save();
-                ctx.filter = settings.beautyEnabled ? previewFilters[settings.effect] : 'none';
-                ctx.translate(output.width, 0);
-                ctx.scale(-1, 1);
-                drawCover(cameraVideo);
-                ctx.restore();
-                if (!streamPublished) {
-                  const capture = output.captureStream?.(24);
-                  if (capture) {
-                    streamPublished = true;
-                    streamRef.current = capture;
-                    onReadyRef.current?.(capture);
-                    setReady(true);
-                    setStatus('Efek warna ' + (settings.effect === 'bright' ? 'Cerah' : settings.effect === 'natural' ? 'Natural' : 'aktif') + ' aktif. Pelacak wajah Jeeliz masih dimuat.');
-                  }
-                }
-              }
-              raf = requestAnimationFrame(drawRawPreview);
-            };
-            raf = requestAnimationFrame(drawRawPreview);
-            trackerTimer = window.setTimeout(() => {
-              if (!stopped && !trackerReady) {
-                const message = 'Kamera aktif, tetapi pelacak wajah belum siap. Periksa koneksi model Jeeliz dan dukungan WebGL browser.';
-                setStatus(message);
-                onErrorRef.current?.(message);
-              }
-            }, 20000);
-          },
-          callbackReady: (errCode: string | null, spec: { videoElement?: HTMLVideoElement }) => {
+          callbackReady: (errCode: string | false, spec: { videoElement?: HTMLVideoElement }) => {
             if (stopped) return;
             if (errCode) {
               const message = 'Jeeliz gagal inisialisasi (' + String(errCode) + '). Periksa WebGL atau pemuatan model.';
@@ -201,15 +157,17 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             }
             trackerReady = true;
             if (trackerTimer) window.clearTimeout(trackerTimer);
-            if (raf) cancelAnimationFrame(raf);
-            const video = spec?.videoElement || cameraVideo;
+            const video = spec?.videoElement;
             cameraVideo = video || null;
             if (!video) {
-              const message = 'Sumber video kamera Jeeliz tidak tersedia.';
+              const message = 'Jeeliz siap, tetapi spec.videoElement tidak tersedia.';
               setStatus(message);
               onErrorRef.current?.(message);
               return;
             }
+            // Jeeliz owns the camera stream. Use the exact video element returned
+            // by callbackReady; do not wait for the unsupported onWebcamGet hook.
+            void video.play().catch(() => undefined);
             const capture = output?.captureStream?.(24);
             if (!capture) {
               const message = 'Browser ini tidak mendukung captureStream pada Canvas.';
@@ -223,7 +181,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
               onReadyRef.current?.(capture);
             }
             setReady(true);
-            setStatus(cameraVideo ? 'Kamera terhubung — Beauty aktif.' : 'Tracker siap, menunggu video kamera…');
+            setStatus('Pelacak wajah Jeeliz siap — kamera aktif.');
           },
           callbackTrack: (face: any) => {
             if (stopped || !output || !ctx) return;
