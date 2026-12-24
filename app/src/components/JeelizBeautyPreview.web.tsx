@@ -79,14 +79,19 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
         hidden.id = 'amora-jeeliz-tracker';
         hidden.width = 640;
         hidden.height = 480;
-        hidden.style.position = 'fixed';
-        hidden.style.left = '-10000px';
-        hidden.style.top = '0';
+        hidden.style.position = 'absolute';
+        hidden.style.inset = '0';
+        hidden.style.width = '100%';
+        hidden.style.height = '100%';
+        hidden.style.opacity = '0.01';
+        hidden.style.pointerEvents = 'none';
         mount.appendChild(hidden);
 
         output = document.createElement('canvas');
         output.width = 640;
         output.height = 480;
+        output.style.position = 'absolute';
+        output.style.inset = '0';
         output.style.width = '100%';
         output.style.height = '100%';
         output.style.objectFit = 'cover';
@@ -102,6 +107,12 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
           canvas: hidden,
           NNCPath: MODEL_PATH,
           maxFacesDetected: 1,
+          onWebcamAsk: () => setStatus('Meminta akses kamera dari browser…'),
+          onWebcamGet: (video: HTMLVideoElement) => {
+            if (stopped) return;
+            cameraVideo = video;
+            setStatus('Kamera terhubung, menyiapkan pratinjau…');
+          },
           callbackReady: (errCode: string | null, spec: { videoElement?: HTMLVideoElement }) => {
             if (stopped) return;
             if (errCode) {
@@ -128,13 +139,17 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             streamRef.current = capture;
             onReadyRef.current?.(capture);
             setReady(true);
-            setStatus('Beauty aktif — kamera sedang diproses.');
+            setStatus(cameraVideo ? 'Kamera terhubung — Beauty aktif.' : 'Tracker siap, menunggu video kamera…');
           },
           callbackTrack: (face: any) => {
             if (stopped || !output || !ctx) return;
             const source = cameraVideo;
             if (!source || source.readyState < 2) return;
 
+            if (!ready) {
+              setReady(true);
+              setStatus('Kamera terhubung — Beauty aktif.');
+            }
             const w = output.width;
             const h = output.height;
             ctx.save();
@@ -194,7 +209,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
 
   return (
     <View style={{ width: '100%', gap: 8 }}>
-      <View nativeID="amora-jeeliz-preview" ref={mountRef} style={{ width: '100%', aspectRatio: 4 / 3, overflow: 'hidden', borderRadius: 14, backgroundColor: '#09070d' }} />
+      <View nativeID="amora-jeeliz-preview" ref={mountRef} style={{ width: '100%', height: '100%', position: 'relative', overflow: 'hidden', borderRadius: 14, backgroundColor: '#09070d' }} />
       <View style={{ minHeight: 24, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {!ready ? <ActivityIndicator size="small" color="#F9A8D4" /> : <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#22C55E' }} />}
         <Text style={{ color: '#e4d6ef', fontSize: 12 }}>{status}</Text>
