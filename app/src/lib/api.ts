@@ -171,6 +171,7 @@ export async function imageForm(uri: string, mimeType?: string | null, webFile?:
       if (!response.ok) throw new Error('Tidak bisa membaca file gambar yang dipilih');
       return response.blob();
     });
+    if (!file) throw new Error('File gambar tidak tersedia');
     form.append('file', file, `foto.${ext}`);
   } else {
     // React Native native menerima objek {uri, name, type} sebagai file.
