@@ -235,8 +235,8 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
   }, []);
 
   return (
-    <View style={{ width: '100%', gap: 8 }}>
-      <View nativeID="amora-jeeliz-preview" ref={mountRef} style={{ width: '100%', height: '100%', position: 'relative', overflow: 'hidden', borderRadius: 14, backgroundColor: '#09070d' }} />
+    <View style={{ width: '100%', height: '100%', flex: 1, minHeight: 0, gap: 8 }}>
+      <View nativeID="amora-jeeliz-preview" ref={mountRef} style={{ width: '100%', height: '100%', flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden', borderRadius: 14, backgroundColor: '#09070d' }} />
       <View style={{ minHeight: 24, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {!ready ? <ActivityIndicator size="small" color="#F9A8D4" /> : <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#22C55E' }} />}
         <Text style={{ color: '#e4d6ef', fontSize: 12 }}>{status}</Text>
