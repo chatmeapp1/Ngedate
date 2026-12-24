@@ -59,10 +59,12 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
     let raf = 0;
     let trackerTimer = 0;
     let trackerReady = false;
+    let resizeObserver: ResizeObserver | null = null;
 
     const cleanup = () => {
       if (raf) cancelAnimationFrame(raf);
       if (trackerTimer) window.clearTimeout(trackerTimer);
+      resizeObserver?.disconnect();
       try { window.JEELIZFACEFILTER?.destroy(); } catch { /* already stopped */ }
       streamRef.current?.getTracks().forEach(track => track.stop());
       streamRef.current = null;
@@ -105,6 +107,40 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
 
         const ctx = output.getContext('2d', { alpha: false });
         if (!ctx) throw new Error('Browser tidak mendukung Canvas 2D.');
+        const resizeOutput = () => {
+          if (!output || !mount) return;
+          const rect = mount.getBoundingClientRect();
+          if (rect.width < 2 || rect.height < 2) return;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const width = Math.round(rect.width * dpr);
+          const height = Math.round(rect.height * dpr);
+          if (output.width !== width || output.height !== height) {
+            output.width = width;
+            output.height = height;
+          }
+        };
+        resizeOutput();
+        if (typeof ResizeObserver !== 'undefined') {
+          resizeObserver = new ResizeObserver(resizeOutput);
+          resizeObserver.observe(mount);
+        }
+        const drawCover = (source: HTMLVideoElement) => {
+          if (!output || !ctx) return;
+          resizeOutput();
+          const sw = source.videoWidth || 640;
+          const sh = source.videoHeight || 480;
+          const targetRatio = output.width / output.height;
+          const sourceRatio = sw / sh;
+          let sx = 0, sy = 0, cropW = sw, cropH = sh;
+          if (sourceRatio > targetRatio) {
+            cropW = sh * targetRatio;
+            sx = (sw - cropW) / 2;
+          } else {
+            cropH = sw / targetRatio;
+            sy = (sh - cropH) / 2;
+          }
+          ctx.drawImage(source, sx, sy, cropW, cropH, 0, 0, output.width, output.height);
+        };
         setStatus('Mengaktifkan kamera Jeeliz…');
         window.JEELIZFACEFILTER?.init({
           canvasId: hidden.id,
@@ -123,7 +159,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
                 ctx.filter = 'none';
                 ctx.translate(output.width, 0);
                 ctx.scale(-1, 1);
-                ctx.drawImage(cameraVideo, 0, 0, output.width, output.height);
+                drawCover(cameraVideo);
                 ctx.restore();
               }
               raf = requestAnimationFrame(drawRawPreview);
@@ -190,7 +226,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             ctx.filter = settings.beautyEnabled ? filters[settings.effect] : 'none';
             ctx.translate(w, 0);
             ctx.scale(-1, 1);
-            ctx.drawImage(source, 0, 0, w, h);
+            drawCover(source);
             ctx.restore();
             ctx.filter = 'none';
 
