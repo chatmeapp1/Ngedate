@@ -19,6 +19,7 @@ import { LiveSummary } from '@/components/LiveSummary';
 import { NO_BEAUTY, type ResolutionKey } from '@/lib/agoraLive';
 import { LuckyTicker } from '@/components/LuckyTicker';
 import { LuckySummaryHost } from '@/components/LuckySummary';
+import { JeelizBeautyPreview } from '@/components/JeelizBeautyPreview.web';
 import { useLiveRoom } from '@/lib/useLiveRoom';
 import { api, errorMessage, getSiteUrl, imageForm } from '@/lib/api';
 import { pickImage } from '@/lib/pickImage';
@@ -155,6 +156,19 @@ export default function LiveHostWeb() {
     const mic = tracksRef.current.find((track) => track.trackMediaType === 'audio') || tracksRef.current[0];
     try { mic?.setEnabled(!next); } catch { /* track may already be closed */ }
     setMuted(next);
+  };
+
+  const openBeauty = async () => {
+    if (!liveId) {
+      const camera = tracksRef.current.find((track) => track.trackMediaType === 'video') || tracksRef.current[1];
+      if (camera) {
+        try { camera.stop(); camera.close(); } catch { /* already closed */ }
+        tracksRef.current = tracksRef.current.filter((track) => track !== camera);
+        setPreviewReady(false);
+        setStatus('Kamera Agora dijeda untuk uji kamera Beauty Jeeliz. Setelah ditutup, aktifkan kamera lagi.');
+      }
+    }
+    setBeautyOpen(true);
   };
 
   const flipCamera = async () => {
@@ -296,7 +310,7 @@ export default function LiveHostWeb() {
             <Pressable onPress={() => setChallengeOpen(true)} style={s.tool}>
               <Ionicons name="gift-outline" size={28} color="#fff" /><Text style={s.toolText}>Hadiah</Text>
             </Pressable>
-            <Pressable onPress={() => setBeautyOpen(true)} style={s.tool}>
+            <Pressable onPress={() => { void openBeauty(); }} style={s.tool}>
               <Ionicons name="sparkles" size={29} color="#F9A8D4" /><Text style={[s.toolText,{color:'#F9A8D4'}]}>Cantik</Text>
             </Pressable>
             <Pressable onPress={() => setResolutionOpen(true)} style={s.tool}>
@@ -398,10 +412,11 @@ export default function LiveHostWeb() {
       </View> : null}
 
       {beautyOpen ? <View style={s.modalBack}>
-        <View style={s.modalCard}>
-          <Text style={s.modalTitle}>Beauty</Text>
-          <Text style={s.modalText}>Menu Beauty disiapkan terpisah dari fitur Live. Integrasi efek kamera Web akan dikerjakan setelah fitur Live stabil dan tidak menggunakan Tencent.</Text>
-          <Pressable onPress={() => setBeautyOpen(false)} style={s.startBtn}><Text style={s.startText}>Tutup</Text></Pressable>
+        <View style={[s.modalCard, { maxHeight: '90%' }]}>
+          <Text style={s.modalTitle}>Amora Beauty · Uji Jeeliz</Text>
+          <Text style={s.modalText}>Uji awal kamera Beauty pada Host PWA. Tencent Android, backend, dan Agora Native tidak diubah.</Text>
+          {!liveId ? <JeelizBeautyPreview /> : <Text style={s.modalText}>Beauty Jeeliz saat ini hanya mode pratinjau. Efek belum diterapkan ke siaran aktif atau dikirim ke penonton Android.</Text>}
+          <Pressable onPress={() => { setBeautyOpen(false); setStatus('Beauty ditutup. Jika kamera Agora dijeda, tekan Aktifkan Kamera untuk kembali ke pratinjau biasa.'); }} style={s.startBtn}><Text style={s.startText}>Tutup</Text></Pressable>
         </View>
       </View> : null}
 
