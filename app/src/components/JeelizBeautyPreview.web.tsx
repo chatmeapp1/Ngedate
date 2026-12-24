@@ -70,7 +70,9 @@ export function JeelizBeautyPreview({ onReady, onError }: Props) {
         hidden.id = 'amora-jeeliz-tracker';
         hidden.width = 640;
         hidden.height = 480;
-        hidden.style.display = 'none';
+        hidden.style.position = 'fixed';
+        hidden.style.left = '-10000px';
+        hidden.style.top = '0';
         mount.appendChild(hidden);
 
         output = document.createElement('canvas');
