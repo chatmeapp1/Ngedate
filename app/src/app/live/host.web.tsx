@@ -39,6 +39,7 @@ export default function LiveHostWeb() {
   const [elapsed, setElapsed] = useState(0);
   const [previewReady, setPreviewReady] = useState(false);
   const [policyOpen, setPolicyOpen] = useState(false);
+  const [beautyOpen, setBeautyOpen] = useState(false);
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user');
   const [cameraDevices, setCameraDevices] = useState<any[]>([]);
   const clientRef = useRef<any>(null);
@@ -227,7 +228,7 @@ export default function LiveHostWeb() {
               <Text style={s.toolIcon}>⟳</Text><Text style={s.toolText}>Putar</Text>
             </Pressable>
             <View style={s.tool}><Text style={s.toolIcon}>♧</Text><Text style={s.toolText}>Hadiah</Text></View>
-            <View style={s.tool}><Text style={s.toolIcon}>✧</Text><Text style={s.toolText}>Efek Web</Text></View>
+            <Pressable onPress={() => setBeautyOpen(true)} style={s.tool}><Text style={s.toolIcon}>✧</Text><Text style={s.toolText}>Beauty</Text></Pressable>
           </View>
           <Pressable onPress={start} disabled={busy} style={[s.startBtn, busy && s.disabled]}>
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.startText}>Mulai Live</Text>}
@@ -237,6 +238,14 @@ export default function LiveHostWeb() {
         </Pressable>}
         {provider && provider !== 'agora' ? <Text style={s.warning}>Backend saat ini melaporkan provider {provider}. PWA hanya dapat live jika provider Agora sudah aktif.</Text> : null}
       </View>
+
+      {beautyOpen ? <View style={s.modalBack}>
+        <View style={s.modalCard}>
+          <Text style={s.modalTitle}>Beauty</Text>
+          <Text style={s.modalText}>Menu Beauty disiapkan terpisah dari fitur Live. Integrasi efek kamera Web akan dikerjakan setelah fitur Live stabil dan tidak menggunakan Tencent.</Text>
+          <Pressable onPress={() => setBeautyOpen(false)} style={s.startBtn}><Text style={s.startText}>Tutup</Text></Pressable>
+        </View>
+      </View> : null}
 
       {policyOpen ? <View style={s.modalBack}>
         <View style={s.modalCard}>
