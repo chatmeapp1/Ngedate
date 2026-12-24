@@ -82,6 +82,30 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
         await loadJeeliz();
         if (stopped) return;
 
+        // Diagnose WebGL capability before Jeeliz starts so a black preview
+        // reports the actual missing browser capability instead of timing out.
+        const probe = document.createElement('canvas');
+        const gl = (probe.getContext('webgl2') || probe.getContext('webgl') || probe.getContext('experimental-webgl')) as WebGLRenderingContext | WebGL2RenderingContext | null;
+        if (!gl) throw new Error('WebGL tidak tersedia di browser ini. Aktifkan akselerasi hardware atau gunakan Chrome terbaru.');
+        const isWebGL2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+        if (!isWebGL2 && !gl.getExtension('OES_texture_float') && !gl.getExtension('OES_texture_half_float')) {
+          throw new Error('WebGL aktif, tetapi ekstensi tekstur yang dibutuhkan Jeeliz tidak didukung perangkat ini.');
+        }
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+
+        // Confirm the neural-network file is reachable from this browser.
+        let modelResponse: Response;
+        try {
+          modelResponse = await fetch(MODEL_PATH + 'NN_DEFAULT.json', { method: 'GET', mode: 'cors', cache: 'force-cache' });
+        } catch {
+          throw new Error('Model Jeeliz NN_DEFAULT.json tidak dapat diunduh. Periksa jaringan, DNS, atau pemblokiran CDN.');
+        }
+        if (!modelResponse.ok) {
+          throw new Error('CDN model Jeeliz mengembalikan HTTP ' + modelResponse.status + '. Model NN_DEFAULT.json tidak bisa dimuat.');
+        }
+        await modelResponse.body?.cancel();
+        if (stopped) return;
+
         hidden = document.createElement('canvas');
         hidden.id = 'amora-jeeliz-tracker';
         hidden.width = 640;
@@ -145,7 +169,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
         setStatus('Mengaktifkan kamera Jeeliz…');
         trackerTimer = window.setTimeout(() => {
           if (!stopped && !trackerReady) {
-            const message = 'Jeeliz belum selesai inisialisasi. Periksa WebGL, izin kamera browser, dan koneksi model NN_DEFAULT.json.';
+            const message = 'Jeeliz tidak memanggil callbackReady setelah 25 detik. WebGL dan akses model lolos pemeriksaan awal; periksa izin kamera browser atau kompatibilitas kamera/WebGL perangkat.';
             setStatus(message);
             onErrorRef.current?.(message);
           }
