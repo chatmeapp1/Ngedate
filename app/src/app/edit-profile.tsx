@@ -68,7 +68,7 @@ export default function EditProfile() {
     if (!asset) return;
     setUploading('photo');
     try {
-      const p = await api.post<Photo>('/api/me/photos', imageForm(asset.uri, asset.mimeType));
+      const p = await api.post<Photo>('/api/me/photos', await imageForm(asset.uri, asset.mimeType));
       setPhotos((list) => [...list, p]);
     } catch (e) {
       Alert.alert('Gagal mengunggah', errorMessage(e));
