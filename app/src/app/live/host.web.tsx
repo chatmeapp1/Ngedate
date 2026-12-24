@@ -49,7 +49,7 @@ function loadAgoraWeb(): Promise<any> {
 }
 
 export default function LiveHostWeb() {
-  const { user } = useAuth();
+  const { user, setUser } = useAuth();
   const insets = useSafeAreaInsets();
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
@@ -103,7 +103,7 @@ export default function LiveHostWeb() {
     const asset = await pickImage([1, 1]);
     if (!asset) return;
     setCoverBusy(true);
-    try { await api.post('/api/me/avatar', await imageForm(asset.uri, asset.mimeType)); }
+    try { setUser(await api.post('/api/me/avatar', await imageForm(asset.uri, asset.mimeType))); }
     catch (e) { setStatus(errorMessage(e)); }
     finally { setCoverBusy(false); }
   };
