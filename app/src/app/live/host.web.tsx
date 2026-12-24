@@ -12,6 +12,7 @@ import { LiveChallengeList } from '@/components/LiveChallengeList';
 import { GiftSheet } from '@/components/GiftSheet';
 import { GameList } from '@/components/GameList';
 import { LiveHostMenu } from '@/components/LiveHostMenu';
+import { LiveSummary } from '@/components/LiveSummary';
 import { NO_BEAUTY, type ResolutionKey } from '@/lib/agoraLive';
 import { LuckyTicker } from '@/components/LuckyTicker';
 import { LuckySummaryHost } from '@/components/LuckySummary';
@@ -59,6 +60,7 @@ export default function LiveHostWeb() {
   const [giftListOpen, setGiftListOpen] = useState(false);
   const [gameListOpen, setGameListOpen] = useState(false);
   const [endConfirmOpen, setEndConfirmOpen] = useState(false);
+  const [summaryId, setSummaryId] = useState<number | null>(null);
   const [muted, setMuted] = useState(false);
   const room = useLiveRoom(liveId);
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user');
@@ -214,12 +216,15 @@ export default function LiveHostWeb() {
       await api.post(`/api/live/${id}/end`);
       setLiveId(null);
       setElapsed(0);
+      setSummaryId(id);
       setStatus('Siaran sudah diakhiri.');
     } catch (e) { setStatus('Video terputus, tetapi status server gagal diperbarui: ' + errorMessage(e)); }
     finally { setBusy(false); }
   };
 
   const fmt = (n: number) => [Math.floor(n / 3600), Math.floor((n % 3600) / 60), n % 60].map(x => String(x).padStart(2, '0')).join(':');
+
+  if (summaryId) return <LiveSummary liveId={summaryId} onClose={() => setSummaryId(null)} />;
 
   return (
     <View style={s.page}>
