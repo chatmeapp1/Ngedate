@@ -28,7 +28,7 @@ export default function NewMoment() {
     if (!can) return;
     setBusy(true);
     try {
-      const form = photo ? imageForm(photo.uri, photo.mimeType) : new FormData();
+      const form = photo ? await imageForm(photo.uri, photo.mimeType) : new FormData();
       if (text.trim()) form.append('body', text.trim());
       await api.post('/api/moments', form);
       if (photo) Alert.alert('Terkirim', 'Foto akan tampil ke pengguna setelah disetujui admin.');
