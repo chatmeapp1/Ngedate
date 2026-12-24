@@ -10,9 +10,12 @@ declare global {
   }
 }
 
+type BeautyEffect = 'original' | 'natural' | 'bright' | 'tokyo';
 type Props = {
   onReady?: (stream: MediaStream) => void;
   onError?: (message: string) => void;
+  effect?: BeautyEffect;
+  beautyEnabled?: boolean;
 };
 
 const SCRIPT_URL = 'https://appstatic.jeeliz.com/faceFilter/jeelizFaceFilter.js';
@@ -36,7 +39,9 @@ function loadJeeliz(): Promise<void> {
   });
 }
 
-export function JeelizBeautyPreview({ onReady, onError }: Props) {
+export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beautyEnabled = true }: Props) {
+  const settingsRef = useRef({ effect, beautyEnabled });
+  settingsRef.current = { effect, beautyEnabled };
   const mountRef = useRef<any>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [status, setStatus] = useState('Menyiapkan kamera Beauty…');
@@ -129,7 +134,14 @@ export function JeelizBeautyPreview({ onReady, onError }: Props) {
             const w = output.width;
             const h = output.height;
             ctx.save();
-            ctx.filter = 'brightness(1.04) saturate(1.08) contrast(0.98)';
+            const settings = settingsRef.current;
+            const filters: Record<BeautyEffect, string> = {
+              original: 'none',
+              natural: 'brightness(1.06) saturate(1.04) contrast(0.98)',
+              bright: 'brightness(1.16) saturate(1.10) contrast(0.96)',
+              tokyo: 'brightness(1.08) saturate(1.28) contrast(1.04) hue-rotate(-5deg)',
+            };
+            ctx.filter = settings.beautyEnabled ? filters[settings.effect] : 'none';
             ctx.translate(w, 0);
             ctx.scale(-1, 1);
             ctx.drawImage(source, 0, 0, w, h);
@@ -137,7 +149,7 @@ export function JeelizBeautyPreview({ onReady, onError }: Props) {
             ctx.filter = 'none';
 
             const state = Array.isArray(face) ? face[0] : face;
-            if (state?.detected > 0.5) {
+            if (settings.beautyEnabled && settings.effect !== 'original' && state?.detected > 0.5) {
               const cx = (0.5 + state.x * 0.5) * w;
               const cy = (0.5 - state.y * 0.5) * h;
               const radius = Math.max(12, state.s * w * 0.12);
