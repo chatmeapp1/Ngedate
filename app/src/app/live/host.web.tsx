@@ -62,6 +62,7 @@ export default function LiveHostWeb() {
   const [previewMode, setPreviewMode] = useState(false);
   const [challengeOpen, setChallengeOpen] = useState(false);
   const [resolutionOpen, setResolutionOpen] = useState(false);
+  const [resolution, setResolution] = useState<'hemat' | 'standar' | 'hd'>('standar');
   const [coverBusy, setCoverBusy] = useState(false);
   const [beautyOpen, setBeautyOpen] = useState(false);
   const [roomMenuOpen, setRoomMenuOpen] = useState(false);
@@ -97,6 +98,23 @@ export default function LiveHostWeb() {
     const el = document.getElementById('amora-agora-web-preview');
     if (camera && el) camera.play(el);
   }, []);
+
+  const applyResolution = async (next: 'hemat' | 'standar' | 'hd') => {
+    const camera = tracksRef.current.find((track) => track.trackMediaType === 'video') || tracksRef.current[1];
+    const configs = {
+      hemat: { width: 640, height: 360, frameRate: 15, bitrateMax: 600, bitrateMin: 200 },
+      standar: { width: 640, height: 480, frameRate: 24, bitrateMax: 1000, bitrateMin: 400 },
+      hd: { width: 1280, height: 720, frameRate: 30, bitrateMax: 2000, bitrateMin: 800 },
+    };
+    try {
+      if (camera?.setEncoderConfiguration) await camera.setEncoderConfiguration(configs[next]);
+      setResolution(next);
+      try { window.localStorage.setItem('amora.live.web.resolution', next); } catch { /* storage may be disabled */ }
+      setStatus(`Resolusi kamera diubah ke ${next === 'hemat' ? 'Hemat 360p' : next === 'hd' ? 'HD 720p' : 'Standar 480p'}.`);
+    } catch (e) {
+      setStatus(`Gagal mengubah resolusi: ${errorMessage(e)}`);
+    }
+  };
 
   const changeCover = async () => {
     if (coverBusy) return;
@@ -204,7 +222,7 @@ export default function LiveHostWeb() {
       if (tracksRef.current.length < 2) {
         const [mic, camera] = await AgoraRTC.createMicrophoneAndCameraTracks(
           { encoderConfig: 'music_standard' },
-          { encoderConfig: '480p_1', optimizationMode: 'detail', facingMode: cameraFacing }
+          { encoderConfig: resolution === 'hemat' ? '360p_1' : resolution === 'hd' ? '720p_1' : '480p_1', optimizationMode: 'detail', facingMode: cameraFacing }
         );
         tracksRef.current = [mic, camera];
       }
@@ -386,7 +404,21 @@ export default function LiveHostWeb() {
         </View>
       </View> : null}
 
-      {resolutionOpen ? <View style={s.modalBack}><View style={s.modalCard}><Text style={s.modalTitle}>Resolusi</Text><Text style={s.modalText}>Pengaturan resolusi kamera Web akan tersedia setelah dukungan Agora Web disamakan. Saat ini kamera menggunakan 480p.</Text><Pressable onPress={()=>setResolutionOpen(false)} style={s.startBtn}><Text style={s.startText}>Tutup</Text></Pressable></View></View> : null}
+      {resolutionOpen ? <View style={s.modalBack}>
+        <View style={s.modalCard}>
+          <Text style={s.modalTitle}>Resolusi</Text>
+          <Text style={s.modalText}>Pilih kualitas video kamera untuk siaran. Pengaturan diterapkan langsung ke kamera Web.</Text>
+          {([
+            { key: 'hemat', label: 'Hemat · 360p', note: 'Lebih hemat kuota dan cocok untuk jaringan lemah.' },
+            { key: 'standar', label: 'Standar · 480p', note: 'Kualitas seimbang untuk penggunaan sehari-hari.' },
+            { key: 'hd', label: 'HD · 720p', note: 'Gambar lebih tajam, membutuhkan jaringan lebih stabil.' },
+          ] as const).map((item) => <Pressable key={item.key} onPress={() => { void applyResolution(item.key); setResolutionOpen(false); }} style={[s.resOption, resolution === item.key && s.resOptionActive]}>
+            <View style={{ flex: 1, gap: 4 }}><Text style={s.resLabel}>{item.label}</Text><Text style={s.resNote}>{item.note}</Text></View>
+            {resolution === item.key ? <Ionicons name="checkmark-circle" size={22} color="#A78BFA" /> : null}
+          </Pressable>)}
+          <Pressable onPress={()=>setResolutionOpen(false)} style={s.startBtn}><Text style={s.startText}>Tutup</Text></Pressable>
+        </View>
+      </View> : null}
 
       {policyOpen ? <View style={s.modalBack}>
         <View style={s.modalCard}>
@@ -460,4 +492,8 @@ const s = StyleSheet.create({
   modalCard: { backgroundColor: '#21182e', borderRadius: 20, padding: 20, gap: 13 },
   modalTitle: { color: '#fff', fontSize: 18, fontWeight: '800' },
   modalText: { color: '#e4d6ef', fontSize: 13, lineHeight: 19 },
+  resOption:{flexDirection:'row',alignItems:'center',gap:12,padding:13,borderRadius:14,backgroundColor:'rgba(255,255,255,0.06)',borderWidth:1,borderColor:'rgba(255,255,255,0.08)'},
+  resOptionActive:{borderColor:'#A78BFA',backgroundColor:'rgba(139,92,246,0.16)'},
+  resLabel:{color:'#fff',fontSize:15,fontWeight:'700'},
+  resNote:{color:'#c9bdd8',fontSize:12,lineHeight:17},
 });
