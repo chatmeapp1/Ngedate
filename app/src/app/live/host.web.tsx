@@ -16,7 +16,7 @@ import { NO_BEAUTY, type ResolutionKey } from '@/lib/agoraLive';
 import { LuckyTicker } from '@/components/LuckyTicker';
 import { LuckySummaryHost } from '@/components/LuckySummary';
 import { useLiveRoom } from '@/lib/useLiveRoom';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, getSiteUrl } from '@/lib/api';
 import type { AgoraJoinInfo, LiveIngest } from '@/lib/types';
 
 declare global {
@@ -271,6 +271,8 @@ export default function LiveHostWeb() {
         <GiftSheet visible={giftListOpen} onClose={() => setGiftListOpen(false)} asHost viewOnly />
         {gameListOpen ? <GameList onClose={() => setGameListOpen(false)} /> : null}
         <LiveHostMenu
+          shareUrl={user ? `${getSiteUrl()}/share/live?id=${user.id}` : undefined}
+          shareText={user ? `Nonton live ${user.displayName} di Amora 🔴 ${getSiteUrl()}/share/live?id=${user.id}` : undefined}
           visible={roomMenuOpen}
           onClose={() => setRoomMenuOpen(false)}
           bottomInset={insets.bottom}
