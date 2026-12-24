@@ -42,6 +42,10 @@ function loadJeeliz(): Promise<void> {
 export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beautyEnabled = true }: Props) {
   const settingsRef = useRef({ effect, beautyEnabled });
   settingsRef.current = { effect, beautyEnabled };
+  const onReadyRef = useRef(onReady);
+  const onErrorRef = useRef(onError);
+  onReadyRef.current = onReady;
+  onErrorRef.current = onError;
   const mountRef = useRef<any>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [status, setStatus] = useState('Menyiapkan kamera Beauty…');
@@ -92,7 +96,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
 
         const ctx = output.getContext('2d', { alpha: false });
         if (!ctx) throw new Error('Browser tidak mendukung Canvas 2D.');
-        setStatus('Meminta izin kamera…');
+        setStatus('Menghubungkan kamera…');
 
         window.JEELIZFACEFILTER?.init({
           canvas: hidden,
@@ -103,7 +107,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             if (errCode) {
               const message = 'Jeeliz tidak dapat mengaktifkan kamera (' + errCode + ').';
               setStatus(message);
-              onError?.(message);
+              onErrorRef.current?.(message);
               return;
             }
             const video = spec?.videoElement;
@@ -122,7 +126,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
               return;
             }
             streamRef.current = capture;
-            onReady?.(capture);
+            onReadyRef.current?.(capture);
             setReady(true);
             setStatus('Beauty aktif — kamera sedang diproses.');
           },
@@ -186,7 +190,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
       stopped = true;
       cleanup();
     };
-  }, [onError, onReady]);
+  }, []);
 
   return (
     <View style={{ width: '100%', gap: 8 }}>
