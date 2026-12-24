@@ -54,6 +54,7 @@ export default function LiveHostWeb() {
   const [beautyOpen, setBeautyOpen] = useState(false);
   const [roomMenuOpen, setRoomMenuOpen] = useState(false);
   const [giftListOpen, setGiftListOpen] = useState(false);
+  const [endConfirmOpen, setEndConfirmOpen] = useState(false);
   const room = useLiveRoom(liveId);
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user');
   const [cameraDevices, setCameraDevices] = useState<any[]>([]);
@@ -219,11 +220,11 @@ export default function LiveHostWeb() {
         </Pressable>
       </View>}
 
-      <View style={s.top}>
+      {!liveId ? <View style={s.top}>
         <Pressable onPress={() => router.back()} style={s.roundBtn}><Text style={s.close}>×</Text></Pressable>
         <Pressable onPress={() => setPolicyOpen(true)} style={s.policy}><Text style={s.policyText}>Kebijakan Siaran Langsung</Text></Pressable>
         <View style={{ width: 40 }} />
-      </View>
+      </View> : null}
 
       {!liveId ? <View style={s.titleRow}>
         {user?.avatarUrl ? <Image source={{ uri: user.avatarUrl }} style={s.avatar} /> : <View style={[s.avatar, s.avatarFallback]}><Text style={s.avatarLetter}>{(user?.displayName || 'A').slice(0,1).toUpperCase()}</Text></View>}
@@ -231,15 +232,25 @@ export default function LiveHostWeb() {
       </View> : null}
 
       {liveId ? <>
-        <View style={s.liveHeader}>
-          <Text style={s.liveName}>{user?.displayName || 'Host Amora'}</Text>
-          <Text style={s.liveTimer}>● LIVE {fmt(elapsed)}</Text>
+        <View style={[s.liveTop, { paddingTop: insets.top + 8 }]}>
+          <View style={s.hostPill}>
+            {user?.avatarUrl ? <Image source={{ uri: user.avatarUrl }} style={s.hostAvatar} /> : <View style={[s.hostAvatar, s.avatarFallback]}><Text style={s.avatarLetter}>{(user?.displayName || 'A').slice(0,1).toUpperCase()}</Text></View>}
+            <View style={{ maxWidth: 140 }}>
+              <Text style={s.liveName} numberOfLines={1}>{user?.displayName || 'Host Amora'}</Text>
+              <Text style={s.hostSub} numberOfLines={1}>{title.trim() || 'Live'}</Text>
+            </View>
+          </View>
           <View style={{ flex: 1 }} />
           <LiveViewers liveId={liveId} count={room.viewers} list={room.viewerList} unit={room.viewerUnit} />
+          <Pressable onPress={() => setEndConfirmOpen(true)} style={s.liveClose}><Text style={s.close}>×</Text></Pressable>
         </View>
-        <LiveStatsRow stats={room.stats} top={insets.top + 64} />
-        {room.detail?.challenges?.length ? <LiveChallengeList items={room.detail.challenges} top={insets.top + 92} /> : null}
+        <LiveStatsRow stats={room.stats} top={insets.top + 64} left={14} />
+        <View style={[s.timerRow, { top: insets.top + 82 }]} pointerEvents="none">
+          <View style={s.timerPill}><Text style={s.timerText}>◷ {fmt(elapsed)}</Text></View>
+        </View>
+        {room.detail?.challenges?.length ? <LiveChallengeList items={room.detail.challenges} top={insets.top + 110} left={14} /> : null}
         <LiveNotePill note={room.detail?.note} top={insets.top + 140} />
+        <Pressable onPress={() => setBeautyOpen(true)} style={[s.beautyFab, { top: insets.top + 96 }]}><Text style={s.beautyIcon}>✦</Text></Pressable>
         <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} />
         <LiveChatPanel liveId={liveId} chat={room.chat} bottomInset={insets.bottom + 8}
           onMore={() => setRoomMenuOpen(true)} onGift={() => setGiftListOpen(true)}
@@ -256,9 +267,9 @@ export default function LiveHostWeb() {
         </View> : null}
       </> : null}
 
-      <View style={s.bottom}>
+      {!liveId ? <View style={s.bottom}>
         <Text style={s.status}>{status}</Text>
-        {!liveId ? <>
+        <>
           <View style={s.tools}>
             <Pressable onPress={flipCamera} disabled={!previewReady || busy} style={s.tool}>
               <Text style={s.toolIcon}>⟳</Text><Text style={s.toolText}>Putar</Text>
@@ -269,11 +280,18 @@ export default function LiveHostWeb() {
           <Pressable onPress={start} disabled={busy} style={[s.startBtn, busy && s.disabled]}>
             {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.startText}>Mulai Live</Text>}
           </Pressable>
-        </> : <Pressable onPress={stop} disabled={busy} style={[s.stopBtn, busy && s.disabled]}>
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.startText}>Akhiri Live</Text>}
-        </Pressable>}
+        </>
         {provider && provider !== 'agora' ? <Text style={s.warning}>Backend saat ini melaporkan provider {provider}. PWA hanya dapat live jika provider Agora sudah aktif.</Text> : null}
-      </View>
+      </View> : null}
+
+      {endConfirmOpen ? <View style={s.modalBack}>
+        <View style={s.modalCard}>
+          <Text style={s.modalTitle}>Akhiri live?</Text>
+          <Text style={s.modalText}>Penonton akan keluar dari siaranmu.</Text>
+          <Pressable onPress={() => setEndConfirmOpen(false)} style={s.startBtn}><Text style={s.startText}>Lanjut Live</Text></Pressable>
+          <Pressable onPress={() => { setEndConfirmOpen(false); void stop(); }} disabled={busy} style={s.stopBtn}><Text style={s.startText}>Akhiri Siaran</Text></Pressable>
+        </View>
+      </View> : null}
 
       {beautyOpen ? <View style={s.modalBack}>
         <View style={s.modalCard}>
@@ -315,9 +333,17 @@ const s = StyleSheet.create({
   avatarFallback: { backgroundColor: '#7C3AED', alignItems: 'center', justifyContent: 'center' },
   avatarLetter: { color: '#fff', fontSize: 25, fontWeight: '800' },
   titleInput: { flex: 1, minHeight: 50, color: '#fff', fontSize: 14, textAlignVertical: 'center' },
-  liveHeader: { marginTop: 22, marginHorizontal: 18, alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 20, padding: 12 },
-  liveName: { color: '#fff', fontWeight: '700' },
-  liveTimer: { color: '#ffb4d5', marginTop: 3, fontSize: 12 },
+  liveTop: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12 },
+  hostPill: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 22, padding: 3, paddingRight: 11 },
+  hostAvatar: { width: 34, height: 34, borderRadius: 17 },
+  hostSub: { color: 'rgba(255,255,255,0.8)', fontSize: 10 },
+  liveName: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  liveClose: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
+  timerRow: { position: 'absolute', left: 14, right: 14 },
+  timerPill: { alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6 },
+  timerText: { color: '#fff', fontSize: 12 },
+  beautyFab: { position: 'absolute', right: 14, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', zIndex: 30 },
+  beautyIcon: { color: '#F9A8D4', fontSize: 22 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 22, paddingBottom: 28, gap: 20 },
   status: { color: 'rgba(255,255,255,0.82)', fontSize: 12, textAlign: 'center', textShadowColor: '#000', textShadowRadius: 4 },
   tools: { flexDirection: 'row', justifyContent: 'center', gap: 42 },
