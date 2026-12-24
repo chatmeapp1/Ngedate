@@ -333,7 +333,7 @@ export default function LiveHostWeb() {
               <Ionicons name="contrast-outline" size={28} color="#fff" /><Text style={s.toolText}>Resolusi</Text>
             </Pressable>
           </View>
-          <Pressable onPress={start} disabled={busy || !previewReady} style={[s.go, (busy || !previewReady) && s.disabled]}>
+          <Pressable onPress={start} disabled={busy || (!previewReady && !beautyStream)} style={[s.go, (busy || (!previewReady && !beautyStream)) && s.disabled]}>
             <LinearGradient colors={['#FF5FC4','#FF2D7E']} start={{x:0,y:0}} end={{x:1,y:0}} style={s.goBg}>
               {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.goText}>Mulai Live</Text>}
             </LinearGradient>
@@ -427,11 +427,11 @@ export default function LiveHostWeb() {
         </View>
       </View> : null}
 
-      {beautyOpen || (liveId && beautyStream) ? <View style={beautyOpen ? s.modalBack : { position: 'absolute', top: -10000, left: -10000, width: 2, height: 2, opacity: 0 }}>
+      {beautyOpen || !!beautyStream ? <View style={beautyOpen ? s.modalBack : { position: 'absolute', top: -10000, left: -10000, width: 2, height: 2, opacity: 0 }}>
         <View style={[s.modalCard, { maxHeight: '90%' }]}>
           <Text style={s.modalTitle}>Amora Beauty · Jeeliz</Text>
           <Text style={s.modalText}>Beauty diproses di browser Host PWA. Hasil canvas dikirim sebagai custom video track Agora; Tencent Android dan Agora Native tidak disentuh.</Text>
-          <JeelizBeautyPreview onReady={handleBeautyReady} />
+          {!liveId || beautyStream ? <JeelizBeautyPreview onReady={handleBeautyReady} /> : <Text style={s.modalText}>Beauty tidak dapat diaktifkan di tengah siaran pada tahap uji ini. Akhiri live lalu buka Beauty sebelum mulai siaran.</Text>}
           <Pressable onPress={() => { setBeautyOpen(false); setStatus(beautyStream ? 'Beauty Jeeliz aktif untuk siaran berikutnya.' : 'Beauty ditutup. Aktifkan kamera untuk kembali ke pratinjau biasa.'); }} style={[s.startBtn, !beautyStream && { opacity: 0.55 }]} disabled={!beautyStream}>
             <Text style={s.startText}>Gunakan Beauty</Text>
           </Pressable>
