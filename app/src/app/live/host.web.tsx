@@ -72,6 +72,7 @@ export default function LiveHostWeb() {
   const [summaryId, setSummaryId] = useState<number | null>(null);
   const [muted, setMuted] = useState(false);
   const room = useLiveRoom(liveId);
+  useEffect(() => { try { const saved = window.localStorage.getItem('amora.live.web.resolution'); if (saved === 'hemat' || saved === 'standar' || saved === 'hd') setResolution(saved); } catch { /* storage may be disabled */ } }, []);
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user');
   const [cameraDevices, setCameraDevices] = useState<any[]>([]);
   const clientRef = useRef<any>(null);
