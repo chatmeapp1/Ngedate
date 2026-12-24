@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
+import { useAuth } from '@/context/auth';
 import { api, errorMessage } from '@/lib/api';
 import type { AgoraJoinInfo, LiveIngest } from '@/lib/types';
 
 declare global {
-  interface Window {
-    AgoraRTC?: any;
-  }
+  interface Window { AgoraRTC?: any; }
 }
 
 const AGORA_WEB_SDK = 'https://download.agora.io/sdk/release/AgoraRTC_N-4.24.10.js';
@@ -30,12 +30,17 @@ function loadAgoraWeb(): Promise<any> {
 }
 
 export default function LiveHostWeb() {
-  const [title, setTitle] = useState('Live Amora');
+  const { user } = useAuth();
+  const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const [liveId, setLiveId] = useState<number | null>(null);
-  const [status, setStatus] = useState('Siap memulai live dari iPhone.');
+  const [status, setStatus] = useState('Aktifkan kamera untuk melihat pratinjau.');
   const [provider, setProvider] = useState<'agora' | 'mediamtx' | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [previewReady, setPreviewReady] = useState(false);
+  const [policyOpen, setPolicyOpen] = useState(false);
+  const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user');
+  const [cameraDevices, setCameraDevices] = useState<any[]>([]);
   const clientRef = useRef<any>(null);
   const tracksRef = useRef<any[]>([]);
   const liveIdRef = useRef<number | null>(null);
@@ -52,19 +57,70 @@ export default function LiveHostWeb() {
     if (client) {
       try { await client.leave(); } catch { /* already left */ }
     }
+    setPreviewReady(false);
   }, []);
+
+  const attachPreview = useCallback(() => {
+    const camera = tracksRef.current.find((track) => track.trackMediaType === 'video') || tracksRef.current[1];
+    const el = document.getElementById('amora-agora-web-preview');
+    if (camera && el) camera.play(el);
+  }, []);
+
+  const activateCamera = async () => {
+    if (busy || previewReady) return;
+    setBusy(true);
+    setStatus('Meminta izin kamera dan mikrofon…');
+    try {
+      const AgoraRTC = await loadAgoraWeb();
+      const [mic, camera] = await AgoraRTC.createMicrophoneAndCameraTracks(
+        { encoderConfig: 'music_standard' },
+        { encoderConfig: '480p_1', optimizationMode: 'detail', facingMode: cameraFacing }
+      );
+      tracksRef.current = [mic, camera];
+      setCameraDevices(await AgoraRTC.getCameras().catch(() => []));
+      setPreviewReady(true);
+      setStatus('Kamera siap. Periksa tampilan sebelum mulai live.');
+      setTimeout(attachPreview, 150);
+    } catch (e) {
+      await cleanupRtc();
+      setStatus(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const flipCamera = async () => {
+    if (busy) return;
+    const next = cameraFacing === 'user' ? 'environment' : 'user';
+    try {
+      const AgoraRTC = await loadAgoraWeb();
+      const devices = cameraDevices.length ? cameraDevices : await AgoraRTC.getCameras();
+      const preferred = devices.find((d: any) => next === 'user' ? /front|facetime|user/i.test(d.label) : /back|rear|environment/i.test(d.label));
+      const camera = tracksRef.current[1];
+      if (camera && preferred?.deviceId) await camera.setDevice(preferred.deviceId);
+      else {
+        setStatus('Kamera tidak menyediakan pilihan depan/belakang pada browser ini.');
+        return;
+      }
+      setCameraFacing(next);
+      setStatus(next === 'user' ? 'Kamera depan aktif.' : 'Kamera belakang aktif.');
+    } catch (e) { setStatus(errorMessage(e)); }
+  };
 
   const loadMine = useCallback(async () => {
     try {
       const r = await api.get<{ current: { id: number; status: string } | null; provider: 'agora' | 'mediamtx' }>('/api/live/mine');
       setProvider(r.provider);
       if (r.current?.id) setStatus('Masih ada sesi live yang tercatat. Akhiri dari perangkat yang memulainya.');
-    } catch (e) {
-      setStatus(errorMessage(e));
-    }
+    } catch (e) { setStatus(errorMessage(e)); }
   }, []);
 
   useEffect(() => { loadMine(); }, [loadMine]);
+  useEffect(() => {
+    if (!previewReady) return;
+    const id = setTimeout(attachPreview, 100);
+    return () => clearTimeout(id);
+  }, [previewReady, attachPreview]);
 
   useEffect(() => {
     if (!liveId) return;
@@ -81,33 +137,31 @@ export default function LiveHostWeb() {
 
   const start = async () => {
     if (busy || liveId) return;
+    if (!title.trim()) { setStatus('Silakan masukkan judul room live terlebih dahulu.'); return; }
     setBusy(true);
-    setStatus('Meminta akses kamera dan mikrofon…');
+    setStatus('Menghubungkan ke Agora…');
+    let createdLiveId: number | null = null;
     try {
-      const r = await api.post<LiveIngest>('/api/live/start', { title: title.trim() || 'Live Amora' });
+      const r = await api.post<LiveIngest>('/api/live/start', { title: title.trim() });
+      createdLiveId = r.id;
       const info = r.agora as AgoraJoinInfo | null | undefined;
-      if (r.provider !== 'agora' || !info) {
-        await api.post(`/api/live/${r.id}/end`).catch(() => {});
-        throw new Error('Provider live backend bukan Agora. PWA ini hanya disiapkan untuk provider Agora; backend tidak diubah.');
-      }
-      if (!info.token) {
-        await api.post(`/api/live/${r.id}/end`).catch(() => {});
-        throw new Error('Token Agora tidak tersedia. Periksa konfigurasi App Certificate pada server melalui pengelola backend.');
-      }
-
+      if (r.provider !== 'agora' || !info) throw new Error('Provider live backend bukan Agora. PWA ini hanya disiapkan untuk provider Agora; backend tidak diubah.');
+      if (!info.token) throw new Error('Token Agora tidak tersedia. Periksa konfigurasi App Certificate pada server.');
       const AgoraRTC = await loadAgoraWeb();
       const client = AgoraRTC.createClient({ mode: 'live', codec: 'vp8' });
       clientRef.current = client;
       await client.setClientRole('host');
       await client.join(info.appId, info.channel, info.token, info.uid);
-      const [microphone, camera] = await AgoraRTC.createMicrophoneAndCameraTracks(
-        { encoderConfig: 'music_standard' },
-        { encoderConfig: '480p_1', optimizationMode: 'detail' }
-      );
-      tracksRef.current = [microphone, camera];
-      await client.publish([microphone, camera]);
-      const preview = document.getElementById('amora-agora-web-preview');
-      if (preview) camera.play(preview);
+      if (tracksRef.current.length < 2) {
+        const [mic, camera] = await AgoraRTC.createMicrophoneAndCameraTracks(
+          { encoderConfig: 'music_standard' },
+          { encoderConfig: '480p_1', optimizationMode: 'detail', facingMode: cameraFacing }
+        );
+        tracksRef.current = [mic, camera];
+      }
+      await client.publish(tracksRef.current);
+      setPreviewReady(true);
+      setTimeout(attachPreview, 100);
       setLiveId(r.id);
       liveIdRef.current = r.id;
       startedAtRef.current = Date.now();
@@ -115,10 +169,9 @@ export default function LiveHostWeb() {
       setStatus('LIVE — kamera iPhone tersambung ke Agora.');
     } catch (e) {
       await cleanupRtc();
+      if (createdLiveId) await api.post(`/api/live/${createdLiveId}/end`).catch(() => {});
       setStatus(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   };
 
   const stop = async () => {
@@ -133,69 +186,106 @@ export default function LiveHostWeb() {
       setLiveId(null);
       setElapsed(0);
       setStatus('Siaran sudah diakhiri.');
-    } catch (e) {
-      setStatus('Video terputus, tetapi status server gagal diperbarui: ' + errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    } catch (e) { setStatus('Video terputus, tetapi status server gagal diperbarui: ' + errorMessage(e)); }
+    finally { setBusy(false); }
   };
 
   const fmt = (n: number) => [Math.floor(n / 3600), Math.floor((n % 3600) / 60), n % 60].map(x => String(x).padStart(2, '0')).join(':');
 
   return (
     <View style={s.page}>
-      <View style={s.header}>
-        <Text style={s.brand}>AMORA LIVE</Text>
-        <Text style={s.sub}>Host iPhone • Agora Web SDK</Text>
-      </View>
-      <View style={s.preview}>
-        <View nativeID="amora-agora-web-preview" style={s.video} />
-        {!liveId && <View style={s.overlay}><Text style={s.overlayText}>Pratinjau kamera akan tampil di sini</Text></View>}
-        {liveId ? <View style={s.liveBadge}><View style={s.dot}/><Text style={s.liveText}>LIVE {fmt(elapsed)}</Text></View> : null}
-      </View>
-      <View style={s.panel}>
-        <Text style={s.label}>Judul siaran</Text>
-        <TextInput
-          value={title}
-          onChangeText={setTitle}
-          maxLength={80}
-          placeholder="Tulis judul live"
-          placeholderTextColor="#9b8eaa"
-          editable={!liveId && !busy}
-          style={s.titleInput}
-        />
-        <Pressable disabled={busy || !!liveId} onPress={start} style={[s.button, (busy || !!liveId) && s.disabled]}>
-          {busy && !liveId ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>MULAI LIVE</Text>}
+      <View nativeID="amora-agora-web-preview" style={s.camera} />
+      {!previewReady && <View style={s.cameraPlaceholder}>
+        <Text style={s.cameraTitle}>AMORA LIVE</Text>
+        <Text style={s.cameraHint}>Pratinjau kamera akan tampil di sini</Text>
+        <Pressable onPress={activateCamera} disabled={busy} style={s.activateBtn}>
+          {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.activateText}>Aktifkan Kamera</Text>}
         </Pressable>
-        {liveId ? <Pressable disabled={busy} onPress={stop} style={[s.stopButton, busy && s.disabled]}><Text style={s.buttonText}>AKHIRI LIVE</Text></Pressable> : null}
-        <Text style={s.status}>{status}</Text>
-        <Text style={s.note}>Gunakan Safari iPhone dan izinkan akses kamera serta mikrofon. Layar ini adalah jalur Web terpisah; APK Android tetap memakai Agora Native.</Text>
-        {provider && provider !== 'agora' ? <Text style={s.warning}>Backend saat ini melaporkan provider {provider}. Tidak ada konfigurasi backend yang diubah.</Text> : null}
+      </View>}
+
+      <View style={s.top}>
+        <Pressable onPress={() => router.back()} style={s.roundBtn}><Text style={s.close}>×</Text></Pressable>
+        <Pressable onPress={() => setPolicyOpen(true)} style={s.policy}><Text style={s.policyText}>Kebijakan Siaran Langsung</Text></Pressable>
+        <View style={{ width: 40 }} />
       </View>
+
+      {!liveId ? <View style={s.titleRow}>
+        {user?.avatarUrl ? <Image source={{ uri: user.avatarUrl }} style={s.avatar} /> : <View style={[s.avatar, s.avatarFallback]}><Text style={s.avatarLetter}>{(user?.displayName || 'A').slice(0,1).toUpperCase()}</Text></View>}
+        <TextInput value={title} onChangeText={setTitle} maxLength={60} multiline placeholder="Silakan masukkan judul untuk room live" placeholderTextColor="rgba(255,255,255,0.78)" style={s.titleInput}/>
+      </View> : null}
+
+      {liveId ? <View style={s.liveHeader}>
+        <Text style={s.liveName}>{user?.displayName || 'Host Amora'}</Text>
+        <Text style={s.liveTimer}>● LIVE {fmt(elapsed)}</Text>
+      </View> : null}
+
+      <View style={s.bottom}>
+        <Text style={s.status}>{status}</Text>
+        {!liveId ? <>
+          <View style={s.tools}>
+            <Pressable onPress={flipCamera} disabled={!previewReady || busy} style={s.tool}>
+              <Text style={s.toolIcon}>⟳</Text><Text style={s.toolText}>Putar</Text>
+            </Pressable>
+            <View style={s.tool}><Text style={s.toolIcon}>♧</Text><Text style={s.toolText}>Hadiah</Text></View>
+            <View style={s.tool}><Text style={s.toolIcon}>✧</Text><Text style={s.toolText}>Efek Web</Text></View>
+          </View>
+          <Pressable onPress={start} disabled={busy} style={[s.startBtn, busy && s.disabled]}>
+            {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.startText}>Mulai Live</Text>}
+          </Pressable>
+        </> : <Pressable onPress={stop} disabled={busy} style={[s.stopBtn, busy && s.disabled]}>
+          {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.startText}>Akhiri Live</Text>}
+        </Pressable>}
+        {provider && provider !== 'agora' ? <Text style={s.warning}>Backend saat ini melaporkan provider {provider}. PWA hanya dapat live jika provider Agora sudah aktif.</Text> : null}
+      </View>
+
+      {policyOpen ? <View style={s.modalBack}>
+        <View style={s.modalCard}>
+          <Text style={s.modalTitle}>Kebijakan Siaran Langsung</Text>
+          <Text style={s.modalText}>• Dilarang menayangkan konten telanjang, pornografi, kekerasan, atau yang melanggar hukum.</Text>
+          <Text style={s.modalText}>• Dilarang membagikan nomor HP, tautan, atau akun sosial media.</Text>
+          <Text style={s.modalText}>• Admin dapat menghentikan siaran yang melanggar aturan.</Text>
+          <Text style={s.modalText}>• Hanya host yang sudah menyelesaikan verifikasi wajah yang dapat live.</Text>
+          <Pressable onPress={() => setPolicyOpen(false)} style={s.startBtn}><Text style={s.startText}>Mengerti</Text></Pressable>
+        </View>
+      </View> : null}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1, minHeight: '100%', backgroundColor: '#100b18', padding: 16, alignItems: 'center' },
-  header: { width: '100%', maxWidth: 560, paddingTop: 12, paddingBottom: 16 },
-  brand: { color: '#e7c5ff', fontSize: 22, fontWeight: '900', letterSpacing: 2 },
-  sub: { color: '#b8a8c8', fontSize: 13, marginTop: 4 },
-  preview: { width: '100%', maxWidth: 560, aspectRatio: 9 / 14, maxHeight: 520, backgroundColor: '#21182e', borderRadius: 20, overflow: 'hidden', position: 'relative' },
-  video: { width: '100%', height: '100%', transform: [{ scaleX: -1 }] },
-  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  overlayText: { color: '#c8bad4', textAlign: 'center' },
-  liveBadge: { position: 'absolute', top: 14, left: 14, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#b91c1c', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 30 },
-  dot: { width: 7, height: 7, borderRadius: 8, backgroundColor: '#fff' },
-  liveText: { color: '#fff', fontWeight: '800', fontSize: 12 },
-  panel: { width: '100%', maxWidth: 560, backgroundColor: '#191222', borderRadius: 18, padding: 16, marginTop: 16 },
-  label: { color: '#e8dff0', fontWeight: '700' },
-  titleInput: { width: '100%', borderRadius: 12, borderWidth: 1, borderColor: '#4b3a68', backgroundColor: '#21182e', color: '#fff', fontSize: 16, padding: 13, marginTop: 7, marginBottom: 14 },
-  button: { minHeight: 50, borderRadius: 13, backgroundColor: '#8739bd', alignItems: 'center', justifyContent: 'center' },
-  stopButton: { minHeight: 50, borderRadius: 13, backgroundColor: '#b52c45', alignItems: 'center', justifyContent: 'center', marginTop: 10 },
+  page: { flex: 1, minHeight: '100%', backgroundColor: '#08060d', overflow: 'hidden' },
+  camera: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#17101f' },
+  cameraPlaceholder: { position: 'absolute', top: '35%', left: 20, right: 20, alignItems: 'center', gap: 12 },
+  cameraTitle: { color: '#e9c6ff', fontSize: 27, fontWeight: '900', letterSpacing: 2 },
+  cameraHint: { color: 'rgba(255,255,255,0.75)', fontSize: 14, textAlign: 'center' },
+  activateBtn: { marginTop: 8, backgroundColor: '#8B5CF6', borderRadius: 24, paddingHorizontal: 24, paddingVertical: 12 },
+  activateText: { color: '#fff', fontWeight: '800' },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingTop: 12 },
+  roundBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 20 },
+  close: { color: '#fff', fontSize: 30, lineHeight: 34 },
+  policy: { backgroundColor: '#8B5CF6', borderRadius: 18, paddingHorizontal: 15, height: 32, alignItems: 'center', justifyContent: 'center' },
+  policyText: { color: '#fff', fontSize: 12, fontWeight: '600' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 22, marginHorizontal: 18, padding: 8, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.25)' },
+  avatar: { width: 64, height: 64, borderRadius: 14 },
+  avatarFallback: { backgroundColor: '#7C3AED', alignItems: 'center', justifyContent: 'center' },
+  avatarLetter: { color: '#fff', fontSize: 25, fontWeight: '800' },
+  titleInput: { flex: 1, minHeight: 50, color: '#fff', fontSize: 14, textAlignVertical: 'center' },
+  liveHeader: { marginTop: 22, marginHorizontal: 18, alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 20, padding: 12 },
+  liveName: { color: '#fff', fontWeight: '700' },
+  liveTimer: { color: '#ffb4d5', marginTop: 3, fontSize: 12 },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 22, paddingBottom: 28, gap: 20 },
+  status: { color: 'rgba(255,255,255,0.82)', fontSize: 12, textAlign: 'center', textShadowColor: '#000', textShadowRadius: 4 },
+  tools: { flexDirection: 'row', justifyContent: 'center', gap: 42 },
+  tool: { alignItems: 'center', gap: 6, minWidth: 55 },
+  toolIcon: { color: '#fff', fontSize: 28 },
+  toolText: { color: '#fff', fontSize: 11, textShadowColor: '#000', textShadowRadius: 4 },
+  startBtn: { height: 48, borderRadius: 28, backgroundColor: '#FF3D9A', alignItems: 'center', justifyContent: 'center' },
+  startText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  stopBtn: { height: 48, borderRadius: 28, backgroundColor: '#dc3545', alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.55 },
-  buttonText: { color: '#fff', fontWeight: '900', letterSpacing: 1 },
-  status: { color: '#e4d6ef', marginTop: 14, lineHeight: 20 },
-  note: { color: '#a99bb7', fontSize: 12, lineHeight: 18, marginTop: 12 },
-  warning: { color: '#ffcc80', fontSize: 12, lineHeight: 18, marginTop: 10 },
+  warning: { color: '#ffd18a', fontSize: 12, textAlign: 'center' },
+  modalBack: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: 22 },
+  modalCard: { backgroundColor: '#21182e', borderRadius: 20, padding: 20, gap: 13 },
+  modalTitle: { color: '#fff', fontSize: 18, fontWeight: '800' },
+  modalText: { color: '#e4d6ef', fontSize: 13, lineHeight: 19 },
 });
