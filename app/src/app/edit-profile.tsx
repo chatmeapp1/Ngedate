@@ -52,7 +52,7 @@ export default function EditProfile() {
     if (!asset) return;
     setUploading('avatar');
     try {
-      const me = await api.post<User>('/api/me/avatar', imageForm(asset.uri, asset.mimeType));
+      const me = await api.post<User>('/api/me/avatar', await imageForm(asset.uri, asset.mimeType));
       setUser(me);
       if (isHost) Alert.alert('Foto dikirim', 'Foto profil baru akan tampil setelah dicek admin.');
     } catch (e) {
