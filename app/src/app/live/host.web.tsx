@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api, errorMessage } from '@/lib/api';
 import type { AgoraJoinInfo, LiveIngest } from '@/lib/types';
 
@@ -155,13 +155,14 @@ export default function LiveHostWeb() {
       </View>
       <View style={s.panel}>
         <Text style={s.label}>Judul siaran</Text>
-        <input
+        <TextInput
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChangeText={setTitle}
           maxLength={80}
           placeholder="Tulis judul live"
-          disabled={!!liveId || busy}
-          style={{ width: '100%', boxSizing: 'border-box', padding: 13, borderRadius: 12, border: '1px solid #4b3a68', background: '#21182e', color: 'white', fontSize: 16, marginTop: 7, marginBottom: 14 } as any}
+          placeholderTextColor="#9b8eaa"
+          editable={!liveId && !busy}
+          style={s.titleInput}
         />
         <Pressable disabled={busy || !!liveId} onPress={start} style={[s.button, (busy || !!liveId) && s.disabled]}>
           {busy && !liveId ? <ActivityIndicator color="#fff" /> : <Text style={s.buttonText}>MULAI LIVE</Text>}
@@ -182,13 +183,14 @@ const s = StyleSheet.create({
   sub: { color: '#b8a8c8', fontSize: 13, marginTop: 4 },
   preview: { width: '100%', maxWidth: 560, aspectRatio: 9 / 14, maxHeight: 520, backgroundColor: '#21182e', borderRadius: 20, overflow: 'hidden', position: 'relative' },
   video: { width: '100%', height: '100%', transform: [{ scaleX: -1 }] },
-  overlay: { position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', padding: 20 },
+  overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', padding: 20 },
   overlayText: { color: '#c8bad4', textAlign: 'center' },
   liveBadge: { position: 'absolute', top: 14, left: 14, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#b91c1c', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 30 },
   dot: { width: 7, height: 7, borderRadius: 8, backgroundColor: '#fff' },
   liveText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   panel: { width: '100%', maxWidth: 560, backgroundColor: '#191222', borderRadius: 18, padding: 16, marginTop: 16 },
   label: { color: '#e8dff0', fontWeight: '700' },
+  titleInput: { width: '100%', borderRadius: 12, borderWidth: 1, borderColor: '#4b3a68', backgroundColor: '#21182e', color: '#fff', fontSize: 16, padding: 13, marginTop: 7, marginBottom: 14 },
   button: { minHeight: 50, borderRadius: 13, backgroundColor: '#8739bd', alignItems: 'center', justifyContent: 'center' },
   stopButton: { minHeight: 50, borderRadius: 13, backgroundColor: '#b52c45', alignItems: 'center', justifyContent: 'center', marginTop: 10 },
   disabled: { opacity: 0.55 },
