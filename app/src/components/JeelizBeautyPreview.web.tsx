@@ -57,9 +57,12 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
     let hidden: HTMLCanvasElement | null = null;
     let cameraVideo: HTMLVideoElement | null = null;
     let raf = 0;
+    let trackerTimer = 0;
+    let trackerReady = false;
 
     const cleanup = () => {
       if (raf) cancelAnimationFrame(raf);
+      if (trackerTimer) window.clearTimeout(trackerTimer);
       try { window.JEELIZFACEFILTER?.destroy(); } catch { /* already stopped */ }
       streamRef.current?.getTracks().forEach(track => track.stop());
       streamRef.current = null;
@@ -111,16 +114,40 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
           onWebcamGet: (video: HTMLVideoElement) => {
             if (stopped) return;
             cameraVideo = video;
-            setStatus('Kamera diterima, menyiapkan pelacak wajah…');
+            setStatus('Kamera diterima, menampilkan pratinjau…');
+            // Keep the camera visible even while the face model is loading.
+            const drawRawPreview = () => {
+              if (stopped || trackerReady || !output || !ctx || !cameraVideo) return;
+              if (cameraVideo.readyState >= 2) {
+                ctx.save();
+                ctx.filter = 'none';
+                ctx.translate(output.width, 0);
+                ctx.scale(-1, 1);
+                ctx.drawImage(cameraVideo, 0, 0, output.width, output.height);
+                ctx.restore();
+              }
+              raf = requestAnimationFrame(drawRawPreview);
+            };
+            raf = requestAnimationFrame(drawRawPreview);
+            trackerTimer = window.setTimeout(() => {
+              if (!stopped && !trackerReady) {
+                const message = 'Kamera aktif, tetapi pelacak wajah belum siap. Periksa koneksi model Jeeliz dan dukungan WebGL browser.';
+                setStatus(message);
+                onErrorRef.current?.(message);
+              }
+            }, 20000);
           },
           callbackReady: (errCode: string | null, spec: { videoElement?: HTMLVideoElement }) => {
             if (stopped) return;
             if (errCode) {
-              const message = 'Jeeliz tidak dapat mengaktifkan kamera (' + errCode + ').';
+              const message = 'Jeeliz gagal inisialisasi (' + String(errCode) + '). Periksa WebGL atau pemuatan model.';
               setStatus(message);
               onErrorRef.current?.(message);
               return;
             }
+            trackerReady = true;
+            if (trackerTimer) window.clearTimeout(trackerTimer);
+            if (raf) cancelAnimationFrame(raf);
             const video = spec?.videoElement || cameraVideo;
             cameraVideo = video || null;
             if (!video) {
