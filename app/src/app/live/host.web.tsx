@@ -2,6 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useAuth } from '@/context/auth';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LiveChatPanel } from '@/components/LiveChatPanel';
+import { LiveViewers } from '@/components/LiveViewers';
+import { LiveStatsRow } from '@/components/LiveStatsRow';
+import { LiveNotePill } from '@/components/LiveNotePill';
+import { LiveJoinBanner } from '@/components/LiveJoinBanner';
+import { LiveChallengeList } from '@/components/LiveChallengeList';
+import { GiftSheet } from '@/components/GiftSheet';
+import { LuckyTicker } from '@/components/LuckyTicker';
+import { LuckySummaryHost } from '@/components/LuckySummary';
+import { useLiveRoom } from '@/lib/useLiveRoom';
 import { api, errorMessage } from '@/lib/api';
 import type { AgoraJoinInfo, LiveIngest } from '@/lib/types';
 
@@ -31,6 +42,7 @@ function loadAgoraWeb(): Promise<any> {
 
 export default function LiveHostWeb() {
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const [liveId, setLiveId] = useState<number | null>(null);
@@ -40,6 +52,9 @@ export default function LiveHostWeb() {
   const [previewReady, setPreviewReady] = useState(false);
   const [policyOpen, setPolicyOpen] = useState(false);
   const [beautyOpen, setBeautyOpen] = useState(false);
+  const [roomMenuOpen, setRoomMenuOpen] = useState(false);
+  const [giftListOpen, setGiftListOpen] = useState(false);
+  const room = useLiveRoom(liveId);
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user');
   const [cameraDevices, setCameraDevices] = useState<any[]>([]);
   const clientRef = useRef<any>(null);
@@ -215,10 +230,31 @@ export default function LiveHostWeb() {
         <TextInput value={title} onChangeText={setTitle} maxLength={60} multiline placeholder="Silakan masukkan judul untuk room live" placeholderTextColor="rgba(255,255,255,0.78)" style={s.titleInput}/>
       </View> : null}
 
-      {liveId ? <View style={s.liveHeader}>
-        <Text style={s.liveName}>{user?.displayName || 'Host Amora'}</Text>
-        <Text style={s.liveTimer}>● LIVE {fmt(elapsed)}</Text>
-      </View> : null}
+      {liveId ? <>
+        <View style={s.liveHeader}>
+          <Text style={s.liveName}>{user?.displayName || 'Host Amora'}</Text>
+          <Text style={s.liveTimer}>● LIVE {fmt(elapsed)}</Text>
+          <View style={{ flex: 1 }} />
+          <LiveViewers liveId={liveId} count={room.viewers} list={room.viewerList} unit={room.viewerUnit} />
+        </View>
+        <LiveStatsRow stats={room.stats} top={insets.top + 64} />
+        {room.detail?.challenges?.length ? <LiveChallengeList items={room.detail.challenges} top={insets.top + 92} /> : null}
+        <LiveNotePill note={room.detail?.note} top={insets.top + 140} />
+        <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} />
+        <LiveChatPanel liveId={liveId} chat={room.chat} bottomInset={insets.bottom + 8}
+          onMore={() => setRoomMenuOpen(true)} onGift={() => setGiftListOpen(true)}
+          footer={<LuckySummaryHost liveId={liveId} />} />
+        <LiveJoinBanner events={room.joinQueue} onDone={room.doneJoin} bottom={insets.bottom + 300} />
+        <GiftSheet visible={giftListOpen} onClose={() => setGiftListOpen(false)} asHost viewOnly />
+        {roomMenuOpen ? <View style={s.modalBack}>
+          <View style={s.modalCard}>
+            <Text style={s.modalTitle}>Menu Live Host</Text>
+            <Pressable onPress={() => { setRoomMenuOpen(false); void flipCamera(); }} style={s.startBtn}><Text style={s.startText}>Putar Kamera</Text></Pressable>
+            <Pressable onPress={() => { setRoomMenuOpen(false); setBeautyOpen(true); }} style={s.startBtn}><Text style={s.startText}>Beauty</Text></Pressable>
+            <Pressable onPress={() => setRoomMenuOpen(false)} style={s.stopBtn}><Text style={s.startText}>Tutup</Text></Pressable>
+          </View>
+        </View> : null}
+      </> : null}
 
       <View style={s.bottom}>
         <Text style={s.status}>{status}</Text>
