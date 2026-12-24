@@ -19,7 +19,6 @@ import { LiveLoading } from '@/components/LiveLoading';
 import { useLiveRoom } from '@/lib/useLiveRoom';
 import { useLiveTools } from '@/lib/liveTools';
 import { useAuth } from '@/context/auth';
-import { api } from '@/lib/api';
 import type { Gift } from '@/lib/types';
 
 declare global {
