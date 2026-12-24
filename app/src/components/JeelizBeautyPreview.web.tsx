@@ -113,16 +113,6 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             cameraVideo = video;
             setStatus('Kamera diterima, menyiapkan pelacak wajah…');
           },
-          callbackReady:
-          canvas: hidden,
-          NNCPath: MODEL_PATH,
-          maxFacesDetected: 1,
-          videoSettings: { videoElement: cameraVideo },
-          onError: (error: string) => {
-            const message = 'Jeeliz gagal: ' + error;
-            setStatus(message);
-            onErrorRef.current?.(message);
-          },
           callbackReady: (errCode: string | null, spec: { videoElement?: HTMLVideoElement }) => {
             if (stopped) return;
             if (errCode) {
