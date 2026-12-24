@@ -184,7 +184,7 @@ export function JeelizBeautyPreview({ onReady, onError }: Props) {
         <Text style={{ color: '#e4d6ef', fontSize: 12 }}>{status}</Text>
       </View>
       <Text style={{ color: '#bdaecb', fontSize: 11, lineHeight: 16 }}>
-        Pratinjau uji Jeeliz: efek soft-color, blush, dan kilau sederhana. Belum dikirim ke penonton Agora.
+        Hasil Canvas Beauty ini dapat dipublikasikan ke Agora sebagai video khusus setelah host memilih Gunakan Beauty.
       </Text>
     </View>
   );
