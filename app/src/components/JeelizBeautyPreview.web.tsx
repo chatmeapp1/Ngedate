@@ -19,7 +19,10 @@ type Props = {
 };
 
 const SCRIPT_URL = 'https://appstatic.jeeliz.com/faceFilter/jeelizFaceFilter.js';
-const MODEL_PATH = 'https://appstatic.jeeliz.com/faceFilter/neuralNets/';
+const MODEL_PATHS = [
+  'https://appstatic.jeeliz.com/faceFilter/',
+  'https://appstatic.jeeliz.com/faceFilter/neuralNets/',
+];
 
 function loadJeeliz(): Promise<void> {
   if (typeof window === 'undefined') return Promise.reject(new Error('Beauty hanya tersedia di browser.'));
@@ -93,17 +96,31 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
         }
         gl.getExtension('WEBGL_lose_context')?.loseContext();
 
-        // Confirm the neural-network file is reachable from this browser.
-        let modelResponse: Response;
-        try {
-          modelResponse = await fetch(MODEL_PATH + 'NN_DEFAULT.json', { method: 'GET', mode: 'cors', cache: 'force-cache' });
-        } catch {
-          throw new Error('Model Jeeliz NN_DEFAULT.json tidak dapat diunduh. Periksa jaringan, DNS, atau pemblokiran CDN.');
+        // Jeeliz's hosted build documents the model beside the script; some
+        // repository builds use a neuralNets subfolder. Probe both paths and
+        // pass the exact working directory to NNCPath.
+        let modelPath: string | null = null;
+        let lastModelError = '';
+        for (const candidate of MODEL_PATHS) {
+          try {
+            const response = await fetch(candidate + 'NN_DEFAULT.json', {
+              method: 'GET',
+              mode: 'cors',
+              cache: 'force-cache',
+            });
+            if (response.ok) {
+              modelPath = candidate;
+              await response.body?.cancel();
+              break;
+            }
+            lastModelError = 'HTTP ' + response.status + ' dari ' + candidate;
+          } catch (error) {
+            lastModelError = error instanceof Error ? error.message : String(error);
+          }
         }
-        if (!modelResponse.ok) {
-          throw new Error('CDN model Jeeliz mengembalikan HTTP ' + modelResponse.status + '. Model NN_DEFAULT.json tidak bisa dimuat.');
+        if (!modelPath) {
+          throw new Error('Model Jeeliz NN_DEFAULT.json tidak ditemukan pada lokasi CDN resmi (folder utama maupun neuralNets). Detail: ' + lastModelError + '. Periksa akses appstatic.jeeliz.com dari jaringan HP.');
         }
-        await modelResponse.body?.cancel();
         if (stopped) return;
 
         hidden = document.createElement('canvas');
@@ -176,7 +193,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
         }, 25000);
         window.JEELIZFACEFILTER?.init({
           canvasId: hidden.id,
-          NNCPath: MODEL_PATH,
+          NNCPath: modelPath,
           maxFacesDetected: 1,
           callbackReady: (errCode: string | false, spec: { videoElement?: HTMLVideoElement }) => {
             if (stopped) return;
