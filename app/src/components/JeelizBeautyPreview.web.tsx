@@ -1,0 +1,188 @@
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
+
+declare global {
+  interface Window {
+    JEELIZFACEFILTER?: {
+      init: (options: Record<string, unknown>) => void;
+      destroy: () => void;
+    };
+  }
+}
+
+type Props = {
+  onReady?: (stream: MediaStream) => void;
+  onError?: (message: string) => void;
+};
+
+const SCRIPT_URL = 'https://appstatic.jeeliz.com/faceFilter/jeelizFaceFilter.js';
+const MODEL_PATH = 'https://appstatic.jeeliz.com/faceFilter/neuralNets/';
+
+function loadJeeliz(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.reject(new Error('Beauty hanya tersedia di browser.'));
+  if (window.JEELIZFACEFILTER) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>('script[data-amora-jeeliz]');
+    const script = existing ?? document.createElement('script');
+    const fail = () => reject(new Error('Jeeliz gagal dimuat. Periksa koneksi internet.'));
+    script.addEventListener('load', () => window.JEELIZFACEFILTER ? resolve() : fail(), { once: true });
+    script.addEventListener('error', fail, { once: true });
+    if (!existing) {
+      script.src = SCRIPT_URL;
+      script.async = true;
+      script.dataset.amoraJeeliz = '1';
+      document.head.appendChild(script);
+    }
+  });
+}
+
+export function JeelizBeautyPreview({ onReady, onError }: Props) {
+  const mountRef = useRef<any>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [status, setStatus] = useState('Menyiapkan kamera Beauty…');
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let stopped = false;
+    let output: HTMLCanvasElement | null = null;
+    let hidden: HTMLCanvasElement | null = null;
+    let raf = 0;
+
+    const cleanup = () => {
+      if (raf) cancelAnimationFrame(raf);
+      try { window.JEELIZFACEFILTER?.destroy(); } catch { /* already stopped */ }
+      streamRef.current?.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+      if (output) output.remove();
+      if (hidden) hidden.remove();
+    };
+
+    const start = async () => {
+      try {
+        if (!window.isSecureContext) throw new Error('Kamera Beauty membutuhkan HTTPS.');
+        const mount = mountRef.current ? document.getElementById('amora-jeeliz-preview') : null;
+        if (!mount) throw new Error('Area pratinjau Beauty tidak ditemukan.');
+        await loadJeeliz();
+        if (stopped) return;
+
+        hidden = document.createElement('canvas');
+        hidden.id = 'amora-jeeliz-tracker';
+        hidden.width = 640;
+        hidden.height = 480;
+        hidden.style.display = 'none';
+        mount.appendChild(hidden);
+
+        output = document.createElement('canvas');
+        output.width = 640;
+        output.height = 480;
+        output.style.width = '100%';
+        output.style.height = '100%';
+        output.style.objectFit = 'cover';
+        output.style.display = 'block';
+        output.style.borderRadius = '14px';
+        mount.appendChild(output);
+
+        const ctx = output.getContext('2d', { alpha: false });
+        if (!ctx) throw new Error('Browser tidak mendukung Canvas 2D.');
+        setStatus('Meminta izin kamera…');
+
+        window.JEELIZFACEFILTER?.init({
+          canvas: hidden,
+          NNCPath: MODEL_PATH,
+          maxFacesDetected: 1,
+          callbackReady: (errCode: string | null, spec: { videoElement?: HTMLVideoElement }) => {
+            if (stopped) return;
+            if (errCode) {
+              const message = 'Jeeliz tidak dapat mengaktifkan kamera (' + errCode + ').';
+              setStatus(message);
+              onError?.(message);
+              return;
+            }
+            const video = spec?.videoElement;
+            if (!video) {
+              const message = 'Sumber video kamera Jeeliz tidak tersedia.';
+              setStatus(message);
+              onError?.(message);
+              return;
+            }
+            const capture = output?.captureStream?.(24);
+            if (!capture) {
+              const message = 'Browser ini tidak mendukung captureStream pada Canvas.';
+              setStatus(message);
+              onError?.(message);
+              return;
+            }
+            streamRef.current = capture;
+            onReady?.(capture);
+            setReady(true);
+            setStatus('Beauty aktif — kamera sedang diproses.');
+          },
+          callbackTrack: (face: any) => {
+            if (stopped || !output || !ctx) return;
+            const video = document.querySelector<HTMLVideoElement>('video');
+            const source = video || null;
+            if (!source || source.readyState < 2) return;
+
+            const w = output.width;
+            const h = output.height;
+            ctx.save();
+            ctx.filter = 'brightness(1.04) saturate(1.08) contrast(0.98)';
+            ctx.translate(w, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(source, 0, 0, w, h);
+            ctx.restore();
+            ctx.filter = 'none';
+
+            const state = Array.isArray(face) ? face[0] : face;
+            if (state?.detected > 0.5) {
+              const cx = (0.5 + state.x * 0.5) * w;
+              const cy = (0.5 - state.y * 0.5) * h;
+              const radius = Math.max(12, state.s * w * 0.12);
+              const cheek = (x: number) => {
+                const g = ctx!.createRadialGradient(x, cy + radius * 0.22, 1, x, cy + radius * 0.22, radius * 0.42);
+                g.addColorStop(0, 'rgba(255,105,160,0.28)');
+                g.addColorStop(1, 'rgba(255,105,160,0)');
+                ctx!.fillStyle = g;
+                ctx!.beginPath();
+                ctx!.arc(x, cy + radius * 0.22, radius * 0.42, 0, Math.PI * 2);
+                ctx!.fill();
+              };
+              cheek(cx - radius * 0.78);
+              cheek(cx + radius * 0.78);
+              ctx.save();
+              ctx.translate(w - cx, cy - radius * 0.9);
+              ctx.scale(-1, 1);
+              ctx.font = Math.max(22, radius * 0.42) + 'px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('✦', 0, 0);
+              ctx.restore();
+            }
+          },
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Beauty tidak dapat dijalankan.';
+        setStatus(message);
+        onError?.(message);
+      }
+    };
+
+    void start();
+    return () => {
+      stopped = true;
+      cleanup();
+    };
+  }, [onError, onReady]);
+
+  return (
+    <View style={{ width: '100%', gap: 8 }}>
+      <View nativeID="amora-jeeliz-preview" ref={mountRef} style={{ width: '100%', aspectRatio: 4 / 3, overflow: 'hidden', borderRadius: 14, backgroundColor: '#09070d' }} />
+      <View style={{ minHeight: 24, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {!ready ? <ActivityIndicator size="small" color="#F9A8D4" /> : <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#22C55E' }} />}
+        <Text style={{ color: '#e4d6ef', fontSize: 12 }}>{status}</Text>
+      </View>
+      <Text style={{ color: '#bdaecb', fontSize: 11, lineHeight: 16 }}>
+        Pratinjau uji Jeeliz: efek soft-color, blush, dan kilau sederhana. Belum dikirim ke penonton Agora.
+      </Text>
+    </View>
+  );
+}
