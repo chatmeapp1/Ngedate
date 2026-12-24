@@ -236,7 +236,9 @@ export default function LiveHostWeb() {
     setStatus('Menghubungkan ke Agora…');
     let createdLiveId: number | null = null;
     try {
+      setStatus('DEBUG 1/5: Meminta sesi dan token live…');
       const r = await api.post<LiveIngest>('/api/live/start', { title: title.trim() });
+      setStatus('DEBUG 2/5: API start berhasil, memeriksa token Agora…');
       createdLiveId = r.id;
       const info = r.agora as AgoraJoinInfo | null | undefined;
       if (r.provider !== 'agora' || !info) throw new Error('Provider live backend bukan Agora. PWA ini hanya disiapkan untuk provider Agora; backend tidak diubah.');
@@ -244,8 +246,10 @@ export default function LiveHostWeb() {
       const AgoraRTC = await loadAgoraWeb();
       const client = AgoraRTC.createClient({ mode: 'live', codec: 'vp8' });
       clientRef.current = client;
+      setStatus('DEBUG 3/5: Mengatur role host dan bergabung ke channel Agora…');
       await client.setClientRole('host');
       await client.join(info.appId, info.channel, info.token, info.uid);
+      setStatus('DEBUG 4/5: Agora JOIN berhasil, menyiapkan video dan audio…');
       const beautyMediaTrack = beautyStream?.getVideoTracks?.()[0];
       if (beautyMediaTrack && beautyMediaTrack.readyState === 'live') {
         const existingMic = tracksRef.current.find((track) => track.trackMediaType === 'audio') || tracksRef.current[0];
@@ -265,6 +269,7 @@ export default function LiveHostWeb() {
         );
         tracksRef.current = [mic, camera];
       }
+      setStatus('DEBUG 5/5: Mengirim track audio/video ke Agora (PUBLISH)…');
       await client.publish(tracksRef.current);
       setPreviewReady(true);
       setTimeout(attachPreview, 100);
@@ -272,7 +277,7 @@ export default function LiveHostWeb() {
       liveIdRef.current = r.id;
       startedAtRef.current = Date.now();
       setElapsed(0);
-      setStatus(beautyMediaTrack ? 'LIVE — video Beauty Jeeliz dikirim ke Agora.' : 'LIVE — kamera Host tersambung ke Agora.');
+      setStatus(beautyMediaTrack ? 'BERHASIL: API START OK · AGORA JOIN OK · PUBLISH OK · Beauty Jeeliz aktif.' : 'BERHASIL: API START OK · AGORA JOIN OK · PUBLISH OK · Kamera normal.');
     } catch (e) {
       await cleanupRtc();
       if (beautyStream) { setBeautyStream(null); setBeautyOpen(false); }
