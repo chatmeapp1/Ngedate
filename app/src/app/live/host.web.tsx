@@ -103,7 +103,14 @@ export default function LiveHostWeb() {
   const attachPreview = useCallback(() => {
     const camera = tracksRef.current.find((track) => track.trackMediaType === 'video') || tracksRef.current[1];
     const el = document.getElementById('amora-agora-web-preview');
-    if (camera && el) camera.play(el);
+    if (camera && el) {
+      // This dedicated preview container may still hold the previous Agora
+      // camera <video> after switching to/from the Jeeliz custom video track.
+      // Remove stale preview nodes before attaching the active track so only
+      // one camera surface is rendered.
+      el.replaceChildren();
+      camera.play(el);
+    }
   }, []);
 
   const applyResolution = async (next: 'hemat' | 'standar' | 'hd') => {
