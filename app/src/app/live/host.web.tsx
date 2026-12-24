@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -67,6 +67,9 @@ export default function LiveHostWeb() {
   const [coverBusy, setCoverBusy] = useState(false);
   const [beautyOpen, setBeautyOpen] = useState(false);
   const [beautyStream, setBeautyStream] = useState<MediaStream | null>(null);
+  const [beautyEnabled, setBeautyEnabled] = useState(true);
+  const [beautyCategory, setBeautyCategory] = useState<'skin' | 'face' | 'makeup'>('skin');
+  const [beautyEffect, setBeautyEffect] = useState<'original' | 'natural' | 'bright' | 'tokyo'>('natural');
   const [roomMenuOpen, setRoomMenuOpen] = useState(false);
   const [giftListOpen, setGiftListOpen] = useState(false);
   const [gameListOpen, setGameListOpen] = useState(false);
@@ -428,17 +431,29 @@ export default function LiveHostWeb() {
         </View>
       </View> : null}
 
-      {beautyOpen || !!beautyStream ? <View style={beautyOpen ? s.modalBack : { position: 'absolute', top: -10000, left: -10000, width: 2, height: 2, opacity: 0 }}>
-        <View style={[s.modalCard, { maxHeight: '90%' }]}>
-          <Text style={s.modalTitle}>Amora Beauty · Jeeliz</Text>
-          <Text style={s.modalText}>Beauty diproses di browser Host PWA. Hasil canvas dikirim sebagai custom video track Agora; Tencent Android dan Agora Native tidak disentuh.</Text>
-          {!liveId || beautyStream ? <JeelizBeautyPreview onReady={handleBeautyReady} /> : <Text style={s.modalText}>Beauty tidak dapat diaktifkan di tengah siaran pada tahap uji ini. Akhiri live lalu buka Beauty sebelum mulai siaran.</Text>}
-          <Pressable onPress={() => { setBeautyOpen(false); setStatus(beautyStream ? 'Beauty Jeeliz aktif untuk siaran berikutnya.' : 'Beauty ditutup. Aktifkan kamera untuk kembali ke pratinjau biasa.'); }} style={[s.startBtn, !beautyStream && { opacity: 0.55 }]} disabled={!beautyStream}>
-            <Text style={s.startText}>Gunakan Beauty</Text>
-          </Pressable>
-          <Pressable onPress={() => { setBeautyOpen(false); setBeautyStream(null); setStatus('Sesi Beauty ditutup. Aktifkan kamera untuk pratinjau biasa.'); }} style={s.stopBtn}>
-            <Text style={s.startText}>Matikan Beauty</Text>
-          </Pressable>
+      {beautyOpen || !!beautyStream ? <View style={beautyOpen ? s.beautyScreen : { position: 'absolute', top: -10000, left: -10000, width: 2, height: 2, opacity: 0 }}>
+        <Pressable onPress={() => setBeautyOpen(false)} style={[s.roundBtn, { position: 'absolute', top: insets.top + 8, left: 18, zIndex: 30 }]}><Ionicons name="close" size={25} color="#fff" /></Pressable>
+        {!liveId || beautyStream ? <View style={s.beautyCamera}><JeelizBeautyPreview onReady={handleBeautyReady} effect={beautyEffect} beautyEnabled={beautyEnabled} /></View> : <Text style={s.modalText}>Beauty tidak dapat diaktifkan di tengah siaran pada tahap uji ini. Akhiri live lalu buka Beauty sebelum mulai siaran.</Text>}
+        <View style={[s.beautyPanel, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
+          <View style={s.beautyPanelHeader}>
+            <Pressable onPress={() => setBeautyOpen(false)} style={s.beautyBack}><Ionicons name="chevron-back" size={22} color="#fff" /><Text style={s.beautyHeading}>Kecantikan</Text></Pressable>
+            <Pressable onPress={() => setBeautyEnabled(v => !v)} style={[s.beautyToggle, beautyEnabled && s.beautyToggleOn]}><View style={[s.beautyToggleDot, beautyEnabled && s.beautyToggleDotOn]} /></Pressable>
+          </View>
+          <Text style={s.beautyLabel}>Efek kecantikan</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.beautyCategories}>
+            {([{key:'skin',label:'Perawatan Kulit'},{key:'face',label:'Bentuk Wajah'},{key:'makeup',label:'Makeup'}] as const).map(item =>
+              <Pressable key={item.key} onPress={() => setBeautyCategory(item.key)} style={[s.beautyCategory, beautyCategory===item.key && s.beautyCategoryActive]}><Text style={[s.beautyCategoryText, beautyCategory===item.key && s.beautyCategoryTextActive]}>{item.label}</Text></Pressable>
+            )}
+          </ScrollView>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.beautyEffects}>
+            {([{key:'original',label:'Asli',glyph:'⊗'},{key:'natural',label:'Natural',glyph:'✿'},{key:'bright',label:'Cerah',glyph:'✿'},{key:'tokyo',label:'Tokyo',glyph:'✿'}] as const).map(item =>
+              <Pressable key={item.key} onPress={() => setBeautyEffect(item.key)} style={s.beautyEffectItem}>
+                <View style={[s.beautyEffectIcon, beautyEffect===item.key && s.beautyEffectIconActive]}><Text style={s.beautyEffectGlyph}>{item.glyph}</Text></View>
+                <Text style={[s.beautyEffectText, beautyEffect===item.key && s.beautyEffectTextActive]}>{item.label}</Text>
+              </Pressable>
+            )}
+          </ScrollView>
+          <Pressable onPress={() => { setBeautyOpen(false); setStatus(beautyStream ? 'Beauty siap dipakai untuk siaran.' : 'Kamera Beauty siap.'); }} disabled={!beautyStream} style={[s.beautyUse, !beautyStream && { opacity: 0.5 }]}><Text style={s.startText}>Gunakan Beauty</Text></Pressable>
         </View>
       </View> : null}
 
@@ -527,6 +542,30 @@ const s = StyleSheet.create({
   stopBtn: { height: 48, borderRadius: 28, backgroundColor: '#dc3545', alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.55 },
   warning: { color: '#ffd18a', fontSize: 12, textAlign: 'center' },
+  beautyScreen:{...StyleSheet.absoluteFillObject,zIndex:1000,elevation:1000,backgroundColor:'transparent',justifyContent:'flex-end'},
+  beautyCamera:{...StyleSheet.absoluteFillObject,justifyContent:'center',paddingBottom:300,backgroundColor:'#08060d'},
+  beautyPanel:{backgroundColor:'#211333',borderTopLeftRadius:30,borderTopRightRadius:30,paddingTop:22,paddingHorizontal:20,gap:16,minHeight:330,zIndex:20},
+  beautyPanelHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
+  beautyBack:{flexDirection:'row',alignItems:'center',gap:5},
+  beautyHeading:{color:'#fff',fontSize:18,fontWeight:'800'},
+  beautyToggle:{width:48,height:28,borderRadius:18,backgroundColor:'#51465f',padding:3,justifyContent:'center'},
+  beautyToggleOn:{backgroundColor:'#8B5CF6'},
+  beautyToggleDot:{width:22,height:22,borderRadius:11,backgroundColor:'#fff'},
+  beautyToggleDotOn:{alignSelf:'flex-end'},
+  beautyLabel:{color:'#fff',fontSize:16,fontWeight:'700'},
+  beautyCategories:{gap:10,paddingVertical:2},
+  beautyCategory:{paddingHorizontal:18,paddingVertical:12,borderRadius:24,backgroundColor:'#393047'},
+  beautyCategoryActive:{backgroundColor:'#574078'},
+  beautyCategoryText:{color:'#c9b9e5',fontSize:14,fontWeight:'700'},
+  beautyCategoryTextActive:{color:'#e5d5ff'},
+  beautyEffects:{gap:24,paddingHorizontal:8,paddingTop:2,paddingBottom:8},
+  beautyEffectItem:{width:76,alignItems:'center',gap:8},
+  beautyEffectIcon:{width:62,height:62,borderRadius:31,backgroundColor:'#393047',alignItems:'center',justifyContent:'center'},
+  beautyEffectIconActive:{backgroundColor:'#6039a0'},
+  beautyEffectGlyph:{color:'#fff',fontSize:28},
+  beautyEffectText:{color:'#fff',fontSize:13},
+  beautyEffectTextActive:{color:'#e6d5ff',fontWeight:'800'},
+  beautyUse:{height:48,borderRadius:26,backgroundColor:'#a32972',alignItems:'center',justifyContent:'center'},
   modalBack: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.78)', justifyContent: 'center', alignItems: 'center', padding: 22, zIndex: 1000, elevation: 1000 },
   modalCard: { width: '100%', maxWidth: 440, maxHeight: '88%', backgroundColor: '#21182e', borderRadius: 20, padding: 20, gap: 13, zIndex: 1001, elevation: 1001 },
   modalTitle: { color: '#fff', fontSize: 18, fontWeight: '800' },
