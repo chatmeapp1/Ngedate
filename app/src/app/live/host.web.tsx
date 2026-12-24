@@ -369,23 +369,6 @@ export default function LiveHostWeb() {
         />
       </> : null}
 
-      {!liveId ? <View style={s.bottom}>
-        <Text style={s.status}>{status}</Text>
-        <>
-          <View style={s.tools}>
-            <Pressable onPress={flipCamera} disabled={!previewReady || busy} style={s.tool}>
-              <Text style={s.toolIcon}>⟳</Text><Text style={s.toolText}>Putar</Text>
-            </Pressable>
-            <View style={s.tool}><Text style={s.toolIcon}>♧</Text><Text style={s.toolText}>Hadiah</Text></View>
-            <Pressable onPress={() => setBeautyOpen(true)} style={s.tool}><Text style={s.toolIcon}>✧</Text><Text style={s.toolText}>Beauty</Text></Pressable>
-          </View>
-          <Pressable onPress={start} disabled={busy} style={[s.startBtn, busy && s.disabled]}>
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.startText}>Mulai Live</Text>}
-          </Pressable>
-        </>
-        {provider && provider !== 'agora' ? <Text style={s.warning}>Backend saat ini melaporkan provider {provider}. PWA hanya dapat live jika provider Agora sudah aktif.</Text> : null}
-      </View> : null}
-
       {endConfirmOpen ? <View style={s.modalBack}>
         <View style={s.modalCard}>
           <Text style={s.modalTitle}>Akhiri live?</Text>
