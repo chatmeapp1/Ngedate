@@ -59,6 +59,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
     let raf = 0;
     let trackerTimer = 0;
     let trackerReady = false;
+    let streamPublished = false;
     let resizeObserver: ResizeObserver | null = null;
 
     const cleanup = () => {
@@ -155,12 +156,29 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             const drawRawPreview = () => {
               if (stopped || trackerReady || !output || !ctx || !cameraVideo) return;
               if (cameraVideo.readyState >= 2) {
+                const settings = settingsRef.current;
+                const previewFilters: Record<BeautyEffect, string> = {
+                  original: 'none',
+                  natural: 'brightness(1.06) saturate(1.04) contrast(0.98)',
+                  bright: 'brightness(1.16) saturate(1.10) contrast(0.96)',
+                  tokyo: 'brightness(1.08) saturate(1.28) contrast(1.04) hue-rotate(-5deg)',
+                };
                 ctx.save();
-                ctx.filter = 'none';
+                ctx.filter = settings.beautyEnabled ? previewFilters[settings.effect] : 'none';
                 ctx.translate(output.width, 0);
                 ctx.scale(-1, 1);
                 drawCover(cameraVideo);
                 ctx.restore();
+                if (!streamPublished) {
+                  const capture = output.captureStream?.(24);
+                  if (capture) {
+                    streamPublished = true;
+                    streamRef.current = capture;
+                    onReadyRef.current?.(capture);
+                    setReady(true);
+                    setStatus('Efek warna ' + (settings.effect === 'bright' ? 'Cerah' : settings.effect === 'natural' ? 'Natural' : 'aktif') + ' aktif. Pelacak wajah Jeeliz masih dimuat.');
+                  }
+                }
               }
               raf = requestAnimationFrame(drawRawPreview);
             };
@@ -199,8 +217,11 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
               onErrorRef.current?.(message);
               return;
             }
-            streamRef.current = capture;
-            onReadyRef.current?.(capture);
+            if (!streamPublished) {
+              streamPublished = true;
+              streamRef.current = capture;
+              onReadyRef.current?.(capture);
+            }
             setReady(true);
             setStatus(cameraVideo ? 'Kamera terhubung — Beauty aktif.' : 'Tracker siap, menunggu video kamera…');
           },
