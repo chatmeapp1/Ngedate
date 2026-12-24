@@ -66,6 +66,7 @@ export default function LiveHostWeb() {
   const [resolution, setResolution] = useState<'hemat' | 'standar' | 'hd'>('standar');
   const [coverBusy, setCoverBusy] = useState(false);
   const [beautyOpen, setBeautyOpen] = useState(false);
+  const [beautyStream, setBeautyStream] = useState<MediaStream | null>(null);
   const [roomMenuOpen, setRoomMenuOpen] = useState(false);
   const [giftListOpen, setGiftListOpen] = useState(false);
   const [gameListOpen, setGameListOpen] = useState(false);
@@ -73,6 +74,7 @@ export default function LiveHostWeb() {
   const [summaryId, setSummaryId] = useState<number | null>(null);
   const [muted, setMuted] = useState(false);
   const room = useLiveRoom(liveId);
+  const handleBeautyReady = useCallback((stream: MediaStream) => setBeautyStream(stream), []);
   useEffect(() => { try { const saved = window.localStorage.getItem('amora.live.web.resolution'); if (saved === 'hemat' || saved === 'standar' || saved === 'hd') setResolution(saved); } catch { /* storage may be disabled */ } }, []);
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user');
   const [cameraDevices, setCameraDevices] = useState<any[]>([]);
@@ -234,7 +236,19 @@ export default function LiveHostWeb() {
       clientRef.current = client;
       await client.setClientRole('host');
       await client.join(info.appId, info.channel, info.token, info.uid);
-      if (tracksRef.current.length < 2) {
+      const beautyMediaTrack = beautyStream?.getVideoTracks?.()[0];
+      if (beautyMediaTrack && beautyMediaTrack.readyState === 'live') {
+        const existingMic = tracksRef.current.find((track) => track.trackMediaType === 'audio') || tracksRef.current[0];
+        const mic = existingMic || await AgoraRTC.createMicrophoneAudioTrack({ encoderConfig: 'music_standard' });
+        const beautyVideo = AgoraRTC.createCustomVideoTrack({
+          mediaStreamTrack: beautyMediaTrack,
+          frameRate: resolution === 'hemat' ? 15 : resolution === 'hd' ? 30 : 24,
+          width: resolution === 'hemat' ? 640 : resolution === 'hd' ? 1280 : 640,
+          height: resolution === 'hemat' ? 360 : resolution === 'hd' ? 720 : 480,
+          optimizationMode: 'detail',
+        });
+        tracksRef.current = [mic, beautyVideo];
+      } else if (tracksRef.current.length < 2) {
         const [mic, camera] = await AgoraRTC.createMicrophoneAndCameraTracks(
           { encoderConfig: 'music_standard' },
           { encoderConfig: resolution === 'hemat' ? '360p_1' : resolution === 'hd' ? '720p_1' : '480p_1', optimizationMode: 'detail', facingMode: cameraFacing }
@@ -268,6 +282,8 @@ export default function LiveHostWeb() {
       setLiveId(null);
       setElapsed(0);
       setSummaryId(id);
+      setBeautyOpen(false);
+      setBeautyStream(null);
       setStatus('Siaran sudah diakhiri.');
     } catch (e) { setStatus('Video terputus, tetapi status server gagal diperbarui: ' + errorMessage(e)); }
     finally { setBusy(false); }
@@ -411,12 +427,17 @@ export default function LiveHostWeb() {
         </View>
       </View> : null}
 
-      {beautyOpen ? <View style={s.modalBack}>
+      {beautyOpen || (liveId && beautyStream) ? <View style={beautyOpen ? s.modalBack : { position: 'absolute', top: -10000, left: -10000, width: 2, height: 2, opacity: 0 }}>
         <View style={[s.modalCard, { maxHeight: '90%' }]}>
-          <Text style={s.modalTitle}>Amora Beauty · Uji Jeeliz</Text>
-          <Text style={s.modalText}>Uji awal kamera Beauty pada Host PWA. Tencent Android, backend, dan Agora Native tidak diubah.</Text>
-          {!liveId ? <JeelizBeautyPreview /> : <Text style={s.modalText}>Beauty Jeeliz saat ini hanya mode pratinjau. Efek belum diterapkan ke siaran aktif atau dikirim ke penonton Android.</Text>}
-          <Pressable onPress={() => { setBeautyOpen(false); setStatus('Beauty ditutup. Jika kamera Agora dijeda, tekan Aktifkan Kamera untuk kembali ke pratinjau biasa.'); }} style={s.startBtn}><Text style={s.startText}>Tutup</Text></Pressable>
+          <Text style={s.modalTitle}>Amora Beauty · Jeeliz</Text>
+          <Text style={s.modalText}>Beauty diproses di browser Host PWA. Hasil canvas dikirim sebagai custom video track Agora; Tencent Android dan Agora Native tidak disentuh.</Text>
+          <JeelizBeautyPreview onReady={handleBeautyReady} />
+          <Pressable onPress={() => { setBeautyOpen(false); setStatus(beautyStream ? 'Beauty Jeeliz aktif untuk siaran berikutnya.' : 'Beauty ditutup. Aktifkan kamera untuk kembali ke pratinjau biasa.'); }} style={[s.startBtn, !beautyStream && { opacity: 0.55 }]} disabled={!beautyStream}>
+            <Text style={s.startText}>Gunakan Beauty</Text>
+          </Pressable>
+          <Pressable onPress={() => { setBeautyOpen(false); setBeautyStream(null); setStatus('Sesi Beauty ditutup. Aktifkan kamera untuk pratinjau biasa.'); }} style={s.stopBtn}>
+            <Text style={s.startText}>Matikan Beauty</Text>
+          </Pressable>
         </View>
       </View> : null}
 
