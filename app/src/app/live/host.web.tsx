@@ -11,6 +11,8 @@ import { LiveJoinBanner } from '@/components/LiveJoinBanner';
 import { LiveChallengeList } from '@/components/LiveChallengeList';
 import { GiftSheet } from '@/components/GiftSheet';
 import { GameList } from '@/components/GameList';
+import { LiveHostMenu } from '@/components/LiveHostMenu';
+import { NO_BEAUTY, type ResolutionKey } from '@/lib/agoraLive';
 import { LuckyTicker } from '@/components/LuckyTicker';
 import { LuckySummaryHost } from '@/components/LuckySummary';
 import { useLiveRoom } from '@/lib/useLiveRoom';
@@ -57,6 +59,7 @@ export default function LiveHostWeb() {
   const [giftListOpen, setGiftListOpen] = useState(false);
   const [gameListOpen, setGameListOpen] = useState(false);
   const [endConfirmOpen, setEndConfirmOpen] = useState(false);
+  const [muted, setMuted] = useState(false);
   const room = useLiveRoom(liveId);
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user');
   const [cameraDevices, setCameraDevices] = useState<any[]>([]);
@@ -106,6 +109,13 @@ export default function LiveHostWeb() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const toggleMute = () => {
+    const next = !muted;
+    const mic = tracksRef.current.find((track) => track.trackMediaType === 'audio') || tracksRef.current[0];
+    try { mic?.setEnabled(!next); } catch { /* track may already be closed */ }
+    setMuted(next);
   };
 
   const flipCamera = async () => {
@@ -260,14 +270,37 @@ export default function LiveHostWeb() {
         <LiveJoinBanner events={room.joinQueue} onDone={room.doneJoin} bottom={insets.bottom + 300} />
         <GiftSheet visible={giftListOpen} onClose={() => setGiftListOpen(false)} asHost viewOnly />
         {gameListOpen ? <GameList onClose={() => setGameListOpen(false)} /> : null}
-        {roomMenuOpen ? <View style={s.modalBack}>
-          <View style={s.modalCard}>
-            <Text style={s.modalTitle}>Menu Live Host</Text>
-            <Pressable onPress={() => { setRoomMenuOpen(false); void flipCamera(); }} style={s.startBtn}><Text style={s.startText}>Putar Kamera</Text></Pressable>
-            <Pressable onPress={() => { setRoomMenuOpen(false); setBeautyOpen(true); }} style={s.startBtn}><Text style={s.startText}>Beauty</Text></Pressable>
-            <Pressable onPress={() => setRoomMenuOpen(false)} style={s.stopBtn}><Text style={s.startText}>Tutup</Text></Pressable>
-          </View>
-        </View> : null}
+        <LiveHostMenu
+          visible={roomMenuOpen}
+          onClose={() => setRoomMenuOpen(false)}
+          bottomInset={insets.bottom}
+          muted={muted}
+          onToggleMute={toggleMute}
+          onFlip={() => { void flipCamera(); }}
+          agoraTools={false}
+          beauty={NO_BEAUTY}
+          beautyOk={false}
+          onBeauty={() => {}}
+          res={'standar' as ResolutionKey}
+          onRes={() => {}}
+          title={title}
+          onSaveTitle={async (nextTitle) => {
+            await api.patch(`/api/live/${liveId}`, { title: nextTitle });
+            setTitle(nextTitle);
+          }}
+          note={room.detail?.note?.text ?? null}
+          onSetNote={async (nextNote) => {
+            if (!liveId) return;
+            await api.put(`/api/live/${liveId}/note`, { text: nextNote });
+            room.reload();
+          }}
+          ticket={null}
+          onSetTicket={async (giftId) => {
+            if (!liveId) return;
+            await api.put(`/api/live/${liveId}/ticket`, { giftId });
+            room.reload();
+          }}
+        />
       </> : null}
 
       {!liveId ? <View style={s.bottom}>
