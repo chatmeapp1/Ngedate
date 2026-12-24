@@ -143,6 +143,13 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
           ctx.drawImage(source, sx, sy, cropW, cropH, 0, 0, output.width, output.height);
         };
         setStatus('Mengaktifkan kamera Jeeliz…');
+        trackerTimer = window.setTimeout(() => {
+          if (!stopped && !trackerReady) {
+            const message = 'Jeeliz belum selesai inisialisasi. Periksa WebGL, izin kamera browser, dan koneksi model NN_DEFAULT.json.';
+            setStatus(message);
+            onErrorRef.current?.(message);
+          }
+        }, 25000);
         window.JEELIZFACEFILTER?.init({
           canvasId: hidden.id,
           NNCPath: MODEL_PATH,
