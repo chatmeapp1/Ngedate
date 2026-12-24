@@ -56,7 +56,6 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
     let output: HTMLCanvasElement | null = null;
     let hidden: HTMLCanvasElement | null = null;
     let cameraVideo: HTMLVideoElement | null = null;
-    let cameraStream: MediaStream | null = null;
     let raf = 0;
 
     const cleanup = () => {
@@ -64,8 +63,6 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
       try { window.JEELIZFACEFILTER?.destroy(); } catch { /* already stopped */ }
       streamRef.current?.getTracks().forEach(track => track.stop());
       streamRef.current = null;
-      cameraStream?.getTracks().forEach(track => track.stop());
-      cameraStream = null;
       if (cameraVideo) { cameraVideo.pause(); cameraVideo.srcObject = null; cameraVideo.remove(); cameraVideo = null; }
       if (output) output.remove();
       if (hidden) hidden.remove();
@@ -74,7 +71,6 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
     const start = async () => {
       try {
         if (!window.isSecureContext) throw new Error('Kamera Beauty membutuhkan HTTPS.');
-        if (!navigator.mediaDevices?.getUserMedia) throw new Error('Browser tidak mendukung akses kamera WebRTC.');
         const mount = mountRef.current ? document.getElementById('amora-jeeliz-preview') : null;
         if (!mount) throw new Error('Area pratinjau Beauty tidak ditemukan.');
         await loadJeeliz();
@@ -106,32 +102,18 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
 
         const ctx = output.getContext('2d', { alpha: false });
         if (!ctx) throw new Error('Browser tidak mendukung Canvas 2D.');
-        setStatus('Meminta akses kamera…');
-        cameraStream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
-        });
-        if (stopped) {
-          cameraStream.getTracks().forEach(track => track.stop());
-          return;
-        }
-        cameraVideo = document.createElement('video');
-        cameraVideo.muted = true;
-        cameraVideo.autoplay = true;
-        cameraVideo.playsInline = true;
-        cameraVideo.setAttribute('playsinline', 'true');
-        cameraVideo.srcObject = cameraStream;
-        await new Promise<void>((resolve, reject) => {
-          if (!cameraVideo) return reject(new Error('Elemen video kamera gagal dibuat.'));
-          cameraVideo.onloadeddata = () => resolve();
-          cameraVideo.onerror = () => reject(new Error('Video kamera gagal dimuat.'));
-          window.setTimeout(() => reject(new Error('Kamera tidak mengirim frame video. Periksa izin kamera browser.')), 10000);
-        });
-        await cameraVideo.play();
-        if (stopped) return;
-        setStatus('Kamera terhubung, menyiapkan pelacak wajah…');
-
+        setStatus('Mengaktifkan kamera Jeeliz…');
         window.JEELIZFACEFILTER?.init({
+          canvasId: hidden.id,
+          NNCPath: MODEL_PATH,
+          maxFacesDetected: 1,
+          onWebcamAsk: () => setStatus('Meminta izin kamera browser…'),
+          onWebcamGet: (video: HTMLVideoElement) => {
+            if (stopped) return;
+            cameraVideo = video;
+            setStatus('Kamera diterima, menyiapkan pelacak wajah…');
+          },
+          callbackReady:
           canvas: hidden,
           NNCPath: MODEL_PATH,
           maxFacesDetected: 1,
@@ -149,7 +131,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
               onErrorRef.current?.(message);
               return;
             }
-            const video = spec?.videoElement;
+            const video = spec?.videoElement || cameraVideo;
             cameraVideo = video || null;
             if (!video) {
               const message = 'Sumber video kamera Jeeliz tidak tersedia.';
@@ -161,7 +143,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             if (!capture) {
               const message = 'Browser ini tidak mendukung captureStream pada Canvas.';
               setStatus(message);
-              onError?.(message);
+              onErrorRef.current?.(message);
               return;
             }
             streamRef.current = capture;
