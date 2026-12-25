@@ -502,7 +502,7 @@ export default function LiveHostWeb() {
         </View>
       </View> : null}
 
-      {beautyOpen || !!beautyStream ? <View style={beautyOpen ? s.beautyScreen : { position: 'absolute', top: -10000, left: -10000, width: 2, height: 2, opacity: 0 }}>
+      {beautyOpen || !!beautyStream ? <View pointerEvents={beautyOpen ? 'auto' : 'none'} style={[s.beautyScreen, !beautyOpen && { opacity: 0 }]}>
         <Pressable onPress={() => setBeautyOpen(false)} style={[s.roundBtn, { position: 'absolute', top: insets.top + 8, left: 18, zIndex: 30 }]}><Ionicons name="close" size={25} color="#fff" /></Pressable>
         {!liveId || beautyStream ? <View style={s.beautyCamera}>{beautyInputVideo ? <JeelizBeautyPreview inputVideo={beautyInputVideo} onReady={handleBeautyReady} effect={beautyEffect} beautyEnabled={beautyEnabled} /> : <Text style={s.modalText}>Menyiapkan kamera Agora…</Text>}</View> : <Text style={s.modalText}>Beauty tidak dapat diaktifkan di tengah siaran pada tahap uji ini. Akhiri live lalu buka Beauty sebelum mulai siaran.</Text>}
         <View style={[s.beautyPanel, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
