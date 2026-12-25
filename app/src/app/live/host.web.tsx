@@ -67,6 +67,7 @@ export default function LiveHostWeb() {
   const [coverBusy, setCoverBusy] = useState(false);
   const [beautyOpen, setBeautyOpen] = useState(false);
   const [beautyStream, setBeautyStream] = useState<MediaStream | null>(null);
+  const [beautyInputVideo, setBeautyInputVideo] = useState<HTMLVideoElement | null>(null);
   const [beautyEnabled, setBeautyEnabled] = useState(true);
   const [beautyCategory, setBeautyCategory] = useState<'skin' | 'face' | 'makeup'>('skin');
   const [beautyEffect, setBeautyEffect] = useState<'original' | 'natural' | 'bright' | 'tokyo'>('natural');
@@ -83,6 +84,7 @@ export default function LiveHostWeb() {
   const [cameraDevices, setCameraDevices] = useState<any[]>([]);
   const clientRef = useRef<any>(null);
   const tracksRef = useRef<any[]>([]);
+  const cameraSourceTrackRef = useRef<any>(null);
   const liveIdRef = useRef<number | null>(null);
   const startedAtRef = useRef<number>(0);
 
@@ -94,6 +96,11 @@ export default function LiveHostWeb() {
     tracks.forEach((track) => {
       try { track.stop(); track.close(); } catch { /* already closed */ }
     });
+    const sourceCamera = cameraSourceTrackRef.current;
+    cameraSourceTrackRef.current = null;
+    if (sourceCamera && !tracks.includes(sourceCamera)) {
+      try { sourceCamera.stop(); sourceCamera.close(); } catch { /* already closed */ }
+    }
     if (client) {
       try { await client.leave(); } catch { /* already left */ }
     }
@@ -177,6 +184,7 @@ export default function LiveHostWeb() {
         { encoderConfig: '480p_1', optimizationMode: 'detail', facingMode: cameraFacing }
       );
       tracksRef.current = [mic, camera];
+      cameraSourceTrackRef.current = camera;
       setCameraDevices(await AgoraRTC.getCameras().catch(() => []));
       setPreviewReady(true);
       setStatus('Kamera siap. Periksa tampilan sebelum mulai live.');
@@ -197,16 +205,39 @@ export default function LiveHostWeb() {
   };
 
   const openBeauty = async () => {
-    if (!liveId) {
-      const camera = tracksRef.current.find((track) => track.trackMediaType === 'video') || tracksRef.current[1];
-      if (camera) {
-        try { camera.stop(); camera.close(); } catch { /* already closed */ }
-        tracksRef.current = tracksRef.current.filter((track) => track !== camera);
-        setPreviewReady(false);
-        setStatus('Kamera Agora dijeda untuk uji kamera Beauty Jeeliz. Setelah ditutup, aktifkan kamera lagi.');
-      }
+    if (beautyStream && beautyInputVideo) {
+      setBeautyOpen(true);
+      return;
     }
-    setBeautyOpen(true);
+    const camera = cameraSourceTrackRef.current
+      || tracksRef.current.find((track) => track.trackMediaType === 'video')
+      || tracksRef.current[1];
+    const mediaTrack = camera?.getMediaStreamTrack?.();
+    if (!mediaTrack || mediaTrack.readyState !== 'live') {
+      setStatus('Aktifkan kamera Agora terlebih dahulu sebelum membuka Beauty.');
+      return;
+    }
+    try {
+      // Reuse Agora's live MediaStreamTrack as Jeeliz input. This video element
+      // does not request camera permission and does not open another camera.
+      const input = document.createElement('video');
+      input.muted = true;
+      input.autoplay = true;
+      input.playsInline = true;
+      input.srcObject = new MediaStream([mediaTrack]);
+      await input.play();
+      if (input.readyState < 2) {
+        await new Promise<void>((resolve, reject) => {
+          const timer = window.setTimeout(() => reject(new Error('Video kamera Agora belum siap untuk Beauty.')), 8000);
+          input.addEventListener('loadeddata', () => { window.clearTimeout(timer); resolve(); }, { once: true });
+        });
+      }
+      setBeautyInputVideo(input);
+      setBeautyOpen(true);
+      setStatus('Kamera Agora tersambung ke pemroses Jeeliz.');
+    } catch (error) {
+      setStatus(errorMessage(error));
+    }
   };
 
   const flipCamera = async () => {
@@ -294,6 +325,7 @@ export default function LiveHostWeb() {
           { encoderConfig: resolution === 'hemat' ? '360p_1' : resolution === 'hd' ? '720p_1' : '480p_1', optimizationMode: 'detail', facingMode: cameraFacing }
         );
         tracksRef.current = [mic, camera];
+        cameraSourceTrackRef.current = camera;
       }
       setStatus('DEBUG 5/5: Mengirim track audio/video ke Agora (PUBLISH)…');
       await client.publish(tracksRef.current);
@@ -306,7 +338,7 @@ export default function LiveHostWeb() {
       setStatus(beautyMediaTrack ? 'BERHASIL: API START OK · AGORA JOIN OK · PUBLISH OK · Beauty Jeeliz aktif.' : 'BERHASIL: API START OK · AGORA JOIN OK · PUBLISH OK · Kamera normal.');
     } catch (e) {
       await cleanupRtc();
-      if (beautyStream) { setBeautyStream(null); setBeautyOpen(false); }
+      if (beautyStream) { setBeautyStream(null); setBeautyOpen(false); setBeautyInputVideo(null); }
       if (createdLiveId) await api.post(`/api/live/${createdLiveId}/end`).catch(() => {});
       setStatus(errorMessage(e));
     } finally { setBusy(false); }
@@ -326,6 +358,7 @@ export default function LiveHostWeb() {
       setSummaryId(id);
       setBeautyOpen(false);
       setBeautyStream(null);
+      setBeautyInputVideo(null);
       setStatus('Siaran sudah diakhiri.');
     } catch (e) { setStatus('Video terputus, tetapi status server gagal diperbarui: ' + errorMessage(e)); }
     finally { setBusy(false); }
@@ -471,7 +504,7 @@ export default function LiveHostWeb() {
 
       {beautyOpen || !!beautyStream ? <View style={beautyOpen ? s.beautyScreen : { position: 'absolute', top: -10000, left: -10000, width: 2, height: 2, opacity: 0 }}>
         <Pressable onPress={() => setBeautyOpen(false)} style={[s.roundBtn, { position: 'absolute', top: insets.top + 8, left: 18, zIndex: 30 }]}><Ionicons name="close" size={25} color="#fff" /></Pressable>
-        {!liveId || beautyStream ? <View style={s.beautyCamera}><JeelizBeautyPreview onReady={handleBeautyReady} effect={beautyEffect} beautyEnabled={beautyEnabled} /></View> : <Text style={s.modalText}>Beauty tidak dapat diaktifkan di tengah siaran pada tahap uji ini. Akhiri live lalu buka Beauty sebelum mulai siaran.</Text>}
+        {!liveId || beautyStream ? <View style={s.beautyCamera}>{beautyInputVideo ? <JeelizBeautyPreview inputVideo={beautyInputVideo} onReady={handleBeautyReady} effect={beautyEffect} beautyEnabled={beautyEnabled} /> : <Text style={s.modalText}>Menyiapkan kamera Agora…</Text>}</View> : <Text style={s.modalText}>Beauty tidak dapat diaktifkan di tengah siaran pada tahap uji ini. Akhiri live lalu buka Beauty sebelum mulai siaran.</Text>}
         <View style={[s.beautyPanel, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
           <View style={s.beautyPanelHeader}>
             <Pressable onPress={() => setBeautyOpen(false)} style={s.beautyBack}><Ionicons name="chevron-back" size={22} color="#fff" /><Text style={s.beautyHeading}>Kecantikan</Text></Pressable>
