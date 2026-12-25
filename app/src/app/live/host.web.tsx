@@ -314,8 +314,11 @@ export default function LiveHostWeb() {
         const beautyVideo = AgoraRTC.createCustomVideoTrack({
           mediaStreamTrack: beautyMediaTrack,
           frameRate: resolution === 'hemat' ? 15 : resolution === 'hd' ? 30 : 24,
-          width: resolution === 'hemat' ? 640 : resolution === 'hd' ? 1280 : 640,
-          height: resolution === 'hemat' ? 360 : resolution === 'hd' ? 720 : 480,
+          // Match the portrait canvas published by Jeeliz to the selected
+          // portrait resolution. The previous 640x480 values forced Agora
+          // to treat the Beauty stream as landscape and letterbox/crop it.
+          width: resolution === 'hemat' ? 360 : resolution === 'hd' ? 720 : 480,
+          height: resolution === 'hemat' ? 640 : resolution === 'hd' ? 1280 : 848,
           optimizationMode: 'detail',
         });
         tracksRef.current = [mic, beautyVideo];
