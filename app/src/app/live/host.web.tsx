@@ -104,12 +104,36 @@ export default function LiveHostWeb() {
     const camera = tracksRef.current.find((track) => track.trackMediaType === 'video') || tracksRef.current[1];
     const el = document.getElementById('amora-agora-web-preview');
     if (camera && el) {
-      // This dedicated preview container may still hold the previous Agora
-      // camera <video> after switching to/from the Jeeliz custom video track.
-      // Remove stale preview nodes before attaching the active track so only
-      // one camera surface is rendered.
+      // Clear stale Agora preview nodes before attaching the active track.
       el.replaceChildren();
+      el.style.overflow = 'hidden';
       camera.play(el);
+      // Agora injects its own video element. On mobile browsers its intrinsic
+      // 4:3 size can remain centered inside the portrait room after returning
+      // from the Beauty screen, producing a narrow "cinema strip" preview.
+      // Force the rendered video surface to fill the portrait preview.
+      const fitVideo = () => {
+        const videos = el.querySelectorAll('video');
+        videos.forEach((video) => {
+          video.style.position = 'absolute';
+          video.style.inset = '0';
+          video.style.width = '100%';
+          video.style.height = '100%';
+          video.style.maxWidth = 'none';
+          video.style.maxHeight = 'none';
+          video.style.objectFit = 'cover';
+        });
+        el.querySelectorAll<HTMLElement>('.agora_video_player').forEach((player) => {
+          player.style.position = 'absolute';
+          player.style.inset = '0';
+          player.style.width = '100%';
+          player.style.height = '100%';
+          player.style.overflow = 'hidden';
+        });
+      };
+      fitVideo();
+      window.requestAnimationFrame(fitVideo);
+      window.setTimeout(fitVideo, 120);
     }
   }, []);
 
