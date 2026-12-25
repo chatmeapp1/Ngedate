@@ -134,7 +134,6 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
         output.style.height = '100%';
         output.style.objectFit = 'cover';
         output.style.display = 'block';
-        output.style.borderRadius = '14px';
         mount.appendChild(output);
 
         const ctx = output.getContext('2d', { alpha: false });
@@ -156,22 +155,21 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
           resizeObserver = new ResizeObserver(resizeOutput);
           resizeObserver.observe(mount);
         }
-        const drawCover = (source: HTMLVideoElement) => {
+        const drawContain = (source: HTMLVideoElement) => {
           if (!output || !ctx) return;
           resizeOutput();
           const sw = source.videoWidth || 640;
           const sh = source.videoHeight || 480;
-          const targetRatio = output.width / output.height;
-          const sourceRatio = sw / sh;
-          let sx = 0, sy = 0, cropW = sw, cropH = sh;
-          if (sourceRatio > targetRatio) {
-            cropW = sh * targetRatio;
-            sx = (sw - cropW) / 2;
-          } else {
-            cropH = sw / targetRatio;
-            sy = (sh - cropH) / 2;
-          }
-          ctx.drawImage(source, sx, sy, cropW, cropH, 0, 0, output.width, output.height);
+          const scale = Math.min(output.width / sw, output.height / sh);
+          const drawW = Math.round(sw * scale);
+          const drawH = Math.round(sh * scale);
+          const dx = Math.round((output.width - drawW) / 2);
+          const dy = Math.round((output.height - drawH) / 2);
+          // Keep the entire Agora camera frame visible. Cropping a landscape
+          // camera into a portrait canvas made the host look heavily zoomed.
+          ctx.fillStyle = '#000';
+          ctx.fillRect(0, 0, output.width, output.height);
+          ctx.drawImage(source, 0, 0, sw, sh, dx, dy, drawW, drawH);
         };
         setStatus('Mengaktifkan kamera Jeeliz…');
         trackerTimer = window.setTimeout(() => {
@@ -246,7 +244,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             ctx.filter = settings.beautyEnabled ? filters[settings.effect] : 'none';
             ctx.translate(w, 0);
             ctx.scale(-1, 1);
-            drawCover(source);
+            drawContain(source);
             ctx.restore();
             ctx.filter = 'none';
 
@@ -292,7 +290,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
 
   return (
     <View style={{ width: '100%', height: '100%', flex: 1, minHeight: 0, gap: 8 }}>
-      <View nativeID="amora-jeeliz-preview" ref={mountRef} style={{ width: '100%', height: '100%', flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden', borderRadius: 14, backgroundColor: '#09070d' }} />
+      <View nativeID="amora-jeeliz-preview" ref={mountRef} style={{ width: '100%', flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden', borderRadius: 14, backgroundColor: '#09070d' }} />
       <View style={{ minHeight: 24, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {!ready ? <ActivityIndicator size="small" color="#F9A8D4" /> : <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#22C55E' }} />}
         <Text style={{ color: '#e4d6ef', fontSize: 12 }}>{status}</Text>
