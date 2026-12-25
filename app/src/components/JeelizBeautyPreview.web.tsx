@@ -155,21 +155,29 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
           resizeObserver = new ResizeObserver(resizeOutput);
           resizeObserver.observe(mount);
         }
-        const drawContain = (source: HTMLVideoElement) => {
+        const drawCover = (source: HTMLVideoElement) => {
           if (!output || !ctx) return;
           resizeOutput();
           const sw = source.videoWidth || 640;
           const sh = source.videoHeight || 480;
-          const scale = Math.min(output.width / sw, output.height / sh);
+          // Fill the portrait canvas edge-to-edge. The previous "contain"
+          // calculation added black bars to the Beauty stream sent to Agora.
+          const scale = Math.max(output.width / sw, output.height / sh);
           const drawW = Math.round(sw * scale);
           const drawH = Math.round(sh * scale);
-          const dx = Math.round((output.width - drawW) / 2);
-          const dy = Math.round((output.height - drawH) / 2);
-          // Keep the entire Agora camera frame visible. Cropping a landscape
-          // camera into a portrait canvas made the host look heavily zoomed.
-          ctx.fillStyle = '#000';
-          ctx.fillRect(0, 0, output.width, output.height);
-          ctx.drawImage(source, 0, 0, sw, sh, dx, dy, drawW, drawH);
+          const sx = Math.round((drawW - output.width) / 2);
+          const sy = Math.round((drawH - output.height) / 2);
+          ctx.drawImage(
+            source,
+            Math.round(sx / scale),
+            Math.round(sy / scale),
+            Math.round(output.width / scale),
+            Math.round(output.height / scale),
+            0,
+            0,
+            output.width,
+            output.height,
+          );
         };
         setStatus('Mengaktifkan kamera Jeeliz…');
         trackerTimer = window.setTimeout(() => {
@@ -244,7 +252,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             ctx.filter = settings.beautyEnabled ? filters[settings.effect] : 'none';
             ctx.translate(w, 0);
             ctx.scale(-1, 1);
-            drawContain(source);
+            drawCover(source);
             ctx.restore();
             ctx.filter = 'none';
 
