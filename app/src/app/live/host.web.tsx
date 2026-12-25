@@ -121,7 +121,9 @@ export default function LiveHostWeb() {
           video.style.height = '100%';
           video.style.maxWidth = 'none';
           video.style.maxHeight = 'none';
-          video.style.objectFit = 'cover';
+          // Preserve the full camera frame on portrait phones. "cover"
+          // crops the 4:3 camera image heavily and makes the host look zoomed.
+          video.style.objectFit = 'contain';
         });
         el.querySelectorAll<HTMLElement>('.agora_video_player').forEach((player) => {
           player.style.position = 'absolute';
