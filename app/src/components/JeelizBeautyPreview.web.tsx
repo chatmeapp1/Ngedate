@@ -16,6 +16,7 @@ type Props = {
   onError?: (message: string) => void;
   effect?: BeautyEffect;
   beautyEnabled?: boolean;
+  inputVideo: HTMLVideoElement;
 };
 
 const SCRIPT_URL = '/jeeliz/jeelizFaceFilter.js';
@@ -39,7 +40,7 @@ function loadJeeliz(): Promise<void> {
   });
 }
 
-export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beautyEnabled = true }: Props) {
+export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beautyEnabled = true, inputVideo }: Props) {
   const settingsRef = useRef({ effect, beautyEnabled });
   settingsRef.current = { effect, beautyEnabled };
   const onReadyRef = useRef(onReady);
@@ -81,6 +82,10 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
         if (!mount) throw new Error('Area pratinjau Beauty tidak ditemukan.');
         await loadJeeliz();
         if (stopped) return;
+
+        if (!inputVideo || inputVideo.readyState < 2) {
+          throw new Error('Kamera Agora belum siap untuk diproses Beauty.');
+        }
 
         // Diagnose WebGL capability before Jeeliz starts so a black preview
         // reports the actual missing browser capability instead of timing out.
@@ -178,6 +183,9 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
         }, 25000);
         window.JEELIZFACEFILTER?.init({
           canvasId: hidden.id,
+          // Reuse the already-authorized Agora camera. Jeeliz must not call
+          // getUserMedia or open a second physical camera.
+          videoSettings: { videoElement: inputVideo },
           NNCPath: MODEL_PATH,
           maxFacesDetected: 1,
           callbackReady: (errCode: string | false, spec: { videoElement?: HTMLVideoElement }) => {
@@ -190,16 +198,16 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             }
             trackerReady = true;
             if (trackerTimer) window.clearTimeout(trackerTimer);
-            const video = spec?.videoElement;
-            cameraVideo = video || null;
+            const video = spec?.videoElement || inputVideo;
+            cameraVideo = video;
             if (!video) {
               const message = 'Jeeliz siap, tetapi spec.videoElement tidak tersedia.';
               setStatus(message);
               onErrorRef.current?.(message);
               return;
             }
-            // Jeeliz owns the camera stream. Use the exact video element returned
-            // by callbackReady; do not wait for the unsupported onWebcamGet hook.
+            // The source belongs to Agora. Jeeliz only reads its frames; it must
+            // never stop or replace the Agora-owned camera track.
             void video.play().catch(() => undefined);
             const capture = output?.captureStream?.(24);
             if (!capture) {
