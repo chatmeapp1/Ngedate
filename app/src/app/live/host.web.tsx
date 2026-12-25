@@ -128,9 +128,9 @@ export default function LiveHostWeb() {
           video.style.height = '100%';
           video.style.maxWidth = 'none';
           video.style.maxHeight = 'none';
-          // Preserve the full camera frame on portrait phones. "cover"
-          // crops the 4:3 camera image heavily and makes the host look zoomed.
-          video.style.objectFit = 'contain';
+          // Fill the portrait live stage edge-to-edge. "contain" letterboxes
+          // the 4:3 Agora camera frame and leaves large black bands on phones.
+          video.style.objectFit = 'cover';
         });
         el.querySelectorAll<HTMLElement>('.agora_video_player').forEach((player) => {
           player.style.position = 'absolute';
