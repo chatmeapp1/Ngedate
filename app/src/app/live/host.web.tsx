@@ -69,7 +69,7 @@ export default function LiveHostWeb() {
   const [beautyStream, setBeautyStream] = useState<MediaStream | null>(null);
   const [beautyInputVideo, setBeautyInputVideo] = useState<HTMLVideoElement | null>(null);
   const [beautyEnabled, setBeautyEnabled] = useState(true);
-  const [beautyCategory, setBeautyCategory] = useState<'skin' | 'face' | 'makeup'>('skin');
+  const [beautyCategory, setBeautyCategory] = useState<'skin'>('skin');
   const [beautyEffect, setBeautyEffect] = useState<'original' | 'natural' | 'bright' | 'tokyo' | 'makeup-natural' | 'makeup-peach' | 'makeup-pink' | 'makeup-glam'>('natural');
   const makeupKinds = ['lips','blush','contour','shadow','liner','lash','brow','eyeball'] as const;
   type MakeupKindWeb = typeof makeupKinds[number];
@@ -536,7 +536,7 @@ export default function LiveHostWeb() {
           </View>
           <Text style={s.beautyLabel}>Efek kecantikan</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.beautyCategories}>
-            {([{key:'skin',label:'Perawatan Kulit'},{key:'face',label:'Bentuk Wajah'},{key:'makeup',label:'Makeup'}] as const).map(item =>
+            {([{key:'skin',label:'Perawatan Kulit'}] as const).map(item =>
               <Pressable key={item.key} onPress={() => setBeautyCategory(item.key)} style={[s.beautyCategory, beautyCategory===item.key && s.beautyCategoryActive]}><Text style={[s.beautyCategoryText, beautyCategory===item.key && s.beautyCategoryTextActive]}>{item.label}</Text></Pressable>
             )}
           </ScrollView>
@@ -551,7 +551,7 @@ export default function LiveHostWeb() {
             {makeupSettings[makeupKind] ? <View style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:8}}><Text style={s.beautyEffectText}>Intensitas</Text><View style={{flex:1}}>{createElement('input' as any,{type:'range',min:0,max:100,value:Math.round((makeupSettings[makeupKind]?.intensity ?? 0.55)*100),onChange:(e:any)=>setMakeupValue(makeupKind,{intensity:Number(e.target.value)/100}),style:{width:'100%',accentColor:'#9B5CFF'}})}</View><Text style={s.beautyEffectText}>{Math.round((makeupSettings[makeupKind]?.intensity ?? 0.55)*100)}%</Text></View> : <Text style={s.beautyEffectText}>Pilih warna/gaya {makeupLabels[makeupKind].toLowerCase()} di atas.</Text>}
             <Pressable onPress={() => setMakeupSettings({})} style={s.beautyCategory}><Text style={s.beautyCategoryText}>Reset semua makeup</Text></Pressable>
           </> : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.beautyEffects}>
-            {([{key:'original',label:'Asli',glyph:'⊗'},{key:'natural',label:'Natural',glyph:'✿'},{key:'bright',label:'Cerah',glyph:'✿'},{key:'tokyo',label:'Tokyo',glyph:'✿'}] as const).map(item =>
+            {([{key:'original',label:'Asli',glyph:'⊗'},{key:'natural',label:'Halus',glyph:'✿'},{key:'bright',label:'Cerah',glyph:'✦'}] as const).map(item =>
               <Pressable key={item.key} onPress={() => setBeautyEffect(item.key)} style={s.beautyEffectItem}><View style={[s.beautyEffectIcon, beautyEffect===item.key && s.beautyEffectIconActive]}><Text style={s.beautyEffectGlyph}>{item.glyph}</Text></View><Text style={[s.beautyEffectText, beautyEffect===item.key && s.beautyEffectTextActive]}>{item.label}</Text></Pressable>
             )}
           </ScrollView>}
