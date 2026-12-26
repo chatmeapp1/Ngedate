@@ -72,7 +72,6 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
       if (trackerTimer) window.clearTimeout(trackerTimer);
       resizeObserver?.disconnect();
       try { window.JEELIZFACEFILTER?.destroy(); } catch { /* already stopped */ }
-      try { faceLandmarker?.close?.(); } catch { /* already stopped */ }
       streamRef.current?.getTracks().forEach(track => track.stop());
       streamRef.current = null;
       if (cameraVideo) { cameraVideo.pause(); cameraVideo.srcObject = null; cameraVideo.remove(); cameraVideo = null; }
