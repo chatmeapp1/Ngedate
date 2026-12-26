@@ -97,9 +97,9 @@ function polygon(
   ctx.restore();
 }
 
-function smoothPath(ctx: CanvasRenderingContext2D, points: {x:number;y:number}[], close = false) {
+function smoothPath(ctx: CanvasRenderingContext2D, points: {x:number;y:number}[], close = false, begin = true) {
   if (points.length < 2) return;
-  ctx.beginPath();
+  if (begin) ctx.beginPath();
   ctx.moveTo((points[0].x + points[1].x) / 2, (points[0].y + points[1].y) / 2);
   for (let i = 1; i < points.length; i++) {
     const current = points[i];
@@ -155,7 +155,7 @@ function drawLipColor(
   smoothPath(ctx, outer, true);
   if (inner.length >= 8) {
     // Even-odd fill keeps the mouth opening natural instead of painting over teeth.
-    smoothPath(ctx, inner, true);
+    smoothPath(ctx, inner, true, false);
     ctx.fillStyle = hexRgba(color, opacity);
     ctx.fill('evenodd');
   } else {
@@ -171,6 +171,8 @@ function drawLipColor(
     const gloss = ctx.createRadialGradient(cx, cy - 1, 1, cx, cy, Math.max(5, width * 0.035));
     gloss.addColorStop(0, 'rgba(255,235,240,' + Math.min(0.2, opacity * 0.22) + ')');
     gloss.addColorStop(1, 'rgba(255,235,240,0)');
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, Math.max(3, width * 0.018), Math.max(1.2, height * 0.003), 0, 0, Math.PI * 2);
     ctx.fillStyle = gloss;
     ctx.fill();
   }
