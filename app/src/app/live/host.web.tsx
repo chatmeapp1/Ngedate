@@ -70,7 +70,7 @@ export default function LiveHostWeb() {
   const [beautyInputVideo, setBeautyInputVideo] = useState<HTMLVideoElement | null>(null);
   const [beautyEnabled, setBeautyEnabled] = useState(true);
   const [beautyCategory, setBeautyCategory] = useState<'skin' | 'face' | 'makeup'>('skin');
-  const [beautyEffect, setBeautyEffect] = useState<'original' | 'natural' | 'bright' | 'tokyo'>('natural');
+  const [beautyEffect, setBeautyEffect] = useState<'original' | 'natural' | 'bright' | 'tokyo' | 'makeup-natural' | 'makeup-peach' | 'makeup-pink' | 'makeup-glam'>('natural');
   const [roomMenuOpen, setRoomMenuOpen] = useState(false);
   const [giftListOpen, setGiftListOpen] = useState(false);
   const [gameListOpen, setGameListOpen] = useState(false);
@@ -520,7 +520,10 @@ export default function LiveHostWeb() {
             )}
           </ScrollView>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.beautyEffects}>
-            {([{key:'original',label:'Asli',glyph:'⊗'},{key:'natural',label:'Natural',glyph:'✿'},{key:'bright',label:'Cerah',glyph:'✿'},{key:'tokyo',label:'Tokyo',glyph:'✿'}] as const).map(item =>
+            {(beautyCategory === 'makeup'
+              ? ([{key:'makeup-natural',label:'Korean',glyph:'✿'},{key:'makeup-peach',label:'Peach',glyph:'🍑'},{key:'makeup-pink',label:'Pink Glam',glyph:'💗'},{key:'makeup-glam',label:'Glamour',glyph:'✧'}] as const)
+              : ([{key:'original',label:'Asli',glyph:'⊗'},{key:'natural',label:'Natural',glyph:'✿'},{key:'bright',label:'Cerah',glyph:'✿'},{key:'tokyo',label:'Tokyo',glyph:'✿'}] as const)
+            ).map(item =>
               <Pressable key={item.key} onPress={() => setBeautyEffect(item.key)} style={s.beautyEffectItem}>
                 <View style={[s.beautyEffectIcon, beautyEffect===item.key && s.beautyEffectIconActive]}><Text style={s.beautyEffectGlyph}>{item.glyph}</Text></View>
                 <Text style={[s.beautyEffectText, beautyEffect===item.key && s.beautyEffectTextActive]}>{item.label}</Text>
