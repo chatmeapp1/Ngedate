@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { drawFaceMakeup, isMakeupStyle, loadAmoraFaceLandmarker, type FaceFrameCrop, type MakeupStyle, type MakeupSettingsWeb } from '@/lib/faceMakeup.web';
+import type { MakeupSettingsWeb } from '@/lib/faceMakeup.web';
 import { WebGlBeautyRenderer } from '@/lib/webGlBeautyRenderer.web';
 import { ActivityIndicator, Text, View } from 'react-native';
 
@@ -12,7 +12,7 @@ declare global {
   }
 }
 
-type BeautyEffect = 'original' | 'natural' | 'bright' | 'tokyo' | MakeupStyle;
+type BeautyEffect = 'original' | 'natural' | 'bright' | 'tokyo';
 type Props = {
   onReady?: (stream: MediaStream) => void;
   onError?: (message: string) => void;
@@ -70,11 +70,6 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
     let trackerReady = false;
     let streamPublished = false;
     let resizeObserver: ResizeObserver | null = null;
-    let faceLandmarker: any = null;
-    let lastLandmarkAt = 0;
-    let cachedLandmarks: any[] | null = null;
-    let smoothedLandmarks: any[] | null = null;
-    let lastFaceSeenAt = 0;
 
     const cleanup = () => {
       if (raf) cancelAnimationFrame(raf);
@@ -207,20 +202,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
           baseCtx.drawImage(source, crop.cropX, crop.cropY, crop.cropWidth, crop.cropHeight, 0, 0, output.width, output.height);
         };
         setStatus('Mengaktifkan kamera Jeeliz…');
-        // Face Landmarker is an additional landmark model, not a camera source.
-        // It reads the same Agora video element and never requests getUserMedia.
-        void loadAmoraFaceLandmarker().then((task) => {
-          if (!stopped) {
-            faceLandmarker = task;
-            setStatus('Jeeliz aktif · pelacakan detail wajah siap untuk Makeup.');
-          } else {
-            task.close?.();
-          }
-        }).catch((error) => {
-          if (!stopped) {
-            setStatus('Jeeliz aktif · Face Landmarker gagal dimuat, filter dasar tetap tersedia: ' + (error instanceof Error ? error.message : String(error)));
-          }
-        });
+        setStatus('Mengaktifkan pelacakan wajah Jeeliz dan pemrosesan kulit…');
         trackerTimer = window.setTimeout(() => {
           if (!stopped && !trackerReady) {
             const message = 'Jeeliz tidak memanggil callbackReady setelah 25 detik. WebGL dan akses model lolos pemeriksaan awal; periksa izin kamera browser atau kompatibilitas kamera/WebGL perangkat.';
@@ -293,68 +275,8 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             makeupCtx.clearRect(0, 0, w, h);
 
             const state = Array.isArray(face) ? face[0] : face;
-            if (settings.beautyEnabled && (isMakeupStyle(settings.effect) || Object.values(settings.makeupSettings).some(Boolean)) && faceLandmarker) {
-              const now = performance.now();
-              // Landmark inference at ~12 FPS keeps mobile browser rendering responsive.
-              if (now - lastLandmarkAt >= 80 && source.readyState >= 2) {
-                try {
-                  const result = faceLandmarker.detectForVideo(source, now) as { faceLandmarks?: any[][] };
-                  const detected = result?.faceLandmarks?.[0] ?? null;
-                  if (detected?.length) {
-                    // Temporal smoothing reduces landmark jitter without making
-                    // the makeup visibly lag behind normal head movement.
-                    const alpha = 0.58;
-                    if (!smoothedLandmarks || smoothedLandmarks.length !== detected.length) {
-                      smoothedLandmarks = detected.map((p: any) => ({ ...p }));
-                    } else {
-                      smoothedLandmarks = detected.map((p: any, index: number) => {
-                        const previous = smoothedLandmarks![index] ?? p;
-                        return {
-                          x: previous.x + (p.x - previous.x) * alpha,
-                          y: previous.y + (p.y - previous.y) * alpha,
-                          z: typeof p.z === 'number' && typeof previous.z === 'number'
-                            ? previous.z + (p.z - previous.z) * alpha
-                            : p.z,
-                        };
-                      });
-                    }
-                    cachedLandmarks = smoothedLandmarks;
-                    lastFaceSeenAt = now;
-                  } else if (now - lastFaceSeenAt > 220) {
-                    cachedLandmarks = null;
-                    smoothedLandmarks = null;
-                  }
-                  lastLandmarkAt = now;
-                } catch { /* skip a frame; keep the latest valid landmarks */ }
-              }
-              if (cachedLandmarks) {
-                const crop = getCoverCrop(source.videoWidth || 640, source.videoHeight || 480, w, h);
-                drawFaceMakeup(makeupCtx, cachedLandmarks, w, h, settings.makeupSettings, crop);
-              }
-            }
-            if (settings.beautyEnabled && settings.effect !== 'original' && !isMakeupStyle(settings.effect) && state?.detected > 0.5) {
-              const cx = (0.5 + state.x * 0.5) * w;
-              const cy = (0.5 - state.y * 0.5) * h;
-              const radius = Math.max(12, state.s * w * 0.12);
-              const cheek = (x: number) => {
-                const g = makeupCtx.createRadialGradient(x, cy + radius * 0.22, 1, x, cy + radius * 0.22, radius * 0.42);
-                g.addColorStop(0, 'rgba(255,105,160,0.28)');
-                g.addColorStop(1, 'rgba(255,105,160,0)');
-                makeupCtx.fillStyle = g;
-                makeupCtx.beginPath();
-                makeupCtx.arc(x, cy + radius * 0.22, radius * 0.42, 0, Math.PI * 2);
-                makeupCtx.fill();
-              };
-              cheek(cx - radius * 0.78);
-              cheek(cx + radius * 0.78);
-              makeupCtx.save();
-              makeupCtx.translate(w - cx, cy - radius * 0.9);
-              makeupCtx.scale(-1, 1);
-              makeupCtx.font = Math.max(22, radius * 0.42) + 'px sans-serif';
-              makeupCtx.textAlign = 'center';
-              makeupCtx.fillText('✦', 0, 0);
-              makeupCtx.restore();
-            }
+            // Makeup overlays are intentionally disabled in the PWA.
+            // Jeeliz remains responsible for face tracking; only skin processing is applied.
             // Composite the mirrored Agora frame and transparent face makeup on the GPU.
             renderer.render(baseCanvas, makeupCanvas, settings.effect, settings.beautyEnabled);
           },
@@ -381,7 +303,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
         <Text style={{ color: '#e4d6ef', fontSize: 12 }}>{status}</Text>
       </View>
       <Text style={{ color: '#bdaecb', fontSize: 11, lineHeight: 16 }}>
-        Kamera tetap dari Agora. Jeeliz dan Face Landmarker melacak wajah; WebGL/GPU mengomposisikan video dan layer makeup sebelum diteruskan ke track video Agora.
+        Kamera tetap dari Agora. Jeeliz melacak wajah; WebGL/GPU memproses warna dan kelembutan kulit tanpa stiker makeup.
       </Text>
     </View>
   );
