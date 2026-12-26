@@ -175,6 +175,14 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             if (baseCanvas) { baseCanvas.width = width; baseCanvas.height = height; }
             if (makeupCanvas) { makeupCanvas.width = width; makeupCanvas.height = height; }
           }
+          // Jeeliz reports face.x/y in the tracker canvas coordinate space.
+          // Match its internal aspect ratio to the portrait output canvas;
+          // otherwise 4:3 tracking coordinates are stretched onto 9:16 video
+          // and the sticker appears oversized or slips away from the face.
+          if (hidden && (hidden.width !== output.width || hidden.height !== output.height)) {
+            hidden.width = output.width;
+            hidden.height = output.height;
+          }
         };
         resizeOutput();
         if (typeof ResizeObserver !== 'undefined') {
@@ -289,9 +297,9 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
               const cellH = stickerImage.naturalHeight / 2;
               const sourceX = (index % 4) * cellW;
               const sourceY = Math.floor(index / 4) * cellH;
-              // Jeeliz face.s is the normalized face scale. Convert it to the
-              // same mirrored output coordinates used by the Agora canvas.
-              const faceW = Math.max(120, Math.min(w * 0.92, face.s * w * 2.35));
+              // Jeeliz face.s is normalized against the tracker viewport. Use the
+              // shorter output dimension so portrait phone video scales correctly.
+              const faceW = Math.max(90, Math.min(w * 0.88, face.s * Math.min(w, h) * 2.35));
               const faceH = faceW * 0.92;
               const centerX = ((1 - face.x) / 2) * w;
               const centerY = ((1 - face.y) / 2) * h;
