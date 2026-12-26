@@ -70,7 +70,7 @@ export default function LiveHostWeb() {
   const [beautyInputVideo, setBeautyInputVideo] = useState<HTMLVideoElement | null>(null);
   const [beautyEnabled, setBeautyEnabled] = useState(true);
   const [beautyCategory, setBeautyCategory] = useState<'skin'>('skin');
-  const [beautyEffect, setBeautyEffect] = useState<'original' | 'natural' | 'bright' | 'tokyo' | 'makeup-natural' | 'makeup-peach' | 'makeup-pink' | 'makeup-glam'>('natural');
+  const [beautyEffect, setBeautyEffect] = useState<'original' | 'natural' | 'bright' | 'tokyo'>('natural');
   const makeupKinds = ['lips','blush','contour','shadow','liner','lash','brow','eyeball'] as const;
   type MakeupKindWeb = typeof makeupKinds[number];
   const makeupLabels: Record<MakeupKindWeb,string> = { lips:'Lipstik', blush:'Perona pipi', contour:'Kontur', shadow:'Eyeshadow', liner:'Eyeliner', lash:'Bulu mata', brow:'Alis', eyeball:'Lensa mata' };
@@ -528,7 +528,7 @@ export default function LiveHostWeb() {
 
       {beautyOpen || !!beautyStream ? <View pointerEvents={beautyOpen ? 'auto' : 'none'} style={[s.beautyScreen, !beautyOpen && { opacity: 0 }]}>
         <Pressable onPress={() => setBeautyOpen(false)} style={[s.roundBtn, { position: 'absolute', top: insets.top + 8, left: 18, zIndex: 30 }]}><Ionicons name="close" size={25} color="#fff" /></Pressable>
-        {!liveId || beautyStream ? <View style={s.beautyCamera}>{beautyInputVideo ? <JeelizBeautyPreview inputVideo={beautyInputVideo} onReady={handleBeautyReady} effect={beautyEffect} beautyEnabled={beautyEnabled} makeupSettings={makeupSettings} /> : <Text style={s.modalText}>Menyiapkan kamera Agora…</Text>}</View> : <Text style={s.modalText}>Beauty tidak dapat diaktifkan di tengah siaran pada tahap uji ini. Akhiri live lalu buka Beauty sebelum mulai siaran.</Text>}
+        {!liveId || beautyStream ? <View style={s.beautyCamera}>{beautyInputVideo ? <JeelizBeautyPreview inputVideo={beautyInputVideo} onReady={handleBeautyReady} effect={beautyEffect} beautyEnabled={beautyEnabled} /> : <Text style={s.modalText}>Menyiapkan kamera Agora…</Text>}</View> : <Text style={s.modalText}>Beauty tidak dapat diaktifkan di tengah siaran pada tahap uji ini. Akhiri live lalu buka Beauty sebelum mulai siaran.</Text>}
         <View style={[s.beautyPanel, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
           <View style={s.beautyPanelHeader}>
             <Pressable onPress={() => setBeautyOpen(false)} style={s.beautyBack}><Ionicons name="chevron-back" size={22} color="#fff" /><Text style={s.beautyHeading}>Kecantikan</Text></Pressable>
@@ -540,21 +540,11 @@ export default function LiveHostWeb() {
               <Pressable key={item.key} onPress={() => setBeautyCategory(item.key)} style={[s.beautyCategory, beautyCategory===item.key && s.beautyCategoryActive]}><Text style={[s.beautyCategoryText, beautyCategory===item.key && s.beautyCategoryTextActive]}>{item.label}</Text></Pressable>
             )}
           </ScrollView>
-          {beautyCategory === 'makeup' ? <>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.beautyCategories}>
-              {makeupKinds.map(kind => <Pressable key={kind} onPress={() => setMakeupKind(kind)} style={[s.beautyCategory, makeupKind===kind && s.beautyCategoryActive]}><Text style={[s.beautyCategoryText, makeupKind===kind && s.beautyCategoryTextActive]}>{makeupLabels[kind]}</Text></Pressable>)}
-            </ScrollView>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.beautyEffects}>
-              <Pressable onPress={() => setMakeupValue(makeupKind,null)} style={s.beautyEffectItem}><View style={[s.beautyEffectIcon,!makeupSettings[makeupKind] && s.beautyEffectIconActive]}><Text style={s.beautyEffectGlyph}>⊗</Text></View><Text style={s.beautyEffectText}>Mati</Text></Pressable>
-              {makeupPalettes[makeupKind].map(item => <Pressable key={item.label} onPress={() => setMakeupValue(makeupKind,{color:item.color})} style={s.beautyEffectItem}><View style={[s.beautyEffectIcon, makeupSettings[makeupKind]?.color===item.color && s.beautyEffectIconActive]}><View style={{width:28,height:28,borderRadius:14,backgroundColor:item.color}} /></View><Text style={[s.beautyEffectText, makeupSettings[makeupKind]?.color===item.color && s.beautyEffectTextActive]}>{item.label}</Text></Pressable>)}
-            </ScrollView>
-            {makeupSettings[makeupKind] ? <View style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:8}}><Text style={s.beautyEffectText}>Intensitas</Text><View style={{flex:1}}>{createElement('input' as any,{type:'range',min:0,max:100,value:Math.round((makeupSettings[makeupKind]?.intensity ?? 0.55)*100),onChange:(e:any)=>setMakeupValue(makeupKind,{intensity:Number(e.target.value)/100}),style:{width:'100%',accentColor:'#9B5CFF'}})}</View><Text style={s.beautyEffectText}>{Math.round((makeupSettings[makeupKind]?.intensity ?? 0.55)*100)}%</Text></View> : <Text style={s.beautyEffectText}>Pilih warna/gaya {makeupLabels[makeupKind].toLowerCase()} di atas.</Text>}
-            <Pressable onPress={() => setMakeupSettings({})} style={s.beautyCategory}><Text style={s.beautyCategoryText}>Reset semua makeup</Text></Pressable>
-          </> : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.beautyEffects}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.beautyEffects}>
             {([{key:'original',label:'Asli',glyph:'⊗'},{key:'natural',label:'Halus',glyph:'✿'},{key:'bright',label:'Cerah',glyph:'✦'}] as const).map(item =>
               <Pressable key={item.key} onPress={() => setBeautyEffect(item.key)} style={s.beautyEffectItem}><View style={[s.beautyEffectIcon, beautyEffect===item.key && s.beautyEffectIconActive]}><Text style={s.beautyEffectGlyph}>{item.glyph}</Text></View><Text style={[s.beautyEffectText, beautyEffect===item.key && s.beautyEffectTextActive]}>{item.label}</Text></Pressable>
             )}
-          </ScrollView>}
+          </ScrollView>
           <Pressable onPress={() => { setBeautyOpen(false); setStatus(beautyStream ? 'Beauty siap dipakai untuk siaran.' : 'Kamera Beauty siap.'); }} disabled={!beautyStream} style={[s.beautyUse, !beautyStream && { opacity: 0.5 }]}><Text style={s.startText}>Gunakan Beauty</Text></Pressable>
         </View>
       </View> : null}
