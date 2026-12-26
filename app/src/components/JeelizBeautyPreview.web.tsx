@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { drawFaceMakeup, isMakeupStyle, loadAmoraFaceLandmarker, type MakeupStyle } from '@/lib/faceMakeup.web';
+import { drawFaceMakeup, isMakeupStyle, loadAmoraFaceLandmarker, type FaceFrameCrop, type MakeupStyle } from '@/lib/faceMakeup.web';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 declare global {
@@ -66,6 +66,8 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
     let faceLandmarker: any = null;
     let lastLandmarkAt = 0;
     let cachedLandmarks: any[] | null = null;
+    let smoothedLandmarks: any[] | null = null;
+    let lastFaceSeenAt = 0;
 
     const cleanup = () => {
       if (raf) cancelAnimationFrame(raf);
@@ -159,29 +161,27 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
           resizeObserver = new ResizeObserver(resizeOutput);
           resizeObserver.observe(mount);
         }
+        const getCoverCrop = (sourceWidth: number, sourceHeight: number, targetWidth: number, targetHeight: number): FaceFrameCrop => {
+          const scale = Math.max(targetWidth / sourceWidth, targetHeight / sourceHeight);
+          const cropWidth = targetWidth / scale;
+          const cropHeight = targetHeight / scale;
+          return {
+            sourceWidth,
+            sourceHeight,
+            cropX: (sourceWidth - cropWidth) / 2,
+            cropY: (sourceHeight - cropHeight) / 2,
+            cropWidth,
+            cropHeight,
+          };
+        };
         const drawCover = (source: HTMLVideoElement) => {
           if (!output || !ctx) return;
           resizeOutput();
           const sw = source.videoWidth || 640;
           const sh = source.videoHeight || 480;
-          // Fill the portrait canvas edge-to-edge. The previous "contain"
-          // calculation added black bars to the Beauty stream sent to Agora.
-          const scale = Math.max(output.width / sw, output.height / sh);
-          const drawW = Math.round(sw * scale);
-          const drawH = Math.round(sh * scale);
-          const sx = Math.round((drawW - output.width) / 2);
-          const sy = Math.round((drawH - output.height) / 2);
-          ctx.drawImage(
-            source,
-            Math.round(sx / scale),
-            Math.round(sy / scale),
-            Math.round(output.width / scale),
-            Math.round(output.height / scale),
-            0,
-            0,
-            output.width,
-            output.height,
-          );
+          // Keep the video crop and Face Landmarker coordinate transform identical.
+          const crop = getCoverCrop(sw, sh, output.width, output.height);
+          ctx.drawImage(source, crop.cropX, crop.cropY, crop.cropWidth, crop.cropHeight, 0, 0, output.width, output.height);
         };
         setStatus('Mengaktifkan kamera Jeeliz…');
         // Face Landmarker is an additional landmark model, not a camera source.
@@ -284,14 +284,41 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
               // Landmark inference at ~12 FPS keeps mobile browser rendering responsive.
               if (now - lastLandmarkAt >= 80 && source.readyState >= 2) {
                 try {
-                  const result = faceLandmarker.detectForVideo(source, now);
-                  cachedLandmarks = (result as { faceLandmarks?: any[][] })?.faceLandmarks?.[0] ?? null;
+                  const result = faceLandmarker.detectForVideo(source, now) as { faceLandmarks?: any[][] };
+                  const detected = result?.faceLandmarks?.[0] ?? null;
+                  if (detected?.length) {
+                    // Temporal smoothing reduces landmark jitter without making
+                    // the makeup visibly lag behind normal head movement.
+                    const alpha = 0.58;
+                    if (!smoothedLandmarks || smoothedLandmarks.length !== detected.length) {
+                      smoothedLandmarks = detected.map((p: any) => ({ ...p }));
+                    } else {
+                      smoothedLandmarks = detected.map((p: any, index: number) => {
+                        const previous = smoothedLandmarks![index] ?? p;
+                        return {
+                          x: previous.x + (p.x - previous.x) * alpha,
+                          y: previous.y + (p.y - previous.y) * alpha,
+                          z: typeof p.z === 'number' && typeof previous.z === 'number'
+                            ? previous.z + (p.z - previous.z) * alpha
+                            : p.z,
+                        };
+                      });
+                    }
+                    cachedLandmarks = smoothedLandmarks;
+                    lastFaceSeenAt = now;
+                  } else if (now - lastFaceSeenAt > 220) {
+                    cachedLandmarks = null;
+                    smoothedLandmarks = null;
+                  }
                   lastLandmarkAt = now;
                 } catch { /* skip a frame; keep the latest valid landmarks */ }
               }
-              if (cachedLandmarks) drawFaceMakeup(ctx, cachedLandmarks, w, h, settings.effect);
+              if (cachedLandmarks) {
+                const crop = getCoverCrop(source.videoWidth || 640, source.videoHeight || 480, w, h);
+                drawFaceMakeup(ctx, cachedLandmarks, w, h, settings.effect, crop);
+              }
             }
-            if (settings.beautyEnabled && settings.effect !== 'original' && state?.detected > 0.5) {
+            if (settings.beautyEnabled && settings.effect !== 'original' && !isMakeupStyle(settings.effect) && state?.detected > 0.5) {
               const cx = (0.5 + state.x * 0.5) * w;
               const cy = (0.5 - state.y * 0.5) * h;
               const radius = Math.max(12, state.s * w * 0.12);
