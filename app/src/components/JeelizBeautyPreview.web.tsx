@@ -270,7 +270,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             setStatus('Pelacak wajah Jeeliz siap — kamera aktif.');
           },
           callbackTrack: (face: any) => {
-            if (stopped || !output || !ctx) return;
+            if (stopped || !output || !baseCtx || !makeupCtx || !renderer) return;
             const source = cameraVideo;
             if (!source || source.readyState < 2) return;
 
