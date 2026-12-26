@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { WebGlBeautyRenderer } from '@/lib/webGlBeautyRenderer.web';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 declare global {
@@ -64,7 +63,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
     let makeupCanvas: HTMLCanvasElement | null = null;
     let baseCtx: CanvasRenderingContext2D | null = null;
     let makeupCtx: CanvasRenderingContext2D | null = null;
-    let renderer: WebGlBeautyRenderer | null = null;
+    let outputCtx: CanvasRenderingContext2D | null = null;
     let cameraVideo: HTMLVideoElement | null = null;
     let raf = 0;
     let trackerTimer = 0;
@@ -84,8 +83,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
       // Never pause, detach, or remove Agora's own video element.
       if (cameraVideo && cameraVideo !== inputVideo) { cameraVideo.pause(); cameraVideo.srcObject = null; cameraVideo.remove(); }
       cameraVideo = null;
-      renderer?.destroy();
-      renderer = null;
+
       if (output) output.remove();
       if (baseCanvas) baseCanvas.remove();
       if (makeupCanvas) makeupCanvas.remove();
@@ -162,7 +160,8 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
         baseCtx = baseCanvas.getContext('2d', { alpha: false });
         makeupCtx = makeupCanvas.getContext('2d', { alpha: true });
         if (!baseCtx || !makeupCtx) throw new Error('Browser tidak mendukung Canvas 2D untuk sumber dan layer makeup.');
-        renderer = new WebGlBeautyRenderer(output);
+        outputCtx = output.getContext('2d', { alpha: false, desynchronized: true });
+        if (!outputCtx) throw new Error('Browser tidak mendukung Canvas 2D untuk pratinjau Beauty.');
         const resizeOutput = () => {
           if (!output || !mount) return;
           const rect = mount.getBoundingClientRect();
@@ -257,7 +256,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             setStatus('Pelacak wajah Jeeliz siap — kamera aktif.');
           },
           callbackTrack: (face: any) => {
-            if (stopped || !output || !baseCtx || !makeupCtx || !renderer) return;
+            if (stopped || !output || !baseCtx || !makeupCtx || !outputCtx) return;
             const source = cameraVideo;
             if (!source || source.readyState < 2) return;
 
@@ -267,7 +266,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             }
             const w = output.width;
             const h = output.height;
-            if (!baseCtx || !makeupCtx || !baseCanvas || !makeupCanvas || !renderer) return;
+            if (!baseCtx || !makeupCtx || !baseCanvas || !makeupCanvas || !outputCtx) return;
             const settings = settingsRef.current;
             baseCtx.save();
             baseCtx.clearRect(0, 0, w, h);
@@ -319,7 +318,22 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
 
             // Composite skin processing and optional face sticker into Agora's
             // published canvas stream. Existing Android/Tencent code is untouched.
-            renderer.render(baseCanvas, makeupCanvas, settings.effect, settings.beautyEnabled);
+            // Mobile Android browsers can lose/black out a WebGL output context
+            // when the Beauty panel opens. Keep the published camera path on 2D
+            // canvas; Jeeliz still supplies face tracking for the AR overlays.
+            const lookFilters: Record<BeautyEffect, string> = {
+              original: 'none',
+              natural: 'brightness(1.035) contrast(0.99) saturate(1.01)',
+              bright: 'brightness(1.10) contrast(0.98) saturate(1.03)',
+              tokyo: 'brightness(1.06) contrast(1.01) saturate(1.08)',
+            };
+            outputCtx.save();
+            outputCtx.clearRect(0, 0, w, h);
+            outputCtx.filter = settings.beautyEnabled ? lookFilters[settings.effect] : 'none';
+            outputCtx.drawImage(baseCanvas, 0, 0, w, h);
+            outputCtx.filter = 'none';
+            outputCtx.drawImage(makeupCanvas, 0, 0, w, h);
+            outputCtx.restore();
           },
         });
       } catch (error) {
