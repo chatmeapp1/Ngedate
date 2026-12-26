@@ -14,16 +14,28 @@ export function loadAmoraFaceLandmarker(): Promise<any> {
       const vision = await import(moduleUrl);
       const wasmRoot = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
       const fileset = await vision.FilesetResolver.forVisionTasks(wasmRoot);
-      return vision.FaceLandmarker.createFromOptions(fileset, {
+      const options = {
         baseOptions: {
           modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
-          delegate: 'GPU',
         },
         runningMode: 'VIDEO',
         numFaces: 1,
         outputFaceBlendshapes: false,
         outputFacialTransformationMatrixes: false,
-      });
+      } as const;
+      try {
+        return await vision.FaceLandmarker.createFromOptions(fileset, {
+          ...options,
+          baseOptions: { ...options.baseOptions, delegate: 'GPU' },
+        });
+      } catch {
+        // Some Android browsers expose WebGL but cannot create a MediaPipe GPU
+        // delegate. CPU fallback keeps the same single Agora camera pipeline.
+        return vision.FaceLandmarker.createFromOptions(fileset, {
+          ...options,
+          baseOptions: { ...options.baseOptions, delegate: 'CPU' },
+        });
+      }
     })().catch((error) => {
       landmarkerPromise = null;
       throw error;
