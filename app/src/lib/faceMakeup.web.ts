@@ -11,7 +11,10 @@ export function loadAmoraFaceLandmarker(): Promise<any> {
       // Load MediaPipe as a browser ESM module so the native Android app and
       // the React Native native bundle do not acquire a Web-only dependency.
       const moduleUrl = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm';
-      const vision = await import(moduleUrl);
+      // Keep the CDN import out of Metro's static dependency graph.
+      // This file is .web.ts only; the browser resolves the ESM URL at runtime.
+      const importFromCdn = new Function('url', 'return import(url)') as (url: string) => Promise<any>;
+      const vision = await importFromCdn(moduleUrl);
       const wasmRoot = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
       const fileset = await vision.FilesetResolver.forVisionTasks(wasmRoot);
       const options = {
