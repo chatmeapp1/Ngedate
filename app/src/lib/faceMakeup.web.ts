@@ -157,9 +157,11 @@ function drawLipColor(
     // Even-odd fill keeps the mouth opening natural instead of painting over teeth.
     smoothPath(ctx, inner, true, false);
     ctx.fillStyle = hexRgba(color, opacity);
+    ctx.filter = 'blur(0.8px)';
     ctx.fill('evenodd');
   } else {
     ctx.fillStyle = hexRgba(color, opacity);
+    ctx.filter = 'blur(0.8px)';
     ctx.fill();
   }
   // A restrained satin highlight gives the lips volume without a sticker-like shine.
