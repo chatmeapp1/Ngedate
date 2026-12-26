@@ -179,6 +179,42 @@ function drawLipColor(
   ctx.restore();
 }
 
+function drawSoftEyeshadow(
+  ctx: CanvasRenderingContext2D,
+  landmarks: Point[],
+  width: number,
+  height: number,
+  upperIds: number[],
+  browIds: number[],
+  color: string,
+  opacity: number,
+  crop?: FaceFrameCrop,
+) {
+  const upper = upperIds.map(i => point(landmarks, i, width, height, crop)).filter(Boolean) as {x:number;y:number}[];
+  const brow = browIds.map(i => point(landmarks, i, width, height, crop)).filter(Boolean) as {x:number;y:number}[];
+  if (upper.length < 5 || brow.length < 3) return;
+  const eyeCenter = upper.reduce((a,p) => ({x:a.x+p.x/upper.length,y:a.y+p.y/upper.length}), {x:0,y:0});
+  const browCenter = brow.reduce((a,p) => ({x:a.x+p.x/brow.length,y:a.y+p.y/brow.length}), {x:0,y:0});
+  let dx = browCenter.x - eyeCenter.x;
+  let dy = browCenter.y - eyeCenter.y;
+  const distance = Math.hypot(dx,dy) || 1;
+  dx /= distance; dy /= distance;
+  // Paint only the narrow upper-eyelid band, never the eyeball or lower lid.
+  const band = Math.max(3, Math.min(height * 0.035, distance * 0.34));
+  const outer = upper.map(p => ({x:p.x + dx * band,y:p.y + dy * band}));
+  ctx.save();
+  ctx.beginPath();
+  const shape = [...upper, ...outer.reverse()];
+  smoothPath(ctx, shape, true);
+  const gradient = ctx.createLinearGradient(eyeCenter.x, eyeCenter.y, eyeCenter.x + dx * band, eyeCenter.y + dy * band);
+  gradient.addColorStop(0, hexRgba(color, opacity * 0.78));
+  gradient.addColorStop(1, hexRgba(color, opacity * 0.08));
+  ctx.fillStyle = gradient;
+  ctx.filter = 'blur(1.2px)';
+  ctx.fill();
+  ctx.restore();
+}
+
 export type MakeupKindWeb = 'lips' | 'blush' | 'contour' | 'shadow' | 'liner' | 'lash' | 'brow' | 'eyeball';
 export type MakeupSettingsWeb = Partial<Record<MakeupKindWeb,{color:string;intensity:number}>>;
 
@@ -205,7 +241,7 @@ export function drawFaceMakeup(
   // Lipstick follows the full lip contour.
   const lip = get('lips');
   if (lip && lip.intensity > 0) {
-    drawLipColor(ctx, landmarks, width, height, lip.color, alpha('lips', 0.68), crop);
+    drawLipColor(ctx, landmarks, width, height, lip.color, alpha('lips', 0.42), crop);
   }
   // Blush is painted at cheek landmark regions, following head rotation.
   const cheek = (index: number) => {
@@ -222,8 +258,16 @@ export function drawFaceMakeup(
   line('contour',[123,50,101,205,50],0.010,0.30);
   line('contour',[352,280,330,425,280],0.010,0.30);
   // Eyeshadow, eyeliner, lashes and brows each have their own independent controls.
-  fill('shadow',[33,160,158,157,173,133,155,154,145,144],0.65);
-  fill('shadow',[362,385,387,386,398,263,373,374,380,381],0.65);
+  const shadow = get('shadow');
+  if (shadow && shadow.intensity > 0) {
+    const opacity = alpha('shadow', 0.34);
+    drawSoftEyeshadow(ctx, landmarks, width, height,
+      [33,246,161,160,159,158,157,173,133],
+      [70,63,105,66,107], shadow.color, opacity, crop);
+    drawSoftEyeshadow(ctx, landmarks, width, height,
+      [362,466,388,387,386,385,384,398,263],
+      [300,293,334,296,336], shadow.color, opacity, crop);
+  }
   line('liner',[33,160,158,157,173,133],0.003,0.95);
   line('liner',[362,385,387,386,398,263],0.003,0.95);
   line('lash',[33,160,158,157,173,133],0.005,0.9);
