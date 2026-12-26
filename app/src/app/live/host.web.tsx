@@ -70,7 +70,7 @@ export default function LiveHostWeb() {
   const [beautyInputVideo, setBeautyInputVideo] = useState<HTMLVideoElement | null>(null);
   const [beautyEnabled, setBeautyEnabled] = useState(true);
   const [beautyCategory, setBeautyCategory] = useState<'skin' | 'sticker'>('skin');
-  const [beautySticker, setBeautySticker] = useState<'none' | 'cat' | 'crown' | 'hearts' | 'glasses'>('none');
+  const [beautySticker, setBeautySticker] = useState<'none' | 'cat_hug' | 'kiss' | 'glasses' | 'cat_ears' | 'cat_mask' | 'crown' | 'hearts'>('none');
   const [beautyEffect, setBeautyEffect] = useState<'original' | 'natural' | 'bright' | 'tokyo'>('natural');
   const makeupKinds = ['lips','blush','contour','shadow','liner','lash','brow','eyeball'] as const;
   type MakeupKindWeb = typeof makeupKinds[number];
@@ -546,7 +546,7 @@ export default function LiveHostWeb() {
               ? ([{key:'original',label:'Asli',glyph:'⊗'},{key:'natural',label:'Halus',glyph:'✿'},{key:'bright',label:'Cerah',glyph:'✦'}] as const).map(item =>
                   <Pressable key={item.key} onPress={() => setBeautyEffect(item.key)} style={s.beautyEffectItem}><View style={[s.beautyEffectIcon, beautyEffect===item.key && s.beautyEffectIconActive]}><Text style={s.beautyEffectGlyph}>{item.glyph}</Text></View><Text style={[s.beautyEffectText, beautyEffect===item.key && s.beautyEffectTextActive]}>{item.label}</Text></Pressable>
                 )
-              : ([{key:'none',label:'Tanpa',glyph:'⊘'},{key:'cat',label:'Kucing',glyph:'🐱'},{key:'crown',label:'Mahkota',glyph:'👑'},{key:'hearts',label:'Love',glyph:'💕'},{key:'glasses',label:'Kacamata',glyph:'🕶️'}] as const).map(item =>
+              : ([{key:'none',label:'Tanpa',glyph:'⊘'},{key:'cat_hug',label:'Kucing Peluk',glyph:'🐱'},{key:'kiss',label:'Kiss Pipi',glyph:'💋'},{key:'glasses',label:'Kacamata',glyph:'🕶️'},{key:'cat_ears',label:'Telinga Kucing',glyph:'🐱'},{key:'cat_mask',label:'Masker Kucing',glyph:'😷'},{key:'crown',label:'Mahkota',glyph:'👑'},{key:'hearts',label:'Love',glyph:'💕'}] as const).map(item =>
                   <Pressable key={item.key} onPress={() => setBeautySticker(item.key)} style={s.beautyEffectItem}><View style={[s.beautyEffectIcon, beautySticker===item.key && s.beautyEffectIconActive]}><Text style={s.beautyEffectGlyph}>{item.glyph}</Text></View><Text style={[s.beautyEffectText, beautySticker===item.key && s.beautyEffectTextActive]}>{item.label}</Text></Pressable>
                 )}
           </ScrollView>
