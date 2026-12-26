@@ -12,7 +12,7 @@ declare global {
 }
 
 type BeautyEffect = 'original' | 'natural' | 'bright' | 'tokyo';
-type FaceSticker = 'none' | 'cat' | 'crown' | 'hearts' | 'glasses';
+type FaceSticker = 'none' | 'cat_hug' | 'kiss' | 'glasses' | 'cat_ears' | 'cat_mask' | 'crown' | 'hearts';
 type FaceFrameCrop = { sourceWidth: number; sourceHeight: number; cropX: number; cropY: number; cropWidth: number; cropHeight: number };
 type Props = {
   onReady?: (stream: MediaStream) => void;
@@ -71,6 +71,8 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
     let trackerReady = false;
     let streamPublished = false;
     let resizeObserver: ResizeObserver | null = null;
+    const stickerImage = new Image();
+    stickerImage.src = '/stickers/amora-sticker-pack.svg';
 
     const cleanup = () => {
       if (raf) cancelAnimationFrame(raf);
@@ -275,31 +277,49 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             baseCtx.restore();
             makeupCtx.clearRect(0, 0, w, h);
 
-            // Face stickers are drawn from Jeeliz tracking coordinates onto the
-            // same output canvas that Agora publishes; no second camera is opened.
+            // Draw real transparent vector stickers from the local sprite pack.
+            // Coordinates are derived from Jeeliz face tracking and follow head motion.
             const sticker = settings.sticker;
-            if (sticker && sticker !== 'none' && face && Number.isFinite(face.x) && Number.isFinite(face.y) && Number.isFinite(face.s)) {
-              const cx = ((face.x + 1) / 2) * w;
-              const cy = ((1 - face.y) / 2) * h;
-              const faceSize = Math.max(36, Math.min(w * 0.72, face.s * w * 1.05));
+            const stickerIndex: Record<Exclude<FaceSticker, 'none'>, number> = {
+              cat_hug: 0, kiss: 1, glasses: 2, cat_ears: 3,
+              cat_mask: 4, crown: 5, hearts: 6,
+            };
+            if (sticker !== 'none' && face && stickerImage.complete && stickerImage.naturalWidth > 0) {
+              const index = stickerIndex[sticker];
+              const cellW = stickerImage.naturalWidth / 4;
+              const cellH = stickerImage.naturalHeight / 2;
+              const sourceX = (index % 4) * cellW;
+              const sourceY = Math.floor(index / 4) * cellH;
+              const faceW = Math.max(100, Math.min(w * 0.78, face.s * w * 1.75));
+              const faceH = faceW * 0.78;
+              const centerX = ((face.x + 1) / 2) * w;
+              const centerY = ((1 - face.y) / 2) * h;
               const rotation = Number.isFinite(face.rz) ? -face.rz : 0;
-              const symbols: Record<Exclude<FaceSticker, 'none'>, string> = {
-                cat: '🐱',
-                crown: '👑',
-                hearts: '💕',
-                glasses: '🕶️',
-              };
-              const symbol = symbols[sticker as Exclude<FaceSticker, 'none'>];
-              makeupCtx.save();
-              makeupCtx.translate(cx, cy - faceSize * 0.48);
-              makeupCtx.rotate(rotation);
-              makeupCtx.textAlign = 'center';
-              makeupCtx.textBaseline = 'middle';
-              makeupCtx.font = `${Math.round(faceSize * (sticker === 'glasses' ? 0.72 : 0.62))}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`;
+              let drawW = faceW * 0.82;
+              let drawH = faceH * 0.82;
+              let drawX = centerX - drawW / 2;
+              let drawY = centerY - drawH * 0.62;
               if (sticker === 'glasses') {
-                makeupCtx.translate(0, faceSize * 0.48);
+                drawW = faceW * 0.94; drawH = faceH * 0.62;
+                drawX = centerX - drawW / 2; drawY = centerY - faceH * 0.10;
+              } else if (sticker === 'cat_mask') {
+                drawW = faceW * 0.78; drawH = faceH * 0.72;
+                drawX = centerX - drawW / 2; drawY = centerY + faceH * 0.12;
+              } else if (sticker === 'cat_ears' || sticker === 'crown') {
+                drawW = faceW * 1.12; drawH = faceH * 0.82;
+                drawX = centerX - drawW / 2; drawY = centerY - faceH * 1.00;
+              } else if (sticker === 'cat_hug' || sticker === 'kiss') {
+                drawW = faceW * 0.95; drawH = faceH * 0.95;
+                drawX = centerX + faceW * 0.18; drawY = centerY + faceH * 0.12;
+              } else if (sticker === 'hearts') {
+                drawW = faceW * 0.70; drawH = faceH * 0.70;
+                drawX = centerX + faceW * 0.28; drawY = centerY - faceH * 0.78;
               }
-              makeupCtx.fillText(symbol, 0, 0);
+              makeupCtx.save();
+              makeupCtx.translate(centerX, centerY);
+              makeupCtx.rotate(rotation);
+              makeupCtx.drawImage(stickerImage, sourceX, sourceY, cellW, cellH,
+                drawX - centerX, drawY - centerY, drawW, drawH);
               makeupCtx.restore();
             }
 
@@ -330,7 +350,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
         <Text style={{ color: '#e4d6ef', fontSize: 12 }}>{status}</Text>
       </View>
       <Text style={{ color: '#bdaecb', fontSize: 11, lineHeight: 16 }}>
-        Kamera tetap dari Agora. Jeeliz melacak wajah untuk menempelkan sticker; WebGL/GPU memproses kelembutan dan kecerahan kulit.
+        Kamera tetap dari Agora. Jeeliz melacak wajah; sticker grafis transparan mengikuti posisi dan rotasi kepala.
       </Text>
     </View>
   );
