@@ -12,7 +12,7 @@ declare global {
 }
 
 type BeautyEffect = 'original' | 'natural' | 'bright' | 'tokyo';
-type FaceSticker = 'none' | 'cat_hug' | 'kiss' | 'glasses' | 'cat_ears' | 'cat_mask' | 'crown' | 'hearts';
+type FaceSticker = 'none' | 'black_mask' | 'butterfly' | 'fantasy' | 'glasses' | 'cat_ears' | 'cat_mask' | 'crown' | 'hearts';
 type FaceFrameCrop = { sourceWidth: number; sourceHeight: number; cropX: number; cropY: number; cropWidth: number; cropHeight: number };
 type Props = {
   onReady?: (stream: MediaStream) => void;
@@ -281,8 +281,8 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             // Coordinates are derived from Jeeliz face tracking and follow head motion.
             const sticker = settings.sticker;
             const stickerIndex: Record<Exclude<FaceSticker, 'none'>, number> = {
-              cat_hug: 0, kiss: 1, glasses: 2, cat_ears: 3,
-              cat_mask: 4, crown: 5, hearts: 6,
+              black_mask: 0, butterfly: 1, fantasy: 2, cat_ears: 3,
+              glasses: 4, cat_mask: 5, crown: 6, hearts: 7,
             };
             if (sticker !== 'none' && face && stickerImage.complete && stickerImage.naturalWidth > 0) {
               const index = stickerIndex[sticker];
@@ -290,36 +290,30 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
               const cellH = stickerImage.naturalHeight / 2;
               const sourceX = (index % 4) * cellW;
               const sourceY = Math.floor(index / 4) * cellH;
-              const faceW = Math.max(100, Math.min(w * 0.78, face.s * w * 1.75));
-              const faceH = faceW * 0.78;
-              const centerX = ((face.x + 1) / 2) * w;
+              // Jeeliz face.s is the normalized face scale. Convert it to the
+              // same mirrored output coordinates used by the Agora canvas.
+              const faceW = Math.max(120, Math.min(w * 0.92, face.s * w * 2.35));
+              const faceH = faceW * 0.92;
+              const centerX = ((1 - face.x) / 2) * w;
               const centerY = ((1 - face.y) / 2) * h;
               const rotation = Number.isFinite(face.rz) ? -face.rz : 0;
-              let drawW = faceW * 0.82;
-              let drawH = faceH * 0.82;
-              let drawX = centerX - drawW / 2;
-              let drawY = centerY - drawH * 0.62;
+              let drawW = faceW * 1.12;
+              let drawH = faceH * 1.12;
+              let drawY = -faceH * 0.52;
               if (sticker === 'glasses') {
-                drawW = faceW * 0.94; drawH = faceH * 0.62;
-                drawX = centerX - drawW / 2; drawY = centerY - faceH * 0.10;
-              } else if (sticker === 'cat_mask') {
-                drawW = faceW * 0.78; drawH = faceH * 0.72;
-                drawX = centerX - drawW / 2; drawY = centerY + faceH * 0.12;
+                drawW = faceW * 1.02; drawH = faceH * 0.62; drawY = -faceH * 0.22;
+              } else if (sticker === 'black_mask' || sticker === 'cat_mask') {
+                drawW = faceW * 1.12; drawH = faceH * 0.94; drawY = -faceH * 0.05;
               } else if (sticker === 'cat_ears' || sticker === 'crown') {
-                drawW = faceW * 1.12; drawH = faceH * 0.82;
-                drawX = centerX - drawW / 2; drawY = centerY - faceH * 1.00;
-              } else if (sticker === 'cat_hug' || sticker === 'kiss') {
-                drawW = faceW * 0.95; drawH = faceH * 0.95;
-                drawX = centerX + faceW * 0.18; drawY = centerY + faceH * 0.12;
-              } else if (sticker === 'hearts') {
-                drawW = faceW * 0.70; drawH = faceH * 0.70;
-                drawX = centerX + faceW * 0.28; drawY = centerY - faceH * 0.78;
+                drawW = faceW * 1.18; drawH = faceH * 0.88; drawY = -faceH * 1.02;
+              } else if (sticker === 'butterfly' || sticker === 'fantasy' || sticker === 'hearts') {
+                drawW = faceW * 1.15; drawH = faceH * 1.02; drawY = -faceH * 0.58;
               }
               makeupCtx.save();
               makeupCtx.translate(centerX, centerY);
               makeupCtx.rotate(rotation);
               makeupCtx.drawImage(stickerImage, sourceX, sourceY, cellW, cellH,
-                drawX - centerX, drawY - centerY, drawW, drawH);
+                -drawW / 2, drawY, drawW, drawH);
               makeupCtx.restore();
             }
 
