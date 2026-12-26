@@ -167,12 +167,12 @@ export function drawFaceMakeup(
   // Fine eyeliner follows each upper lash line.
   const eyeLine = Math.max(1.1, width * 0.0025);
   strokePath(ctx, landmarks, [33, 160, 158, 157, 173, 133], width, height, palette.liner, eyeLine, crop);
-  strokePath(ctx, landmarks, [362, 385, 387, 386, 398, 263], width, height, palette.liner, eyeLine);
+  strokePath(ctx, landmarks, [362, 385, 387, 386, 398, 263], width, height, palette.liner, eyeLine, crop);
 
   // Glam gets a slightly stronger cheek contour and liner, but stays translucent.
   if (style === 'makeup-glam') {
     strokePath(ctx, landmarks, [123, 50, 101], width, height, 'rgba(105,65,77,0.20)', Math.max(3, width * 0.012), crop);
-    strokePath(ctx, landmarks, [330, 280, 329], width, height, 'rgba(105,65,77,0.20)', Math.max(3, width * 0.012));
+    strokePath(ctx, landmarks, [330, 280, 329], width, height, 'rgba(105,65,77,0.20)', Math.max(3, width * 0.012), crop);
   }
 }
 
