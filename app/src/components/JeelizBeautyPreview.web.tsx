@@ -83,7 +83,9 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
       try { window.JEELIZFACEFILTER?.destroy(); } catch { /* already stopped */ }
       streamRef.current?.getTracks().forEach(track => track.stop());
       streamRef.current = null;
-      if (cameraVideo) { cameraVideo.pause(); cameraVideo.srcObject = null; cameraVideo.remove(); cameraVideo = null; }
+      // Never pause, detach, or remove Agora's own video element.
+      if (cameraVideo && cameraVideo !== inputVideo) { cameraVideo.pause(); cameraVideo.srcObject = null; cameraVideo.remove(); }
+      cameraVideo = null;
       renderer?.destroy();
       renderer = null;
       if (output) output.remove();
