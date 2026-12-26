@@ -3,6 +3,15 @@ export type MakeupStyle = 'makeup-natural' | 'makeup-peach' | 'makeup-pink' | 'm
 type Point = { x: number; y: number; z?: number };
 type LandmarkResult = { faceLandmarks?: Point[][] };
 
+export type FaceFrameCrop = {
+  sourceWidth: number;
+  sourceHeight: number;
+  cropX: number;
+  cropY: number;
+  cropWidth: number;
+  cropHeight: number;
+};
+
 let landmarkerPromise: Promise<any> | null = null;
 
 export function loadAmoraFaceLandmarker(): Promise<any> {
@@ -47,9 +56,20 @@ export function loadAmoraFaceLandmarker(): Promise<any> {
   return landmarkerPromise;
 }
 
-function point(ctx: CanvasRenderingContext2D, landmarks: Point[], index: number, width: number, height: number) {
+function point(landmarks: Point[], index: number, width: number, height: number, crop?: FaceFrameCrop) {
   const p = landmarks[index];
-  return p ? { x: (1 - p.x) * width, y: p.y * height } : null;
+  if (!p) return null;
+  // Face Landmarker reports normalized coordinates for the complete Agora frame.
+  // The displayed/published canvas uses object-fit: cover, so map through the
+  // exact center crop before mirroring to match the pixels in that canvas.
+  if (crop && crop.cropWidth > 0 && crop.cropHeight > 0) {
+    const sourceX = p.x * crop.sourceWidth;
+    const sourceY = p.y * crop.sourceHeight;
+    const visibleX = (sourceX - crop.cropX) / crop.cropWidth;
+    const visibleY = (sourceY - crop.cropY) / crop.cropHeight;
+    return { x: (1 - visibleX) * width, y: visibleY * height };
+  }
+  return { x: (1 - p.x) * width, y: p.y * height };
 }
 
 function polygon(
@@ -60,8 +80,9 @@ function polygon(
   height: number,
   color: string,
   blur = 0,
+  crop?: FaceFrameCrop,
 ) {
-  const points = indices.map((index) => point(ctx, landmarks, index, width, height)).filter(Boolean) as {x:number;y:number}[];
+  const points = indices.map((index) => point(landmarks, index, width, height, crop)).filter(Boolean) as {x:number;y:number}[];
   if (points.length < 3) return;
   ctx.save();
   ctx.beginPath();
@@ -84,8 +105,9 @@ function strokePath(
   height: number,
   color: string,
   lineWidth: number,
+  crop?: FaceFrameCrop,
 ) {
-  const points = indices.map((index) => point(ctx, landmarks, index, width, height)).filter(Boolean) as {x:number;y:number}[];
+  const points = indices.map((index) => point(landmarks, index, width, height, crop)).filter(Boolean) as {x:number;y:number}[];
   if (points.length < 2) return;
   ctx.save();
   ctx.beginPath();
@@ -107,6 +129,7 @@ export function drawFaceMakeup(
   width: number,
   height: number,
   style: MakeupStyle,
+  crop?: FaceFrameCrop,
 ) {
   const palette = {
     'makeup-natural': { blush: 'rgba(236,116,145,0.20)', shadow: 'rgba(174,119,151,0.16)', liner: 'rgba(65,43,61,0.72)', lip: 'rgba(190,91,116,0.72)', gloss: 'rgba(255,220,224,0.22)' },
@@ -116,12 +139,12 @@ export function drawFaceMakeup(
   }[style];
 
   // Soft eye-shadow patches anchored to the upper/lower eyelid contours.
-  polygon(ctx, landmarks, [33, 160, 158, 157, 173, 133, 155, 154, 145, 144], width, height, palette.shadow, 5);
-  polygon(ctx, landmarks, [362, 385, 387, 386, 398, 263, 373, 374, 380, 381], width, height, palette.shadow, 5);
+  polygon(ctx, landmarks, [33, 160, 158, 157, 173, 133, 155, 154, 145, 144], width, height, palette.shadow, 5, crop);
+  polygon(ctx, landmarks, [362, 385, 387, 386, 398, 263, 373, 374, 380, 381], width, height, palette.shadow, 5, crop);
 
   // Blush follows the cheek area rather than using fixed screen coordinates.
   const cheek = (index: number) => {
-    const p = point(ctx, landmarks, index, width, height);
+    const p = point(landmarks, index, width, height, crop);
     if (!p) return;
     const radius = Math.max(8, width * 0.045);
     const gradient = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, radius);
@@ -138,17 +161,17 @@ export function drawFaceMakeup(
   cheek(280);
 
   // Lip color follows the outer lip contour; the central highlight adds a soft gloss.
-  polygon(ctx, landmarks, [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146], width, height, palette.lip, 1);
-  strokePath(ctx, landmarks, [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308], width, height, palette.gloss, Math.max(1, width * 0.002));
+  polygon(ctx, landmarks, [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146], width, height, palette.lip, 1, crop);
+  strokePath(ctx, landmarks, [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308], width, height, palette.gloss, Math.max(1, width * 0.002), crop);
 
   // Fine eyeliner follows each upper lash line.
   const eyeLine = Math.max(1.1, width * 0.0025);
-  strokePath(ctx, landmarks, [33, 160, 158, 157, 173, 133], width, height, palette.liner, eyeLine);
+  strokePath(ctx, landmarks, [33, 160, 158, 157, 173, 133], width, height, palette.liner, eyeLine, crop);
   strokePath(ctx, landmarks, [362, 385, 387, 386, 398, 263], width, height, palette.liner, eyeLine);
 
   // Glam gets a slightly stronger cheek contour and liner, but stays translucent.
   if (style === 'makeup-glam') {
-    strokePath(ctx, landmarks, [123, 50, 101], width, height, 'rgba(105,65,77,0.20)', Math.max(3, width * 0.012));
+    strokePath(ctx, landmarks, [123, 50, 101], width, height, 'rgba(105,65,77,0.20)', Math.max(3, width * 0.012), crop);
     strokePath(ctx, landmarks, [330, 280, 329], width, height, 'rgba(105,65,77,0.20)', Math.max(3, width * 0.012));
   }
 }
