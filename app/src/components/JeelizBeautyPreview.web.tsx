@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { drawFaceMakeup, isMakeupStyle, loadAmoraFaceLandmarker, type MakeupStyle } from '@/lib/faceMakeup.web';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 declare global {
@@ -10,7 +11,7 @@ declare global {
   }
 }
 
-type BeautyEffect = 'original' | 'natural' | 'bright' | 'tokyo';
+type BeautyEffect = 'original' | 'natural' | 'bright' | 'tokyo' | MakeupStyle;
 type Props = {
   onReady?: (stream: MediaStream) => void;
   onError?: (message: string) => void;
@@ -62,12 +63,16 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
     let trackerReady = false;
     let streamPublished = false;
     let resizeObserver: ResizeObserver | null = null;
+    let faceLandmarker: any = null;
+    let lastLandmarkAt = 0;
+    let cachedLandmarks: any[] | null = null;
 
     const cleanup = () => {
       if (raf) cancelAnimationFrame(raf);
       if (trackerTimer) window.clearTimeout(trackerTimer);
       resizeObserver?.disconnect();
       try { window.JEELIZFACEFILTER?.destroy(); } catch { /* already stopped */ }
+      try { faceLandmarker?.close?.(); } catch { /* already stopped */ }
       streamRef.current?.getTracks().forEach(track => track.stop());
       streamRef.current = null;
       if (cameraVideo) { cameraVideo.pause(); cameraVideo.srcObject = null; cameraVideo.remove(); cameraVideo = null; }
@@ -180,6 +185,20 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
           );
         };
         setStatus('Mengaktifkan kamera Jeeliz…');
+        // Face Landmarker is an additional landmark model, not a camera source.
+        // It reads the same Agora video element and never requests getUserMedia.
+        void loadAmoraFaceLandmarker().then((task) => {
+          if (!stopped) {
+            faceLandmarker = task;
+            setStatus('Jeeliz aktif · pelacakan detail wajah siap untuk Makeup.');
+          } else {
+            task.close?.();
+          }
+        }).catch((error) => {
+          if (!stopped) {
+            setStatus('Jeeliz aktif · Face Landmarker gagal dimuat, filter dasar tetap tersedia: ' + (error instanceof Error ? error.message : String(error)));
+          }
+        });
         trackerTimer = window.setTimeout(() => {
           if (!stopped && !trackerReady) {
             const message = 'Jeeliz tidak memanggil callbackReady setelah 25 detik. WebGL dan akses model lolos pemeriksaan awal; periksa izin kamera browser atau kompatibilitas kamera/WebGL perangkat.';
@@ -248,6 +267,10 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
               natural: 'brightness(1.06) saturate(1.04) contrast(0.98)',
               bright: 'brightness(1.16) saturate(1.10) contrast(0.96)',
               tokyo: 'brightness(1.08) saturate(1.28) contrast(1.04) hue-rotate(-5deg)',
+              'makeup-natural': 'brightness(1.05) saturate(1.05) contrast(0.99)',
+              'makeup-peach': 'brightness(1.07) saturate(1.12) sepia(0.04)',
+              'makeup-pink': 'brightness(1.06) saturate(1.13) hue-rotate(-4deg)',
+              'makeup-glam': 'brightness(1.04) contrast(1.06) saturate(1.15)',
             };
             ctx.filter = settings.beautyEnabled ? filters[settings.effect] : 'none';
             ctx.translate(w, 0);
@@ -257,6 +280,18 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             ctx.filter = 'none';
 
             const state = Array.isArray(face) ? face[0] : face;
+            if (settings.beautyEnabled && isMakeupStyle(settings.effect) && faceLandmarker) {
+              const now = performance.now();
+              // Landmark inference at ~12 FPS keeps mobile browser rendering responsive.
+              if (now - lastLandmarkAt >= 80 && source.readyState >= 2) {
+                try {
+                  const result = faceLandmarker.detectForVideo(source, now);
+                  cachedLandmarks = (result as { faceLandmarks?: any[][] })?.faceLandmarks?.[0] ?? null;
+                  lastLandmarkAt = now;
+                } catch { /* skip a frame; keep the latest valid landmarks */ }
+              }
+              if (cachedLandmarks) drawFaceMakeup(ctx, cachedLandmarks, w, h, settings.effect);
+            }
             if (settings.beautyEnabled && settings.effect !== 'original' && state?.detected > 0.5) {
               const cx = (0.5 + state.x * 0.5) * w;
               const cy = (0.5 - state.y * 0.5) * h;
@@ -304,7 +339,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
         <Text style={{ color: '#e4d6ef', fontSize: 12 }}>{status}</Text>
       </View>
       <Text style={{ color: '#bdaecb', fontSize: 11, lineHeight: 16 }}>
-        Hasil Canvas Beauty ini dapat dipublikasikan ke Agora sebagai video khusus setelah host memilih Gunakan Beauty.
+        Kamera tetap dari Agora. Jeeliz melacak wajah dan Face Landmarker menempatkan makeup pada bibir, mata, serta pipi; hasil Canvas diteruskan ke track video Agora.
       </Text>
     </View>
   );
