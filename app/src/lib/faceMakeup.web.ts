@@ -97,6 +97,22 @@ function polygon(
   ctx.restore();
 }
 
+function smoothPath(ctx: CanvasRenderingContext2D, points: {x:number;y:number}[], close = false) {
+  if (points.length < 2) return;
+  ctx.beginPath();
+  ctx.moveTo((points[0].x + points[1].x) / 2, (points[0].y + points[1].y) / 2);
+  for (let i = 1; i < points.length; i++) {
+    const current = points[i];
+    const next = points[(i + 1) % points.length];
+    if (!close && i === points.length - 1) {
+      ctx.lineTo(current.x, current.y);
+    } else {
+      ctx.quadraticCurveTo(current.x, current.y, (current.x + next.x) / 2, (current.y + next.y) / 2);
+    }
+  }
+  if (close) ctx.closePath();
+}
+
 function strokePath(
   ctx: CanvasRenderingContext2D,
   landmarks: Point[],
@@ -110,15 +126,54 @@ function strokePath(
   const points = indices.map((index) => point(landmarks, index, width, height, crop)).filter(Boolean) as {x:number;y:number}[];
   if (points.length < 2) return;
   ctx.save();
-  ctx.beginPath();
-  points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+  smoothPath(ctx, points);
   ctx.strokeStyle = color;
   ctx.lineWidth = lineWidth;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.shadowColor = color;
-  ctx.shadowBlur = 2;
+  ctx.shadowBlur = Math.max(2, lineWidth * 0.65);
   ctx.stroke();
+  ctx.restore();
+}
+
+function drawLipColor(
+  ctx: CanvasRenderingContext2D,
+  landmarks: Point[],
+  width: number,
+  height: number,
+  color: string,
+  opacity: number,
+  crop?: FaceFrameCrop,
+) {
+  const outerIds = [61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146];
+  const innerIds = [78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,191];
+  const outer = outerIds.map(i => point(landmarks,i,width,height,crop)).filter(Boolean) as {x:number;y:number}[];
+  const inner = innerIds.map(i => point(landmarks,i,width,height,crop)).filter(Boolean) as {x:number;y:number}[];
+  if (outer.length < 8) return;
+  ctx.save();
+  smoothPath(ctx, outer, true);
+  if (inner.length >= 8) {
+    // Even-odd fill keeps the mouth opening natural instead of painting over teeth.
+    smoothPath(ctx, inner, true);
+    ctx.fillStyle = hexRgba(color, opacity);
+    ctx.fill('evenodd');
+  } else {
+    ctx.fillStyle = hexRgba(color, opacity);
+    ctx.fill();
+  }
+  // A restrained satin highlight gives the lips volume without a sticker-like shine.
+  const upper = point(landmarks, 13, width, height, crop);
+  const lower = point(landmarks, 14, width, height, crop);
+  if (upper && lower) {
+    const cx = (upper.x + lower.x) / 2;
+    const cy = (upper.y + lower.y) / 2;
+    const gloss = ctx.createRadialGradient(cx, cy - 1, 1, cx, cy, Math.max(5, width * 0.035));
+    gloss.addColorStop(0, 'rgba(255,235,240,' + Math.min(0.2, opacity * 0.22) + ')');
+    gloss.addColorStop(1, 'rgba(255,235,240,0)');
+    ctx.fillStyle = gloss;
+    ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -146,7 +201,10 @@ export function drawFaceMakeup(
   };
 
   // Lipstick follows the full lip contour.
-  fill('lips', [61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146], 0.82);
+  const lip = get('lips');
+  if (lip && lip.intensity > 0) {
+    drawLipColor(ctx, landmarks, width, height, lip.color, alpha('lips', 0.68), crop);
+  }
   // Blush is painted at cheek landmark regions, following head rotation.
   const cheek = (index: number) => {
     const item = get('blush'); if (!item) return;
@@ -168,8 +226,17 @@ export function drawFaceMakeup(
   line('liner',[362,385,387,386,398,263],0.003,0.95);
   line('lash',[33,160,158,157,173,133],0.005,0.9);
   line('lash',[362,385,387,386,398,263],0.005,0.9);
-  line('brow',[70,63,105,66,107,55,65],0.004,0.9);
-  line('brow',[300,293,334,296,336,285,295],0.004,0.9);
+  // Brows use a soft, low-opacity feathered stroke rather than a hard black polygon.
+  const brow = get('brow');
+  if (brow && brow.intensity > 0) {
+    const opacity = alpha('brow', 0.52);
+    const widthPx = Math.max(1.2, width * 0.0032 * (0.55 + brow.intensity * 0.55));
+    const browPaths = [[70,63,105,66,107,55,65], [300,293,334,296,336,285,295]];
+    browPaths.forEach(ids => {
+      strokePath(ctx, landmarks, ids, width, height, hexRgba(brow.color, opacity * 0.42), widthPx * 2.2, crop);
+      strokePath(ctx, landmarks, ids, width, height, hexRgba(brow.color, opacity), widthPx, crop);
+    });
+  }
   // Eye lens tint is clipped to the iris landmark circles.
   const iris = (indices:number[]) => {
     const item=get('eyeball'); if(!item) return;
