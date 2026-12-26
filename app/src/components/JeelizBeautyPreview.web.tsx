@@ -12,12 +12,14 @@ declare global {
 }
 
 type BeautyEffect = 'original' | 'natural' | 'bright' | 'tokyo';
+type FaceSticker = 'none' | 'cat' | 'crown' | 'hearts' | 'glasses';
 type FaceFrameCrop = { sourceWidth: number; sourceHeight: number; cropX: number; cropY: number; cropWidth: number; cropHeight: number };
 type Props = {
   onReady?: (stream: MediaStream) => void;
   onError?: (message: string) => void;
   effect?: BeautyEffect;
   beautyEnabled?: boolean;
+  sticker?: FaceSticker;
   inputVideo: HTMLVideoElement;
 };
 
@@ -42,9 +44,9 @@ function loadJeeliz(): Promise<void> {
   });
 }
 
-export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beautyEnabled = true, inputVideo }: Props) {
-  const settingsRef = useRef({ effect, beautyEnabled });
-  settingsRef.current = { effect, beautyEnabled };
+export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beautyEnabled = true, sticker = 'none', inputVideo }: Props) {
+  const settingsRef = useRef({ effect, beautyEnabled, sticker });
+  settingsRef.current = { effect, beautyEnabled, sticker };
   const onReadyRef = useRef(onReady);
   const onErrorRef = useRef(onError);
   onReadyRef.current = onReady;
@@ -252,7 +254,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             setReady(true);
             setStatus('Pelacak wajah Jeeliz siap — kamera aktif.');
           },
-          callbackTrack: (_face: any) => {
+          callbackTrack: (face: any) => {
             if (stopped || !output || !baseCtx || !makeupCtx || !renderer) return;
             const source = cameraVideo;
             if (!source || source.readyState < 2) return;
@@ -273,9 +275,36 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             baseCtx.restore();
             makeupCtx.clearRect(0, 0, w, h);
 
-            // Makeup overlays are intentionally disabled in the PWA.
-            // Jeeliz remains responsible for face tracking; only skin processing is applied.
-            // Composite the mirrored Agora frame and transparent skin layer on the GPU.
+            // Face stickers are drawn from Jeeliz tracking coordinates onto the
+            // same output canvas that Agora publishes; no second camera is opened.
+            const sticker = settings.sticker;
+            if (sticker && sticker !== 'none' && face && Number.isFinite(face.x) && Number.isFinite(face.y) && Number.isFinite(face.s)) {
+              const cx = ((face.x + 1) / 2) * w;
+              const cy = ((1 - face.y) / 2) * h;
+              const faceSize = Math.max(36, Math.min(w * 0.72, face.s * w * 1.05));
+              const rotation = Number.isFinite(face.rz) ? -face.rz : 0;
+              const symbols: Record<Exclude<FaceSticker, 'none'>, string> = {
+                cat: '🐱',
+                crown: '👑',
+                hearts: '💕',
+                glasses: '🕶️',
+              };
+              const symbol = symbols[sticker as Exclude<FaceSticker, 'none'>];
+              makeupCtx.save();
+              makeupCtx.translate(cx, cy - faceSize * 0.48);
+              makeupCtx.rotate(rotation);
+              makeupCtx.textAlign = 'center';
+              makeupCtx.textBaseline = 'middle';
+              makeupCtx.font = `${Math.round(faceSize * (sticker === 'glasses' ? 0.72 : 0.62))}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`;
+              if (sticker === 'glasses') {
+                makeupCtx.translate(0, faceSize * 0.48);
+              }
+              makeupCtx.fillText(symbol, 0, 0);
+              makeupCtx.restore();
+            }
+
+            // Composite skin processing and optional face sticker into Agora's
+            // published canvas stream. Existing Android/Tencent code is untouched.
             renderer.render(baseCanvas, makeupCanvas, settings.effect, settings.beautyEnabled);
           },
         });
@@ -301,7 +330,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
         <Text style={{ color: '#e4d6ef', fontSize: 12 }}>{status}</Text>
       </View>
       <Text style={{ color: '#bdaecb', fontSize: 11, lineHeight: 16 }}>
-        Kamera tetap dari Agora. Jeeliz melacak wajah; WebGL/GPU memproses warna dan kelembutan kulit tanpa stiker makeup.
+        Kamera tetap dari Agora. Jeeliz melacak wajah untuk menempelkan sticker; WebGL/GPU memproses kelembutan dan kecerahan kulit.
       </Text>
     </View>
   );
