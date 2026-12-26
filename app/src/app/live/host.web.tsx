@@ -617,8 +617,12 @@ const s = StyleSheet.create({
   disabled: { opacity: 0.55 },
   warning: { color: '#ffd18a', fontSize: 12, textAlign: 'center' },
   beautyScreen:{...StyleSheet.absoluteFillObject,zIndex:1000,elevation:1000,backgroundColor:'transparent',justifyContent:'flex-end'},
-  beautyCamera:{...StyleSheet.absoluteFillObject,bottom:245,justifyContent:'flex-start',paddingBottom:0,backgroundColor:'#08060d'},
-  beautyPanel:{backgroundColor:'#211333',borderTopLeftRadius:30,borderTopRightRadius:30,paddingTop:14,paddingHorizontal:16,gap:10,minHeight:260,zIndex:20},
+  // Keep the Agora/Jeeliz preview edge-to-edge behind the Beauty controls.
+  // The Beauty panel is an overlay; it must not reduce the camera viewport.
+  beautyCamera:{...StyleSheet.absoluteFillObject,justifyContent:'flex-start',paddingBottom:0,backgroundColor:'#08060d',zIndex:0},
+  // Overlay the controls on the bottom of the full-screen camera instead of
+  // taking layout height away from the camera preview.
+  beautyPanel:{position:'absolute',left:0,right:0,bottom:0,backgroundColor:'#211333',borderTopLeftRadius:30,borderTopRightRadius:30,paddingTop:14,paddingHorizontal:16,gap:10,minHeight:260,zIndex:20,elevation:20},
   beautyPanelHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
   beautyBack:{flexDirection:'row',alignItems:'center',gap:5},
   beautyHeading:{color:'#fff',fontSize:16,fontWeight:'800'},
