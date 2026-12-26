@@ -122,58 +122,72 @@ function strokePath(
   ctx.restore();
 }
 
-/** Draws lightweight, landmark-anchored makeup on the already mirrored Agora frame. */
+export type MakeupKindWeb = 'lips' | 'blush' | 'contour' | 'shadow' | 'liner' | 'lash' | 'brow' | 'eyeball';
+export type MakeupSettingsWeb = Partial<Record<MakeupKindWeb,{color:string;intensity:number}>>;
+
+/** Draws independently adjustable makeup, anchored to MediaPipe face landmarks. */
 export function drawFaceMakeup(
   ctx: CanvasRenderingContext2D,
   landmarks: Point[],
   width: number,
   height: number,
-  style: MakeupStyle,
+  settings: MakeupSettingsWeb,
   crop?: FaceFrameCrop,
 ) {
-  const palette = {
-    'makeup-natural': { blush: 'rgba(236,116,145,0.20)', shadow: 'rgba(174,119,151,0.16)', liner: 'rgba(65,43,61,0.72)', lip: 'rgba(190,91,116,0.72)', gloss: 'rgba(255,220,224,0.22)' },
-    'makeup-peach': { blush: 'rgba(255,139,99,0.25)', shadow: 'rgba(202,139,112,0.20)', liner: 'rgba(75,48,38,0.78)', lip: 'rgba(235,111,91,0.82)', gloss: 'rgba(255,224,197,0.24)' },
-    'makeup-pink': { blush: 'rgba(255,91,163,0.28)', shadow: 'rgba(190,116,177,0.25)', liner: 'rgba(54,34,61,0.86)', lip: 'rgba(225,53,132,0.86)', gloss: 'rgba(255,215,235,0.28)' },
-    'makeup-glam': { blush: 'rgba(205,91,130,0.28)', shadow: 'rgba(110,74,117,0.34)', liner: 'rgba(28,20,34,0.95)', lip: 'rgba(166,31,70,0.92)', gloss: 'rgba(255,210,220,0.25)' },
-  }[style];
-
-  // Soft eye-shadow patches anchored to the upper/lower eyelid contours.
-  polygon(ctx, landmarks, [33, 160, 158, 157, 173, 133, 155, 154, 145, 144], width, height, palette.shadow, 5, crop);
-  polygon(ctx, landmarks, [362, 385, 387, 386, 398, 263, 373, 374, 380, 381], width, height, palette.shadow, 5, crop);
-
-  // Blush follows the cheek area rather than using fixed screen coordinates.
-  const cheek = (index: number) => {
-    const p = point(landmarks, index, width, height, crop);
-    if (!p) return;
-    const radius = Math.max(8, width * 0.045);
-    const gradient = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, radius);
-    gradient.addColorStop(0, palette.blush);
-    gradient.addColorStop(1, 'rgba(255,120,160,0)');
-    ctx.save();
-    ctx.fillStyle = gradient;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+  const get = (kind: MakeupKindWeb) => settings[kind];
+  const alpha = (kind: MakeupKindWeb, base: number) => Math.max(0, Math.min(1, (get(kind)?.intensity ?? 0) * base));
+  const fill = (kind: MakeupKindWeb, indices: number[], base = 0.7) => {
+    const item = get(kind); if (!item || alpha(kind, base) <= 0) return;
+    polygon(ctx, landmarks, indices, width, height, hexRgba(item.color, alpha(kind, base)), kind === 'blush' ? 8 : 2, crop);
   };
-  cheek(50);
-  cheek(280);
+  const line = (kind: MakeupKindWeb, indices: number[], baseWidth: number, baseAlpha = 0.85) => {
+    const item = get(kind); if (!item || alpha(kind, baseAlpha) <= 0) return;
+    strokePath(ctx, landmarks, indices, width, height, hexRgba(item.color, alpha(kind, baseAlpha)), Math.max(1, width * baseWidth * (0.45 + (get(kind)?.intensity ?? 0))), crop);
+  };
 
-  // Lip color follows the outer lip contour; the central highlight adds a soft gloss.
-  polygon(ctx, landmarks, [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146], width, height, palette.lip, 1, crop);
-  strokePath(ctx, landmarks, [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308], width, height, palette.gloss, Math.max(1, width * 0.002), crop);
+  // Lipstick follows the full lip contour.
+  fill('lips', [61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146], 0.82);
+  // Blush is painted at cheek landmark regions, following head rotation.
+  const cheek = (index: number) => {
+    const item = get('blush'); if (!item) return;
+    const p = point(landmarks,index,width,height,crop); if (!p) return;
+    const radius = Math.max(7,width*0.043);
+    const g = ctx.createRadialGradient(p.x,p.y,1,p.x,p.y,radius);
+    g.addColorStop(0,hexRgba(item.color,alpha('blush',0.42)));
+    g.addColorStop(1,hexRgba(item.color,0));
+    ctx.save(); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(p.x,p.y,radius,0,Math.PI*2); ctx.fill(); ctx.restore();
+  };
+  cheek(50); cheek(280);
+  // Contour follows cheek/jaw-side landmarks.
+  line('contour',[123,50,101,205,50],0.010,0.30);
+  line('contour',[352,280,330,425,280],0.010,0.30);
+  // Eyeshadow, eyeliner, lashes and brows each have their own independent controls.
+  fill('shadow',[33,160,158,157,173,133,155,154,145,144],0.65);
+  fill('shadow',[362,385,387,386,398,263,373,374,380,381],0.65);
+  line('liner',[33,160,158,157,173,133],0.003,0.95);
+  line('liner',[362,385,387,386,398,263],0.003,0.95);
+  line('lash',[33,160,158,157,173,133],0.005,0.9);
+  line('lash',[362,385,387,386,398,263],0.005,0.9);
+  line('brow',[70,63,105,66,107,55,65],0.004,0.9);
+  line('brow',[300,293,334,296,336,285,295],0.004,0.9);
+  // Eye lens tint is clipped to the iris landmark circles.
+  const iris = (indices:number[]) => {
+    const item=get('eyeball'); if(!item) return;
+    const pts=indices.map(i=>point(landmarks,i,width,height,crop)).filter(Boolean) as {x:number;y:number}[];
+    if(!pts.length) return;
+    const x=pts.reduce((a,p)=>a+p.x,0)/pts.length, y=pts.reduce((a,p)=>a+p.y,0)/pts.length;
+    const r=Math.max(2,width*0.008);
+    ctx.save(); ctx.globalAlpha=alpha('eyeball',0.45); ctx.fillStyle=item.color; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); ctx.restore();
+  };
+  iris([468,469,470,471,472]); iris([473,474,475,476,477]);
+}
 
-  // Fine eyeliner follows each upper lash line.
-  const eyeLine = Math.max(1.1, width * 0.0025);
-  strokePath(ctx, landmarks, [33, 160, 158, 157, 173, 133], width, height, palette.liner, eyeLine, crop);
-  strokePath(ctx, landmarks, [362, 385, 387, 386, 398, 263], width, height, palette.liner, eyeLine, crop);
-
-  // Glam gets a slightly stronger cheek contour and liner, but stays translucent.
-  if (style === 'makeup-glam') {
-    strokePath(ctx, landmarks, [123, 50, 101], width, height, 'rgba(105,65,77,0.20)', Math.max(3, width * 0.012), crop);
-    strokePath(ctx, landmarks, [330, 280, 329], width, height, 'rgba(105,65,77,0.20)', Math.max(3, width * 0.012), crop);
-  }
+function hexRgba(hex:string,a:number) {
+  const raw=hex.replace('#','');
+  const full=raw.length===3?raw.split('').map(x=>x+x).join(''):raw;
+  const n=parseInt(full,16);
+  if(!Number.isFinite(n)) return 'rgba(255,120,160,'+a+')';
+  return 'rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+a+')';
 }
 
 export function isMakeupStyle(value: string): value is MakeupStyle {
