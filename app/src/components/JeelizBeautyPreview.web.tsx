@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { drawFaceMakeup, isMakeupStyle, loadAmoraFaceLandmarker, type FaceFrameCrop, type MakeupStyle, type MakeupSettingsWeb } from '@/lib/faceMakeup.web';
+import { WebGlBeautyRenderer } from '@/lib/webGlBeautyRenderer.web';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 declare global {
@@ -58,6 +59,11 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
     let stopped = false;
     let output: HTMLCanvasElement | null = null;
     let hidden: HTMLCanvasElement | null = null;
+    let baseCanvas: HTMLCanvasElement | null = null;
+    let makeupCanvas: HTMLCanvasElement | null = null;
+    let baseCtx: CanvasRenderingContext2D | null = null;
+    let makeupCtx: CanvasRenderingContext2D | null = null;
+    let renderer: WebGlBeautyRenderer | null = null;
     let cameraVideo: HTMLVideoElement | null = null;
     let raf = 0;
     let trackerTimer = 0;
@@ -78,7 +84,11 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
       streamRef.current?.getTracks().forEach(track => track.stop());
       streamRef.current = null;
       if (cameraVideo) { cameraVideo.pause(); cameraVideo.srcObject = null; cameraVideo.remove(); cameraVideo = null; }
+      renderer?.destroy();
+      renderer = null;
       if (output) output.remove();
+      if (baseCanvas) baseCanvas.remove();
+      if (makeupCanvas) makeupCanvas.remove();
       if (hidden) hidden.remove();
     };
 
@@ -143,8 +153,16 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
         output.style.display = 'block';
         mount.appendChild(output);
 
-        const ctx = output.getContext('2d', { alpha: false });
-        if (!ctx) throw new Error('Browser tidak mendukung Canvas 2D.');
+        baseCanvas = document.createElement('canvas');
+        baseCanvas.width = output.width;
+        baseCanvas.height = output.height;
+        makeupCanvas = document.createElement('canvas');
+        makeupCanvas.width = output.width;
+        makeupCanvas.height = output.height;
+        baseCtx = baseCanvas.getContext('2d', { alpha: false });
+        makeupCtx = makeupCanvas.getContext('2d', { alpha: true });
+        if (!baseCtx || !makeupCtx) throw new Error('Browser tidak mendukung Canvas 2D untuk sumber dan layer makeup.');
+        renderer = new WebGlBeautyRenderer(output);
         const resizeOutput = () => {
           if (!output || !mount) return;
           const rect = mount.getBoundingClientRect();
@@ -155,6 +173,8 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
           if (output.width !== width || output.height !== height) {
             output.width = width;
             output.height = height;
+            if (baseCanvas) { baseCanvas.width = width; baseCanvas.height = height; }
+            if (makeupCanvas) { makeupCanvas.width = width; makeupCanvas.height = height; }
           }
         };
         resizeOutput();
@@ -176,13 +196,13 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
           };
         };
         const drawCover = (source: HTMLVideoElement) => {
-          if (!output || !ctx) return;
+          if (!output || !baseCtx) return;
           resizeOutput();
           const sw = source.videoWidth || 640;
           const sh = source.videoHeight || 480;
           // Keep the video crop and Face Landmarker coordinate transform identical.
           const crop = getCoverCrop(sw, sh, output.width, output.height);
-          ctx.drawImage(source, crop.cropX, crop.cropY, crop.cropWidth, crop.cropHeight, 0, 0, output.width, output.height);
+          baseCtx.drawImage(source, crop.cropX, crop.cropY, crop.cropWidth, crop.cropHeight, 0, 0, output.width, output.height);
         };
         setStatus('Mengaktifkan kamera Jeeliz…');
         // Face Landmarker is an additional landmark model, not a camera source.
@@ -260,24 +280,15 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             }
             const w = output.width;
             const h = output.height;
-            ctx.save();
+            if (!baseCtx || !makeupCtx || !baseCanvas || !makeupCanvas || !renderer) return;
             const settings = settingsRef.current;
-            const filters: Record<BeautyEffect, string> = {
-              original: 'none',
-              natural: 'brightness(1.06) saturate(1.04) contrast(0.98)',
-              bright: 'brightness(1.16) saturate(1.10) contrast(0.96)',
-              tokyo: 'brightness(1.08) saturate(1.28) contrast(1.04) hue-rotate(-5deg)',
-              'makeup-natural': 'brightness(1.05) saturate(1.05) contrast(0.99)',
-              'makeup-peach': 'brightness(1.07) saturate(1.12) sepia(0.04)',
-              'makeup-pink': 'brightness(1.06) saturate(1.13) hue-rotate(-4deg)',
-              'makeup-glam': 'brightness(1.04) contrast(1.06) saturate(1.15)',
-            };
-            ctx.filter = settings.beautyEnabled ? filters[settings.effect] : 'none';
-            ctx.translate(w, 0);
-            ctx.scale(-1, 1);
+            baseCtx.save();
+            baseCtx.clearRect(0, 0, w, h);
+            baseCtx.translate(w, 0);
+            baseCtx.scale(-1, 1);
             drawCover(source);
-            ctx.restore();
-            ctx.filter = 'none';
+            baseCtx.restore();
+            makeupCtx.clearRect(0, 0, w, h);
 
             const state = Array.isArray(face) ? face[0] : face;
             if (settings.beautyEnabled && (isMakeupStyle(settings.effect) || Object.values(settings.makeupSettings).some(Boolean)) && faceLandmarker) {
@@ -316,7 +327,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
               }
               if (cachedLandmarks) {
                 const crop = getCoverCrop(source.videoWidth || 640, source.videoHeight || 480, w, h);
-                drawFaceMakeup(ctx, cachedLandmarks, w, h, settings.makeupSettings, crop);
+                drawFaceMakeup(makeupCtx, cachedLandmarks, w, h, settings.makeupSettings, crop);
               }
             }
             if (settings.beautyEnabled && settings.effect !== 'original' && !isMakeupStyle(settings.effect) && state?.detected > 0.5) {
@@ -324,24 +335,26 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
               const cy = (0.5 - state.y * 0.5) * h;
               const radius = Math.max(12, state.s * w * 0.12);
               const cheek = (x: number) => {
-                const g = ctx!.createRadialGradient(x, cy + radius * 0.22, 1, x, cy + radius * 0.22, radius * 0.42);
+                const g = makeupCtx.createRadialGradient(x, cy + radius * 0.22, 1, x, cy + radius * 0.22, radius * 0.42);
                 g.addColorStop(0, 'rgba(255,105,160,0.28)');
                 g.addColorStop(1, 'rgba(255,105,160,0)');
-                ctx!.fillStyle = g;
-                ctx!.beginPath();
-                ctx!.arc(x, cy + radius * 0.22, radius * 0.42, 0, Math.PI * 2);
-                ctx!.fill();
+                makeupCtx.fillStyle = g;
+                makeupCtx.beginPath();
+                makeupCtx.arc(x, cy + radius * 0.22, radius * 0.42, 0, Math.PI * 2);
+                makeupCtx.fill();
               };
               cheek(cx - radius * 0.78);
               cheek(cx + radius * 0.78);
-              ctx.save();
-              ctx.translate(w - cx, cy - radius * 0.9);
-              ctx.scale(-1, 1);
-              ctx.font = Math.max(22, radius * 0.42) + 'px sans-serif';
-              ctx.textAlign = 'center';
-              ctx.fillText('✦', 0, 0);
-              ctx.restore();
+              makeupCtx.save();
+              makeupCtx.translate(w - cx, cy - radius * 0.9);
+              makeupCtx.scale(-1, 1);
+              makeupCtx.font = Math.max(22, radius * 0.42) + 'px sans-serif';
+              makeupCtx.textAlign = 'center';
+              makeupCtx.fillText('✦', 0, 0);
+              makeupCtx.restore();
             }
+            // Composite the mirrored Agora frame and transparent face makeup on the GPU.
+            renderer.render(baseCanvas, makeupCanvas, settings.effect, settings.beautyEnabled);
           },
         });
       } catch (error) {
@@ -366,7 +379,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
         <Text style={{ color: '#e4d6ef', fontSize: 12 }}>{status}</Text>
       </View>
       <Text style={{ color: '#bdaecb', fontSize: 11, lineHeight: 16 }}>
-        Kamera tetap dari Agora. Jeeliz melacak wajah dan Face Landmarker menempatkan makeup pada bibir, mata, serta pipi; hasil Canvas diteruskan ke track video Agora.
+        Kamera tetap dari Agora. Jeeliz dan Face Landmarker melacak wajah; WebGL/GPU mengomposisikan video dan layer makeup sebelum diteruskan ke track video Agora.
       </Text>
     </View>
   );
