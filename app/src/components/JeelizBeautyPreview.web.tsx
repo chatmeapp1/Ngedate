@@ -12,6 +12,7 @@ declare global {
 }
 
 type BeautyEffect = 'original' | 'natural' | 'bright' | 'tokyo';
+type FaceFrameCrop = { sourceWidth: number; sourceHeight: number; cropX: number; cropY: number; cropWidth: number; cropHeight: number };
 type Props = {
   onReady?: (stream: MediaStream) => void;
   onError?: (message: string) => void;
