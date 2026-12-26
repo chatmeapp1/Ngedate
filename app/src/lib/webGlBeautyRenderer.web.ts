@@ -18,10 +18,20 @@ uniform float u_brightness;
 uniform float u_saturation;
 uniform float u_contrast;
 uniform float u_hue;
+uniform vec2 u_texel;
+uniform float u_smooth;
 void main() {
   vec4 base = texture2D(u_video, v_uv);
   vec4 overlay = texture2D(u_makeup, v_uv);
   vec3 color = base.rgb;
+  // Very light GPU softening reduces harsh camera texture without makeup stickers.
+  vec3 soft = (
+    texture2D(u_video, v_uv + vec2(u_texel.x, 0.0)).rgb +
+    texture2D(u_video, v_uv - vec2(u_texel.x, 0.0)).rgb +
+    texture2D(u_video, v_uv + vec2(0.0, u_texel.y)).rgb +
+    texture2D(u_video, v_uv - vec2(0.0, u_texel.y)).rgb
+  ) * 0.25;
+  color = mix(color, soft, u_smooth);
   float angle = u_hue * 3.14159265;
   float s = sin(angle);
   float c = cos(angle);
@@ -118,6 +128,8 @@ export class WebGlBeautyRenderer {
       saturation: gl.getUniformLocation(program, 'u_saturation'),
       contrast: gl.getUniformLocation(program, 'u_contrast'),
       hue: gl.getUniformLocation(program, 'u_hue'),
+      texel: gl.getUniformLocation(program, 'u_texel'),
+      smooth: gl.getUniformLocation(program, 'u_smooth'),
     };
     this.videoTexture = createTexture(gl);
     this.makeupTexture = createTexture(gl);
@@ -150,6 +162,8 @@ export class WebGlBeautyRenderer {
       'makeup-glam': [1.02, 1.1, 1.035, 0],
     };
     const values = enabled ? looks[look] : looks.original;
+    gl.uniform2f(this.uniforms.texel, 1 / this.canvas.width, 1 / this.canvas.height);
+    gl.uniform1f(this.uniforms.smooth, enabled && look !== 'original' ? 0.14 : 0);
     gl.uniform1f(this.uniforms.brightness, values[0]);
     gl.uniform1f(this.uniforms.saturation, values[1]);
     gl.uniform1f(this.uniforms.contrast, values[2]);
