@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { drawFaceMakeup, isMakeupStyle, loadAmoraFaceLandmarker, type FaceFrameCrop, type MakeupStyle } from '@/lib/faceMakeup.web';
+import { drawFaceMakeup, isMakeupStyle, loadAmoraFaceLandmarker, type FaceFrameCrop, type MakeupStyle, type MakeupSettingsWeb } from '@/lib/faceMakeup.web';
 import { ActivityIndicator, Text, View } from 'react-native';
 
 declare global {
@@ -17,6 +17,7 @@ type Props = {
   onError?: (message: string) => void;
   effect?: BeautyEffect;
   beautyEnabled?: boolean;
+  makeupSettings?: MakeupSettingsWeb;
   inputVideo: HTMLVideoElement;
 };
 
@@ -41,9 +42,9 @@ function loadJeeliz(): Promise<void> {
   });
 }
 
-export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beautyEnabled = true, inputVideo }: Props) {
-  const settingsRef = useRef({ effect, beautyEnabled });
-  settingsRef.current = { effect, beautyEnabled };
+export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beautyEnabled = true, makeupSettings = {}, inputVideo }: Props) {
+  const settingsRef = useRef({ effect, beautyEnabled, makeupSettings });
+  settingsRef.current = { effect, beautyEnabled, makeupSettings };
   const onReadyRef = useRef(onReady);
   const onErrorRef = useRef(onError);
   onReadyRef.current = onReady;
@@ -279,7 +280,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             ctx.filter = 'none';
 
             const state = Array.isArray(face) ? face[0] : face;
-            if (settings.beautyEnabled && isMakeupStyle(settings.effect) && faceLandmarker) {
+            if (settings.beautyEnabled && (isMakeupStyle(settings.effect) || Object.values(settings.makeupSettings).some(Boolean)) && faceLandmarker) {
               const now = performance.now();
               // Landmark inference at ~12 FPS keeps mobile browser rendering responsive.
               if (now - lastLandmarkAt >= 80 && source.readyState >= 2) {
@@ -315,7 +316,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
               }
               if (cachedLandmarks) {
                 const crop = getCoverCrop(source.videoWidth || 640, source.videoHeight || 480, w, h);
-                drawFaceMakeup(ctx, cachedLandmarks, w, h, settings.effect, crop);
+                drawFaceMakeup(ctx, cachedLandmarks, w, h, settings.makeupSettings, crop);
               }
             }
             if (settings.beautyEnabled && settings.effect !== 'original' && !isMakeupStyle(settings.effect) && state?.detected > 0.5) {
