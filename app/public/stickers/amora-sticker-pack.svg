@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600">
+<defs>
+ <linearGradient id="pink" x2="0" y2="1"><stop stop-color="#ffd5ee"/><stop offset="1" stop-color="#ed69b5"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff29a"/><stop offset="1" stop-color="#e99a20"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="5"/><feOffset dy="5"/><feComponentTransfer><feFuncA type="linear" slope=".35"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<!-- 1 kitten hug -->
+<g transform="translate(0 0)" filter="url(#shadow)">
+ <path d="M80 290 Q45 220 80 170 Q105 140 140 185 L175 145 L205 190 Q275 170 295 235 Q315 320 235 365 Q150 405 90 345Z" fill="#fff3f7" stroke="#d9a9c4" stroke-width="9"/>
+ <path d="M93 205 Q58 110 80 65 Q145 90 157 172Z" fill="#fff0f5" stroke="#d9a9c4" stroke-width="8"/><path d="M105 170 L91 95 L143 169Z" fill="#f59bc5"/>
+ <path d="M210 190 Q250 105 290 95 Q300 170 260 220Z" fill="#fff0f5" stroke="#d9a9c4" stroke-width="8"/><path d="M235 186 L282 122 L263 204Z" fill="#f59bc5"/>
+ <ellipse cx="142" cy="260" rx="12" ry="18" fill="#57404f"/><ellipse cx="225" cy="260" rx="12" ry="18" fill="#57404f"/><path d="M170 286 Q184 270 198 286 Q184 305 170 286Z" fill="#f18bb6"/><path d="M184 300 Q169 318 154 300 M184 300 Q200 318 215 300" fill="none" stroke="#9b627d" stroke-width="6" stroke-linecap="round"/>
+ <path d="M120 330 Q80 300 60 330 Q55 360 105 366 M225 330 Q270 300 292 326 Q300 355 250 370" fill="none" stroke="#fff3f7" stroke-width="22" stroke-linecap="round"/>
+ <path d="M160 180 Q185 145 215 180 Q190 210 160 180Z" fill="url(#pink)"/><circle cx="188" cy="181" r="10" fill="#ffd76a"/>
+ <path d="M300 80 Q320 45 340 80 Q320 110 300 80Z" fill="#ff75b9"/><path d="M335 130 Q355 95 375 130 Q355 160 335 130Z" fill="#ff75b9"/>
+</g>
+<!-- 2 kiss girl -->
+<g transform="translate(300 0)" filter="url(#shadow)">
+ <path d="M70 320 Q70 190 155 145 Q240 130 270 220 Q280 300 225 355 L105 355Z" fill="#f2b88d" stroke="#9d654c" stroke-width="8"/>
+ <path d="M70 195 Q45 95 145 75 Q245 45 285 150 Q240 120 210 145 Q160 95 110 190Z" fill="#58352f"/>
+ <path d="M65 180 Q20 120 80 95 Q105 145 140 150Z" fill="#f5a4c8"/><path d="M60 140 Q25 85 85 80 Q115 85 115 125 Q90 105 60 140Z" fill="#ffcae4"/>
+ <path d="M175 235 Q205 210 225 238" fill="none" stroke="#51312e" stroke-width="8" stroke-linecap="round"/><path d="M190 270 Q225 250 245 275 Q220 300 190 270Z" fill="#e74d75"/>
+ <path d="M210 300 Q270 285 290 330 L260 370 L185 350Z" fill="#f5a4c8"/>
+ <path d="M280 220 Q305 180 330 220 Q305 255 280 220Z" fill="#f45a9b"/><path d="M320 155 Q340 120 360 155 Q340 190 320 155Z" fill="#f45a9b"/>
+</g>
+<!-- 3 glasses -->
+<g transform="translate(600 0)" fill="none" stroke="#f6d18a" stroke-width="13" filter="url(#shadow)">
+ <path d="M35 185 Q35 145 75 145 H185 Q215 145 215 180 L205 255 Q195 290 145 280 Q100 270 90 220 L85 180 Q80 165 65 165 H35Z" fill="#25263a" stroke="#e9bd67"/>
+ <path d="M215 180 Q215 145 250 145 H360 Q395 145 390 185 L375 250 Q365 285 320 280 Q275 275 260 225 L255 180Z" fill="#25263a" stroke="#e9bd67"/>
+ <path d="M205 175 Q235 155 265 175" stroke="#e9bd67"/><path d="M55 165 L80 165 M385 165 L410 165" stroke="#e9bd67" stroke-linecap="round"/>
+ <path d="M70 170 L155 170 M285 170 L365 170" stroke="#8795c4" stroke-width="7" opacity=".55"/>
+</g>
+<!-- 4 cat ears -->
+<g transform="translate(900 0)" filter="url(#shadow)">
+ <path d="M35 325 Q35 130 130 60 Q210 120 205 250 Q260 120 350 60 Q425 150 400 325 Q220 390 35 325Z" fill="#fff0f5" stroke="#dca6c4" stroke-width="12"/>
+ <path d="M85 270 Q85 155 130 115 Q170 170 165 280Z M270 280 Q265 165 350 115 Q390 180 360 270Z" fill="#f28bb9"/>
+ <path d="M110 235 Q130 195 150 235 M300 235 Q330 190 350 235" fill="none" stroke="#ffd8e9" stroke-width="12" stroke-linecap="round"/>
+ <path d="M180 310 Q220 270 260 310 Q220 350 180 310Z" fill="url(#pink)"/>
+</g>
+<!-- 5 cat mask -->
+<g transform="translate(0 300)" filter="url(#shadow)">
+ <path d="M45 90 Q160 25 275 90 L260 235 Q160 310 60 235Z" fill="#242333" stroke="#e7b6d1" stroke-width="10"/>
+ <path d="M55 95 L30 25 L110 70 M265 95 L290 25 L210 70" fill="#242333" stroke="#e7b6d1" stroke-width="9"/>
+ <path d="M95 140 Q125 110 150 140 M180 140 Q205 110 235 140" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+ <path d="M155 175 Q170 160 185 175 Q170 195 155 175Z" fill="#f08bb9"/>
+ <path d="M170 190 Q140 225 115 200 M170 190 Q200 225 225 200" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+ <path d="M65 175 L15 165 M65 195 L15 210 M275 175 L325 165 M275 195 L325 210" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+</g>
+<!-- 6 crown -->
+<g transform="translate(300 300)" filter="url(#shadow)">
+ <path d="M40 235 L20 85 L115 155 L180 45 L245 155 L340 85 L320 235Z" fill="url(#gold)" stroke="#bd7b25" stroke-width="12" stroke-linejoin="round"/>
+ <rect x="40" y="220" width="280" height="65" rx="18" fill="#f7b82e" stroke="#bd7b25" stroke-width="10"/>
+ <circle cx="180" cy="190" r="28" fill="#36c9c0"/><circle cx="95" cy="210" r="18" fill="#ed5c83"/><circle cx="265" cy="210" r="18" fill="#ed5c83"/>
+ <circle cx="20" cy="75" r="22" fill="#ffd85b"/><circle cx="180" cy="35" r="22" fill="#ffd85b"/><circle cx="340" cy="75" r="22" fill="#ffd85b"/>
+</g>
+<!-- 7 love -->
+<g transform="translate(600 300)" filter="url(#shadow)">
+ <path d="M180 275 C65 190 35 130 80 85 C120 45 165 75 180 110 C205 60 260 50 295 90 C345 150 280 220 180 275Z" fill="url(#pink)" stroke="#df5597" stroke-width="10"/>
+ <path d="M65 75 C35 45 0 75 20 110 C35 135 65 155 80 165 C105 130 120 105 100 80Z" fill="#ff8ec4"/>
+ <path d="M280 45 C260 20 230 45 245 75 C260 95 280 110 295 120 C315 90 330 65 310 45Z" fill="#ff8ec4"/>
+ <path d="M115 115 Q140 95 150 125" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
+</g>
+<!-- 8 sparkle hearts / kiss accent -->
+<g transform="translate(900 300)" filter="url(#shadow)">
+ <path d="M150 245 C55 175 35 125 75 90 C110 60 145 85 155 115 C180 70 230 65 255 100 C290 150 235 205 150 245Z" fill="#ff78b7" stroke="#d94c91" stroke-width="10"/>
+ <path d="M80 50 Q100 10 120 50 Q100 90 80 50Z M270 260 Q290 220 310 260 Q290 300 270 260Z" fill="#ffd7ed"/>
+ <path d="M190 45 L205 15 L220 45 L250 60 L220 75 L205 105 L190 75 L160 60Z" fill="#fff0a8"/>
+</g>
+</svg>
