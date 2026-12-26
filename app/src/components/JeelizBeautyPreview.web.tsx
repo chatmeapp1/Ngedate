@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { MakeupSettingsWeb } from '@/lib/faceMakeup.web';
 import { WebGlBeautyRenderer } from '@/lib/webGlBeautyRenderer.web';
 import { ActivityIndicator, Text, View } from 'react-native';
 
@@ -18,7 +17,6 @@ type Props = {
   onError?: (message: string) => void;
   effect?: BeautyEffect;
   beautyEnabled?: boolean;
-  makeupSettings?: MakeupSettingsWeb;
   inputVideo: HTMLVideoElement;
 };
 
@@ -43,9 +41,9 @@ function loadJeeliz(): Promise<void> {
   });
 }
 
-export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beautyEnabled = true, makeupSettings = {}, inputVideo }: Props) {
-  const settingsRef = useRef({ effect, beautyEnabled, makeupSettings });
-  settingsRef.current = { effect, beautyEnabled, makeupSettings };
+export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beautyEnabled = true, inputVideo }: Props) {
+  const settingsRef = useRef({ effect, beautyEnabled });
+  settingsRef.current = { effect, beautyEnabled };
   const onReadyRef = useRef(onReady);
   const onErrorRef = useRef(onError);
   onReadyRef.current = onReady;
@@ -274,7 +272,6 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             baseCtx.restore();
             makeupCtx.clearRect(0, 0, w, h);
 
-            const state = Array.isArray(face) ? face[0] : face;
             // Makeup overlays are intentionally disabled in the PWA.
             // Jeeliz remains responsible for face tracking; only skin processing is applied.
             // Composite the mirrored Agora frame and transparent face makeup on the GPU.
