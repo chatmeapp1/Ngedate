@@ -251,7 +251,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
             setReady(true);
             setStatus('Pelacak wajah Jeeliz siap — kamera aktif.');
           },
-          callbackTrack: (face: any) => {
+          callbackTrack: (_face: any) => {
             if (stopped || !output || !baseCtx || !makeupCtx || !renderer) return;
             const source = cameraVideo;
             if (!source || source.readyState < 2) return;
@@ -274,7 +274,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
 
             // Makeup overlays are intentionally disabled in the PWA.
             // Jeeliz remains responsible for face tracking; only skin processing is applied.
-            // Composite the mirrored Agora frame and transparent face makeup on the GPU.
+            // Composite the mirrored Agora frame and transparent skin layer on the GPU.
             renderer.render(baseCanvas, makeupCanvas, settings.effect, settings.beautyEnabled);
           },
         });
