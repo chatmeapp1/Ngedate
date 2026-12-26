@@ -284,7 +284,7 @@ export function JeelizBeautyPreview({ onReady, onError, effect = 'natural', beau
               black_mask: 0, butterfly: 1, fantasy: 2, cat_ears: 3,
               glasses: 4, cat_mask: 5, crown: 6, hearts: 7,
             };
-            if (sticker !== 'none' && face && stickerImage.complete && stickerImage.naturalWidth > 0) {
+            if (sticker !== 'none' && face && face.detected > 0.5 && stickerImage.complete && stickerImage.naturalWidth > 0) {
               const index = stickerIndex[sticker];
               const cellW = stickerImage.naturalWidth / 4;
               const cellH = stickerImage.naturalHeight / 2;
