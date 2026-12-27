@@ -318,7 +318,9 @@ export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done
   const player = useVideoPlayer({ uri: giftVideoUri(fx.videoUrl as string), useCaching: true }, (p) => {
     p.loop = false;
     // Suara ikut videonya. Kalau admin mengunggah suara gift terpisah, suara itulah yang dipakai (hindari suara ganda).
-    p.muted = !!fx.soundUrl;
+    // iOS Safari/PWA blocks autoplay when a video has an audio track. Gift audio is
+    // already played separately by giftFx, so keep the visual effect muted on Web.
+    p.muted = Platform.OS === 'web' || !!fx.soundUrl;
   });
 
   useEffect(() => {
