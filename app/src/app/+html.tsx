@@ -19,6 +19,23 @@ export default function Root({ children }: { children: ReactNode }) {
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <ScrollViewStyleReset />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (() => {
+                const blockMultiTouch = (event) => {
+                  if (event.touches && event.touches.length > 1) {
+                    event.preventDefault();
+                  }
+                };
+                document.addEventListener('touchstart', blockMultiTouch, { passive: false, capture: true });
+                document.addEventListener('touchmove', blockMultiTouch, { passive: false, capture: true });
+                document.addEventListener('gesturestart', (event) => event.preventDefault(), { passive: false });
+                document.addEventListener('gesturechange', (event) => event.preventDefault(), { passive: false });
+              })();
+            `,
+          }}
+        />
         <style>{`
           html, body {
             width: 100%;
