@@ -23,6 +23,7 @@ import { alphaVideoView } from '../../modules/alpha-video';
 import { compact, number } from '@/lib/format';
 import { setGiftFxListener, type GiftFx } from '@/lib/giftFx';
 import { colors } from '@/lib/theme';
+import { createPortal } from 'react-dom';
 
 const ND = true; // useNativeDriver
 const COMBO_WINDOW_MS = 4500; // jeda maksimal antar gift agar dihitung combo
@@ -112,8 +113,17 @@ export function GiftOverlay() {
     }
   }
 
-  return (
-    <View nativeID="giftEffect" pointerEvents="none" style={StyleSheet.absoluteFill}>
+  const overlay = (
+    <View
+      nativeID="giftEffect"
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        Platform.OS === 'web'
+          ? ({ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, width: '100vw', height: '100dvh', zIndex: 99999 } as any)
+          : null,
+      ]}
+    >
       {effect}
       {banners.length ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: isMobileWeb ? 8 : 10, top: isMobileWeb ? Math.max(insets.top + 14, 72) : Math.round(winH * 0.4), gap: 8, width: isMobileWeb ? Math.max(0, winW - 20) : 340, maxWidth: '90%', zIndex: 10000, elevation: 10000 }}>
@@ -124,6 +134,12 @@ export function GiftOverlay() {
       ) : null}
     </View>
   );
+
+  // Keep PWA gift effects outside Expo Router/Stack ancestors and their clipping.
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    return createPortal(overlay, document.body);
+  }
+  return overlay;
 }
 
 // ---------- Gift mewah: layar penuh, zoom, berputar, ledakan partikel ----------
