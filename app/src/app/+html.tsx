@@ -45,7 +45,9 @@ export default function Root({ children }: { children: ReactNode }) {
             min-height: 100%;
             margin: 0;
             padding: 0;
-            overflow: hidden;
+            overflow-x: hidden;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
           }
           #root {
             display: flex;
@@ -53,12 +55,13 @@ export default function Root({ children }: { children: ReactNode }) {
             width: 100vw;
             min-width: 100vw;
             max-width: 100vw;
-            height: 100vh;
-            height: 100dvh;
-            min-height: 0;
+            min-height: 100vh;
+            min-height: 100dvh;
             margin: 0;
             padding: 0;
-            overflow: hidden;
+            overflow-x: hidden;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
           }
           html {
             -webkit-text-size-adjust: 100%;
@@ -66,9 +69,10 @@ export default function Root({ children }: { children: ReactNode }) {
             overscroll-behavior: none;
           }
           body {
-            position: fixed;
-            inset: 0;
-            overflow: hidden;
+            min-height: 100vh;
+            min-height: 100dvh;
+            overflow-x: hidden;
+            overflow-y: auto;
             overscroll-behavior: none;
             -webkit-tap-highlight-color: transparent;
           }
