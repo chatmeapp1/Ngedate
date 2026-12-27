@@ -21,10 +21,10 @@ if (/<meta\s+name=["']viewport["'][^>]*>/i.test(html)) {
 
 const mobileLock = [
   '<style id="amora-mobile-viewport-lock">',
-  'html, body, #root { width: 100%; max-width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }',
-  'html, body, #root, *, *::before, *::after { touch-action: none !important; }',
-  'body { position: fixed; inset: 0; }',
-  '#root { height: 100dvh; }',
+  'html, body, #root { width: 100%; max-width: 100%; min-height: 100%; margin: 0; overscroll-behavior: none; }',
+  'html, body { overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; }',
+  'body { min-height: 100vh; min-height: 100dvh; }',
+  '#root { min-height: 100vh; min-height: 100dvh; overflow-x: hidden; }',
   '*, *::before, *::after { box-sizing: border-box; }',
   '</style>',
   '<script id="amora-disable-pinch-zoom">',
