@@ -22,7 +22,8 @@ if (/<meta\s+name=["']viewport["'][^>]*>/i.test(html)) {
 const mobileLock = [
   '<style id="amora-mobile-viewport-lock">',
   'html, body, #root { width: 100%; max-width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }',
-  'body { position: fixed; inset: 0; touch-action: pan-x pan-y; }',
+  'html, body, #root, *, *::before, *::after { touch-action: none !important; }',
+  'body { position: fixed; inset: 0; }',
   '#root { height: 100dvh; }',
   '*, *::before, *::after { box-sizing: border-box; }',
   '</style>',
@@ -37,9 +38,9 @@ const mobileLock = [
   '</script>'
 ].join('\n');
 
-if (!html.includes('amora-disable-pinch-zoom')) {
-  html = html.replace(/<\/head>/i, mobileLock + '\n</head>');
-}
+// Replace any previous lock block so every build receives the latest mobile rules.
+html = html.replace(/<style id="amora-mobile-viewport-lock">[\\s\\S]*?<\\/script>/i, '');
+html = html.replace(/<\\/head>/i, mobileLock + '\\n</head>');
 
 fs.writeFileSync(file, html);
 console.log('Patched dist/index.html for Amora mobile PWA.');
