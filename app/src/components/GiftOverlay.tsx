@@ -120,7 +120,7 @@ export function GiftOverlay() {
       style={[
         StyleSheet.absoluteFill,
         Platform.OS === 'web'
-          ? ({ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, width: '100vw', height: '100dvh', zIndex: 2147483647, elevation: 2147483647, isolation: 'isolate', overflow: 'visible' } as any)
+          ? ({ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, width: '100vw', height: '100dvh', zIndex: 2147483647, elevation: 2147483647, overflow: 'visible' } as any)
           : null,
       ]}
     >
