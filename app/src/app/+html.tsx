@@ -20,22 +20,42 @@ export default function Root({ children }: { children: ReactNode }) {
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <ScrollViewStyleReset />
         <style>{`
-          html, body, #root {
+          html, body {
             width: 100%;
-            min-width: 0;
+            min-width: 100%;
+            max-width: 100%;
+            height: 100%;
             min-height: 100%;
             margin: 0;
             padding: 0;
+            overflow: hidden;
+          }
+          #root {
+            display: flex;
+            flex-direction: column;
+            width: 100vw;
+            min-width: 100vw;
+            max-width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            min-height: 0;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
           }
           html {
             -webkit-text-size-adjust: 100%;
             text-size-adjust: 100%;
             overscroll-behavior: none;
+            touch-action: pan-x pan-y;
           }
           body {
-            overflow-x: hidden;
-            overscroll-behavior-y: none;
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            overscroll-behavior: none;
             -webkit-tap-highlight-color: transparent;
+            touch-action: pan-x pan-y;
           }
           *, *::before, *::after {
             box-sizing: border-box;
