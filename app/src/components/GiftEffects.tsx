@@ -384,7 +384,7 @@ export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done
           player={player}
           style={[
             StyleSheet.absoluteFill,
-            Platform.OS === 'web' ? ({ width: '100%', height: '100%', objectFit: 'cover' } as any) : null,
+            Platform.OS === 'web' ? ({ width: '100%', height: '100%', objectFit: 'cover', mixBlendMode: 'screen', backgroundColor: 'transparent' } as any) : null,
           ]}
           contentFit="cover"
           nativeControls={false}
