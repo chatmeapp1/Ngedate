@@ -64,7 +64,7 @@ export default function Root({ children }: { children: ReactNode }) {
             -webkit-text-size-adjust: 100%;
             text-size-adjust: 100%;
             overscroll-behavior: none;
-            touch-action: pan-x pan-y;
+            touch-action: none;
           }
           body {
             position: fixed;
@@ -72,7 +72,7 @@ export default function Root({ children }: { children: ReactNode }) {
             overflow: hidden;
             overscroll-behavior: none;
             -webkit-tap-highlight-color: transparent;
-            touch-action: pan-x pan-y;
+            touch-action: none;
           }
           #giftEffect {
             position: fixed !important;
@@ -93,6 +93,7 @@ export default function Root({ children }: { children: ReactNode }) {
           }
           *, *::before, *::after {
             box-sizing: border-box;
+            touch-action: none;
           }
         `}</style>
       </head>
