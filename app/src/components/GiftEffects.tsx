@@ -4,7 +4,7 @@ import { alphaVideoView } from '../../modules/alpha-video';
 import { Avatar, Diamond } from '@/components/ui';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Animated, Easing, ImageBackground, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, ImageBackground, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { GiftIcon } from '@/components/GiftIcon';
 import { holdLowQuality } from '@/lib/agoraLive';
@@ -377,7 +377,7 @@ export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done
         <VideoView
           player={player}
           style={StyleSheet.absoluteFill}
-          contentFit="cover"
+          contentFit={Platform.OS === 'web' ? 'contain' : 'cover'}
           nativeControls={false}
           allowsPictureInPicture={false}
           surfaceType="textureView"
