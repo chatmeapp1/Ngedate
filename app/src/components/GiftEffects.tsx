@@ -382,8 +382,11 @@ export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done
       >
         <VideoView
           player={player}
-          style={StyleSheet.absoluteFill}
-          contentFit={Platform.OS === 'web' ? 'contain' : 'cover'}
+          style={[
+            StyleSheet.absoluteFill,
+            Platform.OS === 'web' ? ({ width: '100%', height: '100%', objectFit: 'cover' } as any) : null,
+          ]}
+          contentFit="cover"
           nativeControls={false}
           allowsPictureInPicture={false}
           surfaceType="textureView"
