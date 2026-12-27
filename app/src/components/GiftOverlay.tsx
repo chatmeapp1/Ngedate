@@ -113,16 +113,16 @@ export function GiftOverlay() {
   }
 
   return (
-    <>
+    <View nativeID="giftEffect" pointerEvents="none" style={StyleSheet.absoluteFill}>
       {effect}
       {banners.length ? (
-        <View pointerEvents="none" style={{ position: 'absolute', left: isMobileWeb ? 8 : 10, top: isMobileWeb ? Math.max(insets.top + 14, 72) : Math.round(winH * 0.4), gap: 8, maxWidth: isMobileWeb ? Math.max(190, winW - 20) : undefined, zIndex: 10000, elevation: 10000 }}>
+        <View pointerEvents="none" style={{ position: 'absolute', left: isMobileWeb ? 8 : 10, top: isMobileWeb ? Math.max(insets.top + 14, 72) : Math.round(winH * 0.4), gap: 8, width: isMobileWeb ? Math.max(0, winW - 20) : 340, maxWidth: '90%', zIndex: 10000, elevation: 10000 }}>
           {banners.map((b) => (
             <GiftBanner key={b.id} b={b} onGone={bannerGone} />
           ))}
         </View>
       ) : null}
-    </>
+    </View>
   );
 }
 
