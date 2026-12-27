@@ -39,8 +39,8 @@ const mobileLock = [
 ].join('\n');
 
 // Replace any previous lock block so every build receives the latest mobile rules.
-html = html.replace(/<style id="amora-mobile-viewport-lock">[\\s\\S]*?<\\/script>/i, '');
-html = html.replace(/<\\/head>/i, mobileLock + '\\n</head>');
+html = html.replace(/<style id="amora-mobile-viewport-lock">[\s\S]*?<\/script>/i, '');
+html = html.replace(/<\/head>/i, mobileLock + '\n</head>');
 
 fs.writeFileSync(file, html);
 console.log('Patched dist/index.html for Amora mobile PWA.');
