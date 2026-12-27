@@ -519,7 +519,7 @@ export function GiftBanner({ b, onGone }: { b: BannerData; onGone: (id: string, 
 }
 
 const s = StyleSheet.create({
-  banner: { width: 190, height: 46, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 12, paddingRight: 14, alignSelf: 'flex-start' },
+  banner: { width: '100%', maxWidth: 340, minWidth: 0, height: 46, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 12, paddingRight: 14, alignSelf: 'flex-start' },
   avatar: { width: 25, height: 25, borderRadius: 13, backgroundColor: '#FDE9A8', borderWidth: 1.5, borderColor: '#F5C451', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   from: { color: '#FDE9A8', fontWeight: '600', fontSize: 9.5 },
   sub: { color: 'rgba(255,255,255,0.9)', fontSize: 8.5, fontWeight: '400' },
