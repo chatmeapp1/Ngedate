@@ -312,7 +312,97 @@ export function RiseEffect({ fx, onDone }: { fx: GiftItem; onDone: Done }) {
 export const VIDEO_MAX_MS = 30000;
 const VIDEO_FADE_OUT_MS = 700;
 
-export function VideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; onFail: (key: string) => void }) {
+export function VideoEffect(props: { fx: GiftItem; onDone: Done; onFail: (key: string) => void }) {
+  if (Platform.OS === 'web') return <WebVideoEffect {...props} />;
+  return <NativeVideoEffect {...props} />;
+}
+
+/** iPhone Safari/PWA uses a real inline HTML video element for reliable muted autoplay. */
+function WebVideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; onFail: (key: string) => void }) {
+  const hostRef = useRef<any>(null);
+
+  useEffect(() => {
+    const host = hostRef.current as HTMLElement | null;
+    if (!host || !fx.videoUrl) return;
+    let started = false;
+    let finished = false;
+    let release: (() => void) | null = null;
+    let finishTimer: ReturnType<typeof setTimeout> | undefined;
+    const video = document.createElement('video');
+    video.src = fx.videoUrl;
+    video.autoplay = true;
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.controls = false;
+    video.loop = false;
+    video.setAttribute('muted', '');
+    video.setAttribute('autoplay', '');
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+    Object.assign(video.style, {
+      position: 'absolute', inset: '0', width: '100%', height: '100%',
+      objectFit: 'contain', background: 'transparent', mixBlendMode: 'screen',
+      opacity: '0', transition: 'opacity 350ms ease', pointerEvents: 'none'
+    });
+    host.appendChild(video);
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      video.style.opacity = '0';
+      window.setTimeout(() => onDone(fx.key), VIDEO_FADE_OUT_MS);
+    };
+    const start = () => {
+      if (started || finished) return;
+      video.muted = true;
+      const result = video.play();
+      if (result && typeof result.then === 'function') {
+        result.then(() => {
+          if (finished) return;
+          started = true;
+          release = holdLowQuality();
+          video.style.opacity = '1';
+          const ms = Number.isFinite(video.duration) && video.duration > 0
+            ? Math.min(video.duration * 1000, VIDEO_MAX_MS) : VIDEO_MAX_MS;
+          finishTimer = setTimeout(finish, Math.max(900, ms - VIDEO_FADE_OUT_MS));
+        }).catch(() => { /* retry on the next media readiness event */ });
+      } else {
+        started = true;
+        release = holdLowQuality();
+        video.style.opacity = '1';
+      }
+    };
+    video.addEventListener('canplay', start);
+    video.addEventListener('loadeddata', start);
+    video.addEventListener('ended', finish);
+    video.addEventListener('error', () => { if (!started && !finished) onFail(fx.key); });
+    if (video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) start();
+    const failTimer = setTimeout(() => { if (!started && !finished) onFail(fx.key); }, 20000);
+    const safetyTimer = setTimeout(finish, VIDEO_MAX_MS + 4500);
+    return () => {
+      finished = true;
+      clearTimeout(failTimer);
+      clearTimeout(safetyTimer);
+      if (finishTimer) clearTimeout(finishTimer);
+      release?.();
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      video.remove();
+    };
+  }, [fx.key, fx.videoUrl, onDone, onFail]);
+
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {fx.blend && fx.dim ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,4,20,0.82)' }]} /> : null}
+      <View ref={hostRef} style={StyleSheet.absoluteFill} />
+    </View>
+  );
+}
+
+function NativeVideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; onFail: (key: string) => void }) {
   const opacity = useRef(new Animated.Value(0)).current;
   // useCaching: video gift yang sudah pernah diputar tersimpan di perangkat, jadi tayang cepat dan hemat kuota saat dikirim lagi
   const player = useVideoPlayer({ uri: giftVideoUri(fx.videoUrl as string), useCaching: true }, (p) => {
