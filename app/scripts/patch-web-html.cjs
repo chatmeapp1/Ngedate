@@ -7,46 +7,38 @@ if (!fs.existsSync(file)) {
 }
 
 let html = fs.readFileSync(file, 'utf8');
-html = html.replace(/<html\\b([^>]*)>/i, (tag, attrs) => {
-  const withoutLang = attrs.replace(/\\s+lang=(["']).*?\\1/i, '');
+html = html.replace(/<html\b([^>]*)>/i, (tag, attrs) => {
+  const withoutLang = attrs.replace(/\s+lang=(["']).*?\1/i, '');
   return '<html' + withoutLang + ' lang="id">';
 });
 
 const viewport = '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />';
-if (/<meta\\s+name=["']viewport["'][^>]*>/i.test(html)) {
-  html = html.replace(/<meta\\s+name=["']viewport["'][^>]*>/i, viewport);
+if (/<meta\s+name=["']viewport["'][^>]*>/i.test(html)) {
+  html = html.replace(/<meta\s+name=["']viewport["'][^>]*>/i, viewport);
 } else {
-  html = html.replace(/<head([^>]*)>/i, '<head$1>\\n    ' + viewport);
+  html = html.replace(/<head([^>]*)>/i, '<head$1>\n    ' + viewport);
 }
 
-const mobileLock = `
-<style id="amora-mobile-viewport-lock">
-  html, body, #root {
-    width: 100%;
-    max-width: 100%;
-    height: 100%;
-    margin: 0;
-    overflow: hidden;
-    overscroll-behavior: none;
-  }
-  body { position: fixed; inset: 0; touch-action: pan-x pan-y; }
-  #root { height: 100dvh; }
-  *, *::before, *::after { box-sizing: border-box; }
-</style>
-<script id="amora-disable-pinch-zoom">
-(function () {
-  function blockMultiTouch(event) {
-    if (event.touches && event.touches.length > 1) event.preventDefault();
-  }
-  document.addEventListener('touchstart', blockMultiTouch, { passive: false, capture: true });
-  document.addEventListener('touchmove', blockMultiTouch, { passive: false, capture: true });
-  document.addEventListener('gesturestart', function (event) { event.preventDefault(); }, { passive: false });
-  document.addEventListener('gesturechange', function (event) { event.preventDefault(); }, { passive: false });
-})();
-</script>`;
+const mobileLock = [
+  '<style id="amora-mobile-viewport-lock">',
+  'html, body, #root { width: 100%; max-width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }',
+  'body { position: fixed; inset: 0; touch-action: pan-x pan-y; }',
+  '#root { height: 100dvh; }',
+  '*, *::before, *::after { box-sizing: border-box; }',
+  '</style>',
+  '<script id="amora-disable-pinch-zoom">',
+  '(function () {',
+  '  function blockMultiTouch(event) { if (event.touches && event.touches.length > 1) event.preventDefault(); }',
+  "  document.addEventListener('touchstart', blockMultiTouch, { passive: false, capture: true });",
+  "  document.addEventListener('touchmove', blockMultiTouch, { passive: false, capture: true });",
+  "  document.addEventListener('gesturestart', function (event) { event.preventDefault(); }, { passive: false });",
+  "  document.addEventListener('gesturechange', function (event) { event.preventDefault(); }, { passive: false });",
+  '})();',
+  '</script>'
+].join('\n');
 
 if (!html.includes('amora-disable-pinch-zoom')) {
-  html = html.replace(/<\\/head>/i, mobileLock + '\\n</head>');
+  html = html.replace(/<\/head>/i, mobileLock + '\n</head>');
 }
 
 fs.writeFileSync(file, html);
