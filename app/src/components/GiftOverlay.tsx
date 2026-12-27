@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Diamond } from '@/components/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Linking, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Linking, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -37,7 +37,8 @@ export function GiftOverlay() {
   const myAvatar = useRef<string | null>(null);
   myAvatar.current = me?.avatarUrl ?? null;
   const insets = useSafeAreaInsets();
-  const { height: winH } = useWindowDimensions();
+  const { width: winW, height: winH } = useWindowDimensions();
+  const isMobileWeb = Platform.OS === 'web' && winW <= 900;
   const [queue, setQueue] = useState<GiftFx[]>([]);
   const [banners, setBanners] = useState<BannerData[]>([]);
   const [videoFailed, setVideoFailed] = useState<string[]>([]);
@@ -115,7 +116,7 @@ export function GiftOverlay() {
     <>
       {effect}
       {banners.length ? (
-        <View pointerEvents="none" style={{ position: 'absolute', left: 10, top: Math.round(winH * 0.4), gap: 8 }}>
+        <View pointerEvents="none" style={{ position: 'absolute', left: isMobileWeb ? 8 : 10, top: isMobileWeb ? Math.max(insets.top + 14, 72) : Math.round(winH * 0.4), gap: 8, maxWidth: isMobileWeb ? Math.max(190, winW - 20) : undefined, zIndex: 10000, elevation: 10000 }}>
           {banners.map((b) => (
             <GiftBanner key={b.id} b={b} onGone={bannerGone} />
           ))}
