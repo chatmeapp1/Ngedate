@@ -74,6 +74,23 @@ export default function Root({ children }: { children: ReactNode }) {
             -webkit-tap-highlight-color: transparent;
             touch-action: pan-x pan-y;
           }
+          #giftEffect {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100vw !important;
+            height: 100dvh !important;
+            overflow: visible !important;
+            pointer-events: none !important;
+            z-index: 9999;
+          }
+          #giftEffect video, #giftEffect canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: contain;
+          }
           *, *::before, *::after {
             box-sizing: border-box;
           }
