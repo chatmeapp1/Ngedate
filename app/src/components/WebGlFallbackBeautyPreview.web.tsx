@@ -37,6 +37,7 @@ export function WebGlFallbackBeautyPreview({
   useEffect(() => {
     let stopped = false;
     let raf = 0;
+    let lastRenderTime = 0;
     let output: HTMLCanvasElement | null = null;
     let base: HTMLCanvasElement | null = null;
     let makeup: HTMLCanvasElement | null = null;
@@ -95,50 +96,31 @@ export function WebGlFallbackBeautyPreview({
         if (!baseCtx || !makeupCtx) throw new Error('Canvas 2D tidak didukung browser ini.');
         renderer = new WebGlBeautyRenderer(output);
 
-        const resize = () => {
-          if (!output || !base || !makeup || !mount) return;
-          const rect = mount.getBoundingClientRect();
-          if (rect.width < 2 || rect.height < 2) return;
-          const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-          const width = Math.max(2, Math.round(rect.width * dpr));
-          const height = Math.max(2, Math.round(rect.height * dpr));
-          if (output.width !== width || output.height !== height) {
-            output.width = width;
-            output.height = height;
-            base.width = width;
-            base.height = height;
-            makeup.width = width;
-            makeup.height = height;
-          }
-        };
-        resize();
-        if (typeof ResizeObserver !== 'undefined') {
-          resizeObserver = new ResizeObserver(resize);
-          resizeObserver.observe(mount);
-        }
-
         const capture = output.captureStream?.(24);
         if (!capture) throw new Error('Browser tidak mendukung Canvas captureStream.');
         stream = capture;
 
-        const draw = () => {
+        const targetFrameInterval = 1000 / 24;
+        const draw = (timestamp: number) => {
           if (stopped || !output || !base || !makeup || !baseCtx || !makeupCtx || !renderer) return;
-          if (inputVideo.readyState >= 2 && inputVideo.videoWidth > 0 && inputVideo.videoHeight > 0) {
-            resize();
-            const sw = inputVideo.videoWidth;
-            const sh = inputVideo.videoHeight;
-            const scale = Math.max(output.width / sw, output.height / sh);
-            const cropW = output.width / scale;
-            const cropH = output.height / scale;
-            const cropX = (sw - cropW) / 2;
-            const cropY = (sh - cropH) / 2;
-            baseCtx.drawImage(inputVideo, cropX, cropY, cropW, cropH, 0, 0, output.width, output.height);
-            makeupCtx.clearRect(0, 0, makeup.width, makeup.height);
-            renderer.render(base, makeup, settingsRef.current.effect, settingsRef.current.beautyEnabled, settingsRef.current.adjustments);
-            if (!readySent) {
-              readySent = true;
-              onReadyRef.current?.(capture);
-              setStatus('Beauty cadangan WebGL aktif — kamera Agora digunakan bersama.');
+          if (timestamp - lastRenderTime >= targetFrameInterval) {
+            lastRenderTime = timestamp;
+            if (inputVideo.readyState >= 2 && inputVideo.videoWidth > 0 && inputVideo.videoHeight > 0) {
+              const sw = inputVideo.videoWidth;
+              const sh = inputVideo.videoHeight;
+              const scale = Math.max(output.width / sw, output.height / sh);
+              const cropW = output.width / scale;
+              const cropH = output.height / scale;
+              const cropX = (sw - cropW) / 2;
+              const cropY = (sh - cropH) / 2;
+              baseCtx.drawImage(inputVideo, cropX, cropY, cropW, cropH, 0, 0, output.width, output.height);
+              makeupCtx.clearRect(0, 0, makeup.width, makeup.height);
+              renderer.render(base, makeup, settingsRef.current.effect, settingsRef.current.beautyEnabled, settingsRef.current.adjustments);
+              if (!readySent) {
+                readySent = true;
+                onReadyRef.current?.(capture);
+                setStatus('Beauty WebGL aktif — 480×848 · 24 FPS.');
+              }
             }
           }
           raf = requestAnimationFrame(draw);
