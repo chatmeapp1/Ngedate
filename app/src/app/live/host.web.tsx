@@ -532,7 +532,7 @@ export default function LiveHostWeb() {
       {beautyOpen || !!beautyStream ? <View pointerEvents={beautyOpen ? 'auto' : 'none'} style={[s.beautyScreen, !beautyOpen && { opacity: 0 }]}>
         <Pressable onPress={() => setBeautyOpen(false)} style={[s.roundBtn, { position: 'absolute', top: insets.top + 8, left: 18, zIndex: 30 }]}><Ionicons name="close" size={25} color="#fff" /></Pressable>
         {!liveId || beautyStream ? <View style={s.beautyCamera}>{beautyInputVideo
-          ? <WebGlFallbackBeautyPreview inputVideo={beautyInputVideo} onReady={handleBeautyReady} onError={handleFallbackBeautyError} effect={beautyEffect} beautyEnabled={beautyEnabled} adjustments={{ smooth: beautyAdjustments.smooth / 100, bright: beautyAdjustments.bright / 1000, sharp: beautyAdjustments.sharp / 100 }} />
+          ? <WebGlFallbackBeautyPreview inputVideo={beautyInputVideo} onReady={handleBeautyReady} onError={handleFallbackBeautyError} effect={beautyEffect} beautyEnabled={beautyEnabled} adjustments={{ smooth: beautyAdjustments.smooth / 100, bright: beautyAdjustments.bright / 100, sharp: beautyAdjustments.sharp / 100 }} />
           : <Text style={s.modalText}>Menyiapkan kamera Agora…</Text>}</View> : <Text style={s.modalText}>Beauty tidak dapat diaktifkan di tengah siaran pada tahap uji ini. Akhiri live lalu buka Beauty sebelum mulai siaran.</Text>}
         <View style={[s.beautyPanel, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
           <View style={s.beautyPanelHeader}>
@@ -548,9 +548,9 @@ export default function LiveHostWeb() {
           </ScrollView>
           <View style={s.beautySliders}>
             {([
-              { key: 'bright', label: 'Mencerahkan', value: beautyAdjustments.bright, max: 100 },
+              { key: 'bright', label: 'Mencerahkan', value: beautyAdjustments.bright, max: 30 },
               { key: 'smooth', label: 'Menghaluskan', value: beautyAdjustments.smooth, max: 100 },
-              { key: 'sharp', label: 'Menajamkan', value: beautyAdjustments.sharp, max: 100 },
+              { key: 'sharp', label: 'Menajamkan', value: beautyAdjustments.sharp, max: 35 },
             ] as const).map(item => <View key={item.key} style={s.beautySliderRow}>
               <View style={s.beautySliderHeading}><Text style={s.beautySliderLabel}>{item.label}</Text><Text style={s.beautySliderValue}>{item.value}%</Text></View>
               {createElement('input' as any, {
