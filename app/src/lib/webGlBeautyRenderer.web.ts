@@ -42,18 +42,25 @@ void main() {
   vec4 overlay = texture2D(u_makeup, v_uv);
   vec3 color = base.rgb;
 
-  // Edge-aware 3x3 smoothing: nearby pixels with very different luminance
-  // contribute less, preserving eyes, lips, hair edges and facial detail.
+  // 5x5 bilateral skin smoothing. Spatial falloff reduces noise while
+  // luminance/chroma similarity protects eyes, brows, lips and hair boundaries.
   float centerY = dot(color, vec3(0.299, 0.587, 0.114));
-  vec3 sum = color * 4.0;
-  float weight = 4.0;
-  for (int x = -1; x <= 1; x++) {
-    for (int y = -1; y <= 1; y++) {
+  vec3 sum = color * 2.0;
+  float weight = 2.0;
+  for (int x = -2; x <= 2; x++) {
+    for (int y = -2; y <= 2; y++) {
       if (x == 0 && y == 0) continue;
-      vec3 sampleColor = texture2D(u_video, v_uv + vec2(float(x) * u_texel.x, float(y) * u_texel.y)).rgb;
+      vec2 offset = vec2(float(x), float(y));
+      vec3 sampleColor = texture2D(
+        u_video,
+        v_uv + offset * u_texel
+      ).rgb;
       float sampleY = dot(sampleColor, vec3(0.299, 0.587, 0.114));
-      float spatial = (x == 0 || y == 0) ? 1.0 : 0.72;
-      float edge = 1.0 - smoothstep(0.035, 0.18, abs(sampleY - centerY));
+      float lumaDiff = abs(sampleY - centerY);
+      float colorDiff = length(sampleColor - color);
+      float distance2 = dot(offset, offset);
+      float spatial = exp(-distance2 * 0.28);
+      float edge = exp(-lumaDiff * 18.0 - colorDiff * 5.0);
       float w = spatial * edge;
       sum += sampleColor * w;
       weight += w;
@@ -61,7 +68,10 @@ void main() {
   }
   vec3 soft = sum / max(weight, 0.001);
   float skin = skinMask(color);
-  color = mix(color, soft, u_smooth * skin);
+  // Feather the mask to avoid a visible treatment boundary.
+  float skinBlend = smoothstep(0.08, 0.72, skin);
+  float smoothAmount = clamp(u_smooth, 0.0, 1.0);
+  color = mix(color, soft, smoothAmount * skinBlend);
   color += vec3(u_skin_bright * 0.22 * skin);
   float skinLuma = dot(color, vec3(0.2126, 0.7152, 0.0722));
   float whitening = u_skin_whiten * (1.0 - skinLuma) * 0.10;
