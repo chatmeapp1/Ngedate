@@ -62,9 +62,9 @@ void main() {
   vec3 soft = sum / max(weight, 0.001);
   float skin = skinMask(color);
   color = mix(color, soft, u_smooth * skin);
-  color += vec3(u_skin_bright * skin);
+  color += vec3(u_skin_bright * 0.22 * skin);
   float skinLuma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-  float whitening = u_skin_whiten * (1.0 - skinLuma) * 0.24;
+  float whitening = u_skin_whiten * (1.0 - skinLuma) * 0.10;
   color += vec3(whitening) * skin;
   color += (base.rgb - soft) * u_sharpness * skin;
   float angle = u_hue * 3.14159265;
