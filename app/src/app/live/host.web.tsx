@@ -70,6 +70,8 @@ export default function LiveHostWeb() {
   const [beautyInputVideo, setBeautyInputVideo] = useState<HTMLVideoElement | null>(null);
   const [beautyEnabled, setBeautyEnabled] = useState(true);
   const [beautyEffect, setBeautyEffect] = useState<'original' | 'natural' | 'bright' | 'tokyo'>('natural');
+  const [beautyAdjustments, setBeautyAdjustments] = useState({ smooth: 55, bright: 8, sharp: 12 });
+  const updateBeautyAdjustment = (key: 'smooth' | 'bright' | 'sharp', value: number) => setBeautyAdjustments(prev => ({ ...prev, [key]: value }));
   const makeupKinds = ['lips','blush','contour','shadow','liner','lash','brow','eyeball'] as const;
   type MakeupKindWeb = typeof makeupKinds[number];
   const makeupLabels: Record<MakeupKindWeb,string> = { lips:'Lipstik', blush:'Perona pipi', contour:'Kontur', shadow:'Eyeshadow', liner:'Eyeliner', lash:'Bulu mata', brow:'Alis', eyeball:'Lensa mata' };
@@ -530,7 +532,7 @@ export default function LiveHostWeb() {
       {beautyOpen || !!beautyStream ? <View pointerEvents={beautyOpen ? 'auto' : 'none'} style={[s.beautyScreen, !beautyOpen && { opacity: 0 }]}>
         <Pressable onPress={() => setBeautyOpen(false)} style={[s.roundBtn, { position: 'absolute', top: insets.top + 8, left: 18, zIndex: 30 }]}><Ionicons name="close" size={25} color="#fff" /></Pressable>
         {!liveId || beautyStream ? <View style={s.beautyCamera}>{beautyInputVideo
-          ? <WebGlFallbackBeautyPreview inputVideo={beautyInputVideo} onReady={handleBeautyReady} onError={handleFallbackBeautyError} effect={beautyEffect} beautyEnabled={beautyEnabled} />
+          ? <WebGlFallbackBeautyPreview inputVideo={beautyInputVideo} onReady={handleBeautyReady} onError={handleFallbackBeautyError} effect={beautyEffect} beautyEnabled={beautyEnabled} adjustments={{ smooth: beautyAdjustments.smooth / 100, bright: beautyAdjustments.bright / 1000, sharp: beautyAdjustments.sharp / 100 }} />
           : <Text style={s.modalText}>Menyiapkan kamera Agora…</Text>}</View> : <Text style={s.modalText}>Beauty tidak dapat diaktifkan di tengah siaran pada tahap uji ini. Akhiri live lalu buka Beauty sebelum mulai siaran.</Text>}
         <View style={[s.beautyPanel, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
           <View style={s.beautyPanelHeader}>
@@ -540,9 +542,26 @@ export default function LiveHostWeb() {
           <Text style={s.beautyLabel}>Efek kecantikan</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.beautyEffects}>
             {([{key:'original',label:'Asli',glyph:'⊗'},{key:'natural',label:'Halus',glyph:'✿'},{key:'bright',label:'Cerah',glyph:'✦'}] as const).map(item =>
-              <Pressable key={item.key} onPress={() => setBeautyEffect(item.key)} style={s.beautyEffectItem}><View style={[s.beautyEffectIcon, beautyEffect===item.key && s.beautyEffectIconActive]}><Text style={s.beautyEffectGlyph}>{item.glyph}</Text></View><Text style={[s.beautyEffectText, beautyEffect===item.key && s.beautyEffectTextActive]}>{item.label}</Text></Pressable>
+              <Pressable key={item.key} onPress={() => { setBeautyEffect(item.key); if (item.key === 'original') setBeautyAdjustments({ smooth: 0, bright: 0, sharp: 0 }); else if (item.key === 'natural') setBeautyAdjustments({ smooth: 55, bright: 8, sharp: 12 }); else setBeautyAdjustments({ smooth: 35, bright: 16, sharp: 18 }); }} style={s.beautyEffectItem}><View style={[s.beautyEffectIcon, beautyEffect===item.key && s.beautyEffectIconActive]}><Text style={s.beautyEffectGlyph}>{item.glyph}</Text></View><Text style={[s.beautyEffectText, beautyEffect===item.key && s.beautyEffectTextActive]}>{item.label}</Text></Pressable>
             )}
           </ScrollView>
+          </ScrollView>
+          <View style={s.beautySliders}>
+            {([
+              { key: 'bright', label: 'Mencerahkan', value: beautyAdjustments.bright, max: 100 },
+              { key: 'smooth', label: 'Menghaluskan', value: beautyAdjustments.smooth, max: 100 },
+              { key: 'sharp', label: 'Menajamkan', value: beautyAdjustments.sharp, max: 100 },
+            ] as const).map(item => <View key={item.key} style={s.beautySliderRow}>
+              <View style={s.beautySliderHeading}><Text style={s.beautySliderLabel}>{item.label}</Text><Text style={s.beautySliderValue}>{item.value}%</Text></View>
+              {createElement('input' as any, {
+                type: 'range', min: 0, max: item.max, step: 1, value: item.value,
+                onChange: (event: any) => updateBeautyAdjustment(item.key, Number(event.currentTarget.value)),
+                style: { width: '100%', height: 24, accentColor: '#A78BFA', cursor: 'pointer', margin: 0 },
+                'aria-label': item.label,
+              })}
+            </View>)}
+            <Pressable onPress={() => setBeautyAdjustments({ smooth: 55, bright: 8, sharp: 12 })} style={s.beautyReset}><Text style={s.beautyResetText}>Atur Ulang</Text></Pressable>
+          </View>
           <Pressable onPress={() => { setBeautyOpen(false); setStatus(beautyStream ? 'Beauty siap dipakai untuk siaran.' : 'Kamera Beauty siap.'); }} disabled={!beautyStream} style={[s.beautyUse, !beautyStream && { opacity: 0.5 }]}><Text style={s.startText}>Gunakan Beauty</Text></Pressable>
         </View>
       </View> : null}
@@ -654,6 +673,13 @@ const s = StyleSheet.create({
   beautyEffectGlyph:{color:'#fff',fontSize:28},
   beautyEffectText:{color:'#fff',fontSize:13},
   beautyEffectTextActive:{color:'#e6d5ff',fontWeight:'800'},
+  beautySliders:{gap:5,paddingHorizontal:5,paddingTop:2},
+  beautySliderRow:{gap:1},
+  beautySliderHeading:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
+  beautySliderLabel:{color:'#fff',fontSize:12,fontWeight:'700'},
+  beautySliderValue:{color:'#d8c4ff',fontSize:11,fontWeight:'700'},
+  beautyReset:{alignSelf:'flex-end',paddingVertical:3,paddingHorizontal:8},
+  beautyResetText:{color:'#d8c4ff',fontSize:11,fontWeight:'700'},
   beautyUse:{height:40,borderRadius:22,backgroundColor:'#a32972',alignItems:'center',justifyContent:'center'},
   modalBack: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.78)', justifyContent: 'center', alignItems: 'center', padding: 22, zIndex: 1000, elevation: 1000 },
   modalCard: { width: '100%', maxWidth: 440, maxHeight: '88%', backgroundColor: '#21182e', borderRadius: 20, padding: 20, gap: 13, zIndex: 1001, elevation: 1001 },
