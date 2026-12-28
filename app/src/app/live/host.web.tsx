@@ -545,7 +545,6 @@ export default function LiveHostWeb() {
               <Pressable key={item.key} onPress={() => { setBeautyEffect(item.key); if (item.key === 'original') setBeautyAdjustments({ smooth: 0, bright: 0, sharp: 0 }); else if (item.key === 'natural') setBeautyAdjustments({ smooth: 55, bright: 8, sharp: 12 }); else setBeautyAdjustments({ smooth: 35, bright: 16, sharp: 18 }); }} style={s.beautyEffectItem}><View style={[s.beautyEffectIcon, beautyEffect===item.key && s.beautyEffectIconActive]}><Text style={s.beautyEffectGlyph}>{item.glyph}</Text></View><Text style={[s.beautyEffectText, beautyEffect===item.key && s.beautyEffectTextActive]}>{item.label}</Text></Pressable>
             )}
           </ScrollView>
-          </ScrollView>
           <View style={s.beautySliders}>
             {([
               { key: 'bright', label: 'Mencerahkan', value: beautyAdjustments.bright, max: 30 },
