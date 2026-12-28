@@ -9,6 +9,7 @@ type Props = {
   onError?: (message: string) => void;
   effect?: BeautyEffect;
   beautyEnabled?: boolean;
+  adjustments?: { smooth: number; bright: number; sharp: number };
 };
 
 /**
@@ -22,10 +23,11 @@ export function WebGlFallbackBeautyPreview({
   onError,
   effect = 'natural',
   beautyEnabled = true,
+  adjustments = { smooth: 0.55, bright: 0.08, sharp: 0.12 },
 }: Props) {
   const mountRef = useRef<any>(null);
-  const settingsRef = useRef({ effect, beautyEnabled });
-  settingsRef.current = { effect, beautyEnabled };
+  const settingsRef = useRef({ effect, beautyEnabled, adjustments });
+  settingsRef.current = { effect, beautyEnabled, adjustments };
   const onReadyRef = useRef(onReady);
   const onErrorRef = useRef(onError);
   onReadyRef.current = onReady;
@@ -132,7 +134,7 @@ export function WebGlFallbackBeautyPreview({
             const cropY = (sh - cropH) / 2;
             baseCtx.drawImage(inputVideo, cropX, cropY, cropW, cropH, 0, 0, output.width, output.height);
             makeupCtx.clearRect(0, 0, makeup.width, makeup.height);
-            renderer.render(base, makeup, settingsRef.current.effect, settingsRef.current.beautyEnabled);
+            renderer.render(base, makeup, settingsRef.current.effect, settingsRef.current.beautyEnabled, settingsRef.current.adjustments);
             if (!readySent) {
               readySent = true;
               onReadyRef.current?.(capture);
