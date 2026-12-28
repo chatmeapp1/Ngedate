@@ -21,6 +21,7 @@ uniform float u_hue;
 uniform vec2 u_texel;
 uniform float u_smooth;
 uniform float u_skin_bright;
+uniform float u_skin_whiten;
 uniform float u_sharpness;
 
 // Approximate skin likelihood from RGB chroma. This is deliberately conservative:
@@ -62,6 +63,9 @@ void main() {
   float skin = skinMask(color);
   color = mix(color, soft, u_smooth * skin);
   color += vec3(u_skin_bright * skin);
+  float skinLuma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+  float whitening = u_skin_whiten * (1.0 - skinLuma) * 0.24;
+  color += vec3(whitening) * skin;
   color += (base.rgb - soft) * u_sharpness * skin;
   float angle = u_hue * 3.14159265;
   float s = sin(angle);
@@ -162,6 +166,7 @@ export class WebGlBeautyRenderer {
       texel: gl.getUniformLocation(program, 'u_texel'),
       smooth: gl.getUniformLocation(program, 'u_smooth'),
       skinBright: gl.getUniformLocation(program, 'u_skin_bright'),
+      skinWhiten: gl.getUniformLocation(program, 'u_skin_whiten'),
       sharpness: gl.getUniformLocation(program, 'u_sharpness'),
     };
     this.videoTexture = createTexture(gl);
@@ -170,7 +175,7 @@ export class WebGlBeautyRenderer {
     gl.uniform1i(this.uniforms.makeup, 1);
   }
 
-  render(base: HTMLCanvasElement, makeup: HTMLCanvasElement, look: BeautyLook, enabled: boolean, adjustments?: { smooth: number; bright: number; sharp: number }) {
+  render(base: HTMLCanvasElement, makeup: HTMLCanvasElement, look: BeautyLook, enabled: boolean, adjustments?: { smooth: number; bright: number; whiten: number; sharp: number }) {
     const gl = this.gl;
     if (this.canvas.width < 2 || this.canvas.height < 2) return;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -200,6 +205,7 @@ export class WebGlBeautyRenderer {
     gl.uniform2f(this.uniforms.texel, 1 / this.canvas.width, 1 / this.canvas.height);
     gl.uniform1f(this.uniforms.smooth, enabled ? (adjustments?.smooth ?? values[4]) : 0);
     gl.uniform1f(this.uniforms.skinBright, enabled ? (adjustments?.bright ?? values[5]) : 0);
+    gl.uniform1f(this.uniforms.skinWhiten, enabled ? (adjustments?.whiten ?? 0) : 0);
     gl.uniform1f(this.uniforms.sharpness, enabled ? (adjustments?.sharp ?? 0.12) : 0);
     gl.uniform1f(this.uniforms.brightness, values[0]);
     gl.uniform1f(this.uniforms.saturation, values[1]);
