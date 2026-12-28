@@ -20,18 +20,47 @@ uniform float u_contrast;
 uniform float u_hue;
 uniform vec2 u_texel;
 uniform float u_smooth;
+uniform float u_skin_bright;
+
+// Approximate skin likelihood from RGB chroma. This is deliberately conservative:
+// it avoids applying the skin treatment to most dark hair, clothes and backgrounds.
+float skinMask(vec3 c) {
+  float hi = max(c.r, max(c.g, c.b));
+  float lo = min(c.r, min(c.g, c.b));
+  float chroma = hi - lo;
+  float redLead = c.r - c.g;
+  float greenLead = c.g - c.b;
+  float warm = smoothstep(0.015, 0.095, redLead) * smoothstep(0.005, 0.075, greenLead);
+  float level = smoothstep(0.12, 0.34, c.r) * (1.0 - smoothstep(0.96, 1.0, hi));
+  float saturation = smoothstep(0.035, 0.12, chroma);
+  return clamp(warm * level * saturation, 0.0, 1.0);
+}
 void main() {
   vec4 base = texture2D(u_video, v_uv);
   vec4 overlay = texture2D(u_makeup, v_uv);
   vec3 color = base.rgb;
-  // Very light GPU softening reduces harsh camera texture without makeup stickers.
-  vec3 soft = (
-    texture2D(u_video, v_uv + vec2(u_texel.x, 0.0)).rgb +
-    texture2D(u_video, v_uv - vec2(u_texel.x, 0.0)).rgb +
-    texture2D(u_video, v_uv + vec2(0.0, u_texel.y)).rgb +
-    texture2D(u_video, v_uv - vec2(0.0, u_texel.y)).rgb
-  ) * 0.25;
-  color = mix(color, soft, u_smooth);
+
+  // Edge-aware 3x3 smoothing: nearby pixels with very different luminance
+  // contribute less, preserving eyes, lips, hair edges and facial detail.
+  float centerY = dot(color, vec3(0.299, 0.587, 0.114));
+  vec3 sum = color * 4.0;
+  float weight = 4.0;
+  for (int x = -1; x <= 1; x++) {
+    for (int y = -1; y <= 1; y++) {
+      if (x == 0 && y == 0) continue;
+      vec3 sampleColor = texture2D(u_video, v_uv + vec2(float(x) * u_texel.x, float(y) * u_texel.y)).rgb;
+      float sampleY = dot(sampleColor, vec3(0.299, 0.587, 0.114));
+      float spatial = (x == 0 || y == 0) ? 1.0 : 0.72;
+      float edge = 1.0 - smoothstep(0.035, 0.18, abs(sampleY - centerY));
+      float w = spatial * edge;
+      sum += sampleColor * w;
+      weight += w;
+    }
+  }
+  vec3 soft = sum / max(weight, 0.001);
+  float skin = skinMask(color);
+  color = mix(color, soft, u_smooth * skin);
+  color += vec3(u_skin_bright * skin);
   float angle = u_hue * 3.14159265;
   float s = sin(angle);
   float c = cos(angle);
@@ -130,6 +159,7 @@ export class WebGlBeautyRenderer {
       hue: gl.getUniformLocation(program, 'u_hue'),
       texel: gl.getUniformLocation(program, 'u_texel'),
       smooth: gl.getUniformLocation(program, 'u_smooth'),
+      skinBright: gl.getUniformLocation(program, 'u_skin_bright'),
     };
     this.videoTexture = createTexture(gl);
     this.makeupTexture = createTexture(gl);
@@ -151,19 +181,22 @@ export class WebGlBeautyRenderer {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, makeup);
 
-    const looks: Record<BeautyLook, [number, number, number, number]> = {
-      original: [1, 1, 1, 0],
-      natural: [1.045, 1.035, 0.99, 0],
-      bright: [1.12, 1.08, 0.97, 0],
-      tokyo: [1.06, 1.2, 1.02, -0.025],
-      'makeup-natural': [1.025, 1.035, 0.995, 0],
-      'makeup-peach': [1.035, 1.07, 0.99, 0.012],
-      'makeup-pink': [1.025, 1.08, 0.99, -0.012],
-      'makeup-glam': [1.02, 1.1, 1.035, 0],
+    const looks: Record<BeautyLook, [number, number, number, number, number, number]> = {
+      original: [1, 1, 1, 0, 0, 0],
+      // Gentle, edge-aware smoothing is limited by the shader's skin mask.
+      natural: [1.015, 1.015, 1, 0, 0.82, 0],
+      // Brighten skin selectively instead of washing out the whole frame.
+      bright: [1.025, 1.02, 1, 0, 0.28, 0.105],
+      tokyo: [1.04, 1.08, 1, -0.01, 0.35, 0.035],
+      'makeup-natural': [1.015, 1.015, 1, 0, 0.35, 0],
+      'makeup-peach': [1.02, 1.04, 1, 0.012, 0.35, 0],
+      'makeup-pink': [1.015, 1.04, 1, -0.012, 0.35, 0],
+      'makeup-glam': [1.015, 1.05, 1, 0, 0.42, 0],
     };
     const values = enabled ? looks[look] : looks.original;
     gl.uniform2f(this.uniforms.texel, 1 / this.canvas.width, 1 / this.canvas.height);
-    gl.uniform1f(this.uniforms.smooth, enabled && look !== 'original' ? 0.14 : 0);
+    gl.uniform1f(this.uniforms.smooth, values[4]);
+    gl.uniform1f(this.uniforms.skinBright, values[5]);
     gl.uniform1f(this.uniforms.brightness, values[0]);
     gl.uniform1f(this.uniforms.saturation, values[1]);
     gl.uniform1f(this.uniforms.contrast, values[2]);
