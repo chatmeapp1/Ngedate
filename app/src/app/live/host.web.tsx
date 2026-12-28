@@ -562,7 +562,6 @@ export default function LiveHostWeb() {
             </View>)}
             <Pressable onPress={() => setBeautyAdjustments({ smooth: 35, bright: 5, whiten: 10, sharp: 8 })} style={s.beautyReset}><Text style={s.beautyResetText}>Atur Ulang</Text></Pressable>
           </View>
-          <Pressable onPress={() => { setBeautyOpen(false); setStatus(beautyStream ? 'Beauty siap dipakai untuk siaran.' : 'Kamera Beauty siap.'); }} disabled={!beautyStream} style={[s.beautyUse, !beautyStream && { opacity: 0.5 }]}><Text style={s.startText}>Gunakan Beauty</Text></Pressable>
         </View>
       </View> : null}
 
