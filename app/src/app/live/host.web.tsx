@@ -71,7 +71,7 @@ export default function LiveHostWeb() {
   const [beautyEnabled, setBeautyEnabled] = useState(true);
   const [beautyEffect, setBeautyEffect] = useState<'original' | 'natural' | 'bright' | 'tokyo'>('natural');
   const [beautyAdjustments, setBeautyAdjustments] = useState({ smooth: 55, bright: 8, whiten: 10, sharp: 12 });
-  const updateBeautyAdjustment = (key: 'smooth' | 'bright' | 'sharp', value: number) => setBeautyAdjustments(prev => ({ ...prev, [key]: value }));
+  const updateBeautyAdjustment = (key: 'smooth' | 'bright' | 'whiten' | 'sharp', value: number) => setBeautyAdjustments(prev => ({ ...prev, [key]: value }));
   const makeupKinds = ['lips','blush','contour','shadow','liner','lash','brow','eyeball'] as const;
   type MakeupKindWeb = typeof makeupKinds[number];
   const makeupLabels: Record<MakeupKindWeb,string> = { lips:'Lipstik', blush:'Perona pipi', contour:'Kontur', shadow:'Eyeshadow', liner:'Eyeliner', lash:'Bulu mata', brow:'Alis', eyeball:'Lensa mata' };
@@ -560,7 +560,7 @@ export default function LiveHostWeb() {
                 'aria-label': item.label,
               })}
             </View>)}
-            <Pressable onPress={() => setBeautyAdjustments({ smooth: 55, bright: 8, sharp: 12 })} style={s.beautyReset}><Text style={s.beautyResetText}>Atur Ulang</Text></Pressable>
+            <Pressable onPress={() => setBeautyAdjustments({ smooth: 55, bright: 8, whiten: 10, sharp: 12 })} style={s.beautyReset}><Text style={s.beautyResetText}>Atur Ulang</Text></Pressable>
           </View>
           <Pressable onPress={() => { setBeautyOpen(false); setStatus(beautyStream ? 'Beauty siap dipakai untuk siaran.' : 'Kamera Beauty siap.'); }} disabled={!beautyStream} style={[s.beautyUse, !beautyStream && { opacity: 0.5 }]}><Text style={s.startText}>Gunakan Beauty</Text></Pressable>
         </View>
