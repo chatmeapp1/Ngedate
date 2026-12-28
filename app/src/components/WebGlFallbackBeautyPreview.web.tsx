@@ -9,7 +9,7 @@ type Props = {
   onError?: (message: string) => void;
   effect?: BeautyEffect;
   beautyEnabled?: boolean;
-  adjustments?: { smooth: number; bright: number; sharp: number };
+  adjustments?: { smooth: number; bright: number; whiten: number; sharp: number };
 };
 
 /**
@@ -23,7 +23,7 @@ export function WebGlFallbackBeautyPreview({
   onError,
   effect = 'natural',
   beautyEnabled = true,
-  adjustments = { smooth: 0.55, bright: 0.08, sharp: 0.12 },
+  adjustments = { smooth: 0.55, bright: 0.08, whiten: 0.1, sharp: 0.12 },
 }: Props) {
   const mountRef = useRef<any>(null);
   const settingsRef = useRef({ effect, beautyEnabled, adjustments });
