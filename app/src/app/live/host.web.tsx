@@ -20,6 +20,7 @@ import { NO_BEAUTY, type ResolutionKey } from '@/lib/agoraLive';
 import { LuckyTicker } from '@/components/LuckyTicker';
 import { LuckySummaryHost } from '@/components/LuckySummary';
 import { JeelizBeautyPreview } from '@/components/JeelizBeautyPreview.web';
+import { WebGlFallbackBeautyPreview } from '@/components/WebGlFallbackBeautyPreview.web';
 import { useLiveRoom } from '@/lib/useLiveRoom';
 import { api, errorMessage, getSiteUrl, imageForm } from '@/lib/api';
 import { pickImage } from '@/lib/pickImage';
@@ -66,6 +67,7 @@ export default function LiveHostWeb() {
   const [resolution, setResolution] = useState<'hemat' | 'standar' | 'hd'>('standar');
   const [coverBusy, setCoverBusy] = useState(false);
   const [beautyOpen, setBeautyOpen] = useState(false);
+  const [beautyFallback, setBeautyFallback] = useState(false);
   const [beautyStream, setBeautyStream] = useState<MediaStream | null>(null);
   const [beautyInputVideo, setBeautyInputVideo] = useState<HTMLVideoElement | null>(null);
   const [beautyEnabled, setBeautyEnabled] = useState(true);
@@ -101,6 +103,13 @@ export default function LiveHostWeb() {
   const [muted, setMuted] = useState(false);
   const room = useLiveRoom(liveId);
   const handleBeautyReady = useCallback((stream: MediaStream) => setBeautyStream(stream), []);
+  const handleJeelizBeautyError = useCallback((message: string) => {
+    setBeautyFallback(true);
+    setStatus('Jeeliz tidak tersedia; beralih ke Beauty WebGL gratis. ' + message);
+  }, []);
+  const handleFallbackBeautyError = useCallback((message: string) => {
+    setStatus('Beauty WebGL cadangan gagal: ' + message);
+  }, []);
   useEffect(() => { try { const saved = window.localStorage.getItem('amora.live.web.resolution'); if (saved === 'hemat' || saved === 'standar' || saved === 'hd') setResolution(saved); } catch { /* storage may be disabled */ } }, []);
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user');
   const [cameraDevices, setCameraDevices] = useState<any[]>([]);
@@ -227,6 +236,7 @@ export default function LiveHostWeb() {
   };
 
   const openBeauty = async () => {
+    setBeautyFallback(false);
     if (beautyStream && beautyInputVideo) {
       setBeautyOpen(true);
       return;
@@ -529,7 +539,10 @@ export default function LiveHostWeb() {
 
       {beautyOpen || !!beautyStream ? <View pointerEvents={beautyOpen ? 'auto' : 'none'} style={[s.beautyScreen, !beautyOpen && { opacity: 0 }]}>
         <Pressable onPress={() => setBeautyOpen(false)} style={[s.roundBtn, { position: 'absolute', top: insets.top + 8, left: 18, zIndex: 30 }]}><Ionicons name="close" size={25} color="#fff" /></Pressable>
-        {!liveId || beautyStream ? <View style={s.beautyCamera}>{beautyInputVideo ? <JeelizBeautyPreview inputVideo={beautyInputVideo} onReady={handleBeautyReady} effect={beautyEffect} beautyEnabled={beautyEnabled} sticker={beautySticker} /> : <Text style={s.modalText}>Menyiapkan kamera Agora…</Text>}</View> : <Text style={s.modalText}>Beauty tidak dapat diaktifkan di tengah siaran pada tahap uji ini. Akhiri live lalu buka Beauty sebelum mulai siaran.</Text>}
+        {!liveId || beautyStream ? <View style={s.beautyCamera}>{beautyInputVideo ? (beautyFallback
+          ? <WebGlFallbackBeautyPreview inputVideo={beautyInputVideo} onReady={handleBeautyReady} onError={handleFallbackBeautyError} effect={beautyEffect} beautyEnabled={beautyEnabled} />
+          : <JeelizBeautyPreview inputVideo={beautyInputVideo} onReady={handleBeautyReady} onError={handleJeelizBeautyError} effect={beautyEffect} beautyEnabled={beautyEnabled} sticker={beautySticker} />)
+          : <Text style={s.modalText}>Menyiapkan kamera Agora…</Text>}</View> : <Text style={s.modalText}>Beauty tidak dapat diaktifkan di tengah siaran pada tahap uji ini. Akhiri live lalu buka Beauty sebelum mulai siaran.</Text>}
         <View style={[s.beautyPanel, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
           <View style={s.beautyPanelHeader}>
             <Pressable onPress={() => setBeautyOpen(false)} style={s.beautyBack}><Ionicons name="chevron-back" size={22} color="#fff" /><Text style={s.beautyHeading}>Kecantikan</Text></Pressable>
