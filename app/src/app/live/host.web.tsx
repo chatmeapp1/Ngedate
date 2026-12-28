@@ -542,15 +542,15 @@ export default function LiveHostWeb() {
           <Text style={s.beautyLabel}>Efek kecantikan</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.beautyEffects}>
             {([{key:'original',label:'Asli',glyph:'⊗'},{key:'natural',label:'Halus',glyph:'✿'},{key:'bright',label:'Cerah',glyph:'✦'}] as const).map(item =>
-              <Pressable key={item.key} onPress={() => { setBeautyEffect(item.key); if (item.key === 'original') setBeautyAdjustments({ smooth: 0, bright: 0, whiten: 0, sharp: 0 }); else if (item.key === 'natural') setBeautyAdjustments({ smooth: 55, bright: 8, whiten: 10, sharp: 12 }); else setBeautyAdjustments({ smooth: 35, bright: 16, whiten: 18, sharp: 18 }); }} style={s.beautyEffectItem}><View style={[s.beautyEffectIcon, beautyEffect===item.key && s.beautyEffectIconActive]}><Text style={s.beautyEffectGlyph}>{item.glyph}</Text></View><Text style={[s.beautyEffectText, beautyEffect===item.key && s.beautyEffectTextActive]}>{item.label}</Text></Pressable>
+              <Pressable key={item.key} onPress={() => { setBeautyEffect(item.key); if (item.key === 'original') setBeautyAdjustments({ smooth: 0, bright: 0, whiten: 0, sharp: 0 }); else if (item.key === 'natural') setBeautyAdjustments({ smooth: 35, bright: 5, whiten: 10, sharp: 8 }); else setBeautyAdjustments({ smooth: 25, bright: 12, whiten: 18, sharp: 10 }); }} style={s.beautyEffectItem}><View style={[s.beautyEffectIcon, beautyEffect===item.key && s.beautyEffectIconActive]}><Text style={s.beautyEffectGlyph}>{item.glyph}</Text></View><Text style={[s.beautyEffectText, beautyEffect===item.key && s.beautyEffectTextActive]}>{item.label}</Text></Pressable>
             )}
           </ScrollView>
           <View style={s.beautySliders}>
             {([
-              { key: 'bright', label: 'Mencerahkan', value: beautyAdjustments.bright, max: 30 },
+              { key: 'bright', label: 'Mencerahkan', value: beautyAdjustments.bright, max: 25 },
               { key: 'whiten', label: 'Memutihkan Wajah', value: beautyAdjustments.whiten, max: 30 },
-              { key: 'smooth', label: 'Menghaluskan', value: beautyAdjustments.smooth, max: 100 },
-              { key: 'sharp', label: 'Menajamkan', value: beautyAdjustments.sharp, max: 35 },
+              { key: 'smooth', label: 'Menghaluskan', value: beautyAdjustments.smooth, max: 60 },
+              { key: 'sharp', label: 'Menajamkan', value: beautyAdjustments.sharp, max: 25 },
             ] as const).map(item => <View key={item.key} style={s.beautySliderRow}>
               <View style={s.beautySliderHeading}><Text style={s.beautySliderLabel}>{item.label}</Text><Text style={s.beautySliderValue}>{item.value}%</Text></View>
               {createElement('input' as any, {
@@ -560,7 +560,7 @@ export default function LiveHostWeb() {
                 'aria-label': item.label,
               })}
             </View>)}
-            <Pressable onPress={() => setBeautyAdjustments({ smooth: 55, bright: 8, whiten: 10, sharp: 12 })} style={s.beautyReset}><Text style={s.beautyResetText}>Atur Ulang</Text></Pressable>
+            <Pressable onPress={() => setBeautyAdjustments({ smooth: 35, bright: 5, whiten: 10, sharp: 8 })} style={s.beautyReset}><Text style={s.beautyResetText}>Atur Ulang</Text></Pressable>
           </View>
           <Pressable onPress={() => { setBeautyOpen(false); setStatus(beautyStream ? 'Beauty siap dipakai untuk siaran.' : 'Kamera Beauty siap.'); }} disabled={!beautyStream} style={[s.beautyUse, !beautyStream && { opacity: 0.5 }]}><Text style={s.startText}>Gunakan Beauty</Text></Pressable>
         </View>
