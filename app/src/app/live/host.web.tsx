@@ -19,7 +19,6 @@ import { LiveSummary } from '@/components/LiveSummary';
 import { NO_BEAUTY, type ResolutionKey } from '@/lib/agoraLive';
 import { LuckyTicker } from '@/components/LuckyTicker';
 import { LuckySummaryHost } from '@/components/LuckySummary';
-import { JeelizBeautyPreview } from '@/components/JeelizBeautyPreview.web';
 import { WebGlFallbackBeautyPreview } from '@/components/WebGlFallbackBeautyPreview.web';
 import { useLiveRoom } from '@/lib/useLiveRoom';
 import { api, errorMessage, getSiteUrl, imageForm } from '@/lib/api';
@@ -67,12 +66,9 @@ export default function LiveHostWeb() {
   const [resolution, setResolution] = useState<'hemat' | 'standar' | 'hd'>('standar');
   const [coverBusy, setCoverBusy] = useState(false);
   const [beautyOpen, setBeautyOpen] = useState(false);
-  const [beautyFallback, setBeautyFallback] = useState(false);
   const [beautyStream, setBeautyStream] = useState<MediaStream | null>(null);
   const [beautyInputVideo, setBeautyInputVideo] = useState<HTMLVideoElement | null>(null);
   const [beautyEnabled, setBeautyEnabled] = useState(true);
-  const [beautyCategory, setBeautyCategory] = useState<'skin' | 'sticker'>('skin');
-  const [beautySticker, setBeautySticker] = useState<'none' | 'black_mask' | 'butterfly' | 'fantasy' | 'glasses' | 'cat_ears' | 'cat_mask' | 'crown' | 'hearts'>('none');
   const [beautyEffect, setBeautyEffect] = useState<'original' | 'natural' | 'bright' | 'tokyo'>('natural');
   const makeupKinds = ['lips','blush','contour','shadow','liner','lash','brow','eyeball'] as const;
   type MakeupKindWeb = typeof makeupKinds[number];
@@ -103,10 +99,6 @@ export default function LiveHostWeb() {
   const [muted, setMuted] = useState(false);
   const room = useLiveRoom(liveId);
   const handleBeautyReady = useCallback((stream: MediaStream) => setBeautyStream(stream), []);
-  const handleJeelizBeautyError = useCallback((message: string) => {
-    setBeautyFallback(true);
-    setStatus('Jeeliz tidak tersedia; beralih ke Beauty WebGL gratis. ' + message);
-  }, []);
   const handleFallbackBeautyError = useCallback((message: string) => {
     setStatus('Beauty WebGL cadangan gagal: ' + message);
   }, []);
@@ -236,7 +228,6 @@ export default function LiveHostWeb() {
   };
 
   const openBeauty = async () => {
-    setBeautyFallback(false);
     if (beautyStream && beautyInputVideo) {
       setBeautyOpen(true);
       return;
@@ -250,7 +241,7 @@ export default function LiveHostWeb() {
       return;
     }
     try {
-      // Reuse Agora's live MediaStreamTrack as Jeeliz input. This video element
+      // Reuse Agora's live MediaStreamTrack as Beauty input. This video element
       // does not request camera permission and does not open another camera.
       const input = document.createElement('video');
       input.muted = true;
@@ -266,7 +257,7 @@ export default function LiveHostWeb() {
       }
       setBeautyInputVideo(input);
       setBeautyOpen(true);
-      setStatus('Kamera Agora tersambung ke pemroses Jeeliz.');
+      setStatus('Kamera Agora tersambung ke Beauty WebGL.');
     } catch (error) {
       setStatus(errorMessage(error));
     }
@@ -346,9 +337,8 @@ export default function LiveHostWeb() {
         const beautyVideo = AgoraRTC.createCustomVideoTrack({
           mediaStreamTrack: beautyMediaTrack,
           frameRate: resolution === 'hemat' ? 15 : resolution === 'hd' ? 30 : 24,
-          // Match the portrait canvas published by Jeeliz to the selected
-          // portrait resolution. The previous 640x480 values forced Agora
-          // to treat the Beauty stream as landscape and letterbox/crop it.
+          // Match the portrait canvas published by Beauty WebGL to the selected
+          // portrait resolution. This avoids treating the stream as landscape.
           width: resolution === 'hemat' ? 360 : resolution === 'hd' ? 720 : 480,
           height: resolution === 'hemat' ? 640 : resolution === 'hd' ? 1280 : 848,
           optimizationMode: 'detail',
@@ -370,7 +360,7 @@ export default function LiveHostWeb() {
       liveIdRef.current = r.id;
       startedAtRef.current = Date.now();
       setElapsed(0);
-      setStatus(beautyMediaTrack ? 'BERHASIL: API START OK · AGORA JOIN OK · PUBLISH OK · Beauty Jeeliz aktif.' : 'BERHASIL: API START OK · AGORA JOIN OK · PUBLISH OK · Kamera normal.');
+      setStatus(beautyMediaTrack ? 'BERHASIL: API START OK · AGORA JOIN OK · PUBLISH OK · Beauty WebGL aktif.' : 'BERHASIL: API START OK · AGORA JOIN OK · PUBLISH OK · Kamera normal.');
     } catch (e) {
       await cleanupRtc();
       if (beautyStream) { setBeautyStream(null); setBeautyOpen(false); setBeautyInputVideo(null); }
@@ -539,9 +529,8 @@ export default function LiveHostWeb() {
 
       {beautyOpen || !!beautyStream ? <View pointerEvents={beautyOpen ? 'auto' : 'none'} style={[s.beautyScreen, !beautyOpen && { opacity: 0 }]}>
         <Pressable onPress={() => setBeautyOpen(false)} style={[s.roundBtn, { position: 'absolute', top: insets.top + 8, left: 18, zIndex: 30 }]}><Ionicons name="close" size={25} color="#fff" /></Pressable>
-        {!liveId || beautyStream ? <View style={s.beautyCamera}>{beautyInputVideo ? (beautyFallback
+        {!liveId || beautyStream ? <View style={s.beautyCamera}>{beautyInputVideo
           ? <WebGlFallbackBeautyPreview inputVideo={beautyInputVideo} onReady={handleBeautyReady} onError={handleFallbackBeautyError} effect={beautyEffect} beautyEnabled={beautyEnabled} />
-          : <JeelizBeautyPreview inputVideo={beautyInputVideo} onReady={handleBeautyReady} onError={handleJeelizBeautyError} effect={beautyEffect} beautyEnabled={beautyEnabled} sticker={beautySticker} />)
           : <Text style={s.modalText}>Menyiapkan kamera Agora…</Text>}</View> : <Text style={s.modalText}>Beauty tidak dapat diaktifkan di tengah siaran pada tahap uji ini. Akhiri live lalu buka Beauty sebelum mulai siaran.</Text>}
         <View style={[s.beautyPanel, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
           <View style={s.beautyPanelHeader}>
@@ -549,19 +538,10 @@ export default function LiveHostWeb() {
             <Pressable onPress={() => setBeautyEnabled(v => !v)} style={[s.beautyToggle, beautyEnabled && s.beautyToggleOn]}><View style={[s.beautyToggleDot, beautyEnabled && s.beautyToggleDotOn]} /></Pressable>
           </View>
           <Text style={s.beautyLabel}>Efek kecantikan</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.beautyCategories}>
-            {([{key:'skin',label:'Perawatan Kulit'},{key:'sticker',label:'Sticker'}] as const).map(item =>
-              <Pressable key={item.key} onPress={() => setBeautyCategory(item.key)} style={[s.beautyCategory, beautyCategory===item.key && s.beautyCategoryActive]}><Text style={[s.beautyCategoryText, beautyCategory===item.key && s.beautyCategoryTextActive]}>{item.label}</Text></Pressable>
-            )}
-          </ScrollView>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.beautyEffects}>
-            {beautyCategory === 'skin'
-              ? ([{key:'original',label:'Asli',glyph:'⊗'},{key:'natural',label:'Halus',glyph:'✿'},{key:'bright',label:'Cerah',glyph:'✦'}] as const).map(item =>
-                  <Pressable key={item.key} onPress={() => setBeautyEffect(item.key)} style={s.beautyEffectItem}><View style={[s.beautyEffectIcon, beautyEffect===item.key && s.beautyEffectIconActive]}><Text style={s.beautyEffectGlyph}>{item.glyph}</Text></View><Text style={[s.beautyEffectText, beautyEffect===item.key && s.beautyEffectTextActive]}>{item.label}</Text></Pressable>
-                )
-              : ([{key:'none',label:'Tanpa',glyph:'⊘'},{key:'black_mask',label:'Masker Hitam',glyph:'◒'},{key:'butterfly',label:'Butterfly Pink',glyph:'✿'},{key:'fantasy',label:'Fantasy Biru',glyph:'✧'},{key:'glasses',label:'Kacamata',glyph:'▣'},{key:'cat_ears',label:'Telinga Kucing',glyph:'⌃'},{key:'cat_mask',label:'Masker Kucing',glyph:'◡'},{key:'crown',label:'Mahkota',glyph:'♛'},{key:'hearts',label:'Love',glyph:'♡'}] as const).map(item =>
-                  <Pressable key={item.key} onPress={() => setBeautySticker(item.key)} style={s.beautyEffectItem}><View style={[s.beautyEffectIcon, beautySticker===item.key && s.beautyEffectIconActive]}><Text style={s.beautyEffectGlyph}>{item.glyph}</Text></View><Text style={[s.beautyEffectText, beautySticker===item.key && s.beautyEffectTextActive]}>{item.label}</Text></Pressable>
-                )}
+            {([{key:'original',label:'Asli',glyph:'⊗'},{key:'natural',label:'Halus',glyph:'✿'},{key:'bright',label:'Cerah',glyph:'✦'}] as const).map(item =>
+              <Pressable key={item.key} onPress={() => setBeautyEffect(item.key)} style={s.beautyEffectItem}><View style={[s.beautyEffectIcon, beautyEffect===item.key && s.beautyEffectIconActive]}><Text style={s.beautyEffectGlyph}>{item.glyph}</Text></View><Text style={[s.beautyEffectText, beautyEffect===item.key && s.beautyEffectTextActive]}>{item.label}</Text></Pressable>
+            )}
           </ScrollView>
           <Pressable onPress={() => { setBeautyOpen(false); setStatus(beautyStream ? 'Beauty siap dipakai untuk siaran.' : 'Kamera Beauty siap.'); }} disabled={!beautyStream} style={[s.beautyUse, !beautyStream && { opacity: 0.5 }]}><Text style={s.startText}>Gunakan Beauty</Text></Pressable>
         </View>
@@ -653,7 +633,7 @@ const s = StyleSheet.create({
   disabled: { opacity: 0.55 },
   warning: { color: '#ffd18a', fontSize: 12, textAlign: 'center' },
   beautyScreen:{...StyleSheet.absoluteFillObject,zIndex:1000,elevation:1000,backgroundColor:'transparent',justifyContent:'flex-end'},
-  // Keep the Agora/Jeeliz preview edge-to-edge behind the Beauty controls.
+  // Keep the Agora/Beauty preview edge-to-edge behind the Beauty controls.
   // The Beauty panel is an overlay; it must not reduce the camera viewport.
   beautyCamera:{...StyleSheet.absoluteFillObject,justifyContent:'flex-start',paddingBottom:0,backgroundColor:'#08060d',zIndex:0},
   // Overlay the controls on the bottom of the full-screen camera instead of
@@ -667,11 +647,6 @@ const s = StyleSheet.create({
   beautyToggleDot:{width:22,height:22,borderRadius:11,backgroundColor:'#fff'},
   beautyToggleDotOn:{alignSelf:'flex-end'},
   beautyLabel:{color:'#fff',fontSize:12,fontWeight:'700'},
-  beautyCategories:{gap:10,paddingVertical:2},
-  beautyCategory:{paddingHorizontal:14,paddingVertical:9,borderRadius:24,backgroundColor:'#393047'},
-  beautyCategoryActive:{backgroundColor:'#574078'},
-  beautyCategoryText:{color:'#c9b9e5',fontSize:14,fontWeight:'700'},
-  beautyCategoryTextActive:{color:'#e5d5ff'},
   beautyEffects:{gap:24,paddingHorizontal:8,paddingTop:2,paddingBottom:8},
   beautyEffectItem:{width:66,alignItems:'center',gap:6},
   beautyEffectIcon:{width:50,height:50,borderRadius:25,backgroundColor:'#393047',alignItems:'center',justifyContent:'center'},
