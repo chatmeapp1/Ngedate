@@ -42,5 +42,43 @@ const mobileLock = [
 html = html.replace(/<style id="amora-mobile-viewport-lock">[\s\S]*?<\/script>/i, '');
 html = html.replace(/<\/head>/i, mobileLock + '\n</head>');
 
+
+// Amora Live PWA metadata and service worker registration.
+const distDir = path.dirname(file);
+const sourceIcon = path.join(process.cwd(), 'assets', 'icon.png');
+const publicIcon = path.join(distDir, 'amora-icon.png');
+if (!fs.existsSync(sourceIcon)) {
+  throw new Error('Ikon Amora tidak ditemukan: assets/icon.png');
+}
+fs.copyFileSync(sourceIcon, publicIcon);
+
+const pwaHead = [
+  '<meta name="theme-color" content="#10091B" />',
+  '<meta name="mobile-web-app-capable" content="yes" />',
+  '<meta name="apple-mobile-web-app-capable" content="yes" />',
+  '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />',
+  '<meta name="apple-mobile-web-app-title" content="Amora Live" />',
+  '<link rel="manifest" href="/manifest.webmanifest" />',
+  '<link rel="icon" type="image/png" href="/amora-icon.png" />',
+  '<link rel="apple-touch-icon" href="/amora-icon.png" />'
+].join('\\n');
+
+html = html.replace(/<!-- amora-pwa-head-start -->[\\s\\S]*?<!-- amora-pwa-head-end -->/i, '');
+html = html.replace(/<head([^>]*)>/i, '<head$1>\\n<!-- amora-pwa-head-start -->\\n' + pwaHead + '\\n<!-- amora-pwa-head-end -->');
+
+const swRegistration = [
+  '<script id="amora-pwa-sw-registration">',
+  "if ('serviceWorker' in navigator && location.protocol === 'https:') {",
+  "  window.addEventListener('load', function () {",
+  "    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function (error) {",
+  "      console.error('Amora PWA service worker registration failed:', error);",
+  '    });',
+  '  });',
+  '}',
+  '</script>'
+].join('\\n');
+html = html.replace(/<script id="amora-pwa-sw-registration">[\\s\\S]*?<\\/script>/i, '');
+html = html.replace(/<\\/body>/i, swRegistration + '\\n</body>');
+
 fs.writeFileSync(file, html);
 console.log('Patched dist/index.html for Amora mobile PWA.');
