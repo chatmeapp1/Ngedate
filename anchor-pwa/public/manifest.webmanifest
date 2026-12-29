@@ -1,10 +1,20 @@
 {
+  "id": "/",
   "name": "Amora Live Host Studio",
   "short_name": "Amora Host",
+  "description": "Studio live khusus Host Amora Live",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#100b1d",
   "theme_color": "#100b1d",
-  "description": "Studio live khusus Host Amora Live",
-  "icons": [{ "src": "/amora-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "icons": [
+    {
+      "src": "/amora-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
