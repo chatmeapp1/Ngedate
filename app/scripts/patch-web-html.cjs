@@ -61,10 +61,10 @@ const pwaHead = [
   '<link rel="manifest" href="/manifest.webmanifest" />',
   '<link rel="icon" type="image/png" href="/amora-icon.png" />',
   '<link rel="apple-touch-icon" href="/amora-icon.png" />'
-].join('\\n');
+].join('\n');
 
-html = html.replace(/<!-- amora-pwa-head-start -->[\\s\\S]*?<!-- amora-pwa-head-end -->/i, '');
-html = html.replace(/<head([^>]*)>/i, '<head$1>\\n<!-- amora-pwa-head-start -->\\n' + pwaHead + '\\n<!-- amora-pwa-head-end -->');
+html = html.replace(/<!-- amora-pwa-head-start -->[\s\S]*?<!-- amora-pwa-head-end -->/i, '');
+html = html.replace(/<head([^>]*)>/i, '<head$1>\n<!-- amora-pwa-head-start -->\n' + pwaHead + '\n<!-- amora-pwa-head-end -->');
 
 const swRegistration = [
   '<script id="amora-pwa-sw-registration">',
@@ -76,9 +76,9 @@ const swRegistration = [
   '  });',
   '}',
   '</script>'
-].join('\\n');
-html = html.replace(/<script id="amora-pwa-sw-registration">[\\s\\S]*?<\\/script>/i, '');
-html = html.replace(/<\\/body>/i, swRegistration + '\\n</body>');
+].join('\n');
+html = html.replace(/<script id="amora-pwa-sw-registration">[\s\S]*?<\/script>/i, '');
+html = html.replace(/<\/body>/i, swRegistration + '\n</body>');
 
 fs.writeFileSync(file, html);
 console.log('Patched dist/index.html for Amora mobile PWA.');
