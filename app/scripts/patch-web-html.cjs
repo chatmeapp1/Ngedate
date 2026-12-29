@@ -143,9 +143,9 @@ const updateBanner = [
   '  });',
   '})();',
   '</script>'
-].join('\\n');
-html = html.replace(/<style id="amora-pwa-update-style">[\\s\\S]*?<\\/script>/i, '');
-html = html.replace(/<\\/body>/i, updateBanner + '\\n</body>');
+].join('\n');
+html = html.replace(/<style id="amora-pwa-update-style">[\s\S]*?<\/script>/i, '');
+html = html.replace(/<\/body>/i, updateBanner + '\n</body>');
 
 
 const installBanner = [
