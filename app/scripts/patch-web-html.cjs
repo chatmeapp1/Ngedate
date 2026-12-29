@@ -132,9 +132,9 @@ const installBanner = [
   "  if (closeButton) closeButton.addEventListener('click', hideBanner);",
   "})();",
   '</script>'
-].join('\\n');
-html = html.replace(/<style id="amora-pwa-install-style">[\\s\\S]*?<\\/script>/i, '');
-html = html.replace(/<\\/body>/i, installBanner + '\\n</body>');
+].join('\n');
+html = html.replace(/<style id="amora-pwa-install-style">[\s\S]*?<\/script>/i, '');
+html = html.replace(/<\/body>/i, installBanner + '\n</body>');
 
 fs.writeFileSync(file, html);
 console.log('Patched dist/index.html for Amora mobile PWA.');
