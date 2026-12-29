@@ -45,13 +45,11 @@ export function WebGlFallbackBeautyPreview({
     let makeupCtx: CanvasRenderingContext2D | null = null;
     let renderer: WebGlBeautyRenderer | null = null;
     let stream: MediaStream | null = null;
-    let resizeObserver: ResizeObserver | null = null;
     let readySent = false;
 
     const cleanup = () => {
       stopped = true;
       if (raf) cancelAnimationFrame(raf);
-      resizeObserver?.disconnect();
       stream?.getTracks().forEach(track => track.stop());
       stream = null;
       renderer?.destroy();
