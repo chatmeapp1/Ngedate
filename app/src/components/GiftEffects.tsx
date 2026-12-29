@@ -333,7 +333,6 @@ function WebVideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; on
     let gl: WebGLRenderingContext | null = null;
     let texture: WebGLTexture | null = null;
     let program: WebGLProgram | null = null;
-    let frameId = 0;
     const hasAlpha = !!(fx.alphaUrl && fx.alphaLayout);
     const video = document.createElement('video');
     video.crossOrigin = 'anonymous'; video.src = hasAlpha ? (fx.alphaUrl as string) : (fx.videoUrl as string);
@@ -392,9 +391,21 @@ function WebVideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; on
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,texture); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,video); gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     };
 
+    const safeDrawAlphaFrame = () => {
+      try {
+        drawAlphaFrame();
+      } catch (error) {
+        if (!finished) {
+          finished = true;
+          console.error('[Amora Gift Alpha] WebGL frame render failed', { giftKey: fx.key, alphaUrl: fx.alphaUrl, error });
+          onFail(fx.key);
+        }
+      }
+    };
+
     const renderFrame = () => {
       if (finished) return;
-      if (hasAlpha) drawAlphaFrame();
+      if (hasAlpha) safeDrawAlphaFrame();
       if (!finished) frameId = window.requestAnimationFrame(renderFrame);
     };
 
@@ -416,8 +427,8 @@ function WebVideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; on
           started = true;
           release = holdLowQuality();
           if (hasAlpha) {
-            drawAlphaFrame();
-            if (canvas) canvas.style.opacity = '1';
+            safeDrawAlphaFrame();
+            if (!finished && canvas) canvas.style.opacity = '1';
             frameId = window.requestAnimationFrame(renderFrame);
           } else video.style.opacity = '1';
           const ms = Number.isFinite(video.duration) && video.duration > 0 ? Math.min(video.duration * 1000, VIDEO_MAX_MS) : VIDEO_MAX_MS;
@@ -427,8 +438,8 @@ function WebVideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; on
         started = true;
         release = holdLowQuality();
         if (hasAlpha) {
-          drawAlphaFrame();
-          if (canvas) canvas.style.opacity = '1';
+          safeDrawAlphaFrame();
+          if (!finished && canvas) canvas.style.opacity = '1';
           frameId = window.requestAnimationFrame(renderFrame);
         } else video.style.opacity = '1';
       }
@@ -452,7 +463,8 @@ function WebVideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; on
       video.load();
       video.remove();
       canvas?.remove();
-      maskCanvas?.remove();
+      if (gl && texture) gl.deleteTexture(texture);
+      if (gl && program) gl.deleteProgram(program);
     };
   }, [fx.key, fx.videoUrl, fx.alphaUrl, fx.alphaLayout, onDone, onFail]);
 
