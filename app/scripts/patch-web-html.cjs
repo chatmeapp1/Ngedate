@@ -46,11 +46,21 @@ html = html.replace(/<\/head>/i, mobileLock + '\n</head>');
 // Amora Live PWA metadata and service worker registration.
 const distDir = path.dirname(file);
 const sourceIcon = path.join(process.cwd(), 'assets', 'icon.png');
-const publicIcon = path.join(distDir, 'amora-icon.png');
 if (!fs.existsSync(sourceIcon)) {
   throw new Error('Ikon Amora tidak ditemukan: assets/icon.png');
 }
-fs.copyFileSync(sourceIcon, publicIcon);
+
+// Generate real-size PNG icons from the 1024px source using Expo's
+// already-installed Jimp image utility dependency.
+const Jimp = require('jimp-compact');
+(async () => {
+  const image = await Jimp.read(sourceIcon);
+  await image.clone().resize(192, 192).writeAsync(path.join(distDir, 'amora-icon-192.png'));
+  await image.clone().resize(512, 512).writeAsync(path.join(distDir, 'amora-icon-512.png'));
+})().catch((error) => {
+  console.error('Gagal membuat ikon PWA Amora:', error);
+  process.exitCode = 1;
+});
 
 const pwaHead = [
   '<meta name="theme-color" content="#10091B" />',
