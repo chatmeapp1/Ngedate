@@ -2,7 +2,11 @@ const CACHE_NAME = 'amora-web-shell-v1';
 const APP_SHELL = '/';
 
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
+  if (self.registration.active) {
+      event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+        clients.forEach((client) => client.postMessage({ type: 'AMORA_UPDATE_READY' }));
+      }));
+    }
 });
 
 self.addEventListener('activate', (event) => {
@@ -52,5 +56,12 @@ self.addEventListener('fetch', (event) => {
         return cached || Response.error();
       }
     })());
+  }
+});
+
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'AMORA_SKIP_WAITING') {
+    self.skipWaiting();
   }
 });
