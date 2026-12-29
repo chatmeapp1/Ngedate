@@ -323,13 +323,20 @@ function WebVideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; on
 
   useEffect(() => {
     const host = hostRef.current as HTMLElement | null;
-    if (!host || !fx.videoUrl) return;
+    if (!host || (!fx.videoUrl && !fx.alphaUrl)) return;
     let started = false;
     let finished = false;
     let release: (() => void) | null = null;
     let finishTimer: ReturnType<typeof setTimeout> | undefined;
+    let frameId = 0;
+    let canvas: HTMLCanvasElement | null = null;
+    let canvasCtx: CanvasRenderingContext2D | null = null;
+    let maskCanvas: HTMLCanvasElement | null = null;
+    let maskCtx: CanvasRenderingContext2D | null = null;
+    const hasAlpha = !!(fx.alphaUrl && fx.alphaLayout);
     const video = document.createElement('video');
-    video.src = fx.videoUrl;
+    video.crossOrigin = 'anonymous';
+    video.src = hasAlpha ? (fx.alphaUrl as string) : (fx.videoUrl as string);
     video.autoplay = true;
     video.muted = true;
     video.defaultMuted = true;
@@ -341,17 +348,95 @@ function WebVideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; on
     video.setAttribute('autoplay', '');
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
-    Object.assign(video.style, {
-      position: 'absolute', inset: '0', width: '100%', height: '100%',
-      objectFit: 'contain', background: 'transparent', mixBlendMode: 'screen',
-      opacity: '0', transition: 'opacity 350ms ease', pointerEvents: 'none'
-    });
-    host.appendChild(video);
+
+    if (hasAlpha) {
+      canvas = document.createElement('canvas');
+      canvas.setAttribute('aria-hidden', 'true');
+      Object.assign(canvas.style, {
+        position: 'absolute', inset: '0', width: '100%', height: '100%',
+        background: 'transparent', opacity: '0', transition: 'opacity 350ms ease',
+        pointerEvents: 'none'
+      });
+      host.appendChild(canvas);
+      canvasCtx = canvas.getContext('2d', { willReadFrequently: true });
+      maskCanvas = document.createElement('canvas');
+      maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+    } else {
+      Object.assign(video.style, {
+        position: 'absolute', inset: '0', width: '100%', height: '100%',
+        objectFit: 'contain', background: 'transparent', mixBlendMode: 'screen',
+        opacity: '0', transition: 'opacity 350ms ease', pointerEvents: 'none'
+      });
+      host.appendChild(video);
+    }
+
+    const getRects = () => {
+      const layout = fx.alphaLayout || 'half';
+      if (layout === 'half-r') return { color: [0.5, 0, 0.5, 1], mask: [0, 0, 0.5, 1] };
+      if (layout.startsWith('vap:')) {
+        const values = layout.slice(4).split(',').map((v) => Number(v.trim()));
+        if (values.length === 8 && values.every((v) => Number.isFinite(v) && v >= 0 && v <= 1)) {
+          return { color: values.slice(0, 4), mask: values.slice(4, 8) };
+        }
+      }
+      return { color: [0, 0, 0.5, 1], mask: [0.5, 0, 0.5, 1] };
+    };
+
+    const drawAlphaFrame = () => {
+      if (!canvas || !canvasCtx || !maskCanvas || !maskCtx || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+      const width = Math.max(1, host.clientWidth);
+      const height = Math.max(1, host.clientHeight);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pixelW = Math.max(1, Math.round(width * dpr));
+      const pixelH = Math.max(1, Math.round(height * dpr));
+      if (canvas.width !== pixelW || canvas.height !== pixelH) {
+        canvas.width = pixelW;
+        canvas.height = pixelH;
+        maskCanvas.width = pixelW;
+        maskCanvas.height = pixelH;
+      }
+      const { color, mask } = getRects();
+      const sourceW = video.videoWidth;
+      const sourceH = video.videoHeight;
+      const colorW = sourceW * color[2];
+      const colorH = sourceH * color[3];
+      if (!sourceW || !sourceH || !colorW || !colorH) return;
+      const drawW = pixelW;
+      const drawH = drawW / (colorW / colorH);
+      const top = (pixelH - drawH) / 2;
+      canvasCtx.clearRect(0, 0, pixelW, pixelH);
+      maskCtx.clearRect(0, 0, pixelW, pixelH);
+      canvasCtx.drawImage(video, sourceW * color[0], sourceH * color[1], colorW, colorH, 0, top, drawW, drawH);
+      maskCtx.drawImage(video, sourceW * mask[0], sourceH * mask[1], sourceW * mask[2], sourceH * mask[3], 0, top, drawW, drawH);
+      try {
+        const colorFrame = canvasCtx.getImageData(0, 0, pixelW, pixelH);
+        const maskFrame = maskCtx.getImageData(0, 0, pixelW, pixelH);
+        const pixels = colorFrame.data;
+        const maskPixels = maskFrame.data;
+        for (let i = 0; i < pixels.length; i += 4) {
+          pixels[i + 3] = Math.max(0, Math.min(255, Math.round(((maskPixels[i + 1] / 255 - 0.02) / 0.96) * 255)));
+        }
+        canvasCtx.putImageData(colorFrame, 0, 0);
+      } catch {
+        if (!finished) {
+          finished = true;
+          onFail(fx.key);
+        }
+      }
+    };
+
+    const renderFrame = () => {
+      if (finished) return;
+      if (hasAlpha) drawAlphaFrame();
+      if (!finished) frameId = window.requestAnimationFrame(renderFrame);
+    };
 
     const finish = () => {
       if (finished) return;
       finished = true;
-      video.style.opacity = '0';
+      if (frameId) window.cancelAnimationFrame(frameId);
+      if (canvas) canvas.style.opacity = '0';
+      else video.style.opacity = '0';
       window.setTimeout(() => onDone(fx.key), VIDEO_FADE_OUT_MS);
     };
     const start = () => {
@@ -363,15 +448,22 @@ function WebVideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; on
           if (finished) return;
           started = true;
           release = holdLowQuality();
-          video.style.opacity = '1';
-          const ms = Number.isFinite(video.duration) && video.duration > 0
-            ? Math.min(video.duration * 1000, VIDEO_MAX_MS) : VIDEO_MAX_MS;
+          if (hasAlpha) {
+            drawAlphaFrame();
+            if (canvas) canvas.style.opacity = '1';
+            frameId = window.requestAnimationFrame(renderFrame);
+          } else video.style.opacity = '1';
+          const ms = Number.isFinite(video.duration) && video.duration > 0 ? Math.min(video.duration * 1000, VIDEO_MAX_MS) : VIDEO_MAX_MS;
           finishTimer = setTimeout(finish, Math.max(900, ms - VIDEO_FADE_OUT_MS));
-        }).catch(() => { /* retry on the next media readiness event */ });
+        }).catch(() => {});
       } else {
         started = true;
         release = holdLowQuality();
-        video.style.opacity = '1';
+        if (hasAlpha) {
+          drawAlphaFrame();
+          if (canvas) canvas.style.opacity = '1';
+          frameId = window.requestAnimationFrame(renderFrame);
+        } else video.style.opacity = '1';
       }
     };
     video.addEventListener('canplay', start);
@@ -386,17 +478,20 @@ function WebVideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; on
       clearTimeout(failTimer);
       clearTimeout(safetyTimer);
       if (finishTimer) clearTimeout(finishTimer);
+      if (frameId) window.cancelAnimationFrame(frameId);
       release?.();
       video.pause();
       video.removeAttribute('src');
       video.load();
       video.remove();
+      canvas?.remove();
+      maskCanvas?.remove();
     };
-  }, [fx.key, fx.videoUrl, onDone, onFail]);
+  }, [fx.key, fx.videoUrl, fx.alphaUrl, fx.alphaLayout, onDone, onFail]);
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {fx.blend && fx.dim ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,4,20,0.82)' }]} /> : null}
+      {!fx.alphaUrl && fx.blend && fx.dim ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(8,4,20,' + (fx.dimAlpha ?? 0.82) + ')' }]} /> : null}
       <View ref={hostRef} style={StyleSheet.absoluteFill} />
     </View>
   );
