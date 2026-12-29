@@ -330,106 +330,66 @@ function WebVideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; on
     let finishTimer: ReturnType<typeof setTimeout> | undefined;
     let frameId = 0;
     let canvas: HTMLCanvasElement | null = null;
-    let canvasCtx: CanvasRenderingContext2D | null = null;
-    let maskCanvas: HTMLCanvasElement | null = null;
-    let maskCtx: CanvasRenderingContext2D | null = null;
+    let gl: WebGLRenderingContext | null = null;
+    let texture: WebGLTexture | null = null;
+    let program: WebGLProgram | null = null;
+    let frameId = 0;
     const hasAlpha = !!(fx.alphaUrl && fx.alphaLayout);
     const video = document.createElement('video');
-    video.crossOrigin = 'anonymous';
-    video.src = hasAlpha ? (fx.alphaUrl as string) : (fx.videoUrl as string);
-    video.autoplay = true;
-    video.muted = true;
-    video.defaultMuted = true;
-    video.playsInline = true;
-    video.preload = 'auto';
-    video.controls = false;
-    video.loop = false;
-    video.setAttribute('muted', '');
-    video.setAttribute('autoplay', '');
-    video.setAttribute('playsinline', '');
-    video.setAttribute('webkit-playsinline', '');
-
-    if (hasAlpha) {
-      canvas = document.createElement('canvas');
-      canvas.setAttribute('aria-hidden', 'true');
-      Object.assign(canvas.style, {
-        position: 'absolute', inset: '0', width: '100%', height: '100%',
-        background: 'transparent', opacity: '0', transition: 'opacity 350ms ease',
-        pointerEvents: 'none'
-      });
-      host.appendChild(canvas);
-      canvasCtx = canvas.getContext('2d', { willReadFrequently: true });
-      maskCanvas = document.createElement('canvas');
-      maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
-    } else {
-      Object.assign(video.style, {
-        position: 'absolute', inset: '0', width: '100%', height: '100%',
-        objectFit: 'contain', background: 'transparent', mixBlendMode: 'screen',
-        opacity: '0', transition: 'opacity 350ms ease', pointerEvents: 'none'
-      });
-      host.appendChild(video);
-    }
-
+    video.crossOrigin = 'anonymous'; video.src = hasAlpha ? (fx.alphaUrl as string) : (fx.videoUrl as string);
+    video.autoplay = true; video.muted = true; video.defaultMuted = true; video.playsInline = true; video.preload = 'auto'; video.controls = false; video.loop = false;
+    video.setAttribute('muted', ''); video.setAttribute('autoplay', ''); video.setAttribute('playsinline', ''); video.setAttribute('webkit-playsinline', '');
     const getRects = () => {
       const layout = fx.alphaLayout || 'half';
       if (layout === 'half-r') return { color: [0.5, 0, 0.5, 1], mask: [0, 0, 0.5, 1] };
       if (layout.startsWith('vap:')) {
-        const values = layout.slice(4).split(',').map((v) => Number(v.trim()));
-        if (values.length === 8 && values.every((v) => Number.isFinite(v) && v >= 0 && v <= 1)) {
-          return { color: values.slice(0, 4), mask: values.slice(4, 8) };
-        }
+        const v = layout.slice(4).split(',').map((x) => Number(x.trim()));
+        if (v.length === 8 && v.every((x) => Number.isFinite(x) && x >= 0 && x <= 1) && v[2] > 0 && v[3] > 0 && v[6] > 0 && v[7] > 0) return { color: v.slice(0, 4), mask: v.slice(4, 8) };
       }
       return { color: [0, 0, 0.5, 1], mask: [0.5, 0, 0.5, 1] };
     };
-
+    const compileShader = (ctx: WebGLRenderingContext, type: number, source: string) => {
+      const sh = ctx.createShader(type); if (!sh) throw new Error('WebGL shader allocation failed');
+      ctx.shaderSource(sh, source); ctx.compileShader(sh);
+      if (!ctx.getShaderParameter(sh, ctx.COMPILE_STATUS)) { const msg = ctx.getShaderInfoLog(sh) || 'Shader compile failed'; ctx.deleteShader(sh); throw new Error(msg); }
+      return sh;
+    };
+    const initWebGl = () => {
+      if (!canvas) return;
+      gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false }) as WebGLRenderingContext | null;
+      if (!gl) throw new Error('WebGL unavailable');
+      const vs = compileShader(gl, gl.VERTEX_SHADER, `attribute vec2 aPosition; attribute vec2 aUv; uniform vec2 uScale; varying vec2 vUv; void main(){ gl_Position=vec4(aPosition*uScale,0.0,1.0); vUv=aUv; }`);
+      const fs = compileShader(gl, gl.FRAGMENT_SHADER, `precision mediump float; uniform sampler2D uVideo; uniform vec4 uColor; uniform vec4 uMask; uniform vec2 uPad; varying vec2 vUv; vec2 inRect(vec4 r){ vec2 p=vec2(r.x+vUv.x*r.z,r.y+(1.0-vUv.y)*r.w); p=clamp(p,r.xy+uPad,r.xy+r.zw-uPad); return vec2(p.x,1.0-p.y); } void main(){ vec3 rgb=texture2D(uVideo,inRect(uColor)).rgb; float a=clamp((texture2D(uVideo,inRect(uMask)).g-0.02)/0.96,0.0,1.0); gl_FragColor=vec4(rgb*a,a); }`);
+      program = gl.createProgram(); if (!program) throw new Error('WebGL program allocation failed');
+      gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || 'WebGL link failed');
+      gl.deleteShader(vs); gl.deleteShader(fs); gl.useProgram(program);
+      const buffer=gl.createBuffer(); if(!buffer) throw new Error('WebGL buffer allocation failed');
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffer); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,0,0,1,-1,1,0,-1,1,0,1,1,1,1,1]),gl.STATIC_DRAW);
+      const stride=4*Float32Array.BYTES_PER_ELEMENT; const pos=gl.getAttribLocation(program,'aPosition'); const uv=gl.getAttribLocation(program,'aUv');
+      gl.enableVertexAttribArray(pos); gl.vertexAttribPointer(pos,2,gl.FLOAT,false,stride,0); gl.enableVertexAttribArray(uv); gl.vertexAttribPointer(uv,2,gl.FLOAT,false,stride,2*Float32Array.BYTES_PER_ELEMENT);
+      texture=gl.createTexture(); if(!texture) throw new Error('WebGL texture allocation failed');
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,0);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0,0,0,0); gl.uniform1i(gl.getUniformLocation(program,'uVideo'),0);
+    };
+    if (hasAlpha) {
+      canvas=document.createElement('canvas'); canvas.setAttribute('aria-hidden','true');
+      Object.assign(canvas.style,{position:'absolute',inset:'0',display:'block',width:'100%',height:'100%',background:'transparent',opacity:'0',transition:'opacity 350ms ease',pointerEvents:'none'}); host.appendChild(canvas);
+      try { initWebGl(); } catch(error) { console.error('[Amora Gift Alpha] WebGL initialization failed',{giftKey:fx.key,alphaUrl:fx.alphaUrl,error}); onFail(fx.key); return () => { video.pause(); video.removeAttribute('src'); video.load(); canvas?.remove(); }; }
+    } else {
+      Object.assign(video.style,{position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:'contain',background:'transparent',mixBlendMode:'screen',opacity:'0',transition:'opacity 350ms ease',pointerEvents:'none'}); host.appendChild(video);
+    }
     const drawAlphaFrame = () => {
-      if (!canvas || !canvasCtx || !maskCanvas || !maskCtx || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
-      const width = Math.max(1, host.clientWidth);
-      const height = Math.max(1, host.clientHeight);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const pixelW = Math.max(1, Math.round(width * dpr));
-      const pixelH = Math.max(1, Math.round(height * dpr));
-      if (canvas.width !== pixelW || canvas.height !== pixelH) {
-        canvas.width = pixelW;
-        canvas.height = pixelH;
-        maskCanvas.width = pixelW;
-        maskCanvas.height = pixelH;
-      }
-      const { color, mask } = getRects();
-      const sourceW = video.videoWidth;
-      const sourceH = video.videoHeight;
-      const colorW = sourceW * color[2];
-      const colorH = sourceH * color[3];
-      if (!sourceW || !sourceH || !colorW || !colorH) return;
-      const drawW = pixelW;
-      const drawH = drawW / (colorW / colorH);
-      const top = (pixelH - drawH) / 2;
-      canvasCtx.clearRect(0, 0, pixelW, pixelH);
-      maskCtx.clearRect(0, 0, pixelW, pixelH);
-      canvasCtx.drawImage(video, sourceW * color[0], sourceH * color[1], colorW, colorH, 0, top, drawW, drawH);
-      maskCtx.drawImage(video, sourceW * mask[0], sourceH * mask[1], sourceW * mask[2], sourceH * mask[3], 0, top, drawW, drawH);
-      try {
-        const colorFrame = canvasCtx.getImageData(0, 0, pixelW, pixelH);
-        const maskFrame = maskCtx.getImageData(0, 0, pixelW, pixelH);
-        const pixels = colorFrame.data;
-        const maskPixels = maskFrame.data;
-        for (let i = 0; i < pixels.length; i += 4) {
-          pixels[i + 3] = Math.max(0, Math.min(255, Math.round(((maskPixels[i + 1] / 255 - 0.02) / 0.96) * 255)));
-        }
-        canvasCtx.putImageData(colorFrame, 0, 0);
-      } catch (error) {
-        if (!finished) {
-          finished = true;
-          console.error('[Amora Gift Alpha] Canvas alpha extraction failed', {
-            giftKey: fx.key,
-            alphaUrl: fx.alphaUrl,
-            videoWidth: video.videoWidth,
-            videoHeight: video.videoHeight,
-            error,
-          });
-          onFail(fx.key);
-        }
-      }
+      if(!canvas||!gl||!program||!texture||video.readyState<HTMLMediaElement.HAVE_CURRENT_DATA) return;
+      const dpr=Math.min(window.devicePixelRatio||1,2); const w=Math.max(1,Math.round(Math.max(1,host.clientWidth)*dpr)); const h=Math.max(1,Math.round(Math.max(1,host.clientHeight)*dpr));
+      if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+      const {color,mask}=getRects(); const sw=video.videoWidth; const sh=video.videoHeight; const cw=sw*color[2]; const ch=sh*color[3]; if(!sw||!sh||!cw||!ch)return;
+      // Same geometry and mask math as Android AlphaVideoView's OpenGL fragment shader.
+      const scaleY=(w/h)/(cw/ch); gl.viewport(0,0,w,h); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(program);
+      gl.uniform2f(gl.getUniformLocation(program,'uScale'),1,scaleY); gl.uniform4f(gl.getUniformLocation(program,'uColor'),color[0],color[1],color[2],color[3]); gl.uniform4f(gl.getUniformLocation(program,'uMask'),mask[0],mask[1],mask[2],mask[3]); gl.uniform2f(gl.getUniformLocation(program,'uPad'),1/sw,1/sh);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,texture); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,video); gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     };
 
     const renderFrame = () => {
