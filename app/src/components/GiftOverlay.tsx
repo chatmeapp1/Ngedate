@@ -92,7 +92,10 @@ export function GiftOverlay() {
 
   const current = queue[0];
   // Video gift gagal dimuat: lewati saja (banner gift tetap tampil). Tidak ada efek pengganti yang memenuhi layar.
-  const skipCurrent = !!current && current.kind !== 'wa' && !!current.videoUrl && videoFailed.includes(current.key);
+  // Web must not fall back to the opaque black-matte MP4 when an alpha video fails.
+  // That fallback is exactly what creates a large black rectangle around the gift.
+  const webAlphaFailed = Platform.OS === 'web' && !!current && current.kind === 'gift' && !!current.alphaUrl && !!current.alphaLayout && alphaFailed.includes(current.key);
+  const skipCurrent = !!current && current.kind !== 'wa' && ((!!current.videoUrl && videoFailed.includes(current.key)) || webAlphaFailed);
   useEffect(() => {
     if (skipCurrent && current) done(current.key);
   }, [skipCurrent, current, done]);

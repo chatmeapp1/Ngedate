@@ -417,9 +417,16 @@ function WebVideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; on
           pixels[i + 3] = Math.max(0, Math.min(255, Math.round(((maskPixels[i + 1] / 255 - 0.02) / 0.96) * 255)));
         }
         canvasCtx.putImageData(colorFrame, 0, 0);
-      } catch {
+      } catch (error) {
         if (!finished) {
           finished = true;
+          console.error('[Amora Gift Alpha] Canvas alpha extraction failed', {
+            giftKey: fx.key,
+            alphaUrl: fx.alphaUrl,
+            videoWidth: video.videoWidth,
+            videoHeight: video.videoHeight,
+            error,
+          });
           onFail(fx.key);
         }
       }
