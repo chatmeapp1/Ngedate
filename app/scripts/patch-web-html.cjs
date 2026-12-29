@@ -85,7 +85,7 @@ html = html.replace(/<\/body>/i, swRegistration + '\n</body>');
 
 const installBanner = [
   '<style id="amora-pwa-install-style">',
-  '#amora-pwa-install { position: fixed; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 2147483000; display: none; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid rgba(205,166,255,.42); border-radius: 18px; background: linear-gradient(110deg,#211033,#10091b 70%); color: #fff; box-shadow: 0 8px 30px rgba(0,0,0,.48); font: 600 14px/1.35 system-ui,-apple-system,sans-serif; }',
+  '#amora-pwa-install { position: fixed; left: 16px; right: 16px; top: calc(12px + env(safe-area-inset-top)); z-index: 2147483000; display: none; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid rgba(205,166,255,.42); border-radius: 18px; background: linear-gradient(110deg,#211033,#10091b 70%); color: #fff; box-shadow: 0 8px 30px rgba(0,0,0,.48); font: 600 14px/1.35 system-ui,-apple-system,sans-serif; }',
   '#amora-pwa-install.is-visible { display: flex; }',
   '#amora-pwa-install .amora-install-copy { flex: 1; min-width: 0; }',
   '#amora-pwa-install .amora-install-title { font-size: 14px; font-weight: 750; }',
@@ -94,8 +94,8 @@ const installBanner = [
   '#amora-pwa-install .amora-install-close { width: 36px; min-width: 36px; min-height: 36px; padding: 0; border-radius: 50%; background: rgba(255,255,255,.12); color: #fff; font-size: 19px; }',
   '</style>',
   '<aside id="amora-pwa-install" role="region" aria-label="Install Amora Live">',
-  '  <div class="amora-install-copy"><div class="amora-install-title">Pasang Amora Live</div><div class="amora-install-subtitle">Install aplikasi agar lebih mudah dibuka dari layar utama.</div></div>',
-  '  <button type="button" id="amora-install-button">Install</button>',
+  '  <div class="amora-install-copy"><div class="amora-install-title">Install Amora Live</div><div class="amora-install-subtitle">Pasang aplikasi agar Host mudah membuka Amora Live dari layar utama.</div></div>',
+  '  <button type="button" id="amora-install-button">INSTALL</button>',
   '  <button type="button" class="amora-install-close" id="amora-install-close" aria-label="Tutup">×</button>',
   '<div id="amora-install-toast" role="status" aria-live="polite" style="display:none;position:fixed;left:20px;right:20px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:2147483001;padding:12px 16px;border-radius:12px;background:#292333;color:#fff;text-align:center;font:13px/1.4 system-ui;box-shadow:0 4px 20px #0008"></div>',
   '</aside>',
