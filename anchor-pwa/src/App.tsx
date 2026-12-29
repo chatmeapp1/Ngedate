@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AgoraRTC, { type IAgoraRTCClient, type ICameraVideoTrack, type IMicrophoneAudioTrack } from 'agora-rtc-sdk-ng';
-import { Camera, CircleStop, LogOut, MessageCircle, Mic, MicOff, Radio, ShieldCheck, Sparkles, UserRound, Video, Crown, Globe, Zap, Gem, Heart, Eye, Send, ArrowLeft, Trash2, CheckCircle2, UserPlus, UserCheck } from 'lucide-react';
+import { Download, Camera, CircleStop, LogOut, MessageCircle, Mic, MicOff, Radio, ShieldCheck, Sparkles, UserRound, Video, Crown, Globe, Zap, Gem, Heart, Eye, Send, ArrowLeft, Trash2, CheckCircle2, UserPlus, UserCheck } from 'lucide-react';
 import { api, login, request, restoreSession, saveSession } from './api';
 import { io } from 'socket.io-client';
 import GiftAlphaVideo from './GiftAlphaVideo';
@@ -14,6 +14,7 @@ type Moment = { id:number; body:string|null; imageUrl:string|null; views:number;
 type MomentComment = { id:number; body:string; createdAt:string; user:{id:number;displayName:string;avatarUrl:string|null;verified:boolean;role:string;level:number|null} };
 type Conversation = { id:number; role:string; peer?:{id:number;displayName:string;avatarUrl:string|null;online:boolean}; unread:number; lastMessagePreview:string|null };
 type ChatGift = { id?:number; name?:string; icon?:string|null; imageUrl?:string|null; animationUrl?:string|null; animationBlend?:boolean; animationAlphaUrl?:string|null; animationAlphaLayout?:string|null; soundUrl?:string|null; category?:string|null; price?:number|null; count?:number|null; hostIncome?:number|null };
+type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }> };
 type ChatMessage = { id:number; conversationId?:number; senderId:number|null; type:string; body:string|null; createdAt:string; gift?:ChatGift|null; hostIncome?:number|null; price?:number; mediaPrice:number; mediaPrivate:boolean; mediaUrl?:string|null; mediaUnlocked?:boolean; mediaReview?:string|null; }
 function chatGiftOf(message: ChatMessage): ChatGift | null { return (message as ChatMessage & { gift?: ChatGift | null }).gift ?? null; }
 type GiftItem = { id:number; name:string; icon:string|null; imageUrl:string|null; price:number; category:string; jackpot?:boolean; hostIncome?:number|null };
@@ -35,6 +36,10 @@ function ChartBars(){ return <svg viewBox="0 0 24 24" aria-hidden="true"><path d
 
 export default function App() {
   const [signedIn, setSignedIn] = useState(restoreSession());
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isPwaInstalled, setIsPwaInstalled] = useState(false);
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
+  const isIosDevice = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const [profile, setProfile] = useState<HostProfile | null>(null);
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
@@ -105,6 +110,16 @@ export default function App() {
     setProfile(me);
     const mine = await api.get<LiveMine>('/api/live/mine');
     setProvider(mine.provider);
+  }, []);
+
+  useEffect(() => {
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    setIsPwaInstalled(standalone);
+    const onBeforeInstall = (event: Event) => { event.preventDefault(); setInstallPrompt(event as BeforeInstallPromptEvent); };
+    const onInstalled = () => { setIsPwaInstalled(true); setInstallPrompt(null); setShowInstallHelp(false); };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => { window.removeEventListener('beforeinstallprompt', onBeforeInstall); window.removeEventListener('appinstalled', onInstalled); };
   }, []);
 
   useEffect(() => {
@@ -356,6 +371,17 @@ export default function App() {
   async function loadGiftPanel(){setGiftOpen(true);if(giftItems.length)return;try{setGiftItems(await api.get<GiftItem[]>('/api/gifts'));}catch(e){setChatError(e instanceof Error?e.message:'Gift gagal dimuat');}}
   async function requestGift(g:GiftItem){if(!activeConversation||chatBusy)return;setChatBusy(true);try{const r=await api.post<{message:ChatMessage}>('/api/conversations/'+activeConversation.id+'/gift-requests',{giftId:g.id});setChatMessages(old=>old.concat(r.message));setGiftOpen(false);}catch(e){setChatError(e instanceof Error?e.message:'Permintaan gift gagal');}finally{setChatBusy(false);}}
   async function sendPrivateMedia(file:File){if(!activeConversation||chatBusy)return;const fd=new FormData();fd.append('file',file);fd.append('price',String(Math.max(0,Number(privatePrice)||0)));setChatBusy(true);try{const r=await request<{message:ChatMessage}>('/api/conversations/'+activeConversation.id+'/private-media',{method:'POST',body:fd});setChatMessages(old=>old.concat(r.message));setPrivateOpen(false);}catch(e){setChatError(e instanceof Error?e.message:'Media privat gagal dikirim');}finally{setChatBusy(false);}}
+  async function installPwa() {
+    if (!installPrompt) { setShowInstallHelp((visible) => !visible); return; }
+    try {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      setInstallPrompt(null);
+      if (choice.outcome === 'accepted') setShowInstallHelp(false);
+      else setShowInstallHelp(true);
+    } catch { setShowInstallHelp(true); }
+  }
+
   async function handleLogin(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     try { await login(loginId, password); setPassword(''); setSignedIn(true); }
@@ -458,6 +484,17 @@ export default function App() {
   }
   return <main className={`app-shell ${tab === 'moments' && selectedMoment ? 'moment-detail-open' : ''} ${selectedUser ? 'profile-open' : ''}`}>
     <div className="app-scroll">
+      {!isPwaInstalled && <aside className="pwa-install-banner">
+        <div className="pwa-install-copy">
+          <span className="pwa-install-icon"><Download size={20}/></span>
+          <span><b>Install Amora Live</b><small>Pasang aplikasi agar Host mudah membuka Live Studio.</small></span>
+        </div>
+        <button type="button" className="pwa-install-button" onClick={() => void installPwa()}>{installPrompt ? 'INSTALL' : 'CARA INSTALL'}</button>
+        {showInstallHelp && <div className="pwa-install-help">
+          {isIosDevice ? 'Di Safari, ketuk Bagikan lalu pilih “Add to Home Screen” / “Tambahkan ke Layar Utama”.' : 'Di Chrome, ketuk menu ⋮ di kanan atas lalu pilih “Install app” / “Tambahkan ke layar utama”.'}
+          <button type="button" onClick={() => setShowInstallHelp(false)} aria-label="Tutup petunjuk install">Tutup</button>
+        </div>}
+      </aside>}
       <header className={`home-header ${tab === 'moments' || tab === 'messages' ? 'moments-hidden' : ''}`}>
         <div className="amora-wordmark"><img src={HOME_ASSET + 'logo.webp'} alt="Amora"/></div>
         <div className="header-actions"><button aria-label="Peringkat"><img src={HOME_ASSET + 'trophy.webp'} alt=""/></button><button aria-label="Cari"><img src={HOME_ASSET + 'search.webp'} alt=""/></button></div>
