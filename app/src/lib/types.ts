@@ -528,6 +528,13 @@ export interface AgoraJoinInfo {
   uid: number;
   token: string | null;
 }
+/** Data masuk room LiveKit (server sendiri). token null bila server belum diisi API key/secret. */
+export interface LiveKitJoinInfo {
+  url: string;
+  room: string;
+  identity: string;
+  token: string | null;
+}
 
 /** Gift tantangan host: gift + teks, tampil di room live */
 export interface LiveChallenge {
@@ -546,9 +553,11 @@ export interface LiveDetail extends LiveItem {
   pk?: PkState | null;
   /** penonton yang baru bergabung (60 detik terakhir), untuk layar yang tersambung ulang */
   joins?: { key: string; at: string; user: { id: number; displayName: string; avatarUrl: string | null; vip: number; level?: number } }[];
-  provider?: 'mediamtx' | 'agora';
+  provider?: 'mediamtx' | 'agora' | 'livekit';
   /** data masuk channel Agora untuk penonton (hanya saat provider agora dan siaran live) */
   agora?: AgoraJoinInfo | null;
+  /** data masuk room LiveKit untuk penonton (hanya saat provider livekit dan siaran live) */
+  livekit?: LiveKitJoinInfo | null;
   /** room tiket: true = belum bayar tiket (hanya info tiket yang tersedia) */
   locked?: boolean;
   ticket?: { giftId: number; name: string; icon: string | null; imageUrl: string | null; price: number } | null;
@@ -564,10 +573,11 @@ export interface LiveIngest {
   status: 'waiting' | 'live';
   title: string;
   publicId: string;
-  provider?: 'mediamtx' | 'agora';
+  provider?: 'mediamtx' | 'agora' | 'livekit';
   rtmpUrl: string | null;
   streamKey: string | null;
   agora?: AgoraJoinInfo | null;
+  livekit?: LiveKitJoinInfo | null;
 }
 export interface LiveCurrent {
   id: number;

@@ -24,30 +24,7 @@ import { useLiveRoom } from '@/lib/useLiveRoom';
 import { api, errorMessage, getSiteUrl, imageForm } from '@/lib/api';
 import { pickImage } from '@/lib/pickImage';
 import type { AgoraJoinInfo, LiveIngest } from '@/lib/types';
-
-declare global {
-  interface Window { AgoraRTC?: any; }
-}
-
-const AGORA_WEB_SDK = 'https://download.agora.io/sdk/release/AgoraRTC_N-4.24.10.js';
-
-function loadAgoraWeb(): Promise<any> {
-  if (typeof window === 'undefined') return Promise.reject(new Error('Agora Web hanya tersedia di browser.'));
-  if (window.AgoraRTC) return Promise.resolve(window.AgoraRTC);
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>('script[data-amora-agora-web]');
-    const script = existing ?? document.createElement('script');
-    const fail = () => reject(new Error('Gagal memuat Agora Web SDK. Periksa koneksi internet lalu coba lagi.'));
-    script.addEventListener('load', () => window.AgoraRTC ? resolve(window.AgoraRTC) : fail(), { once: true });
-    script.addEventListener('error', fail, { once: true });
-    if (!existing) {
-      script.src = AGORA_WEB_SDK;
-      script.async = true;
-      script.dataset.amoraAgoraWeb = '1';
-      document.head.appendChild(script);
-    }
-  });
-}
+import { loadRtcWeb } from '@/lib/rtcWeb.web';
 
 export default function LiveHostWeb() {
   const { user, setUser } = useAuth();
@@ -56,7 +33,8 @@ export default function LiveHostWeb() {
   const [busy, setBusy] = useState(false);
   const [liveId, setLiveId] = useState<number | null>(null);
   const [status, setStatus] = useState('Aktifkan kamera untuk melihat pratinjau.');
-  const [provider, setProvider] = useState<'agora' | 'mediamtx' | null>(null);
+  const [provider, setProvider] = useState<'agora' | 'livekit' | 'mediamtx' | null>(null);
+  const providerRef = useRef<'agora' | 'livekit' | 'mediamtx' | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [previewReady, setPreviewReady] = useState(false);
   const [policyOpen, setPolicyOpen] = useState(false);
@@ -132,6 +110,19 @@ export default function LiveHostWeb() {
     setPreviewReady(false);
   }, []);
 
+  /** Penyedia live dari server (Agora / LiveKit). Track kamera harus dibuat dengan SDK yang sama dengan saat siaran. */
+  const ensureProvider = useCallback(async () => {
+    if (providerRef.current) return providerRef.current;
+    const r = await api.get<{ provider: 'agora' | 'livekit' | 'mediamtx' }>('/api/live/mine');
+    providerRef.current = r.provider;
+    setProvider(r.provider);
+    return r.provider;
+  }, []);
+  const loadSdk = useCallback(async () => {
+    const p = await ensureProvider();
+    return loadRtcWeb(p === 'livekit' ? 'livekit' : 'agora');
+  }, [ensureProvider]);
+
   const attachPreview = useCallback(() => {
     const camera = tracksRef.current.find((track) => track.trackMediaType === 'video') || tracksRef.current[1];
     const el = document.getElementById('amora-agora-web-preview');
@@ -203,7 +194,7 @@ export default function LiveHostWeb() {
     setBusy(true);
     setStatus('Meminta izin kamera dan mikrofon…');
     try {
-      const AgoraRTC = await loadAgoraWeb();
+      const AgoraRTC = await loadSdk();
       const [mic, camera] = await AgoraRTC.createMicrophoneAndCameraTracks(
         { encoderConfig: 'music_standard' },
         { encoderConfig: '480p_1', optimizationMode: 'detail', facingMode: cameraFacing }
@@ -269,7 +260,7 @@ export default function LiveHostWeb() {
     if (busy) return;
     const next = cameraFacing === 'user' ? 'environment' : 'user';
     try {
-      const AgoraRTC = await loadAgoraWeb();
+      const AgoraRTC = await loadSdk();
       const devices = cameraDevices.length ? cameraDevices : await AgoraRTC.getCameras();
       const preferred = devices.find((d: any) => next === 'user' ? /front|facetime|user/i.test(d.label) : /back|rear|environment/i.test(d.label));
       const camera = tracksRef.current[1];
@@ -285,7 +276,8 @@ export default function LiveHostWeb() {
 
   const loadMine = useCallback(async () => {
     try {
-      const r = await api.get<{ current: { id: number; status: string } | null; provider: 'agora' | 'mediamtx' }>('/api/live/mine');
+      const r = await api.get<{ current: { id: number; status: string } | null; provider: 'agora' | 'livekit' | 'mediamtx' }>('/api/live/mine');
+      providerRef.current = r.provider;
       setProvider(r.provider);
       if (r.current?.id) setStatus('Masih ada sesi live yang tercatat. Akhiri dari perangkat yang memulainya.');
     } catch (e) { setStatus(errorMessage(e)); }
@@ -322,15 +314,24 @@ export default function LiveHostWeb() {
       const r = await api.post<LiveIngest>('/api/live/start', { title: title.trim() });
       setStatus('DEBUG 2/5: API start berhasil, memeriksa token Agora…');
       createdLiveId = r.id;
-      const info = r.agora as AgoraJoinInfo | null | undefined;
-      if (r.provider !== 'agora' || !info) throw new Error('Provider live backend bukan Agora. PWA ini hanya disiapkan untuk provider Agora; backend tidak diubah.');
-      if (!info.token) throw new Error('Token Agora tidak tersedia. Periksa konfigurasi App Certificate pada server.');
-      const AgoraRTC = await loadAgoraWeb();
+      const lk = r.provider === 'livekit' ? r.livekit : null;
+      const info = r.provider === 'agora' ? (r.agora as AgoraJoinInfo | null | undefined) : null;
+      if (!lk && !info) throw new Error('Provider live di server bukan Agora / LiveKit (RTMP tidak didukung di PWA).');
+      if (lk && !lk.token) throw new Error('Token LiveKit tidak tersedia. Periksa LIVEKIT_API_KEY / LIVEKIT_API_SECRET di server.');
+      if (info && !info.token) throw new Error('Token Agora tidak tersedia. Periksa konfigurasi App Certificate pada server.');
+      if (providerRef.current !== r.provider) {
+        // Server berganti penyedia setelah kamera dinyalakan: buat ulang track dengan SDK yang sesuai
+        await cleanupRtc();
+        providerRef.current = r.provider ?? null;
+        setProvider(r.provider ?? null);
+      }
+      const AgoraRTC = await loadSdk();
       const client = AgoraRTC.createClient({ mode: 'live', codec: 'vp8' });
       clientRef.current = client;
       setStatus('DEBUG 3/5: Mengatur role host dan bergabung ke channel Agora…');
       await client.setClientRole('host');
-      await client.join(info.appId, info.channel, info.token, info.uid);
+      if (lk) await client.join(lk.url, lk.room, lk.token, lk.identity);
+      else await client.join(info!.appId, info!.channel, info!.token, info!.uid);
       setStatus('DEBUG 4/5: Agora JOIN berhasil, menyiapkan video dan audio…');
       const beautyMediaTrack = beautyStream?.getVideoTracks?.()[0];
       if (beautyMediaTrack && beautyMediaTrack.readyState === 'live') {

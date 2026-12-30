@@ -20,32 +20,9 @@ import { useLiveRoom } from '@/lib/useLiveRoom';
 import { useLiveTools } from '@/lib/liveTools';
 import { useAuth } from '@/context/auth';
 import type { Gift } from '@/lib/types';
+import { loadRtcWeb } from '@/lib/rtcWeb.web';
 
-declare global {
-  interface Window { AgoraRTC?: any; }
-}
-
-const AGORA_WEB_SDK = 'https://download.agora.io/sdk/release/AgoraRTC_N-4.24.10.js';
-
-function loadAgoraWeb(): Promise<any> {
-  if (typeof window === 'undefined') return Promise.reject(new Error('Agora Web hanya tersedia di browser.'));
-  if (window.AgoraRTC) return Promise.resolve(window.AgoraRTC);
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>('script[data-amora-agora-web]');
-    const script = existing ?? document.createElement('script');
-    const fail = () => reject(new Error('Gagal memuat Agora Web SDK. Periksa koneksi internet.'));
-    script.addEventListener('load', () => window.AgoraRTC ? resolve(window.AgoraRTC) : fail(), { once: true });
-    script.addEventListener('error', fail, { once: true });
-    if (!existing) {
-      script.src = AGORA_WEB_SDK;
-      script.async = true;
-      script.dataset.amoraAgoraWeb = '1';
-      document.head.appendChild(script);
-    }
-  });
-}
-
-/** Viewer PWA memakai komponen Live Expo yang sama; hanya pemutar Agora yang khusus browser. */
+/** Viewer PWA memakai komponen Live Expo yang sama; hanya pemutar video (Agora / LiveKit) yang khusus browser. */
 export default function LiveRoomWeb() {
   const { id, avatar } = useLocalSearchParams<{ id: string; avatar?: string }>();
   const liveId = Number(id);
@@ -81,14 +58,17 @@ export default function LiveRoomWeb() {
     let cancelled = false;
     let client: any = null;
     const join = async () => {
-      if (!detail?.agora || ended || detail.locked) return;
-      if (!detail.agora.token) {
-        setRtcError('Token Agora untuk penonton tidak tersedia.');
+      if (ended || detail?.locked) return;
+      const lk = detail?.provider === 'livekit' ? detail.livekit : null;
+      const ag = detail?.provider === 'livekit' ? null : detail?.agora;
+      if (!lk && !ag) return;
+      if (!(lk || ag)!.token) {
+        setRtcError('Token siaran untuk penonton tidak tersedia.');
         return;
       }
-      setRtcError('Menghubungkan ke siaran Agora…');
+      setRtcError('Menghubungkan ke siaran…');
       try {
-        const AgoraRTC = await loadAgoraWeb();
+        const AgoraRTC = await loadRtcWeb(lk ? 'livekit' : 'agora');
         if (cancelled) return;
         client = AgoraRTC.createClient({ mode: 'live', codec: 'vp8' });
         clientRef.current = client;
@@ -111,14 +91,15 @@ export default function LiveRoomWeb() {
           if (mediaType === 'video') setRtcReady(false);
         });
         client.on('user-left', () => setRtcReady(false));
-        await client.join(detail.agora.appId, detail.agora.channel, detail.agora.token, detail.agora.uid);
+        if (lk) await client.join(lk.url, lk.room, lk.token, lk.identity);
+        else await client.join(ag!.appId, ag!.channel, ag!.token, ag!.uid);
         if (cancelled) {
           await client.leave();
           return;
         }
         setRtcError('Terhubung. Menunggu video host…');
       } catch (e) {
-        if (!cancelled) setRtcError(e instanceof Error ? e.message : 'Tidak dapat terhubung ke Agora.');
+        if (!cancelled) setRtcError(e instanceof Error ? e.message : 'Tidak dapat terhubung ke siaran.');
         if (client) {
           try { await client.leave(); } catch { /* ignore */ }
           if (clientRef.current === client) clientRef.current = null;
@@ -130,7 +111,7 @@ export default function LiveRoomWeb() {
       cancelled = true;
       void leaveRtc();
     };
-  }, [detail?.agora?.appId, detail?.agora?.channel, detail?.agora?.uid, detail?.agora?.token, detail?.locked, ended, leaveRtc]);
+  }, [detail?.provider, detail?.agora?.appId, detail?.agora?.channel, detail?.agora?.uid, detail?.agora?.token, detail?.livekit?.room, detail?.livekit?.token, detail?.locked, ended, leaveRtc]);
 
   useEffect(() => {
     const client = clientRef.current;
