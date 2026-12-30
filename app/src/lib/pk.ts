@@ -9,6 +9,8 @@ export interface PkSide {
   top: { id: number; name: string; avatarUrl: string | null; coins: number }[];
   /** token untuk menonton channel lawan (hanya di detail siaran, saat PK aktif) */
   agora?: { appId: string; channel: string; uid: number; token: string | null };
+  /** token untuk menonton room lawan (provider livekit) */
+  livekit?: { url: string; room: string; identity: string; token: string | null };
 }
 
 /** Keadaan PK dari sudut pandang sebuah room: left = room itu sendiri, right = lawan. */

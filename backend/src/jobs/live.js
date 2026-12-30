@@ -4,7 +4,7 @@ const liveSnap = require('../services/liveSnap');
 
 /** Menyelaraskan status siaran dengan media server tiap beberapa detik. */
 function startLiveJob(intervalMs = 3000) {
-  if (config.liveProvider !== 'agora' && !config.liveMediaApi) return null;
+  if (config.liveProvider === 'mediamtx' && !config.liveMediaApi) return null;
   let running = false;
   const timer = setInterval(async () => {
     if (running) return;

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/I18nText';
 import { useAuth } from '@/context/auth';
 import { AgoraRemoteView, hasAgora } from '@/lib/agoraLive';
+import { hasLiveKit, LiveKitRemoteView } from '@/lib/livekitLive';
 import { closeMiniLive, useMiniLive } from '@/lib/miniLive';
 import { useLiveRoom } from '@/lib/useLiveRoom';
 
@@ -20,7 +21,7 @@ const H = 200;
 export function MiniLiveRoot() {
   const mini = useMiniLive();
   const { user } = useAuth();
-  if (!mini || !user || !hasAgora()) return null;
+  if (!mini || !user || !(hasAgora() || hasLiveKit())) return null;
   return <MiniWindow key={mini.liveId} liveId={mini.liveId} hostId={mini.hostId} avatar={mini.avatar} name={mini.name} />;
 }
 
@@ -71,9 +72,13 @@ function MiniWindow({ liveId, hostId, avatar, name }: { liveId: number; hostId: 
   return (
     <Animated.View {...pan.panHandlers} style={[s.box, { transform: pos.getTranslateTransform() }]}>
       {avatar ? <Image source={{ uri: avatar }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={20} /> : null}
-      {armed && detail?.agora && !ended && !detail.locked ? (
+      {armed && (detail?.livekit || detail?.agora) && !ended && !detail.locked ? (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <AgoraRemoteView join={detail.agora} hostUid={hostId} onVideo={setVideo} />
+          {detail.livekit && hasLiveKit() ? (
+            <LiveKitRemoteView join={detail.livekit} onVideo={setVideo} />
+          ) : detail.agora && hasAgora() ? (
+            <AgoraRemoteView join={detail.agora} hostUid={hostId} onVideo={setVideo} />
+          ) : null}
         </View>
       ) : null}
       {!video && !ended ? (

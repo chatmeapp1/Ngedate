@@ -24,7 +24,15 @@ module.exports = {
   refreshTokenDays: 30,
   // Interval pengecekan pesan yang belum dibalas (refund otomatis)
   // Penyedia live: 'mediamtx' (RTMP + LL-HLS, server sendiri) atau 'agora' (RTC, layanan Agora)
-  liveProvider: process.env.LIVE_PROVIDER === 'agora' ? 'agora' : 'mediamtx',
+  // atau 'livekit' (RTC, server LiveKit sendiri)
+  liveProvider: ['agora', 'livekit'].includes(process.env.LIVE_PROVIDER) ? process.env.LIVE_PROVIDER : 'mediamtx',
+  // LiveKit: alamat untuk app (wss://...), API key & secret (hanya di .env server), alamat API opsional (default sama dengan LIVEKIT_URL)
+  livekitUrl: process.env.LIVEKIT_URL || '',
+  livekitApiUrl: process.env.LIVEKIT_API_URL || '',
+  livekitApiKey: process.env.LIVEKIT_API_KEY || '',
+  livekitApiSecret: process.env.LIVEKIT_API_SECRET || '',
+  // Uji LiveKit: id host (dipisah koma) yang memakai LiveKit walau LIVE_PROVIDER masih agora. Host lain tidak berubah.
+  livekitTestHosts: (process.env.LIVEKIT_TEST_HOSTS || '').split(',').map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n > 0),
   agoraAppId: process.env.AGORA_APP_ID || '',
   // Kosong = proyek Agora mode 'App ID only' (tanpa token, hanya untuk uji coba)
   agoraAppCertificate: process.env.AGORA_APP_CERTIFICATE || '',

@@ -732,28 +732,42 @@ function applyViewerMute() {
   }
 }
 
+/** Pengaturan penonton yang sama untuk jalur LiveKit (dimuat malas, hindari impor melingkar). */
+function lkViewer(): typeof import('./livekitLive') | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require('./livekitLive') as typeof import('./livekitLive');
+  } catch {
+    return null;
+  }
+}
+
 /** Menu ruang live: bisukan / nyalakan suara siaran. */
 export function setViewerMuted(on: boolean) {
   viewerMuted = on;
   applyViewerMute();
+  lkViewer()?.lkSetViewerMuted(on);
 }
 
 /** Menu ruang live: hemat data = video host kualitas rendah. */
 export function setViewerSaveData(on: boolean) {
   viewerSaveData = on;
   applyViewerQuality();
+  lkViewer()?.lkSetViewerSaveData(on);
 }
 
 /** Minta stream kecil selama dipakai; panggil fungsi yang dikembalikan untuk melepas. */
 export function holdLowQuality(): () => void {
   lowHolds++;
   applyViewerQuality();
+  lkViewer()?.lkHoldLow(1);
   let released = false;
   return () => {
     if (released) return;
     released = true;
     lowHolds = Math.max(0, lowHolds - 1);
     applyViewerQuality();
+    lkViewer()?.lkHoldLow(-1);
   };
 }
 

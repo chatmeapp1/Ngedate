@@ -31,6 +31,7 @@ import { useAuth } from '@/context/auth';
 import { api, errorMessage, getServerUrl, getSiteUrl, imageForm } from '@/lib/api';
 import { pickImage } from '@/lib/pickImage';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
+import { hasLiveKit, LiveKitOpponentView, useLiveKitHost, type LiveKitJoin } from '@/lib/livekitLive';
 import { AgoraOpponentView, gpuSupported, hasAgora, hasBeauty, NATURAL_BEAUTY, NO_BEAUTY, useAgoraHost, type Beauty, type BeautyEngine, type ResolutionKey } from '@/lib/agoraLive';
 import { tencentBeauty } from '../../../modules/tencent-beauty';
 import { storage } from '@/lib/storage';
@@ -104,7 +105,7 @@ export default function LiveHost() {
     if (!asset) return;
     setCoverBusy(true);
     try {
-      setUser(await api.post<User>('/api/me/avatar', imageForm(asset.uri, asset.mimeType)));
+      setUser(await api.post<User>('/api/me/avatar', await imageForm(asset.uri, asset.mimeType)));
       if (user?.role === 'host') Alert.alert('Foto dikirim', 'Foto baru akan tampil setelah dicek admin.');
     } catch (e) {
       Alert.alert('Gagal mengunggah', errorMessage(e));
@@ -130,12 +131,13 @@ export default function LiveHost() {
 
   // Pemancar kamera di dalam app (hanya bila APK memuat modul native); selain itu jalur lama dengan aplikasi RTMP
   const pub = useLivePublisher();
-  // Penyedia live dari server: 'agora' (SDK Agora) atau 'mediamtx' (RTMP). Diketahui dari /api/live/mine.
-  const [provider, setProvider] = useState<'mediamtx' | 'agora' | null>(null);
+  // Penyedia live dari server: 'agora' (SDK Agora), 'livekit' (server LiveKit sendiri) atau 'mediamtx' (RTMP). Diketahui dari /api/live/mine.
+  const [provider, setProvider] = useState<'mediamtx' | 'agora' | 'livekit' | null>(null);
   const [agoraAppId, setAgoraAppId] = useState<string | null>(null);
   const [beautyEngine, setBeautyEngine] = useState<BeautyEngine>('agora');
   const agoraWanted = provider === 'agora' && hasAgora();
-  const nativeAvail = agoraWanted || (provider !== 'agora' && hasNativePublisher);
+  const lkWanted = provider === 'livekit' && hasLiveKit();
+  const nativeAvail = agoraWanted || lkWanted || (provider !== 'agora' && provider !== 'livekit' && hasNativePublisher);
   const [micOk, setMicOk] = useState(false);
   const [muted, setMuted] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -184,7 +186,10 @@ export default function LiveHost() {
     storage.get('amora.live.fx').then((v) => { if (v === '0') setFxOn(false); }).catch(() => {});
     applySavedMakeup(); // make-up Tencent tersimpan dipasang lagi
   }, []);
-  const agora = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, gpuAllowed && useGpu ? nosEngine : 'agora');
+  const agoraHost = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, gpuAllowed && useGpu ? nosEngine : 'agora');
+  const lkHost = useLiveKitHost(lkWanted && camOk);
+  // Satu antarmuka untuk dua penyedia: layar memakai `agora` apa pun penyedianya
+  const agora = (lkWanted ? lkHost : agoraHost) as unknown as typeof agoraHost;
   const setGpuPref = (on: boolean) => {
     setUseGpu(on);
     storage.set('amora.live.gpu', on ? '1' : '0').catch(() => {});
@@ -236,7 +241,7 @@ export default function LiveHost() {
   };
   // Saklar Kecantikan diteruskan ke mesin (juga saat nilai tersimpan dimuat)
   useEffect(() => { agora.setFxEnabled(fxOn); }, [fxOn, agora.setFxEnabled]);
-  const useAgora = agoraWanted && agora.available;
+  const useAgora = (agoraWanted || lkWanted) && agora.available;
   const room = useLiveRoom(nativeAvail ? cur?.id ?? null : null);
 
   // Pilihan kecantikan & resolusi diingat untuk siaran berikutnya
@@ -299,7 +304,7 @@ export default function LiveHost() {
 
   const load = useCallback(async () => {
     try {
-      const r = await api.get<{ current: LiveCurrent | null; provider?: 'mediamtx' | 'agora'; agoraAppId?: string | null; beautyEngine?: BeautyEngine }>('/api/live/mine');
+      const r = await api.get<{ current: LiveCurrent | null; provider?: 'mediamtx' | 'agora' | 'livekit'; agoraAppId?: string | null; beautyEngine?: BeautyEngine }>('/api/live/mine');
       setProvider(r.provider ?? 'mediamtx');
       setBeautyEngine('agora');
       setAgoraAppId(r.agoraAppId ?? null);
@@ -345,6 +350,10 @@ export default function LiveHost() {
       const r = await api.post<LiveIngest>('/api/live/start', { title: title.trim() });
       setIngest(r);
       if (r.provider === 'agora' && r.agora) agora.start(r.agora);
+      else if (r.provider === 'livekit' && r.livekit) {
+        if (!r.livekit.token) throw new Error('Token LiveKit tidak tersedia. Periksa LIVEKIT_API_KEY / LIVEKIT_API_SECRET di server.');
+        lkHost.start(r.livekit as LiveKitJoin);
+      }
       else if (hasNativePublisher && r.rtmpUrl) pub.start(`${r.rtmpUrl}/${r.streamKey}`);
       await load();
     } catch (e) {
@@ -494,9 +503,9 @@ export default function LiveHost() {
       <View pointerEvents="none" style={pkL ? { position: 'absolute', overflow: 'hidden', ...pkL.vLeft } : StyleSheet.absoluteFill}>
           {camOk ? cameraBg : null}
         </View>
-        {pkL && pk?.status === 'active' && pk.right.agora ? (
+        {pkL && pk?.status === 'active' && (pk.right.livekit || pk.right.agora) ? (
           <View pointerEvents="none" style={{ position: 'absolute', overflow: 'hidden', ...pkL.vRight }}>
-            <AgoraOpponentView join={pk.right.agora} hostUid={pk.right.hostId} audio />
+            {pk.right.livekit ? <LiveKitOpponentView join={pk.right.livekit} audio /> : pk.right.agora ? <AgoraOpponentView join={pk.right.agora} hostUid={pk.right.hostId} audio /> : null}
           </View>
         ) : null}
         {pkL && pk ? <PkOverlay pk={pk} width={winW} top={pkL.clip.top} onStop={stopPk} /> : null}

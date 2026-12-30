@@ -1,0 +1,20 @@
+# Salin ke /opt/livekit/livekit.yaml di SERVER LIVEKIT lalu isi kunci di bagian keys.
+# Jangan commit file yang sudah berisi kunci asli.
+port: 7880
+# Port 7880 (API/WebSocket) JANGAN dibuka di Security Group: hanya diakses Caddy (https/wss) di server yang sama.
+rtc:
+  tcp_port: 7881          # cadangan bila UDP diblokir jaringan
+  port_range_start: 50000
+  port_range_end: 60000
+  use_external_ip: true   # pakai IP publik EC2 (Elastic IP)
+keys:
+  ISI_API_KEY: ISI_API_SECRET
+room:
+  empty_timeout: 120      # room kosong ditutup otomatis setelah 2 menit
+  departure_timeout: 20
+turn:
+  enabled: true           # bantu HP di jaringan yang membatasi UDP
+  udp_port: 3478
+  domain: live.amoralive.net
+logging:
+  level: info

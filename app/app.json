@@ -49,7 +49,7 @@
             "usesCleartextTraffic": true,
             "enableProguardInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
-            "extraProguardRules": "-keep class io.agora.**{*;}\n-dontwarn io.agora.**\n-keep class com.tencent.**{*;}\n-keep class org.extra.**{*;}\n-keep class androidx.exifinterface.**{*;}\n-keep class com.gyailib.**{*;}\n-keep class com.youtu.**{*;}\n-keep class com.yunxiao.**{*;}\n-keep class org.light.**{*;}\n-keep class org.libpag.**{*;}\n-keep class expo.modules.tencentbeauty.**{*;}\n-dontwarn com.tencent.**",
+            "extraProguardRules": "-keep class io.agora.**{*;}\n-dontwarn io.agora.**\n-keep class io.livekit.**{*;}\n-keep class com.livekit.**{*;}\n-keep class livekit.org.webrtc.**{*;}\n-dontwarn livekit.org.webrtc.**\n-keep class com.tencent.**{*;}\n-keep class org.extra.**{*;}\n-keep class androidx.exifinterface.**{*;}\n-keep class com.gyailib.**{*;}\n-keep class com.youtu.**{*;}\n-keep class com.yunxiao.**{*;}\n-keep class org.light.**{*;}\n-keep class org.libpag.**{*;}\n-keep class expo.modules.tencentbeauty.**{*;}\n-dontwarn com.tencent.**",
             "useLegacyPackaging": true
           }
         }
@@ -72,6 +72,8 @@
           "recordAudioAndroid": true
         }
       ],
+      "@livekit/react-native-expo-plugin",
+      "./plugins/withLiveKitSetup",
       "./plugins/withAbiFilters",
       "./plugins/withGradleMemory",
       "expo-updates"
@@ -98,6 +100,10 @@
       "requestHeaders": {
         "expo-channel-name": "production"
       }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
     }
   }
 }

@@ -21,7 +21,8 @@ router.get('/', wrap(async (req, res) => {
 router.get('/mine', wrap(async (req, res) => {
   if (req.user.role !== 'host') throw forbidden('Hanya host');
   const gs = await settings.getSettings();
-  res.json({ current: await live.hostCurrent(req.user.id), provider: config.liveProvider, agoraAppId: config.liveProvider === 'agora' ? config.agoraAppId : null, beautyEngine: Number(gs.beauty_gpupixel) >= 1 ? 'nosmai' : 'agora' });
+  const provider = live.providerForHost(req.user.id);
+  res.json({ current: await live.hostCurrent(req.user.id), provider, agoraAppId: provider === 'agora' ? config.agoraAppId : null, livekitUrl: provider === 'livekit' ? config.livekitUrl : null, beautyEngine: Number(gs.beauty_gpupixel) >= 1 ? 'nosmai' : 'agora' });
 }));
 
 // Host: gift yang boleh jadi tiket kunci room (sesuai aturan server)

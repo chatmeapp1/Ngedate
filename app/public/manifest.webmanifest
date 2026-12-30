@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "Amora Live",
+  "short_name": "Amora Live",
+  "description": "Amora Live - Live streaming dan komunitas.",
+  "lang": "id",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#10091B",
+  "theme_color": "#10091B",
+  "icons": [
+    {
+      "src": "/amora-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/amora-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
