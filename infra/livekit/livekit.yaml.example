@@ -1,8 +1,7 @@
 # Salin ke /opt/livekit/livekit.yaml di SERVER LIVEKIT lalu isi kunci di bagian keys.
 # Jangan commit file yang sudah berisi kunci asli.
 port: 7880
-bind_addresses:
-  - "127.0.0.1"          # API/WebSocket hanya lewat Caddy (https/wss)
+# Port 7880 (API/WebSocket) JANGAN dibuka di Security Group: hanya diakses Caddy (https/wss) di server yang sama.
 rtc:
   tcp_port: 7881          # cadangan bila UDP diblokir jaringan
   port_range_start: 50000

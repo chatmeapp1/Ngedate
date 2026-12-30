@@ -49,7 +49,7 @@ sudo docker run --rm livekit/livekit-server generate-keys
 
 # 3. Konfigurasi
 sudo mkdir -p /opt/livekit
-sudo cp livekit.yaml.example /opt/livekit/livekit.yaml
+sudo curl -fsSL -o /opt/livekit/livekit.yaml https://raw.githubusercontent.com/chatmeapp1/Ngedate/claude/livekit/infra/livekit/livekit.yaml.example
 sudo nano /opt/livekit/livekit.yaml     # ganti ISI_API_KEY: ISI_API_SECRET dengan kunci dari langkah 2
 
 # 4. Jalankan (network host supaya port UDP langsung)
