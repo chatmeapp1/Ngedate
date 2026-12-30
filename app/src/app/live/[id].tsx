@@ -31,6 +31,7 @@ import { useLiveTools } from '@/lib/liveTools';
 import { useAuth } from '@/context/auth';
 import { useNoCapture } from '@/lib/noCapture';
 import { AgoraOpponentView, AgoraRemoteView, hasAgora } from '@/lib/agoraLive';
+import { hasLiveKit, LiveKitOpponentView, LiveKitRemoteView } from '@/lib/livekitLive';
 import { PkOverlay } from '@/components/PkStage';
 import { pkLayout } from '@/lib/pk';
 import { api, getServerUrl } from '@/lib/api';
@@ -57,7 +58,11 @@ export default function LiveRoom() {
   useEffect(() => {
     closeMiniLive();
   }, []);
-  const canMini = !!d?.agora && hasAgora() && !ended && !d?.locked;
+  // Video lewat RTC (Agora atau LiveKit) yang bisa diputar APK ini
+  const lkJoin = d?.livekit && hasLiveKit() ? d.livekit : null;
+  const agJoin = !lkJoin && d?.agora && hasAgora() ? d.agora : null;
+  const rtcOn = !!(lkJoin || agJoin);
+  const canMini = rtcOn && !ended && !d?.locked;
   const minimize = () => {
     if (!d || !canMini) return;
     openMiniLive({ liveId, hostId: d.host.id, name: d.host.displayName, avatar: d.host.avatarUrl || avatar || null });
@@ -175,7 +180,7 @@ export default function LiveRoom() {
   }, []);
 
   // Battle PK: tampil bila PK sedang berjalan (atau baru selesai, untuk menampilkan hasil)
-  const pk = d?.pk && d.pk.status !== 'invited' && hasAgora() ? d.pk : null;
+  const pk = d?.pk && d.pk.status !== 'invited' && (hasAgora() || hasLiveKit()) ? d.pk : null;
   const pkL = pk ? pkLayout(winW, insets.top + 86) : null;
   // PK: dua video setengah layar; pakai aliran kecil host juga supaya HP tidak berat (tidak patah-patah)
   const pkOn = pk?.status === 'active';
@@ -195,20 +200,28 @@ export default function LiveRoom() {
   return (
     <KeyboardAvoidingView {...hSwipe.panHandlers} style={{ flex: 1, backgroundColor: '#000' }} behavior="padding" enabled={false}>
       {pkL ? <LinearGradient pointerEvents="none" colors={['#0B0716', '#120A22', '#0B0716']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} /> : null}
-      {d?.agora && hasAgora() && !ended ? (
+      {d && rtcOn && !ended ? (
         <View pointerEvents="none" style={pkL ? { position: 'absolute', overflow: 'hidden', ...pkL.vLeft } : StyleSheet.absoluteFill}>
-          <AgoraRemoteView join={d.agora} hostUid={d.host.id} onVideo={setAgoraVideo} blur={!!d.locked} />
+          {lkJoin ? (
+            <LiveKitRemoteView join={lkJoin} onVideo={setAgoraVideo} blur={!!d.locked} />
+          ) : agJoin ? (
+            <AgoraRemoteView join={agJoin} hostUid={d.host.id} onVideo={setAgoraVideo} blur={!!d.locked} />
+          ) : null}
         </View>
       ) : null}
       {/* Battle PK: video host lawan di sebelah kanan */}
-      {pkL && pk?.status === 'active' && pk.right.agora && !ended ? (
+      {pkL && pk?.status === 'active' && (pk.right.livekit || pk.right.agora) && !ended ? (
         <View pointerEvents="none" style={{ position: 'absolute', overflow: 'hidden', ...pkL.vRight }}>
-          <AgoraOpponentView join={pk.right.agora} hostUid={pk.right.hostId} audio />
+          {pk.right.livekit && hasLiveKit() ? (
+            <LiveKitOpponentView join={pk.right.livekit} audio />
+          ) : pk.right.agora && hasAgora() ? (
+            <AgoraOpponentView join={pk.right.agora} hostUid={pk.right.hostId} audio />
+          ) : null}
         </View>
       ) : null}
       {pkL && pk && !ended ? <PkOverlay pk={pk} width={winW} top={pkL.clip.top} /> : null}
       {url && !ended ? <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} /> : null}
-      {!ended && !(d?.agora && hasAgora() ? agoraVideo : url ? hlsReady : false) ? <LiveLoading avatar={d?.host.avatarUrl || avatar} /> : null}
+      {!ended && !(rtcOn ? agoraVideo : url ? hlsReady : false) ? <LiveLoading avatar={d?.host.avatarUrl || avatar} /> : null}
 
 
       {/* Lapisan UI: bisa disembunyikan dengan geser ke kiri (layar bersih) */}

@@ -1,0 +1,453 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, NativeModules, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import type { LocalAudioTrack, LocalVideoTrack, RemoteTrackPublication, Room, VideoTrack } from 'livekit-client';
+import { storage } from '@/lib/storage';
+import { NO_BEAUTY, RESOLUTIONS, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
+
+/**
+ * Live lewat LiveKit (server sendiri) di Android. Modul native (WebRTC) hanya ada di APK baru, jadi semuanya dimuat
+ * malas dan aman: pada APK lama lk() = null dan layar memakai jalur lain tanpa error (sama seperti agoraLib()).
+ * Bentuk hook host dan komponen penonton sengaja dibuat sama dengan versi Agora supaya layar cukup memilih salah satu.
+ */
+export interface LiveKitJoin {
+  url: string;
+  room: string;
+  identity: string;
+  token: string | null;
+}
+
+type Client = typeof import('livekit-client');
+type RN = typeof import('@livekit/react-native');
+type Libs = { c: Client; rn: RN };
+
+let libs: Libs | null | undefined;
+export function lk(): Libs | null {
+  if (libs !== undefined) return libs;
+  libs = null;
+  if (Platform.OS !== 'android' || !NativeModules.WebRTCModule) return libs;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const rn = require('@livekit/react-native') as RN;
+    rn.registerGlobals();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const c = require('livekit-client') as Client;
+    libs = { c, rn };
+  } catch {
+    libs = null;
+  }
+  return libs;
+}
+export const hasLiveKit = () => !!lk();
+
+/** Bitrate per resolusi (kbps), frame rate sama dengan Agora (15 fps) */
+const ENC: Record<ResolutionKey, { kbps: number }> = { hemat: { kbps: 500 }, standar: { kbps: 800 }, hd: { kbps: 1600 } };
+const FPS = 15;
+
+let audioStarted = 0;
+async function startAudio(l: Libs) {
+  if (audioStarted++ > 0) return;
+  try {
+    await l.rn.AudioSession.configureAudio({ android: { audioTypeOptions: l.rn.AndroidAudioTypePresets.media } });
+    await l.rn.AudioSession.startAudioSession();
+  } catch {
+    /* abaikan */
+  }
+}
+function stopAudio(l: Libs) {
+  audioStarted = Math.max(0, audioStarted - 1);
+  if (audioStarted === 0) l.rn.AudioSession.stopAudioSession().catch(() => {});
+}
+
+/** Kamera dan mikrofon host. */
+async function makeTracks(l: Libs, k: ResolutionKey, front: boolean) {
+  const r = RESOLUTIONS[k];
+  const tracks = await l.c.createLocalTracks({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    video: { facingMode: front ? 'user' : 'environment', resolution: { width: r.height, height: r.width, frameRate: FPS } },
+  });
+  return {
+    video: tracks.find((t) => t.kind === 'video') as LocalVideoTrack,
+    audio: tracks.find((t) => t.kind === 'audio') as LocalAudioTrack,
+  };
+}
+
+/**
+ * Pemancar host lewat LiveKit. enabled false = tidak dipakai (provider lain / izin kamera belum ada).
+ * Efek kecantikan belum tersedia di jalur ini (beautyOk false: tombol Cantik disembunyikan).
+ */
+export function useLiveKitHost(enabled: boolean) {
+  const available = enabled && hasLiveKit();
+  const [ready, setReady] = useState(false);
+  const [streaming, setStreaming] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [netQuality, setNetQuality] = useState(0);
+  const [res, setResState] = useState<ResolutionKey>('standar');
+  const [beauty, setBeautyState] = useState<Beauty>(NO_BEAUTY);
+  const [video, setVideo] = useState<LocalVideoTrack | null>(null);
+  const [mirror, setMirrorState] = useState(true);
+  const tracks = useRef<{ video: LocalVideoTrack; audio: LocalAudioTrack } | null>(null);
+  const room = useRef<Room | null>(null);
+  const resRef = useRef<ResolutionKey>('standar');
+  const frontRef = useRef(true);
+  const mutedRef = useRef(false);
+  const lastVoiceAt = useRef(Date.now());
+
+  useEffect(() => {
+    storage.get('amora.live.previewMirror').then((v) => setMirrorState(v === null || v === undefined ? true : v === '1')).catch(() => {});
+  }, []);
+  const setMirror = useCallback((on: boolean) => {
+    setMirrorState(on);
+    storage.set('amora.live.previewMirror', on ? '1' : '0').catch(() => {});
+  }, []);
+
+  // Siapkan kamera untuk pratinjau
+  useEffect(() => {
+    const l = lk();
+    if (!available || !l) return;
+    let cancelled = false;
+    makeTracks(l, resRef.current, frontRef.current)
+      .then((t) => {
+        if (cancelled) {
+          t.video.stop();
+          t.audio.stop();
+          return;
+        }
+        tracks.current = t;
+        setVideo(t.video);
+        setReady(true);
+      })
+      .catch(() => setReady(false));
+    return () => {
+      cancelled = true;
+      const r = room.current;
+      room.current = null;
+      if (r) {
+        r.disconnect().catch(() => {});
+        stopAudio(l);
+      }
+      tracks.current?.video.stop();
+      tracks.current?.audio.stop();
+      tracks.current = null;
+      setVideo(null);
+      setReady(false);
+      setStreaming(false);
+    };
+  }, [available]);
+
+  const publishVideo = useCallback(async (r: Room, v: LocalVideoTrack) => {
+    const l = lk();
+    if (!l) return;
+    const k = resRef.current;
+    const low = RESOLUTIONS.hemat;
+    await r.localParticipant.publishTrack(v, {
+      source: l.c.Track.Source.Camera,
+      simulcast: true,
+      videoEncoding: { maxBitrate: ENC[k].kbps * 1000, maxFramerate: FPS },
+      // Lapisan kecil untuk penonton di HP lemah / saat animasi gift berat (seperti stream kecil Agora)
+      videoSimulcastLayers: [new l.c.VideoPreset(Math.round(low.width * 0.75), Math.round(low.height * 0.75), 260_000, FPS)],
+    });
+  }, []);
+
+  const start = useCallback(
+    async (j: LiveKitJoin) => {
+      const l = lk();
+      const t = tracks.current;
+      if (!l || !t || !j.token) return;
+      if (room.current) await room.current.disconnect().catch(() => {});
+      const r = new l.c.Room({ adaptiveStream: false, dynacast: true });
+      room.current = r;
+      const E = l.c.RoomEvent;
+      const Q = l.c.ConnectionQuality;
+      r.on(E.ConnectionStateChanged, (st) => {
+        if (room.current !== r) return;
+        const S = l.c.ConnectionState;
+        if (st === S.Connected) {
+          setStreaming(true);
+          setConnecting(false);
+          setReconnecting(false);
+        } else if (st === S.Reconnecting || st === S.SignalReconnecting) {
+          setReconnecting(true);
+        } else if (st === S.Disconnected) {
+          setStreaming(false);
+          setConnecting(false);
+        }
+      });
+      r.on(E.ConnectionQualityChanged, (q, p) => {
+        if (room.current !== r || p.identity !== r.localParticipant.identity) return;
+        // Sama dengan skala Agora: 1-2 bagus, 3 kurang, 4+ buruk
+        setNetQuality(q === Q.Excellent ? 1 : q === Q.Good ? 2 : q === Q.Poor ? 4 : q === Q.Lost ? 6 : 0);
+      });
+      r.on(E.ActiveSpeakersChanged, (speakers) => {
+        if (speakers.some((p) => p.identity === r.localParticipant.identity)) lastVoiceAt.current = Date.now();
+      });
+      lastVoiceAt.current = Date.now();
+      setConnecting(true);
+      try {
+        await startAudio(l);
+        await r.connect(j.url, j.token, { autoSubscribe: false });
+        await publishVideo(r, t.video);
+        await r.localParticipant.publishTrack(t.audio, { source: l.c.Track.Source.Microphone });
+        if (mutedRef.current) await t.audio.mute();
+      } catch {
+        if (room.current === r) {
+          setConnecting(false);
+          setStreaming(false);
+        }
+      }
+    },
+    [publishVideo]
+  );
+
+  const stop = useCallback(() => {
+    const l = lk();
+    const r = room.current;
+    room.current = null;
+    if (r) {
+      r.disconnect().catch(() => {});
+      if (l) stopAudio(l);
+    }
+    setStreaming(false);
+    setConnecting(false);
+    setReconnecting(false);
+    setNetQuality(0);
+  }, []);
+
+  const switchCamera = useCallback(() => {
+    const t = tracks.current;
+    if (!t) return;
+    frontRef.current = !frontRef.current;
+    t.video.restartTrack({ facingMode: frontRef.current ? 'user' : 'environment', resolution: { width: RESOLUTIONS[resRef.current].height, height: RESOLUTIONS[resRef.current].width, frameRate: FPS } }).catch(() => {});
+  }, []);
+
+  const mute = useCallback((m: boolean) => {
+    mutedRef.current = m;
+    const a = tracks.current?.audio;
+    if (!a) return;
+    (m ? a.mute() : a.unmute()).catch(() => {});
+  }, []);
+
+  // Ganti resolusi: kamera ditangkap ulang; saat siaran, video dipublikasikan ulang dengan bitrate baru
+  const setResolution = useCallback(
+    (k: ResolutionKey) => {
+      resRef.current = k;
+      setResState(k);
+      const t = tracks.current;
+      if (!t) return;
+      const r = RESOLUTIONS[k];
+      t.video
+        .restartTrack({ facingMode: frontRef.current ? 'user' : 'environment', resolution: { width: r.height, height: r.width, frameRate: FPS } })
+        .then(async () => {
+          const rm = room.current;
+          if (!rm || rm.state !== 'connected') return;
+          await rm.localParticipant.unpublishTrack(t.video, false);
+          await publishVideo(rm, t.video);
+        })
+        .catch(() => {});
+    },
+    [publishVideo]
+  );
+
+  const setBeauty = useCallback((b: Beauty) => setBeautyState(b), []);
+  /** Foto bukti siaran belum didukung di jalur LiveKit: null = server memakai jalur tanpa foto. */
+  const snapshot = useCallback((): Promise<string | null> => Promise.resolve(null), []);
+  const silentMs = useCallback(() => Date.now() - lastVoiceAt.current, []);
+
+  const Preview = useCallback(() => {
+    const l = lk();
+    if (!l || !video) return null;
+    const V = l.rn.VideoView;
+    return <V videoTrack={video as unknown as VideoTrack} style={StyleSheet.absoluteFill as object} objectFit="cover" mirror={mirror && frontRef.current} />;
+  }, [video, mirror]);
+
+  return {
+    mirror,
+    setMirror,
+    setFxEnabled: (_on: boolean) => {},
+    available,
+    ready,
+    streaming,
+    connecting,
+    reconnecting,
+    netQuality,
+    start,
+    stop,
+    switchCamera,
+    mute,
+    snapshot,
+    silentMs,
+    Preview,
+    res,
+    setResolution,
+    beauty,
+    setBeauty,
+    beautyOk: false,
+    gpuActive: false,
+    gpuWanted: false,
+    gpuWhy: '',
+    filterList: async () => [] as { id: string; name: string }[],
+    filterApply: async (_id: string) => 'Filter belum tersedia di LiveKit',
+    filterClear: () => {},
+    gpuStatus: () => 'LiveKit: efek kecantikan belum tersedia',
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Penonton
+// ---------------------------------------------------------------------------
+
+// Kualitas & suara penonton (dipanggil lewat holdLowQuality / setViewerMuted / setViewerSaveData di agoraLive)
+let lowHolds = 0;
+let saveData = false;
+let muted = false;
+let target: { video?: RemoteTrackPublication; audio?: RemoteTrackPublication } | null = null;
+
+function applyQuality() {
+  const l = lk();
+  if (!l || !target?.video) return;
+  try {
+    target.video.setVideoQuality(lowHolds > 0 || saveData ? l.c.VideoQuality.LOW : l.c.VideoQuality.HIGH);
+  } catch {
+    /* abaikan */
+  }
+}
+function applyMute() {
+  try {
+    target?.audio?.setEnabled(!muted);
+  } catch {
+    /* abaikan */
+  }
+}
+export function lkSetViewerMuted(on: boolean) {
+  muted = on;
+  applyMute();
+}
+export function lkSetViewerSaveData(on: boolean) {
+  saveData = on;
+  applyQuality();
+}
+export function lkHoldLow(delta: 1 | -1) {
+  lowHolds = Math.max(0, lowHolds + delta);
+  applyQuality();
+}
+
+/** Sambungan penonton ke room; video host lewat state. main = penonton utama (ikut pengaturan suara/kualitas). */
+function useRemote(join: LiveKitJoin, opts: { audio: boolean; low: boolean; main: boolean }) {
+  const [track, setTrack] = useState<VideoTrack | null>(null);
+  const [renderKey, setRenderKey] = useState(0);
+  const pubs = useRef<{ video?: RemoteTrackPublication; audio?: RemoteTrackPublication }>({});
+  const optsRef = useRef(opts);
+  optsRef.current = opts;
+
+  const applyOpts = useCallback(() => {
+    const l = lk();
+    if (!l) return;
+    const o = optsRef.current;
+    const p = pubs.current;
+    try {
+      p.video?.setSubscribed(true);
+      if (p.audio) p.audio.setSubscribed(o.audio);
+      if (o.main && !o.low) {
+        target = p;
+        applyQuality();
+        applyMute();
+      } else {
+        if (target === p) target = null;
+        p.video?.setVideoQuality(l.c.VideoQuality.LOW);
+      }
+    } catch {
+      /* abaikan */
+    }
+  }, []);
+
+  useEffect(() => {
+    applyOpts();
+  }, [opts.audio, opts.low, opts.main, applyOpts]);
+
+  useEffect(() => {
+    const l = lk();
+    if (!l || !join.token) return;
+    const r = new l.c.Room({ adaptiveStream: false, dynacast: false });
+    const E = l.c.RoomEvent;
+    let alive = true;
+    const onPub = (pub: RemoteTrackPublication) => {
+      if (pub.kind === l.c.Track.Kind.Video) pubs.current.video = pub;
+      else if (pub.kind === l.c.Track.Kind.Audio) pubs.current.audio = pub;
+      applyOpts();
+    };
+    r.on(E.TrackPublished, (pub) => onPub(pub));
+    r.on(E.TrackSubscribed, (t, pub) => {
+      if (!alive) return;
+      if (t.kind === l.c.Track.Kind.Video) {
+        pubs.current.video = pub;
+        setTrack(t as VideoTrack);
+        setRenderKey((k) => k + 1);
+        applyOpts();
+      } else if (t.kind === l.c.Track.Kind.Audio) {
+        pubs.current.audio = pub;
+        applyOpts();
+      }
+    });
+    r.on(E.TrackUnsubscribed, (t) => {
+      if (alive && t.kind === l.c.Track.Kind.Video) setTrack(null);
+    });
+    r.on(E.ParticipantDisconnected, () => alive && setTrack(null));
+    r.on(E.Disconnected, () => alive && setTrack(null));
+    startAudio(l)
+      .then(() => r.connect(join.url, join.token as string, { autoSubscribe: false }))
+      .then(() => {
+        r.remoteParticipants.forEach((p) => p.trackPublications.forEach((pub) => onPub(pub as RemoteTrackPublication)));
+      })
+      .catch(() => {});
+    // Kembali dari app lain / layar mati: buat ulang tampilan video supaya tidak beku
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && setRenderKey((k) => k + 1));
+    return () => {
+      alive = false;
+      sub.remove();
+      if (target === pubs.current) target = null;
+      pubs.current = {};
+      r.disconnect().catch(() => {});
+      stopAudio(l);
+      setTrack(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [join.url, join.room, join.token]);
+
+  return { track, renderKey };
+}
+
+/** Penonton: video host layar penuh. blur = pratinjau room tiket: kualitas rendah, tanpa suara, gambar buram. */
+export function LiveKitRemoteView({ join, onVideo, blur }: { join: LiveKitJoin; onVideo?: (on: boolean) => void; blur?: boolean }) {
+  const win = useWindowDimensions();
+  const { track, renderKey } = useRemote(join, { audio: !blur, low: !!blur, main: true });
+  useEffect(() => {
+    onVideo?.(!!track);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [track]);
+  const l = lk();
+  if (!l || !track) return null;
+  const V = l.rn.VideoView;
+  if (blur) {
+    const f = 40;
+    const w = Math.ceil(win.width / f);
+    const h = Math.ceil(win.height / f);
+    return (
+      <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
+        <View style={{ position: 'absolute', width: w, height: h, left: (win.width - w) / 2, top: (win.height - h) / 2, transform: [{ scale: f }] }}>
+          <V key={renderKey} videoTrack={track} style={StyleSheet.absoluteFill as object} objectFit="cover" />
+        </View>
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,6,20,0.45)' }]} />
+      </View>
+    );
+  }
+  return <V key={renderKey} videoTrack={track} style={StyleSheet.absoluteFill as object} objectFit="cover" />;
+}
+
+/** Battle PK: video host lawan (room kedua). Penonton ikut mendengar suara lawan; host tidak (supaya tidak bergema). */
+export function LiveKitOpponentView({ join, audio }: { join: LiveKitJoin; audio: boolean }) {
+  const { track, renderKey } = useRemote(join, { audio, low: true, main: false });
+  const l = lk();
+  if (!l || !track) return null;
+  const V = l.rn.VideoView;
+  return <V key={renderKey} videoTrack={track} style={StyleSheet.absoluteFill as object} objectFit="cover" />;
+}
