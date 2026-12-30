@@ -160,3 +160,55 @@ test('livekit: alamat API default dari LIVEKIT_URL', () => {
     [config.livekitUrl, config.livekitApiUrl] = prev;
   }
 });
+
+test('livekit: host uji (LIVEKIT_TEST_HOSTS) memakai LiveKit walau penyedia server Agora; host lain tetap Agora', async () => {
+  const config = require('../src/config');
+  const keys = ['liveProvider', 'agoraAppId', 'agoraAppCertificate', 'livekitUrl', 'livekitApiUrl', 'livekitApiKey', 'livekitApiSecret', 'livekitTestHosts'];
+  const prev = keys.map((k) => config[k]);
+  try {
+    const tester = await makeHost('hostujilk');
+    const biasa = await makeHost('hostbiasa');
+    const viewer = await register('penontonuji');
+    config.liveProvider = 'agora';
+    config.agoraAppId = '0123456789abcdef0123456789abcdef';
+    config.agoraAppCertificate = 'fedcba9876543210fedcba9876543210';
+    config.livekitUrl = 'wss://live.example.test';
+    config.livekitApiUrl = 'http://127.0.0.1:9'; // tidak ada server: tutup room gagal diam-diam
+    config.livekitApiKey = 'APIuji123';
+    config.livekitApiSecret = 'rahasia-livekit-uji-yang-cukup-panjang-123';
+    config.livekitTestHosts = [tester.id];
+
+    assert.equal((await api('GET', '/api/live/mine', { token: tester.token })).body.provider, 'livekit');
+    assert.equal((await api('GET', '/api/live/mine', { token: biasa.token })).body.provider, 'agora');
+
+    const a = (await api('POST', '/api/live/start', { token: tester.token, body: { title: 'uji' } })).body;
+    const b = (await api('POST', '/api/live/start', { token: biasa.token, body: { title: 'biasa' } })).body;
+    assert.equal(a.provider, 'livekit');
+    assert.ok(a.livekit && a.livekit.token);
+    assert.equal(a.agora, null);
+    assert.equal(b.provider, 'agora');
+    assert.ok(b.agora && b.agora.token);
+
+    // keduanya live lewat detak (sinkron mode Agora mencakup siaran LiveKit)
+    await api('POST', `/api/live/${a.id}/heartbeat`, { token: tester.token });
+    await api('POST', `/api/live/${b.id}/heartbeat`, { token: biasa.token });
+    await live.syncOnce();
+    const da = (await api('GET', `/api/live/${a.id}`, { token: viewer.token })).body;
+    const dbb = (await api('GET', `/api/live/${b.id}`, { token: viewer.token })).body;
+    assert.equal(da.status, 'live');
+    assert.equal(da.provider, 'livekit');
+    assert.ok(da.livekit && da.livekit.token);
+    assert.equal(da.agora, null);
+    assert.equal(dbb.provider, 'agora');
+    assert.ok(dbb.agora && dbb.agora.token);
+    assert.equal(dbb.livekit, null);
+
+    // tanpa API key LiveKit: host uji kembali ke Agora (tidak macet)
+    config.livekitApiKey = '';
+    assert.equal((await api('GET', '/api/live/mine', { token: tester.token })).body.provider, 'agora');
+    await live.endByHost(tester.id, a.id);
+    await live.endByHost(biasa.id, b.id);
+  } finally {
+    keys.forEach((k, i) => (config[k] = prev[i]));
+  }
+});

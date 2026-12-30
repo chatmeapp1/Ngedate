@@ -8,7 +8,7 @@ const { badRequest, notFound, conflict, forbidden, ApiError } = require('../lib/
 const live = () => require('./live'); // hindari impor melingkar (live.js memakai pk.js)
 
 const BASE = `
-  SELECT p.*, sa.public_id AS a_channel, sb.public_id AS b_channel,
+  SELECT p.*, sa.public_id AS a_channel, sb.public_id AS b_channel, sa.provider AS a_provider, sb.provider AS b_provider,
          ua.display_name AS a_name, ua.avatar_url AS a_avatar, ub.display_name AS b_name, ub.avatar_url AS b_avatar
   FROM live_pk p
   JOIN live_streams sa ON sa.id = p.a_stream_id JOIN live_streams sb ON sb.id = p.b_stream_id
@@ -53,8 +53,8 @@ async function view(p, streamId, viewerId = null, withAgora = false) {
   left.top = await top(p.id, left.streamId);
   right.top = await top(p.id, right.streamId);
   if (withAgora && viewerId && p.status === 'active') {
-    const room = { public_id: p[`${other}_channel`] };
-    if (config.liveProvider === 'livekit') right.livekit = require('./livekit').joinInfo(room.public_id, viewerId, false);
+    const room = { public_id: p[`${other}_channel`], provider: p[`${other}_provider`] };
+    if ((room.provider || config.liveProvider) === 'livekit') right.livekit = require('./livekit').joinInfo(room.public_id, viewerId, false);
     else right.agora = live().agoraInfo(room, viewerId, false);
   }
   let result = null;

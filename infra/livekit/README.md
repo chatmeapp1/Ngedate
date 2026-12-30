@@ -17,6 +17,20 @@ LIVEKIT_API_SECRET=<API secret, RAHASIA>
 - Ganti kembali ke Agora cukup dengan `LIVE_PROVIDER=agora` lalu restart backend. Setting Agora tidak perlu dihapus.
 - APK/PWA harus versi yang sudah mendukung LiveKit sebelum `LIVE_PROVIDER=livekit` dipakai di server produksi.
 
+## Uji dengan akun tertentu (tanpa mengganti semua host)
+
+Biarkan `LIVE_PROVIDER=agora`, lalu isi id host yang dipakai untuk uji:
+
+```
+LIVEKIT_URL=wss://live.amoralive.net
+LIVEKIT_API_KEY=<API key>
+LIVEKIT_API_SECRET=<API secret>
+LIVEKIT_TEST_HOSTS=100001,100002
+```
+
+Host di daftar itu memakai LiveKit (harus memakai APK/PWA yang sudah mendukung LiveKit, begitu juga penontonnya).
+Host lain tetap Agora. Kosongkan `LIVEKIT_TEST_HOSTS` untuk berhenti menguji.
+
 ## Cara kerja
 
 1. Host menekan **Mulai Live** → backend memberi `livekit: { url, room, identity, token }`. Token dibuat di server (berlaku 12 jam), boleh mengirim video/suara.

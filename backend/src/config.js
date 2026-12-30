@@ -31,6 +31,8 @@ module.exports = {
   livekitApiUrl: process.env.LIVEKIT_API_URL || '',
   livekitApiKey: process.env.LIVEKIT_API_KEY || '',
   livekitApiSecret: process.env.LIVEKIT_API_SECRET || '',
+  // Uji LiveKit: id host (dipisah koma) yang memakai LiveKit walau LIVE_PROVIDER masih agora. Host lain tidak berubah.
+  livekitTestHosts: (process.env.LIVEKIT_TEST_HOSTS || '').split(',').map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n > 0),
   agoraAppId: process.env.AGORA_APP_ID || '',
   // Kosong = proyek Agora mode 'App ID only' (tanpa token, hanya untuk uji coba)
   agoraAppCertificate: process.env.AGORA_APP_CERTIFICATE || '',
