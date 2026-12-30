@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Diamond } from '@/components/ui';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Linking, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Linking, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -23,6 +23,7 @@ import { alphaVideoView } from '../../modules/alpha-video';
 import { compact, number } from '@/lib/format';
 import { setGiftFxListener, type GiftFx } from '@/lib/giftFx';
 import { colors } from '@/lib/theme';
+import { createPortal } from 'react-dom';
 
 const ND = true; // useNativeDriver
 const COMBO_WINDOW_MS = 4500; // jeda maksimal antar gift agar dihitung combo
@@ -37,7 +38,8 @@ export function GiftOverlay() {
   const myAvatar = useRef<string | null>(null);
   myAvatar.current = me?.avatarUrl ?? null;
   const insets = useSafeAreaInsets();
-  const { height: winH } = useWindowDimensions();
+  const { width: winW, height: winH } = useWindowDimensions();
+  const isMobileWeb = Platform.OS === 'web' && winW <= 900;
   const [queue, setQueue] = useState<GiftFx[]>([]);
   const [banners, setBanners] = useState<BannerData[]>([]);
   const [videoFailed, setVideoFailed] = useState<string[]>([]);
@@ -90,7 +92,10 @@ export function GiftOverlay() {
 
   const current = queue[0];
   // Video gift gagal dimuat: lewati saja (banner gift tetap tampil). Tidak ada efek pengganti yang memenuhi layar.
-  const skipCurrent = !!current && current.kind !== 'wa' && !!current.videoUrl && videoFailed.includes(current.key);
+  // Web must not fall back to the opaque black-matte MP4 when an alpha video fails.
+  // That fallback is exactly what creates a large black rectangle around the gift.
+  const webAlphaFailed = Platform.OS === 'web' && !!current && current.kind === 'gift' && !!current.alphaUrl && !!current.alphaLayout && alphaFailed.includes(current.key);
+  const skipCurrent = !!current && current.kind !== 'wa' && ((!!current.videoUrl && videoFailed.includes(current.key)) || webAlphaFailed);
   useEffect(() => {
     if (skipCurrent && current) done(current.key);
   }, [skipCurrent, current, done]);
@@ -111,18 +116,33 @@ export function GiftOverlay() {
     }
   }
 
-  return (
-    <>
+  const overlay = (
+    <View
+      nativeID="giftEffect"
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        Platform.OS === 'web'
+          ? ({ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, width: '100vw', height: '100dvh', zIndex: 2147483647, elevation: 2147483647, overflow: 'visible' } as any)
+          : null,
+      ]}
+    >
       {effect}
       {banners.length ? (
-        <View pointerEvents="none" style={{ position: 'absolute', left: 10, top: Math.round(winH * 0.4), gap: 8 }}>
+        <View pointerEvents="none" style={{ position: 'absolute', left: isMobileWeb ? 8 : 10, top: isMobileWeb ? Math.max(insets.top + 14, 72) : Math.round(winH * 0.4), gap: 8, width: isMobileWeb ? Math.max(0, winW - 20) : 340, maxWidth: '90%', zIndex: 10000, elevation: 10000 }}>
           {banners.map((b) => (
             <GiftBanner key={b.id} b={b} onGone={bannerGone} />
           ))}
         </View>
       ) : null}
-    </>
+    </View>
   );
+
+  // Keep PWA gift effects outside Expo Router/Stack ancestors and their clipping.
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    return createPortal(overlay, document.body);
+  }
+  return overlay;
 }
 
 // ---------- Gift mewah: layar penuh, zoom, berputar, ledakan partikel ----------

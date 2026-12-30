@@ -104,7 +104,7 @@ export default function LiveHost() {
     if (!asset) return;
     setCoverBusy(true);
     try {
-      setUser(await api.post<User>('/api/me/avatar', imageForm(asset.uri, asset.mimeType)));
+      setUser(await api.post<User>('/api/me/avatar', await imageForm(asset.uri, asset.mimeType)));
       if (user?.role === 'host') Alert.alert('Foto dikirim', 'Foto baru akan tampil setelah dicek admin.');
     } catch (e) {
       Alert.alert('Gagal mengunggah', errorMessage(e));

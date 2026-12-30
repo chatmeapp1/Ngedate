@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { DarkStatus } from '@/components/DarkStatus';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -111,11 +111,33 @@ export default function Verification() {
 
   const send = async () => {
     if (!challenge) return;
+    if (photos.length !== challenge.steps.length || photos.length !== 3) {
+      Alert.alert('Foto belum lengkap', 'Pastikan tepat 3 foto verifikasi tersedia sebelum dikirim.');
+      return;
+    }
     setPhase('sending');
     try {
       const form = new FormData();
       form.append('challengeId', String(challenge.challengeId));
-      photos.forEach((uri, i) => form.append('photos', { uri, name: `verif-${i}.jpg`, type: 'image/jpeg' } as unknown as Blob));
+
+      if (Platform.OS === 'web') {
+        // Browser mengirim Blob/File sungguhan; objek {uri,name,type} hanya untuk React Native native.
+        const files = await Promise.all(
+          photos.map(async (uri, i) => {
+            const response = await fetch(uri);
+            if (!response.ok) throw new Error(`Foto gerakan ${i + 1} tidak dapat dibaca dari browser.`);
+            const blob = await response.blob();
+            if (!blob.size) throw new Error(`Foto gerakan ${i + 1} kosong. Silakan ulangi verifikasi.`);
+            return new File([blob], `verif-${i}.jpg`, { type: blob.type || 'image/jpeg' });
+          })
+        );
+        files.forEach((file) => form.append('photos', file));
+      } else {
+        photos.forEach((uri, i) =>
+          form.append('photos', { uri, name: `verif-${i}.jpg`, type: 'image/jpeg' } as unknown as Blob)
+        );
+      }
+
       await api.post('/api/onboarding/verification', form);
       await refreshMe();
       setPhase('intro');
