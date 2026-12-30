@@ -1,4 +1,5 @@
 const db = require('../db');
+const config = require('../config');
 const realtime = require('../realtime');
 const safety = require('./safety');
 const { getSettings } = require('./settings');
@@ -34,7 +35,7 @@ async function top(pkId, streamId) {
 
 /**
  * Keadaan PK dari sudut pandang sebuah room: left = room itu sendiri, right = lawan.
- * withAgora: sertakan token untuk menonton channel lawan (khusus detail siaran).
+ * withAgora: sertakan token (Agora/LiveKit) untuk menonton channel lawan (khusus detail siaran).
  */
 async function view(p, streamId, viewerId = null, withAgora = false) {
   const isA = Number(p.a_stream_id) === Number(streamId);
@@ -51,7 +52,11 @@ async function view(p, streamId, viewerId = null, withAgora = false) {
   const right = side(other);
   left.top = await top(p.id, left.streamId);
   right.top = await top(p.id, right.streamId);
-  if (withAgora && viewerId && p.status === 'active') right.agora = live().agoraInfo({ public_id: p[`${other}_channel`] }, viewerId, false);
+  if (withAgora && viewerId && p.status === 'active') {
+    const room = { public_id: p[`${other}_channel`] };
+    if (config.liveProvider === 'livekit') right.livekit = require('./livekit').joinInfo(room.public_id, viewerId, false);
+    else right.agora = live().agoraInfo(room, viewerId, false);
+  }
   let result = null;
   if (p.status === 'ended' && p.winner) result = p.winner === 'draw' ? 'draw' : p.winner === mine ? 'win' : 'lose';
   const st = await getSettings(db);

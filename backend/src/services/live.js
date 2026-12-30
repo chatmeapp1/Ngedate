@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const querystring = require('querystring');
 const { RtcTokenBuilder, RtcRole } = require('agora-token');
 const db = require('../db');
+const livekit = require('./livekit');
 const config = require('../config');
 const realtime = require('../realtime');
 const liveBots = require('./liveBots');
@@ -65,7 +66,21 @@ function agoraInfo(row, userId, publisher) {
   return { appId: config.agoraAppId, channel: row.public_id, uid, token };
 }
 
+/** Provider RTC (video langsung dari app, tanpa RTMP/HLS): agora atau livekit. */
+const isRtc = () => config.liveProvider === 'agora' || config.liveProvider === 'livekit';
+
+/** Data menonton/menyiarkan untuk provider aktif: { agora, livekit } (yang tidak dipakai = null). */
+function rtcInfo(row, userId, publisher) {
+  return {
+    agora: config.liveProvider === 'agora' ? agoraInfo(row, userId, publisher) : null,
+    livekit: config.liveProvider === 'livekit' ? livekit.joinInfo(row.public_id, userId, publisher) : null,
+  };
+}
+
 function ingestInfo(row, secret, hostId) {
+  if (config.liveProvider === 'livekit') {
+    return { id: Number(row.id), status: row.status, title: row.title, publicId: row.public_id, provider: 'livekit', rtmpUrl: null, streamKey: null, agora: null, livekit: livekit.joinInfo(row.public_id, hostId, true) };
+  }
   if (config.liveProvider === 'agora') {
     return { id: Number(row.id), status: row.status, title: row.title, publicId: row.public_id, provider: 'agora', rtmpUrl: null, streamKey: null, agora: agoraInfo(row, hostId, true) };
   }
@@ -155,7 +170,7 @@ async function authorize({ action, path, query, password }) {
 }
 
 async function kickPublisher(publicId) {
-  if (!config.liveMediaApi || config.liveProvider === 'agora') return;
+  if (!config.liveMediaApi || isRtc()) return;
   try {
     const r = await fetch(`${config.liveMediaApi}/v3/paths/get/live/${publicId}`, { signal: AbortSignal.timeout(2000) });
     if (!r.ok) return;
@@ -210,6 +225,7 @@ async function end(id, reason, note = null, banMinutes = 0) {
   jackpot.closeRoom(Number(s.id)).catch((e) => console.error('[jackpot]', e.message));
   kickPublisher(s.public_id);
   if (reason === 'admin') kickAgora(s.public_id, s.host_id, banMinutes || 5);
+  if (config.liveProvider === 'livekit') livekit.closeRoom(s.public_id);
   return s;
 }
 
@@ -333,7 +349,7 @@ async function heartbeat(hostId, id) {
 
 let warned = false;
 async function syncOnce() {
-  if (config.liveProvider === 'agora') return syncAgora();
+  if (isRtc()) return syncAgora();
   if (!config.liveMediaApi) return;
   let items;
   try {
@@ -439,10 +455,10 @@ async function detail(id, viewerId) {
   // Room tiket, belum bayar: pratinjau saja. Video dikirim (aplikasi menampilkannya buram & tanpa suara), obrolan dan
   // penonton terlihat, tetapi tidak bisa mengirim obrolan / gift lain sampai tiket dibeli.
   if (ticket && !(await hasAccess(s, viewerId))) {
-    const preview = s.status === 'live' && config.liveProvider === 'agora';
+    const preview = s.status === 'live' && isRtc();
     return {
       provider: config.liveProvider,
-      agora: preview ? agoraInfo(s, viewerId, false) : null,
+      ...(preview ? rtcInfo(s, viewerId, false) : { agora: null, livekit: null }),
       id: Number(s.id),
       title: s.title,
       note: s.note && (!s.note_until || new Date(s.note_until) > new Date()) ? { text: s.note, until: s.note_until } : null,
@@ -458,14 +474,15 @@ async function detail(id, viewerId) {
       ticket,
     };
   }
-  const agora = config.liveProvider === 'agora' && s.status === 'live' && Number(s.host_id) !== viewerId ? agoraInfo(s, viewerId, false) : null;
+  const rtc = isRtc() && s.status === 'live' && Number(s.host_id) !== viewerId ? rtcInfo(s, viewerId, false) : { agora: null, livekit: null };
   const live_ = s.status === 'live';
   if (live) realtime.setBots(Number(s.id), liveBots.countFor(s, await getSettings(db)));
   return {
     provider: config.liveProvider,
     locked: false,
     ticket,
-    agora,
+    agora: rtc.agora,
+    livekit: rtc.livekit,
     id: Number(s.id),
     title: s.title,
     // pengumuman host yang masih berlaku
@@ -475,7 +492,7 @@ async function detail(id, viewerId) {
     endedReason: s.ended_reason,
     viewers: realtime.shownCount(Number(s.id)),
     challenges: live ? await challenges.listFor(s.host_id) : [],
-    playbackUrl: live && config.liveProvider !== 'agora' ? `/live-hls/live/${s.public_id}/index.m3u8` : null,
+    playbackUrl: live && !isRtc() ? `/live-hls/live/${s.public_id}/index.m3u8` : null,
     host: hostBrief(s),
     // Penonton tidak perlu tahu berapa diamond yang diterima host dari tiap gift
     // penonton yang baru bergabung (60 detik terakhir): layar yang baru tersambung ulang menampilkannya
