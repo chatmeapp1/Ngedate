@@ -8,6 +8,7 @@ import { Animated, Easing, ImageBackground, Platform, StyleSheet, View, useWindo
 import { Text } from '@/components/I18nText';
 import { GiftIcon } from '@/components/GiftIcon';
 import { holdLowQuality } from '@/lib/agoraLive';
+import { webAudioReady } from '@/lib/giftSound';
 import { compact, number } from '@/lib/format';
 import type { GiftFx } from '@/lib/giftFx';
 
@@ -431,6 +432,22 @@ function WebVideoEffect({ fx, onDone, onFail }: { fx: GiftItem; onDone: Done; on
             if (!finished && canvas) canvas.style.opacity = '1';
             frameId = window.requestAnimationFrame(renderFrame);
           } else video.style.opacity = '1';
+          // Suara gift ada di dalam video (tanpa suara terpisah dari admin): nyalakan suara video
+          // setelah pengguna pernah menyentuh layar. Bila browser menolak (video berhenti), kembali tanpa suara.
+          if (!fx.soundUrl && webAudioReady()) {
+            try {
+              video.muted = false;
+              video.volume = 1;
+              window.setTimeout(() => {
+                if (!finished && video.paused && !video.ended) {
+                  video.muted = true;
+                  video.play().catch(() => {});
+                }
+              }, 200);
+            } catch {
+              video.muted = true;
+            }
+          }
           const ms = Number.isFinite(video.duration) && video.duration > 0 ? Math.min(video.duration * 1000, VIDEO_MAX_MS) : VIDEO_MAX_MS;
           finishTimer = setTimeout(finish, Math.max(900, ms - VIDEO_FADE_OUT_MS));
         }).catch(() => {});

@@ -41,6 +41,11 @@ function playWebSound(url: string) {
   });
 }
 
+/** Web: pengguna sudah menyentuh layar, jadi browser mengizinkan suara (dipakai video gift). */
+export function webAudioReady() {
+  return webAudioUnlocked;
+}
+
 function unlockWebAudio() {
   if (webAudioUnlocked) return;
   webAudioUnlocked = true;
