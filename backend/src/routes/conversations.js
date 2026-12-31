@@ -5,7 +5,7 @@ const wallet = require('../services/wallet');
 const storage = require('../lib/storage');
 const push = require('../services/push');
 const realtime = require('../realtime');
-const { wrap } = require('../lib/errors');
+const { ApiError, wrap } = require('../lib/errors');
 
 const router = express.Router();
 
@@ -112,23 +112,9 @@ router.post('/:id/media/:messageId/unlock', wrap(async (req, res) => {
   res.json({ message: result.message, paid: result.paid, waUnlocked: !!result.unlockedWa, systemMessage: result.systemMessage });
 }));
 
-// Lucky Box: bayar harga kotak, gift acak terkirim ke host
-router.post('/:id/lucky', wrap(async (req, res) => {
-  const lucky = await require('../services/lucky').pick();
-  const result = await chat.sendGift(req.user.id, req.params.id, null, 1, null, lucky);
-  await pushMessage(result, result.message);
-  if (result.systemMessage) {
-    await pushMessage(result, result.systemMessage);
-    realtime.emitTo(result.userId, 'wa:unlocked', { conversationId: result.conversationId });
-  }
-  await pushBalances([result.userId, result.hostId]);
-  res.status(201).json({
-    message: result.message,
-    systemMessage: result.systemMessage,
-    giftTotal: result.giftTotal,
-    waUnlocked: result.unlocked,
-    prizeGiftId: Number(lucky.gift.id),
-  });
+// Lucky Box hanya di room live; DM hanya gift biasa (app lama yang masih memanggil rute ini mendapat pesan jelas)
+router.post('/:id/lucky', wrap(async () => {
+  throw new ApiError(403, 'LUCKY_LIVE_ONLY', 'Lucky Box hanya bisa dibuka di room live');
 }));
 
 router.post('/:id/gift-requests', wrap(async (req, res) => {
