@@ -63,6 +63,24 @@ function stopAudio(l: Libs) {
   if (audioStarted === 0) l.rn.AudioSession.stopAudioSession().catch(() => {});
 }
 
+/**
+ * Kursi tamu suara: selama ada tamu, audio memakai mode komunikasi (seperti telepon) supaya peredam gema HP aktif
+ * dan suara dari speaker tidak masuk lagi ke mikrofon. Kembali ke mode media saat kursi kosong.
+ */
+let voiceMode = false;
+export async function lkVoiceMode(on: boolean) {
+  const l = lk();
+  if (!l || voiceMode === on) return;
+  voiceMode = on;
+  try {
+    const P = l.rn.AndroidAudioTypePresets;
+    await l.rn.AudioSession.configureAudio({ android: { audioTypeOptions: on ? P.communication : P.media } });
+    if (audioStarted > 0) await l.rn.AudioSession.startAudioSession();
+  } catch {
+    /* abaikan */
+  }
+}
+
 /** Kamera dan mikrofon host. */
 async function makeTracks(l: Libs, k: ResolutionKey, front: boolean) {
   const r = RESOLUTIONS[k];
@@ -215,7 +233,13 @@ export function useLiveKitHost(enabled: boolean, tencentAllowed = false, tencent
       setConnecting(true);
       try {
         await startAudio(l);
+        // Kursi tamu suara: host mendengar suara tamu (hanya suara, tidak ada video lain di room host)
+        const subAudio = (pub: RemoteTrackPublication) => {
+          if (pub.kind === l.c.Track.Kind.Audio) pub.setSubscribed(true);
+        };
+        r.on(E.TrackPublished, (pub) => subAudio(pub));
         await r.connect(j.url, j.token, { autoSubscribe: false });
+        r.remoteParticipants.forEach((p) => p.trackPublications.forEach((pub) => subAudio(pub as RemoteTrackPublication)));
         await publishVideo(r, t.video);
         await r.localParticipant.publishTrack(t.audio, { source: l.c.Track.Source.Microphone });
         if (mutedRef.current) await t.audio.mute();
@@ -432,7 +456,11 @@ let lowHolds = 0;
 let saveData = false;
 let hd = false;
 let muted = false;
-let target: { video?: RemoteTrackPublication; audio?: RemoteTrackPublication } | null = null;
+type Pubs = { video?: RemoteTrackPublication; audio?: RemoteTrackPublication; audios: RemoteTrackPublication[] };
+let target: Pubs | null = null;
+// Room penonton utama (untuk tamu kursi suara mengirim mikrofon)
+let mainRoom: Room | null = null;
+let guestMicWanted = false;
 
 function applyQuality() {
   const l = lk();
@@ -445,7 +473,7 @@ function applyQuality() {
 }
 function applyMute() {
   try {
-    target?.audio?.setEnabled(!muted);
+    target?.audios.forEach((a) => a.setEnabled(!muted));
   } catch {
     /* abaikan */
   }
@@ -467,13 +495,46 @@ export function lkHoldLow(delta: 1 | -1) {
   applyQuality();
 }
 
+/** Identitas host di room penonton: satu-satunya peserta yang mengirim video. */
+function hostIdentityOf(r: Room): string | null {
+  for (const p of r.remoteParticipants.values()) {
+    for (const pub of p.trackPublications.values()) if (pub.kind === 'video') return p.identity;
+  }
+  return null;
+}
+
+/**
+ * Tamu kursi suara: nyalakan / matikan mikrofon di room penonton utama. Izin publish diberikan server saat host
+ * menerima; kalau izin belum sampai, mikrofon dinyalakan begitu izin datang (ParticipantPermissionsChanged).
+ */
+export async function lkGuestMic(on: boolean): Promise<boolean> {
+  guestMicWanted = on;
+  const r = mainRoom;
+  if (!r) return false;
+  await lkVoiceMode(on);
+  try {
+    if (!on) {
+      await r.localParticipant.setMicrophoneEnabled(false);
+      const pub = r.localParticipant.getTrackPublication(lk()!.c.Track.Source.Microphone);
+      if (pub?.track) await r.localParticipant.unpublishTrack(pub.track as LocalAudioTrack);
+      return true;
+    }
+    if (!r.localParticipant.permissions?.canPublish) return false;
+    await r.localParticipant.setMicrophoneEnabled(true, { echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Sambungan penonton ke room; video host lewat state. main = penonton utama (ikut pengaturan suara/kualitas). */
 function useRemote(join: LiveKitJoin, opts: { audio: boolean; low: boolean; main: boolean }) {
   const [track, setTrack] = useState<VideoTrack | null>(null);
   // Keterangan untuk layar tunggu penonton (kenapa video belum tampil)
   const [status, setStatus] = useState('menyambung ke server live');
   const [renderKey, setRenderKey] = useState(0);
-  const pubs = useRef<{ video?: RemoteTrackPublication; audio?: RemoteTrackPublication }>({});
+  const pubs = useRef<Pubs>({ audios: [] });
+  const hostIdent = useRef<string | null>(null);
   const optsRef = useRef(opts);
   optsRef.current = opts;
 
@@ -484,7 +545,7 @@ function useRemote(join: LiveKitJoin, opts: { audio: boolean; low: boolean; main
     const p = pubs.current;
     try {
       p.video?.setSubscribed(true);
-      if (p.audio) p.audio.setSubscribed(o.audio);
+      p.audios.forEach((a) => a.setSubscribed(o.audio));
       if (o.main && !o.low) {
         target = p;
         applyQuality();
@@ -513,10 +574,17 @@ function useRemote(join: LiveKitJoin, opts: { audio: boolean; low: boolean; main
         pubs.current.video = pub;
         if (alive) setStatus('menerima video host');
       }
-      else if (pub.kind === l.c.Track.Kind.Audio) pubs.current.audio = pub;
+      else if (pub.kind === l.c.Track.Kind.Audio) {
+        // suara host dan tamu kursi suara: semuanya didengar
+        if (!pubs.current.audio) pubs.current.audio = pub;
+        if (!pubs.current.audios.includes(pub)) pubs.current.audios.push(pub);
+      }
       applyOpts();
     };
-    r.on(E.TrackPublished, (pub) => onPub(pub));
+    r.on(E.TrackPublished, (pub, p) => {
+      if (pub.kind === l.c.Track.Kind.Video) hostIdent.current = p.identity;
+      onPub(pub);
+    });
     r.on(E.TrackSubscribed, (t, pub) => {
       if (!alive) return;
       if (t.kind === l.c.Track.Kind.Video) {
@@ -525,15 +593,28 @@ function useRemote(join: LiveKitJoin, opts: { audio: boolean; low: boolean; main
         setRenderKey((k) => k + 1);
         applyOpts();
       } else if (t.kind === l.c.Track.Kind.Audio) {
-        pubs.current.audio = pub;
+        if (!pubs.current.audios.includes(pub)) pubs.current.audios.push(pub);
         applyOpts();
       }
     });
     r.on(E.TrackUnsubscribed, (t) => {
       if (alive && t.kind === l.c.Track.Kind.Video) setTrack(null);
     });
-    r.on(E.ParticipantDisconnected, () => {
+    r.on(E.TrackUnpublished, (pub) => {
+      pubs.current.audios = pubs.current.audios.filter((a) => a !== pub);
+      if (pubs.current.audio === pub) pubs.current.audio = pubs.current.audios[0];
+    });
+    if (optsRef.current.main && !optsRef.current.low) {
+      mainRoom = r;
+      // izin mikrofon dari server (host menerima / menyalakan lagi): nyalakan mikrofon tamu
+      r.on(E.ParticipantPermissionsChanged, () => {
+        if (guestMicWanted && mainRoom === r && r.localParticipant.permissions?.canPublish) r.localParticipant.setMicrophoneEnabled(true).catch(() => {});
+      });
+    }
+    r.on(E.ParticipantDisconnected, (p) => {
       if (!alive) return;
+      // tamu kursi suara keluar: suaranya dilepas, video host tetap
+      if (hostIdent.current && p.identity !== hostIdent.current) return;
       setTrack(null);
       setStatus('host terputus dari server live');
     });
@@ -547,6 +628,7 @@ function useRemote(join: LiveKitJoin, opts: { audio: boolean; low: boolean; main
       .then(() => r.connect(join.url, join.token as string, { autoSubscribe: false }))
       .then(() => {
         if (!alive) return;
+        hostIdent.current = hostIdentityOf(r);
         r.remoteParticipants.forEach((p) => p.trackPublications.forEach((pub) => onPub(pub as RemoteTrackPublication)));
         if (!pubs.current.video) setStatus(r.remoteParticipants.size ? 'host tersambung, belum mengirim video' : 'tersambung, host belum ada di server live');
       })
@@ -559,7 +641,8 @@ function useRemote(join: LiveKitJoin, opts: { audio: boolean; low: boolean; main
       alive = false;
       sub.remove();
       if (target === pubs.current) target = null;
-      pubs.current = {};
+      if (mainRoom === r) mainRoom = null;
+      pubs.current = { audios: [] };
       r.disconnect().catch(() => {});
       stopAudio(l);
       setTrack(null);

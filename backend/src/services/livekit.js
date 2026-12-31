@@ -18,12 +18,12 @@ function sign(video, identity, ttl = TOKEN_TTL) {
 }
 
 /** Data masuk room LiveKit untuk app. token null bila API key/secret belum diisi di .env. */
-function joinInfo(room, userId, publisher) {
+// mic = tamu kursi suara: boleh mengirim suara mikrofon saja
+function joinInfo(room, userId, publisher, { mic = false } = {}) {
   const identity = String(Number(userId));
-  const token =
-    config.livekitApiKey && config.livekitApiSecret
-      ? sign({ room, roomJoin: true, canPublish: !!publisher, canSubscribe: true, canPublishData: false }, identity)
-      : null;
+  const grant = { room, roomJoin: true, canPublish: !!publisher || mic, canSubscribe: true, canPublishData: false };
+  if (!publisher && mic) grant.canPublishSources = ['microphone'];
+  const token = config.livekitApiKey && config.livekitApiSecret ? sign(grant, identity) : null;
   return { url: config.livekitUrl, room, identity, token };
 }
 
@@ -53,7 +53,17 @@ async function roomService(method, body) {
   }
 }
 
+/** Kursi tamu suara: beri / cabut izin mengirim suara mikrofon untuk satu peserta. */
+const updatePermission = (room, identity, mic) =>
+  roomService('UpdateParticipant', {
+    room,
+    identity,
+    permission: mic
+      ? { canSubscribe: true, canPublish: true, canPublishData: false, canPublishSources: ['MICROPHONE'] }
+      : { canSubscribe: true, canPublish: false, canPublishData: false },
+  });
+
 /** Siaran berakhir: tutup room sehingga host dan semua penonton terputus. Gagal diam-diam. */
 const closeRoom = (room) => roomService('DeleteRoom', { room });
 
-module.exports = { joinInfo, closeRoom, sign, apiBase };
+module.exports = { joinInfo, closeRoom, updatePermission, sign, apiBase };
