@@ -87,7 +87,7 @@ const PAGES = {
   ringkasan: ['Ringkasan', '📊', pageOverview],
   host: ['Host saya', '👩', pageHosts],
   undang: ['Undang host', '🔗', pageInvite],
-  sub: ['Sub-agency', '🤝', pageSub],
+  sub: ['Undang agency', '🤝', pageSub],
   riwayat: ['Riwayat komisi', '🧾', pageEarnings],
   tarik: ['Tarik komisi', '💸', pageWithdraw],
   akun: ['Akun', '⚙️', pageAccount],
@@ -168,7 +168,7 @@ async function pageInvite() {
   return root;
 }
 
-// ---------- Sub-agency ----------
+// ---------- Undang agency (agency undangan) ----------
 async function pageSub() {
   const d = await get('/sub-agencies');
   const pct = +(d.rate * 100).toFixed(2);
@@ -180,7 +180,7 @@ async function pageSub() {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, () => toast('Gagal menyalin', true));
     else { const i = h('input', { value: text }); document.body.append(i); i.select(); try { document.execCommand('copy'); ok(); } catch (e) { toast('Gagal menyalin', true); } i.remove(); }
   };
-  const root = h('div', {}, head('Sub-agency', 'Undang agency lain. Anda menerima ' + pct + '% dari setiap komisi sub-agency yang Anda undang (diambil dari komisi sub-agency, host tidak berkurang).'));
+  const root = h('div', {}, head('Undang agency', 'Undang agency lain. Anda menerima ' + pct + '% dari setiap komisi agency yang Anda undang (host tidak berkurang).'));
   root.append(h('div', { class: 'card', style: 'margin-bottom:14px;background:linear-gradient(135deg,#f3e8ff,#ffe4f1);border-color:#e9d5ff' },
     h('div', { class: 'dim' }, 'Tautan pendaftaran agency'),
     h('div', { style: 'font-size:16px;font-weight:800;word-break:break-all;margin:6px 0 12px' }, link),
@@ -188,12 +188,12 @@ async function pageSub() {
       h('button', { class: 'btn pri', onclick: () => copy(link, 'Tautan') }, '📋 Salin tautan'),
       h('a', { class: 'btn', href: 'https://wa.me/?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', style: 'text-decoration:none' }, '💬 Bagikan ke WhatsApp'),
       h('a', { class: 'btn', href: link, target: '_blank', rel: 'noopener', style: 'text-decoration:none' }, '👁 Lihat halaman')),
-    h('div', { class: 'dim', style: 'margin-top:10px' }, 'Contoh: sub-agency mendapat komisi 100 diamond → Anda menerima ' + fmt(pct) + ' diamond, sub-agency ' + fmt(100 - pct) + ' diamond. Pendaftaran aktif setelah disetujui admin.')));
+    h('div', { class: 'dim', style: 'margin-top:10px' }, 'Contoh: agency undangan mendapat komisi 100 diamond → Anda menerima ' + fmt(pct) + ' diamond. Pendaftaran aktif setelah disetujui admin.')));
   const total = d.subAgencies.reduce((a, x) => a + x.earned, 0);
   const total7 = d.subAgencies.reduce((a, x) => a + x.earned7d, 0);
   root.append(h('div', { class: 'grid g2', style: 'margin-bottom:14px' },
-    h('div', { class: 'card' }, h('div', { class: 'dim' }, 'Komisi dari sub-agency (7 hari)'), h('div', { style: 'font-size:24px;font-weight:900' }, '💎 ' + fmt(total7))),
-    h('div', { class: 'card' }, h('div', { class: 'dim' }, 'Total dari sub-agency'), h('div', { style: 'font-size:24px;font-weight:900' }, '💎 ' + fmt(total)))));
+    h('div', { class: 'card' }, h('div', { class: 'dim' }, 'Komisi dari agency undangan (7 hari)'), h('div', { style: 'font-size:24px;font-weight:900' }, '💎 ' + fmt(total7))),
+    h('div', { class: 'card' }, h('div', { class: 'dim' }, 'Total dari agency undangan'), h('div', { style: 'font-size:24px;font-weight:900' }, '💎 ' + fmt(total)))));
   if (d.applications.length) {
     const st = { pending: ['Menunggu admin', 'amber'], rejected: ['Ditolak', 'red'] };
     root.append(h('div', { class: 'card', style: 'margin-bottom:14px;padding:6px 16px' },
@@ -202,7 +202,7 @@ async function pageSub() {
         h('div', { class: 'sp', style: 'min-width:0' }, h('b', {}, a.name), h('div', { class: 'dim' }, ago(a.createdAt) + (a.note ? ' · ' + a.note : ''))),
         h('span', { class: 'pill ' + ((st[a.status] || [])[1] || '') }, (st[a.status] || [a.status])[0])))));
   }
-  if (!d.subAgencies.length) { root.append(empty('Belum ada sub-agency. Bagikan tautan di atas ke calon agency.')); return root; }
+  if (!d.subAgencies.length) { root.append(empty('Belum ada agency undangan. Bagikan tautan di atas ke calon agency.')); return root; }
   root.append(h('div', { class: 'grid g2' }, d.subAgencies.map((x) => h('div', { class: 'card' },
     h('div', { class: 'row' }, h('b', { class: 'sp' }, x.name), h('span', { class: 'pill ' + (x.active ? 'green' : 'red') }, x.active ? 'Aktif' : 'Nonaktif')),
     h('dl', { class: 'kv', style: 'margin-top:8px' },
@@ -244,7 +244,7 @@ async function pageEarnings() {
   const src = { gift: '🎁 Gift', chat: '💬 Pesan' };
   root.append(h('div', { class: 'card', style: 'padding:6px 16px' }, list.map((e) =>
     h('div', { class: 'row', style: 'padding:10px 0;border-bottom:1px solid var(--border)' },
-      h('div', { class: 'sp', style: 'min-width:0' }, h('b', {}, e.subAgency ? '🤝 ' + e.subAgency.name : e.host.displayName), h('div', { class: 'dim' }, (e.subAgency ? 'Sub-agency · host ' + e.host.displayName + ' · ' : '') + (src[e.source] || e.source) + ' · ' + ago(e.createdAt))),
+      h('div', { class: 'sp', style: 'min-width:0' }, h('b', {}, e.subAgency ? '🤝 ' + e.subAgency.name : e.host.displayName), h('div', { class: 'dim' }, (e.subAgency ? 'Agency undangan · host ' + e.host.displayName + ' · ' : '') + (src[e.source] || e.source) + ' · ' + ago(e.createdAt))),
       h('b', { style: 'color:#15803d' }, '+' + fmt(e.amount) + ' 💎')))));
   return root;
 }
