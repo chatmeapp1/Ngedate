@@ -113,7 +113,7 @@ test('pengguna melihat, suka, komentar; dilihat bertambah; blokir menyembunyikan
   assert.equal((await api('GET', `/api/moments?tab=mine`, { token: host.token })).body.items.length, 0);
 });
 
-test('foto momen menunggu persetujuan admin; ditolak menghapus foto; teks saja langsung tampil', async () => {
+test('foto momen langsung tampil tanpa persetujuan admin; admin bisa menolak (foto dihapus) atau menghapus', async () => {
   const host = await makeHost('hostmomen3');
   const user = await register('usermomen3');
   const fd = new FormData();
@@ -123,22 +123,14 @@ test('foto momen menunggu persetujuan admin; ditolak menghapus foto; teks saja l
   const r = await fetch(base + '/api/moments', { method: 'POST', headers: { authorization: `Bearer ${host.token}` }, body: fd });
   const m = await r.json();
   assert.equal(r.status, 201);
-  assert.equal(m.status, 'pending');
+  assert.equal(m.status, 'approved');
 
-  // belum tampil bagi pengguna, tapi pemilik melihatnya
-  assert.equal((await api('GET', `/api/moments/${m.id}`, { token: user.token })).status, 404);
-  assert.ok(!(await api('GET', '/api/moments?tab=new', { token: user.token })).body.items.some((x) => x.id === m.id));
-  assert.ok((await api('GET', '/api/moments?tab=mine', { token: host.token })).body.items.some((x) => x.id === m.id));
-  assert.equal((await api('POST', `/api/moments/${m.id}/comments`, { token: user.token, body: { body: 'hai' } })).status, 404);
-
-  // hanya admin yang bisa moderasi
-  assert.equal((await api('POST', `/api/admin/moments/${m.id}/approve`, { token: user.token })).status, 403);
-  const pending = await A('GET', '/api/admin/moments?status=pending');
-  assert.ok(pending.body.some((x) => x.id === m.id));
-  assert.equal((await A('GET', '/api/admin/stats')).body.pending.moments >= 1, true);
-
-  assert.equal((await A('POST', `/api/admin/moments/${m.id}/approve`)).status, 200);
+  // langsung tampil bagi pengguna, tidak masuk antrean admin
   assert.equal((await api('GET', `/api/moments/${m.id}`, { token: user.token })).status, 200);
+  assert.ok((await api('GET', '/api/moments?tab=new', { token: user.token })).body.items.some((x) => x.id === m.id));
+  assert.ok(!(await A('GET', '/api/admin/moments?status=pending')).body.some((x) => x.id === m.id));
+  assert.ok((await A('GET', '/api/admin/moments?status=approved')).body.some((x) => x.id === m.id));
+  assert.equal((await api('POST', `/api/admin/moments/${m.id}/reject`, { token: user.token, body: { reason: 'x' } })).status, 403);
 
   // foto kedua: ditolak -> foto hilang, tidak tampil
   const fd2 = new FormData();
