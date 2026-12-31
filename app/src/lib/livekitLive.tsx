@@ -465,6 +465,8 @@ export function lkHoldLow(delta: 1 | -1) {
 /** Sambungan penonton ke room; video host lewat state. main = penonton utama (ikut pengaturan suara/kualitas). */
 function useRemote(join: LiveKitJoin, opts: { audio: boolean; low: boolean; main: boolean }) {
   const [track, setTrack] = useState<VideoTrack | null>(null);
+  // Keterangan untuk layar tunggu penonton (kenapa video belum tampil)
+  const [status, setStatus] = useState('menyambung ke server live');
   const [renderKey, setRenderKey] = useState(0);
   const pubs = useRef<{ video?: RemoteTrackPublication; audio?: RemoteTrackPublication }>({});
   const optsRef = useRef(opts);
@@ -502,7 +504,10 @@ function useRemote(join: LiveKitJoin, opts: { audio: boolean; low: boolean; main
     const E = l.c.RoomEvent;
     let alive = true;
     const onPub = (pub: RemoteTrackPublication) => {
-      if (pub.kind === l.c.Track.Kind.Video) pubs.current.video = pub;
+      if (pub.kind === l.c.Track.Kind.Video) {
+        pubs.current.video = pub;
+        if (alive) setStatus('menerima video host');
+      }
       else if (pub.kind === l.c.Track.Kind.Audio) pubs.current.audio = pub;
       applyOpts();
     };
@@ -522,14 +527,27 @@ function useRemote(join: LiveKitJoin, opts: { audio: boolean; low: boolean; main
     r.on(E.TrackUnsubscribed, (t) => {
       if (alive && t.kind === l.c.Track.Kind.Video) setTrack(null);
     });
-    r.on(E.ParticipantDisconnected, () => alive && setTrack(null));
-    r.on(E.Disconnected, () => alive && setTrack(null));
+    r.on(E.ParticipantDisconnected, () => {
+      if (!alive) return;
+      setTrack(null);
+      setStatus('host terputus dari server live');
+    });
+    r.on(E.Disconnected, () => {
+      if (!alive) return;
+      setTrack(null);
+      setStatus('koneksi ke server live terputus');
+    });
     startAudio(l)
+      .catch(() => {})
       .then(() => r.connect(join.url, join.token as string, { autoSubscribe: false }))
       .then(() => {
+        if (!alive) return;
         r.remoteParticipants.forEach((p) => p.trackPublications.forEach((pub) => onPub(pub as RemoteTrackPublication)));
+        if (!pubs.current.video) setStatus(r.remoteParticipants.size ? 'host tersambung, belum mengirim video' : 'tersambung, host belum ada di server live');
       })
-      .catch(() => {});
+      .catch((e: unknown) => {
+        if (alive) setStatus('gagal tersambung: ' + (e instanceof Error ? e.message : String(e)).slice(0, 120));
+      });
     // Kembali dari app lain / layar mati: buat ulang tampilan video supaya tidak beku
     const sub = AppState.addEventListener('change', (st) => st === 'active' && setRenderKey((k) => k + 1));
     return () => {
@@ -543,14 +561,18 @@ function useRemote(join: LiveKitJoin, opts: { audio: boolean; low: boolean; main
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [join.url, join.room, join.token]);
+  return { track, renderKey, status };
 
-  return { track, renderKey };
 }
 
 /** Penonton: video host layar penuh. blur = pratinjau room tiket: kualitas rendah, tanpa suara, gambar buram. */
-export function LiveKitRemoteView({ join, onVideo, blur }: { join: LiveKitJoin; onVideo?: (on: boolean) => void; blur?: boolean }) {
+export function LiveKitRemoteView({ join, onVideo, onStatus, blur }: { join: LiveKitJoin; onVideo?: (on: boolean) => void; onStatus?: (s: string) => void; blur?: boolean }) {
   const win = useWindowDimensions();
-  const { track, renderKey } = useRemote(join, { audio: !blur, low: !!blur, main: true });
+  const { track, renderKey, status } = useRemote(join, { audio: !blur, low: !!blur, main: true });
+  useEffect(() => {
+    onStatus?.(status);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
   useEffect(() => {
     onVideo?.(!!track);
     // eslint-disable-next-line react-hooks/exhaustive-deps

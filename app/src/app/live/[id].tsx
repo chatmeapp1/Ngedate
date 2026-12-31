@@ -62,6 +62,24 @@ export default function LiveRoom() {
   const lkJoin = d?.livekit && hasLiveKit() ? d.livekit : null;
   const agJoin = !lkJoin && d?.agora && hasAgora() ? d.agora : null;
   const rtcOn = !!(lkJoin || agJoin);
+  // Layar tunggu terlalu lama: tampilkan alasannya (mis. app belum mendukung server live baru, atau gagal tersambung)
+  const [lkStatus, setLkStatus] = useState('');
+  const [waitLong, setWaitLong] = useState(false);
+  useEffect(() => {
+    setWaitLong(false);
+    const t = setTimeout(() => setWaitLong(true), 7000);
+    return () => clearTimeout(t);
+  }, [liveId]);
+  const loadNote =
+    d?.livekit && !hasLiveKit()
+      ? 'Perbarui aplikasi ke versi terbaru untuk menonton siaran ini'
+      : waitLong
+        ? lkJoin
+          ? `Video belum tampil: ${lkStatus || 'menyambung'}`
+          : !rtcOn && !d?.playbackUrl
+            ? 'Video belum tersedia di aplikasi ini'
+            : null
+        : null;
   const canMini = rtcOn && !ended && !d?.locked;
   const minimize = () => {
     if (!d || !canMini) return;
@@ -203,7 +221,7 @@ export default function LiveRoom() {
       {d && rtcOn && !ended ? (
         <View pointerEvents="none" style={pkL ? { position: 'absolute', overflow: 'hidden', ...pkL.vLeft } : StyleSheet.absoluteFill}>
           {lkJoin ? (
-            <LiveKitRemoteView join={lkJoin} onVideo={setAgoraVideo} blur={!!d.locked} />
+            <LiveKitRemoteView join={lkJoin} onVideo={setAgoraVideo} onStatus={setLkStatus} blur={!!d.locked} />
           ) : agJoin ? (
             <AgoraRemoteView join={agJoin} hostUid={d.host.id} onVideo={setAgoraVideo} blur={!!d.locked} />
           ) : null}
@@ -221,7 +239,7 @@ export default function LiveRoom() {
       ) : null}
       {pkL && pk && !ended ? <PkOverlay pk={pk} width={winW} top={pkL.clip.top} /> : null}
       {url && !ended ? <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} /> : null}
-      {!ended && !(rtcOn ? agoraVideo : url ? hlsReady : false) ? <LiveLoading avatar={d?.host.avatarUrl || avatar} /> : null}
+      {!ended && !(rtcOn ? agoraVideo : url ? hlsReady : false) ? <LiveLoading avatar={d?.host.avatarUrl || avatar} note={loadNote} /> : null}
 
 
       {/* Lapisan UI: bisa disembunyikan dengan geser ke kiri (layar bersih) */}
