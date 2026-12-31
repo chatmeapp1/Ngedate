@@ -71,8 +71,8 @@ function SeatBubble({ guest, label, badge, pending, onPress }: { guest: GuestSea
   );
 }
 
-/** Penonton: kursi tamu di kanan atas. Kosong = ketuk untuk minta naik; tamu = ketuk untuk turun. */
-export function ViewerGuestSeat({ liveId, initial, myId, top }: { liveId: number; initial: GuestSeat | null | undefined; myId?: number; top: number }) {
+/** Penonton: kursi tamu di kanan bawah (di atas baris komentar). Kosong = ketuk untuk minta naik; tamu = ketuk untuk turun. */
+export function ViewerGuestSeat({ liveId, initial, myId, bottom, hidden }: { liveId: number; initial: GuestSeat | null | undefined; myId?: number; bottom: number; hidden?: boolean }) {
   const [guest] = useGuestSeat(liveId, initial);
   const [pending, setPending] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -156,14 +156,14 @@ export function ViewerGuestSeat({ liveId, initial, myId, top }: { liveId: number
   }, [busy, guest, isMe, liveId, pending]);
 
   return (
-    <View style={[s.wrap, { top }]} pointerEvents="box-none">
+    <View style={[s.wrap, { bottom }, hidden && { display: 'none' }]} pointerEvents="box-none">
       <SeatBubble guest={guest} pending={pending} label={pending ? 'Menunggu…' : 'Naik kursi'} onPress={press} />
     </View>
   );
 }
 
 /** Host: kursi tamu + daftar permintaan (badge jumlah). */
-export function HostGuestSeat({ liveId, top }: { liveId: number; top: number }) {
+export function HostGuestSeat({ liveId, bottom, hidden }: { liveId: number; bottom: number; hidden?: boolean }) {
   const insets = useSafeAreaInsets();
   const [guest, setGuest] = useGuestSeat(liveId, null);
   const [items, setItems] = useState<GuestUser[]>([]);
@@ -214,7 +214,7 @@ export function HostGuestSeat({ liveId, top }: { liveId: number; top: number }) 
 
   return (
     <>
-      <View style={[s.wrap, { top }]} pointerEvents="box-none">
+      <View style={[s.wrap, { bottom }, hidden && { display: 'none' }]} pointerEvents="box-none">
         <SeatBubble guest={guest} badge={pendingN} label={pendingN ? 'Permintaan' : 'Kursi tamu'} onPress={() => (load(), setOpen(true))} />
       </View>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)} statusBarTranslucent>
