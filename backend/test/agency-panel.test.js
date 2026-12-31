@@ -222,3 +222,19 @@ test('agency dinonaktifkan tidak bisa login; agency luar negeri memakai USDT TRC
   assert.equal((await api('GET', '/api/agency/overview', { token: t })).status, 403);
   assert.equal((await api('POST', '/api/agency/login', { body: { username: 'intl-agency', password: 'rahasia-intl' } })).status, 403);
 });
+
+test('halaman undangan host /undang menampilkan kode & nama agency (aman dari HTML)', async () => {
+  await db.query(`UPDATE agencies SET name = $2 WHERE id = $1`, [agency.id, 'Agency <b>Uji</b>']);
+  const code = (await db.query(`SELECT code FROM agencies WHERE id = $1`, [agency.id])).rows[0].code;
+  const ok = await fetch(`${base}/undang?code=${code.toLowerCase()}`);
+  assert.equal(ok.status, 200);
+  const html = await ok.text();
+  assert.ok(html.includes(code), 'kode tampil');
+  assert.ok(html.includes('Agency &lt;b&gt;Uji&lt;/b&gt;'), 'nama di-escape');
+  assert.ok(!html.includes('{{'), 'tidak ada placeholder tersisa');
+  const bad = await (await fetch(`${base}/invite?code=TIDAKADA`)).text();
+  assert.ok(bad.includes('tidak ditemukan'));
+  await db.query(`UPDATE agencies SET active = false WHERE id = $1`, [agency.id]);
+  assert.ok((await (await fetch(`${base}/undang?code=${code}`)).text()).includes('tidak ditemukan'), 'agency nonaktif tidak bisa mengundang');
+  await db.query(`UPDATE agencies SET active = true, name = 'Agency Uji' WHERE id = $1`, [agency.id]);
+});
