@@ -551,6 +551,8 @@ export interface LiveDetail extends LiveItem {
   challenges?: LiveChallenge[];
   /** Battle PK yang sedang berjalan di room ini (atau baru selesai) */
   pk?: PkState | null;
+  /** kursi tamu suara (LiveKit) */
+  guest?: { id: number; username: string; displayName: string; avatarUrl?: string | null; muted: boolean } | null;
   /** penonton yang baru bergabung (60 detik terakhir), untuk layar yang tersambung ulang */
   joins?: { key: string; at: string; user: { id: number; displayName: string; avatarUrl: string | null; vip: number; level?: number } }[];
   provider?: 'mediamtx' | 'agora' | 'livekit';

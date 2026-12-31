@@ -24,6 +24,7 @@ import { LiveStatsRow } from '@/components/LiveStatsRow';
 import { LiveChatPanel } from '@/components/LiveChatPanel';
 import { LiveHostBar } from '@/components/LiveHostBar';
 import { LiveRoomTools } from '@/components/LiveRoomTools';
+import { ViewerGuestSeat } from '@/components/LiveGuestSeat';
 import { GameList } from '@/components/GameList';
 import { ParkGame } from '@/components/ParkGame';
 import { holdLowQuality, setViewerHd, setViewerMuted, setViewerSaveData } from '@/lib/agoraLive';
@@ -264,6 +265,8 @@ export default function LiveRoom() {
       </View>
 
       <LiveStatsRow stats={stats} top={insets.top + 62} />
+      {/* Kursi tamu suara: hanya siaran LiveKit di APK yang mendukung, bukan saat PK / room tiket belum dibayar */}
+      {lkJoin && !ended && !d?.locked && !pk && user && d && d.host.id !== user.id ? <ViewerGuestSeat liveId={liveId} initial={d.guest} myId={user.id} top={insets.top + 62} /> : null}
       {!ended && d?.challenges?.length ? (
         <LiveChallengeList
           items={d.challenges}

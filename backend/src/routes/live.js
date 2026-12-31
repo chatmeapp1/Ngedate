@@ -121,8 +121,19 @@ router.post('/:id/block', wrap(async (req, res) => {
     await require('./conversations').pushBalances([refund.userId]);
   }
   await realtime.removeViewer(id, userId);
+  await require('../services/liveGuest').onViewerGone(id, userId);
   res.status(201).json({ ok: true });
 }));
+
+// Kursi tamu suara: penonton minta naik / batal; host lihat daftar, terima, tolak, bisukan, turunkan; tamu turun sendiri
+const liveGuest = require('../services/liveGuest');
+router.post('/:id/guest/request', wrap(async (req, res) => res.status(201).json(await liveGuest.request(req.user.id, v.id(req.params.id)))));
+router.delete('/:id/guest/request', wrap(async (req, res) => res.json(await liveGuest.cancel(req.user.id, v.id(req.params.id)))));
+router.get('/:id/guest/requests', wrap(async (req, res) => res.json(await liveGuest.requests(req.user.id, v.id(req.params.id)))));
+router.post('/:id/guest/accept', wrap(async (req, res) => res.json(await liveGuest.accept(req.user.id, v.id(req.params.id), v.id(req.body && req.body.userId, 'userId')))));
+router.post('/:id/guest/reject', wrap(async (req, res) => res.json(await liveGuest.reject(req.user.id, v.id(req.params.id), v.id(req.body && req.body.userId, 'userId')))));
+router.post('/:id/guest/mute', wrap(async (req, res) => res.json(await liveGuest.mute(req.user.id, v.id(req.params.id), !!(req.body && req.body.muted)))));
+router.post('/:id/guest/leave', wrap(async (req, res) => res.json(await liveGuest.leave(req.user.id, v.id(req.params.id)))));
 
 router.get('/:id/viewers', wrap(async (req, res) => {
   res.json(await live.viewerList(req.user.id, v.id(req.params.id)));

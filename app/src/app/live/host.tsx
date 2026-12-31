@@ -26,6 +26,7 @@ import { pkLayout } from '@/lib/pk';
 import { LiveNotePill } from '@/components/LiveNotePill';
 import { LiveViewers } from '@/components/LiveViewers';
 import { LiveStatsRow } from '@/components/LiveStatsRow';
+import { HostGuestSeat } from '@/components/LiveGuestSeat';
 import { Avatar, GradientButton, ScreenHeader } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { api, errorMessage, getServerUrl, getSiteUrl, imageForm } from '@/lib/api';
@@ -570,6 +571,7 @@ export default function LiveHost() {
           <Text style={[s.hintCam, { top: insets.top + 114 }]}>Siaran lama masih berjalan di server. Tekan Akhiri lalu mulai lagi, atau tunggu 30 detik.</Text>
         ) : null}
         <LiveNotePill note={room.detail?.note} top={insets.top + 140} />
+        {lkWanted && cur.status === 'live' && !pk ? <HostGuestSeat liveId={cur.id} top={insets.top + 144} /> : null}
         {useAgora && agora.beautyOk && !pk ? (
           <Pressable onPress={toggleBeauty} hitSlop={8} style={[s.beautyFab, { top: insets.top + 96 }]}>
             <Ionicons name="sparkles" size={20} color={hasBeauty(agora.beauty) ? '#F9A8D4' : '#fff'} />

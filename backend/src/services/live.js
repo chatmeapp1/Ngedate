@@ -497,6 +497,8 @@ async function detail(id, viewerId) {
     };
   }
   const rtc = isRtc(providerOf(s)) && s.status === 'live' && Number(s.host_id) !== viewerId ? rtcInfo(s, viewerId, false) : { agora: null, livekit: null };
+  // tamu kursi suara (tidak dibisukan): token boleh mengirim suara mikrofon, supaya tetap terdengar setelah tersambung ulang
+  if (rtc.livekit && Number(s.guest_user_id) === viewerId && !s.guest_muted) rtc.livekit = livekit.joinInfo(s.public_id, viewerId, false, { mic: true });
   const live_ = s.status === 'live';
   if (live) realtime.setBots(Number(s.id), liveBots.countFor(s, await getSettings(db)));
   return {
@@ -520,6 +522,7 @@ async function detail(id, viewerId) {
     // penonton yang baru bergabung (60 detik terakhir): layar yang baru tersambung ulang menampilkannya
     joins: (joinBuffers.get(Number(s.id)) || []).filter((j) => Date.now() - new Date(j.at).getTime() < 60_000),
     pk: live_ ? await pk.forStream(Number(s.id), viewerId) : null,
+    guest: live_ ? await require('./liveGuest').seatOf(s) : null,
     chat: (chatBuffers.get(Number(s.id)) || []).map((m) => (Number(s.host_id) === viewerId ? m : viewerChat(m))),
   };
 }
