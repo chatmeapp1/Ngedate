@@ -207,3 +207,20 @@ test('pesanan kedaluwarsa tidak menambah koin; pesanan tak dikenal diabaikan', a
 });
 
 after(() => { global.fetch = realFetch; });
+
+test('promo yang sama terbayar dua kali: pembayaran kedua tidak hilang (seluruh koin paket langsung masuk)', async () => {
+  await db.query(`UPDATE topup_promos SET active = true`);
+  const u = await register('promoganda');
+  const pr = (await api('GET', '/api/packages', { token: u.token })).body.promo;
+  // dua pesanan dibuat sebelum salah satunya lunas
+  const a = (await api('POST', `/api/packages/promo/${pr.id}/order`, { token: u.token, body: { method: 'qris' } })).body.orderId;
+  const b = (await api('POST', `/api/packages/promo/${pr.id}/order`, { token: u.token, body: { method: 'qris' } })).body.orderId;
+  const gross = pr.priceIdr.toFixed(2);
+  for (const id of [a, b]) {
+    const hr = await hook({ order_id: id, status_code: '200', gross_amount: gross, signature_key: sign(id, '200', gross), transaction_status: 'settlement' });
+    assert.equal(hr.status, 200, JSON.stringify(hr.body));
+  }
+  // pesanan pertama: koin hari 1; pesanan kedua: seluruh paket
+  assert.equal(await coinsOf(u), pr.days[0] + pr.days.reduce((x, y) => x + y, 0));
+  assert.equal((await db.query(`SELECT COUNT(*)::int AS n FROM promo_purchases WHERE user_id = $1`, [u.id])).rows[0].n, 1);
+});

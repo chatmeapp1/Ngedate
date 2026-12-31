@@ -552,6 +552,8 @@ async function unlockMedia(userId, convIdRaw, messageIdRaw) {
 }
 
 async function sendGift(senderId, convIdRaw, giftIdRaw, countRaw, requestIdRaw, lucky = null) {
+  // Lucky Box & Lucky Gift hanya di room live; DM hanya gift biasa
+  if (lucky) throw new ApiError(403, 'LUCKY_LIVE_ONLY', 'Lucky Box hanya bisa dibuka di room live');
   const convId = v.id(convIdRaw, 'conversationId');
   // Lucky Box: gift sudah diundi di luar (lucky = { gift, price, hostDiamonds, dailyLimit }), pengguna membayar harga kotak
   const giftId = lucky ? Number(lucky.gift.id) : v.id(giftIdRaw, 'giftId');
@@ -562,11 +564,14 @@ async function sendGift(senderId, convIdRaw, giftIdRaw, countRaw, requestIdRaw, 
     if (Number(conv.user_id) !== senderId) throw forbidden('Hanya user yang bisa mengirim gift ke host');
     if (await isHostPair(client, conv)) throw forbidden('Chat sesama host hanya untuk pesan teks gratis');
     await safety.assertNotBlocked(client, senderId, Number(conv.host_id));
+    // Kunci saldo pengirim & host sejak awal: batas harian Lucky Box / belanja Lucky Gift tidak bisa dilewati lewat kiriman paralel di chat lain
+    await wallet.lockUsers(client, [senderId, Number(conv.host_id)]);
     if (lucky) await require('./lucky').consume(client, senderId, Number(conv.host_id), 'chat', lucky);
 
     const { rows: giftRows } = await client.query(`SELECT * FROM gifts WHERE id = $1 AND active`, [giftId]);
     if (!giftRows.length) throw notFound('Gift tidak ditemukan');
     const gift = giftRows[0];
+    if (gift.jackpot) throw new ApiError(403, 'LUCKY_LIVE_ONLY', 'Lucky Gift hanya bisa dikirim di room live');
     const total = Number(gift.price) * count;
     await membership.assertVipForGift(client, senderId, gift.vip_min, await getSettings(client));
     if (!Number.isSafeInteger(total)) throw badRequest('Jumlah terlalu besar');
@@ -651,6 +656,7 @@ async function sendGiftRequest(hostId, convIdRaw, giftIdRaw) {
     const { rows } = await client.query(`SELECT * FROM gifts WHERE id = $1 AND active`, [giftId]);
     if (!rows.length) throw notFound('Gift tidak ditemukan');
     const gift = rows[0];
+    if (gift.jackpot) throw new ApiError(403, 'LUCKY_LIVE_ONLY', 'Lucky Gift hanya bisa dikirim di room live');
     const pend = await client.query(
       `SELECT 1 FROM messages WHERE conversation_id = $1 AND type = 'giftreq' AND gift_request_status = 'pending' LIMIT 1`,
       [conv.id]

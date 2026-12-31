@@ -95,7 +95,7 @@ test('undian mengikuti bobot (pengacak aman)', async () => {
   assert.ok((counts.get('Istana') || 0) < 5, 'gift super mahal sangat jarang');
 });
 
-test('buka kotak di chat: koin dipotong sebesar harga kotak, host menerima bagian harga gift yang keluar, pesan gift terkirim', async () => {
+test('DM hanya gift biasa: Lucky Box dan Lucky Gift ditolak di chat, koin tidak terpotong', async () => {
   const host = await register('hostluck');
   await api('PATCH', `/api/admin/users/${host.id}/role`, { token: admin, body: { role: 'host' } });
   await db.query(`UPDATE users SET host_status = 'approved', profile_completed = true, gender = 'female', verified = true WHERE id = $1`, [host.id]);
@@ -112,45 +112,20 @@ test('buka kotak di chat: koin dipotong sebesar harga kotak, host menerima bagia
   assert.ok(cfg.gifts.length >= 2);
   assert.ok(Math.abs(cfg.gifts.reduce((a, g) => a + g.chancePercent, 0) - 100) < 0.01, 'peluang berjumlah 100%');
 
-  const r = await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token });
-  assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.equal(r.body.message.type, 'gift');
-  const prize = (await db.query(`SELECT price, host_multiplier FROM gifts WHERE id = $1`, [r.body.prizeGiftId])).rows[0];
-  const expectHost = Math.min(Number(prize.price), Math.floor(Number(prize.price) * 0.1 * Number(prize.host_multiplier)));
-  const u = (await db.query(`SELECT coins FROM users WHERE id = $1`, [user.id])).rows[0];
-  assert.equal(Number(u.coins), 9000, 'hanya harga kotak yang dipotong');
-  const h = (await db.query(`SELECT diamonds FROM users WHERE id = $1`, [host.id])).rows[0];
-  assert.equal(Number(h.diamonds), expectHost);
-  const spin = (await db.query(`SELECT paid_coins, prize_value, host_diamonds, context FROM lucky_spins WHERE user_id = $1`, [user.id])).rows[0];
-  assert.equal(Number(spin.paid_coins), 1000);
-  assert.equal(Number(spin.prize_value), Number(prize.price));
-  assert.equal(Number(spin.host_diamonds), expectHost);
-  assert.equal(spin.context, 'chat');
-  const led = (await db.query(`SELECT reason FROM ledger WHERE user_id = $1 AND reason = 'lucky_box'`, [user.id])).rows;
-  assert.equal(led.length, 1);
-
-  // bawaan tanpa batas: bukaan berikutnya lolos
-  assert.equal((await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token })).status, 201);
-  await db.query(`DELETE FROM lucky_spins WHERE user_id = $1`, [user.id]);
-  await db.query(`UPDATE users SET coins = 8000 WHERE id = $1`, [user.id]);
-  // batas harian: setel 2, bukaan ke-3 ditolak
-  assert.equal((await setSetting({ lucky_daily_limit: 2 })).status, 200);
-  assert.equal((await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token })).status, 201);
-  assert.equal((await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token })).status, 201);
-  const third = await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token });
-  assert.equal(third.status, 429);
-  assert.equal(third.body.error.code, 'LUCKY_LIMIT');
-  assert.equal(Number((await db.query(`SELECT coins FROM users WHERE id = $1`, [user.id])).rows[0].coins), 6000, 'tidak dipotong saat ditolak');
-  assert.equal((await api('GET', '/api/lucky', { token: user.token })).body.remainingToday, 0);
-
-  // saldo kurang
-  await setSetting({ lucky_daily_limit: 0 });
-  await db.query(`UPDATE users SET coins = 500 WHERE id = $1`, [user.id]);
-  assert.equal((await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token })).status, 402);
-
-  // host tidak bisa membuka kotak untuk dirinya sendiri / pengguna lain tidak bisa memakai percakapan orang
-  const other = await register('otherluck');
-  assert.equal((await api('POST', `/api/conversations/${cid}/lucky`, { token: other.token })).status, 404);
+  const box = await api('POST', `/api/conversations/${cid}/lucky`, { token: user.token });
+  assert.equal(box.status, 403);
+  assert.equal(box.body.error.code, 'LUCKY_LIVE_ONLY');
+  const jp = (await db.query(`INSERT INTO gifts (name, price, icon, jackpot) VALUES ('Semanggi DM', 100, '🍀', true) RETURNING id`)).rows[0].id;
+  const lg = await api('POST', `/api/conversations/${cid}/gifts`, { token: user.token, body: { giftId: jp, count: 1 } });
+  assert.equal(lg.status, 403);
+  assert.equal(lg.body.error.code, 'LUCKY_LIVE_ONLY');
+  const hostTok = (await api('POST', '/api/auth/login', { body: { login: 'hostluck', password: 'rahasia123' } })).body.accessToken;
+  assert.equal((await api('POST', `/api/conversations/${cid}/gift-requests`, { token: hostTok, body: { giftId: jp } })).status, 403);
+  await db.query(`DELETE FROM gifts WHERE id = $1`, [jp]);
+  // gift biasa tetap bisa
+  const normal = (await db.query(`SELECT id FROM gifts WHERE active AND NOT jackpot AND vip_min = 0 ORDER BY price LIMIT 1`)).rows[0].id;
+  assert.equal((await api('POST', `/api/conversations/${cid}/gifts`, { token: user.token, body: { giftId: normal, count: 1 } })).status, 201);
+  assert.equal((await db.query(`SELECT COUNT(*)::int AS n FROM lucky_spins WHERE user_id = $1`, [user.id])).rows[0].n, 0);
 });
 
 test('buka kotak di live: gift acak terkirim ke host, tercatat di siaran', async () => {
@@ -185,14 +160,31 @@ test('buka kotak di live: gift acak terkirim ke host, tercatat di siaran', async
   assert.equal(hostChat.boxInfo.hostIncome, r.body.hostIncome);
 });
 
+test('batas harian & saldo kurang di live: bukaan ditolak, koin tidak terpotong', async () => {
+  const fan = await register('fanlimit');
+  await db.query(`UPDATE users SET coins = 8000 WHERE id = $1`, [fan.id]);
+  const live = (await db.query(`SELECT id FROM live_streams WHERE status = 'live' ORDER BY id DESC LIMIT 1`)).rows[0];
+  assert.equal((await setSetting({ lucky_daily_limit: 2 })).status, 200);
+  assert.equal((await api('POST', `/api/live/${live.id}/lucky`, { token: fan.token })).status, 201);
+  assert.equal((await api('POST', `/api/live/${live.id}/lucky`, { token: fan.token })).status, 201);
+  const third = await api('POST', `/api/live/${live.id}/lucky`, { token: fan.token });
+  assert.equal(third.status, 429);
+  assert.equal(third.body.error.code, 'LUCKY_LIMIT');
+  assert.equal(Number((await db.query(`SELECT coins FROM users WHERE id = $1`, [fan.id])).rows[0].coins), 6000, 'tidak dipotong saat ditolak');
+  assert.equal((await api('GET', '/api/lucky', { token: fan.token })).body.remainingToday, 0);
+  await setSetting({ lucky_daily_limit: 0 });
+  await db.query(`UPDATE users SET coins = 500 WHERE id = $1`, [fan.id]);
+  assert.equal((await api('POST', `/api/live/${live.id}/lucky`, { token: fan.token })).status, 402);
+});
+
 test('kotak mati saat pengaturan tidak aman atau tidak ada gift yang ikut', async () => {
   const user = (await api('POST', '/api/auth/login', { body: { login: 'userluck', password: 'rahasia123' } })).body.accessToken;
   // harga kotak diturunkan sehingga persen host melebihi batas: kotak tidak tersedia
   assert.equal((await setSetting({ lucky_box_price: 100 })).status, 200);
   const cfg = (await api('GET', '/api/lucky', { token: user })).body;
   assert.equal(cfg.enabled, false);
-  const conv = (await api('POST', '/api/conversations', { token: user, body: { hostId: (await db.query(`SELECT id FROM users WHERE username = 'hostluck'`)).rows[0].id } })).body;
-  const r = await api('POST', `/api/conversations/${conv.id}/lucky`, { token: user });
+  const live = (await db.query(`SELECT id FROM live_streams WHERE status = 'live' ORDER BY id DESC LIMIT 1`)).rows[0];
+  const r = await api('POST', `/api/live/${live.id}/lucky`, { token: user });
   assert.equal(r.status, 503);
   assert.equal(r.body.error.code, 'LUCKY_UNAVAILABLE');
   await setSetting({ lucky_box_price: 1000 });
@@ -221,4 +213,25 @@ test('buka kotak beruntun (combo) di live: tiap kotak dibayar, ucapan digabung s
   // jumlah di luar batas ditolak; koin tidak cukup untuk kotak pertama -> galat
   assert.equal((await api('POST', `/api/live/${live.id}/lucky`, { token: fan.token, body: { count: 100 } })).status, 400);
   assert.equal((await api('POST', `/api/live/${live.id}/lucky`, { token: fan.token, body: { count: 2 } })).status, 402);
+});
+
+test('batas harian tidak bisa dilewati dengan membuka kotak bersamaan; gift khusus VIP tidak ikut diundi', async () => {
+  const buyer = await register('paralel');
+  await db.query(`UPDATE users SET coins = 100000 WHERE id = $1`, [buyer.id]);
+  const live = (await db.query(`SELECT id FROM live_streams WHERE status = 'live' ORDER BY id DESC LIMIT 1`)).rows[0];
+  await setSetting({ lucky_daily_limit: 1 });
+  const rs = await Promise.all([1, 2, 3, 4].map(() => api('POST', `/api/live/${live.id}/lucky`, { token: buyer.token })));
+  assert.equal(rs.filter((r) => r.status === 201).length, 1, rs.map((r) => r.status).join(','));
+  assert.equal((await db.query(`SELECT COUNT(*)::int AS n FROM lucky_spins WHERE user_id = $1`, [buyer.id])).rows[0].n, 1);
+
+  // gift khusus VIP dengan bobot besar: tidak pernah keluar dan tidak tampil di daftar peluang
+  await setSetting({ lucky_daily_limit: 0 });
+  const vip = (await db.query(`INSERT INTO gifts (name, price, icon, lucky_weight, vip_min) VALUES ('Mahkota VIP', 1000, '👑', 100000, 3) RETURNING id`)).rows[0].id;
+  const cfg = (await api('GET', '/api/lucky', { token: buyer.token })).body;
+  assert.ok(!cfg.gifts.some((g) => g.id === Number(vip)));
+  const r = await api('POST', `/api/live/${live.id}/lucky`, { token: buyer.token, body: { count: 5 } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal(r.body.opened, 5);
+  assert.ok(r.body.prizes.every((p) => p.giftId !== Number(vip)));
+  await db.query(`DELETE FROM gifts WHERE id = $1`, [vip]);
 });
