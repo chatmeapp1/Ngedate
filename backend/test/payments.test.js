@@ -77,6 +77,12 @@ function stubSnap() {
 test('buat pesanan Midtrans, bayar lewat webhook: koin + bonus pertama masuk sekali', async () => {
   stubSnap();
   const u = await register('penggunamidtrans');
+  // bawaan: Midtrans mati (menunggu akun disetujui) -> app memakai WhatsApp, pesanan ditolak
+  assert.equal((await api('GET', '/api/packages', { token: u.token })).body.pay, false);
+  const off = await api('POST', `/api/packages/${(await api('GET', '/api/packages', { token: u.token })).body.packages[0].id}/order`, { token: u.token });
+  assert.equal(off.status, 400);
+  assert.equal(off.body.error.code, 'PAYMENT_DISABLED');
+  assert.equal((await api('PATCH', '/api/admin/settings', { token: admin, body: { topup_midtrans: 1 } })).status, 200);
   const pk = (await api('GET', '/api/packages', { token: u.token })).body;
   assert.equal(pk.pay, true);
   const p = pk.packages[0];

@@ -208,6 +208,7 @@ const DEFAULTS = {
   // Efek masuk room per tingkat VIP (video MP4 transparan): 5 isian untuk VIP 1-5, tiap isian null atau { url, blend }
   vip_entry_fx: [null, null, null, null, null],
   // Top up koin: pemesanan lewat WhatsApp admin (sampai Google Play Billing dipasang)
+  topup_midtrans: 0, // 1 = top up otomatis lewat Midtrans tampil di app (nyalakan setelah akun Midtrans disetujui)
   topup_contact: '', // nomor WhatsApp admin, hanya angka dengan kode negara (mis. 6281234567890)
   // Tautan unduh app (Play Store atau APK) untuk tombol "Unduh Amora" di halaman share dan halaman depan; kosong = ke bagian unduh halaman depan
   app_download_url: '',

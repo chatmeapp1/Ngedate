@@ -1498,6 +1498,21 @@ async function pagePackages() {
 
   root.append(marginCard(margin));
 
+  // --- Top up otomatis Midtrans ---
+  const mtOn = Number(settings.topup_midtrans) === 1;
+  root.append(h('div', { class: 'card', style: 'max-width:620px;margin-bottom:18px' },
+    h('div', { class: 'row wrap', style: 'gap:10px' },
+      h('div', { class: 'sp', style: 'min-width:220px' },
+        h('b', {}, 'Top up otomatis Midtrans'),
+        h('div', { class: 'dim', style: 'margin-top:4px' }, mtOn
+          ? 'AKTIF: pengguna membayar lewat Midtrans (QRIS, e-wallet, VA) dan koin masuk otomatis.'
+          : 'MATI: menu Top up di aplikasi memakai pesan WhatsApp ke admin. Nyalakan setelah akun Midtrans disetujui.')),
+      h('span', { class: 'pill ' + (mtOn ? 'green' : '') }, mtOn ? 'Aktif' : 'Mati'),
+      h('button', { class: 'btn sm ' + (mtOn ? 'bad' : 'pri'), onclick: async () => {
+        if (!mtOn && !(await confirmModal('Nyalakan Midtrans', 'Pastikan akun Midtrans sudah disetujui dan kunci produksi sudah dipasang di server. Pengguna akan langsung melihat pembayaran Midtrans.', 'Nyalakan'))) return;
+        if (await act(() => patch('/api/admin/settings', { topup_midtrans: mtOn ? 0 : 1 }), mtOn ? 'Midtrans dimatikan' : 'Midtrans dinyalakan')) render();
+      } }, mtOn ? 'Matikan' : 'Nyalakan'))));
+
   // --- Kontak & catatan pembayaran ---
   const wa = h('input', { type: 'text', value: settings.topup_contact || '', placeholder: 'mis. 081234567890 atau +14155550100', inputmode: 'tel' });
   const note = h('textarea', { rows: 3, maxlength: 500, value: settings.topup_note || '' });

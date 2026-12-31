@@ -23,7 +23,7 @@ router.get('/', wrap(async (req, res) => {
   res.json({
     currency: isId ? 'IDR' : 'USD',
     contact: settings.topup_contact || null,
-    pay: payments.enabled(), // true = bayar otomatis lewat Midtrans tersedia
+    pay: payments.enabled(settings), // true = bayar otomatis lewat Midtrans tersedia
     note: settings.topup_note || '',
     // bonus top up pertama untuk pengguna ini (eligible = belum pernah top up)
     firstBonus: {

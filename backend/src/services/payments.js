@@ -12,7 +12,9 @@ const { badRequest, notFound, ApiError } = require('../lib/errors');
  * -> Midtrans memanggil webhook -> server memeriksa tanda tangan lalu menambah koin (sekali saja).
  * Kunci Midtrans hanya dibaca dari environment server.
  */
-const enabled = () => !!config.midtransServerKey;
+const configured = () => !!config.midtransServerKey;
+// Top up Midtrans tampil di app hanya bila kunci terpasang DAN dinyalakan admin (Paket koin)
+const enabled = (settings) => configured() && Number(settings && settings.topup_midtrans) === 1;
 const sandbox = () => config.midtransServerKey.startsWith('SB-');
 const apiBase = () => (sandbox() ? 'https://app.sandbox.midtrans.com' : 'https://app.midtrans.com');
 
@@ -27,7 +29,7 @@ const METHODS = {
 
 async function createOrder(userId, packageId, method = 'all', promo = false) {
   if (!Object.prototype.hasOwnProperty.call(METHODS, method)) throw badRequest('Metode pembayaran tidak dikenal', 'BAD_METHOD');
-  if (!enabled()) throw badRequest('Pembayaran otomatis belum aktif', 'PAYMENT_DISABLED');
+  if (!enabled(await getSettings())) throw badRequest('Pembayaran otomatis belum aktif', 'PAYMENT_DISABLED');
   let p;
   let promoId = null;
   if (promo) {
@@ -102,7 +104,7 @@ function validSignature(n) {
 
 /** Memproses notifikasi Midtrans. Mengembalikan { credited, userId } agar pemanggil bisa mengirim realtime. */
 async function handleNotification(n) {
-  if (!enabled() || !validSignature(n)) throw new ApiError(401, 'BAD_SIGNATURE', 'Tanda tangan tidak valid');
+  if (!configured() || !validSignature(n)) throw new ApiError(401, 'BAD_SIGNATURE', 'Tanda tangan tidak valid');
   const ts = n.transaction_status;
   const paid = ts === 'settlement' || (ts === 'capture' && n.fraud_status === 'accept');
   const failed = ['deny', 'cancel', 'failure'].includes(ts);
@@ -208,4 +210,4 @@ async function claimPromoDay(userId, day) {
   });
 }
 
-module.exports = { promoFor, claimPromoDay, METHODS, enabled, sandbox, createOrder, orderStatus, handleNotification };
+module.exports = { promoFor, claimPromoDay, METHODS, enabled, configured, sandbox, createOrder, orderStatus, handleNotification };

@@ -602,8 +602,9 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('referral_redeem_days', 'Kode undangan: batas hari memakai kode', 0, 365);
   for (const k of ['referral_reward_referee', 'referral_reward_referrer', 'referral_min_topup', 'referral_max_rewards', 'referral_redeem_days']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('first_topup_bonus_percent', 'Bonus top up pertama (%)', 0, 200);
+  whole('topup_midtrans', 'Top up Midtrans', 0, 1);
   whole('first_topup_bonus_max', 'Bonus top up pertama maksimal (koin)', 0, 1e9);
-  for (const k of ['first_topup_bonus_percent', 'first_topup_bonus_max']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  for (const k of ['first_topup_bonus_percent', 'first_topup_bonus_max', 'topup_midtrans']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('ticket_min_price', 'Harga tiket minimal', 1, 1e9);
   whole('ticket_max_price', 'Harga tiket maksimal', 1, 1e9);
   if (b.ticket_min_price !== undefined && b.ticket_max_price !== undefined && Number(b.ticket_min_price) > Number(b.ticket_max_price)) throw badRequest('Harga tiket minimal tidak boleh lebih besar dari maksimal');
