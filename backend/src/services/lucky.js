@@ -6,6 +6,7 @@ const { ApiError } = require('../lib/errors');
 /**
  * Lucky Box: pengguna membayar harga kotak (lucky_box_price) lalu satu gift diundi dari daftar gift aktif yang bobotnya > 0.
  * Gift terkirim ke host, dan host menerima bagian gift seperti biasa (gift_host_share x pengali gift) dari HARGA GIFT yang keluar.
+ * Gift khusus VIP tidak ikut diundi (pengguna biasa tidak boleh mengirimnya).
  * Pengaman: persen rata-rata diamond host terhadap harga kotak dibatasi (lucky_max_percent).
  */
 
@@ -14,7 +15,7 @@ const DAY_START = `date_trunc('day', now() AT TIME ZONE 'Asia/Jakarta') AT TIME 
 const hostDiamondsOf = (gift, share) => Math.min(Number(gift.price), Math.floor(Number(gift.price) * share * (Number(gift.host_multiplier) || 1)));
 
 async function poolOf(client) {
-  const { rows } = await client.query(`SELECT * FROM gifts WHERE active AND lucky_weight > 0 ORDER BY price, id`);
+  const { rows } = await client.query(`SELECT * FROM gifts WHERE active AND lucky_weight > 0 AND vip_min = 0 ORDER BY price, id`);
   return rows;
 }
 
@@ -92,6 +93,8 @@ async function pick() {
 
 /** Dipanggil di dalam transaksi (baris user sudah terkunci): cek batas harian lalu catat bukaan. */
 async function consume(client, userId, hostId, ctx, lucky) {
+  // Kunci baris pengirim (dan host, urut id) lebih dulu: bukaan paralel dari beberapa chat/room tidak bisa melewati batas harian
+  await require('./wallet').lockUsers(client, [userId, hostId]);
   if (lucky.dailyLimit > 0 && (await openedToday(client, userId)) >= lucky.dailyLimit) throw new ApiError(429, 'LUCKY_LIMIT', `Batas ${lucky.dailyLimit} bukaan Lucky Box hari ini sudah tercapai. Coba lagi besok.`);
   await client.query(
     `INSERT INTO lucky_spins (user_id, host_id, gift_id, paid_coins, prize_value, host_diamonds, context) VALUES ($1, $2, $3, $4, $5, $6, $7)`,

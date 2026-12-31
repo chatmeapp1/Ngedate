@@ -222,3 +222,32 @@ test('buka kotak beruntun (combo) di live: tiap kotak dibayar, ucapan digabung s
   assert.equal((await api('POST', `/api/live/${live.id}/lucky`, { token: fan.token, body: { count: 100 } })).status, 400);
   assert.equal((await api('POST', `/api/live/${live.id}/lucky`, { token: fan.token, body: { count: 2 } })).status, 402);
 });
+
+test('batas harian tidak bisa dilewati dengan membuka kotak bersamaan di beberapa chat; gift khusus VIP tidak ikut diundi', async () => {
+  const buyer = await register('paralel');
+  await db.query(`UPDATE users SET coins = 100000 WHERE id = $1`, [buyer.id]);
+  const convs = [];
+  for (let i = 0; i < 4; i++) {
+    const h = await register('hostpar' + i);
+    await db.query(`UPDATE users SET role = 'host', host_status = 'approved', profile_completed = true, gender = 'female', verified = true WHERE id = $1`, [h.id]);
+    await db.query(`INSERT INTO host_profiles (user_id, chat_price) VALUES ($1, 0) ON CONFLICT DO NOTHING`, [h.id]);
+    convs.push((await api('POST', '/api/conversations', { token: buyer.token, body: { hostId: h.id } })).body.id);
+  }
+  await setSetting({ lucky_daily_limit: 1 });
+  const rs = await Promise.all(convs.map((cid) => api('POST', `/api/conversations/${cid}/lucky`, { token: buyer.token })));
+  assert.equal(rs.filter((r) => r.status === 201).length, 1, rs.map((r) => r.status).join(','));
+  assert.equal(rs.filter((r) => r.status === 429).length, 3);
+  assert.equal((await db.query(`SELECT COUNT(*)::int AS n FROM lucky_spins WHERE user_id = $1`, [buyer.id])).rows[0].n, 1);
+
+  // gift khusus VIP dengan bobot besar: tidak pernah keluar dan tidak tampil di daftar peluang
+  await setSetting({ lucky_daily_limit: 0 });
+  const vip = (await db.query(`INSERT INTO gifts (name, price, icon, lucky_weight, vip_min) VALUES ('Mahkota VIP', 1000, '👑', 100000, 3) RETURNING id`)).rows[0].id;
+  const cfg = (await api('GET', '/api/lucky', { token: buyer.token })).body;
+  assert.ok(!cfg.gifts.some((g) => g.id === Number(vip)));
+  for (let i = 0; i < 5; i++) {
+    const r = await api('POST', `/api/conversations/${convs[0]}/lucky`, { token: buyer.token });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.notEqual(r.body.prizeGiftId, Number(vip));
+  }
+  await db.query(`DELETE FROM gifts WHERE id = $1`, [vip]);
+});

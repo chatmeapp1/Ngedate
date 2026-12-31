@@ -138,6 +138,11 @@ async function handleNotification(n) {
         day1 = Number(pr[0] ? pr[0].day1 : 0);
         await client.query(`INSERT INTO promo_claims (purchase_id, day_no, coins) VALUES ($1, 1, $2) ON CONFLICT DO NOTHING`, [pu[0].id, day1]);
         if (day1 > 0) await wallet.creditCoins(client, userId, day1, 'topup', { type: 'promo', note: 'promo-day-1' });
+      } else {
+        // Promo yang sama terbayar dua kali (dua pesanan dibuat sebelum salah satunya lunas): koin seluruh paket langsung masuk,
+        // supaya pembayaran kedua tidak hilang
+        day1 = coins;
+        if (coins > 0) await wallet.creditCoins(client, userId, coins, 'topup', { type: 'midtrans', note: `${o.order_id} promo-duplicate` });
       }
       await client.query(`UPDATE topup_orders SET status = 'paid', paid_at = now(), payment_type = $2 WHERE order_id = $1`, [o.order_id, n.payment_type || null]);
       return { credited: true, promo: true, userId, coins: day1, bonus: 0, referralPaid };

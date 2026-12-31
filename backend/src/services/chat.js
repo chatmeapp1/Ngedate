@@ -562,6 +562,8 @@ async function sendGift(senderId, convIdRaw, giftIdRaw, countRaw, requestIdRaw, 
     if (Number(conv.user_id) !== senderId) throw forbidden('Hanya user yang bisa mengirim gift ke host');
     if (await isHostPair(client, conv)) throw forbidden('Chat sesama host hanya untuk pesan teks gratis');
     await safety.assertNotBlocked(client, senderId, Number(conv.host_id));
+    // Kunci saldo pengirim & host sejak awal: batas harian Lucky Box / belanja Lucky Gift tidak bisa dilewati lewat kiriman paralel di chat lain
+    await wallet.lockUsers(client, [senderId, Number(conv.host_id)]);
     if (lucky) await require('./lucky').consume(client, senderId, Number(conv.host_id), 'chat', lucky);
 
     const { rows: giftRows } = await client.query(`SELECT * FROM gifts WHERE id = $1 AND active`, [giftId]);
