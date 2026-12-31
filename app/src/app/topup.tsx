@@ -188,7 +188,7 @@ export default function Topup() {
 
           {info.pay ? (
             <>
-              <Text style={s.footer}>Pembayaran otomatis lewat Midtrans. Koin masuk ke akun dengan ID {user?.id} setelah pembayaran diterima.</Text>
+              <Text style={s.footer}>Pembayaran otomatis. Koin masuk ke akun dengan ID {user?.id} setelah pembayaran diterima.</Text>
               {info.contact ? (
                 <Pressable onPress={() => Linking.openURL(`https://wa.me/${info.contact}?text=${encodeURIComponent(`Halo admin, ID akun saya: ${user?.id}. Saya butuh bantuan top up.`)}`).catch(() => {})}>
                   <Text style={[s.footer, { color: colors.primary }]}>Ada kendala? Hubungi admin lewat WhatsApp</Text>

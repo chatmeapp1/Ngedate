@@ -9,8 +9,7 @@ const { wrap } = require('../lib/errors');
 /** Webhook Midtrans (tanpa login; diamankan tanda tangan). Didaftarkan di dashboard Midtrans. */
 const router = express.Router();
 
-router.post('/midtrans', wrap(async (req, res) => {
-  const r = await payments.handleNotification(req.body || {});
+async function afterSettle(r) {
   if (r.credited) {
     realtime.emitTo(r.userId, 'wallet:update', await wallet.balances(db, r.userId));
     realtime.emitTo(r.userId, 'topup:paid', { coins: r.coins, bonus: r.bonus });
@@ -21,6 +20,16 @@ router.post('/midtrans', wrap(async (req, res) => {
       await notify(r.referralPaid.referrerId, 'topup', 'Hadiah undangan', `Temanmu top up pertama! ${r.referralPaid.coins.toLocaleString('id-ID')} koin hadiah sudah masuk ke saldo kamu.`);
     }
   }
+}
+
+router.post('/midtrans', wrap(async (req, res) => {
+  await afterSettle(await payments.handleNotification(req.body || {}));
+  res.json({ ok: true });
+}));
+
+// Webhook DOKU (Notification URL di dashboard DOKU: https://api.amoralive.net/api/payments/doku)
+router.post('/doku', wrap(async (req, res) => {
+  await afterSettle(await payments.handleDokuNotification(req.headers, req.rawBody, req.baseUrl + req.path));
   res.json({ ok: true });
 }));
 

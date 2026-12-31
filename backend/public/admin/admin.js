@@ -1498,6 +1498,26 @@ async function pagePackages() {
 
   root.append(marginCard(margin));
 
+  // --- Pembayaran otomatis: Mati / Midtrans / DOKU ---
+  const gw = settings._gateways || {};
+  const cur = Number(settings.topup_gateway) || 0;
+  const NAMES = ['Mati (WhatsApp)', 'Midtrans', 'DOKU'];
+  const ready = [true, !!gw.midtrans, !!gw.doku];
+  const choose = async (g) => {
+    if (g === cur) return;
+    if (!ready[g]) return toast(`Kunci ${NAMES[g]} belum dipasang di .env server`, true);
+    if (g && !(await confirmModal('Aktifkan ' + NAMES[g], `Pengguna akan langsung membayar top up lewat ${NAMES[g]}. Pastikan akun ${NAMES[g]} sudah aktif dan alamat notifikasi sudah diisi di dashboard-nya.`, 'Aktifkan'))) return;
+    if (await act(() => patch('/api/admin/settings', { topup_gateway: g }), g ? NAMES[g] + ' diaktifkan' : 'Pembayaran otomatis dimatikan')) render();
+  };
+  root.append(h('div', { class: 'card', style: 'max-width:620px;margin-bottom:18px' },
+    h('b', {}, 'Pembayaran top up otomatis'),
+    h('div', { class: 'dim', style: 'margin:4px 0 10px' }, cur
+      ? `AKTIF lewat ${NAMES[cur]}: pengguna membayar (QRIS, e-wallet, VA) dan koin masuk otomatis.`
+      : 'MATI: menu Top up di aplikasi memakai pesan WhatsApp ke admin.'),
+    h('div', { class: 'row wrap', style: 'gap:8px' }, ...[0, 1, 2].map((g) =>
+      h('button', { class: 'btn sm ' + (g === cur ? 'pri' : ''), onclick: () => choose(g) }, NAMES[g] + (g && !ready[g] ? ' (kunci belum ada)' : '') + (g === 2 && ready[2] && gw.dokuSandbox ? ' · sandbox' : '')))),
+    h('small', { class: 'hint', style: 'display:block;margin-top:8px' }, 'Alamat notifikasi: Midtrans https://api.amoralive.net/api/payments/midtrans · DOKU https://api.amoralive.net/api/payments/doku')));
+
   // --- Kontak & catatan pembayaran ---
   const wa = h('input', { type: 'text', value: settings.topup_contact || '', placeholder: 'mis. 081234567890 atau +14155550100', inputmode: 'tel' });
   const note = h('textarea', { rows: 3, maxlength: 500, value: settings.topup_note || '' });

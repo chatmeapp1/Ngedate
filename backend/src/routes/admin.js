@@ -528,7 +528,11 @@ router.patch('/gifts/:id', wrap(async (req, res) => {
 
 router.get('/settings', wrap(async (req, res) => {
   const all = await getSettings();
-  if (req.user.isOwner) return res.json(all);
+  if (req.user.isOwner) {
+    const pay = require('../services/payments');
+    // Kunci pembayaran yang terpasang di server (hanya ya/tidak, isinya tidak pernah dikirim)
+    return res.json({ ...all, _gateways: { midtrans: pay.configured(), doku: pay.dokuConfigured(), dokuSandbox: require('../config').dokuSandbox } });
+  }
   res.json(Object.fromEntries(STAFF_SETTINGS_READ.filter((k) => k in all).map((k) => [k, all[k]])));
 }));
 
@@ -602,8 +606,9 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('referral_redeem_days', 'Kode undangan: batas hari memakai kode', 0, 365);
   for (const k of ['referral_reward_referee', 'referral_reward_referrer', 'referral_min_topup', 'referral_max_rewards', 'referral_redeem_days']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('first_topup_bonus_percent', 'Bonus top up pertama (%)', 0, 200);
+  whole('topup_gateway', 'Pembayaran top up', 0, 2);
   whole('first_topup_bonus_max', 'Bonus top up pertama maksimal (koin)', 0, 1e9);
-  for (const k of ['first_topup_bonus_percent', 'first_topup_bonus_max']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  for (const k of ['first_topup_bonus_percent', 'first_topup_bonus_max', 'topup_gateway']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('ticket_min_price', 'Harga tiket minimal', 1, 1e9);
   whole('ticket_max_price', 'Harga tiket maksimal', 1, 1e9);
   if (b.ticket_min_price !== undefined && b.ticket_max_price !== undefined && Number(b.ticket_min_price) > Number(b.ticket_max_price)) throw badRequest('Harga tiket minimal tidak boleh lebih besar dari maksimal');
