@@ -124,7 +124,8 @@ class TencentGl {
    * Pass 1 (thread GL): unggah I420 dan hasilkan tekstur RGBA tegak (sudah diputar sesuai sensor).
    * Mengembalikan (id tekstur, lebar, tinggi) keluaran.
    */
-  fun renderInput(y: ByteBuffer, u: ByteBuffer, v: ByteBuffer, w: Int, h: Int, rot: Int): IntArray {
+  /** videoRange = true: Y/UV rentang video BT.601 (16-235, kamera WebRTC/LiveKit); false = rentang penuh (Camera2 milik modul). */
+  fun renderInput(y: ByteBuffer, u: ByteBuffer, v: ByteBuffer, w: Int, h: Int, rot: Int, videoRange: Boolean = false): IntArray {
     val ow = if (rot == 90 || rot == 270) h else w
     val oh = if (rot == 90 || rot == 270) w else h
     ensureTargets(ow, oh)
@@ -143,6 +144,7 @@ class TencentGl {
     GLES20.glUniform1i(GLES20.glGetUniformLocation(progYuv, "tU"), 1)
     GLES20.glUniform1i(GLES20.glGetUniformLocation(progYuv, "tV"), 2)
     GLES20.glUniform1i(GLES20.glGetUniformLocation(progYuv, "uRot"), rot)
+    GLES20.glUniform1f(GLES20.glGetUniformLocation(progYuv, "uVideo"), if (videoRange) 1f else 0f)
     drawQuad(progYuv)
     GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
     return intArrayOf(texIn, ow, oh)
@@ -314,6 +316,7 @@ uniform sampler2D tY;
 uniform sampler2D tU;
 uniform sampler2D tV;
 uniform int uRot;
+uniform float uVideo;
 void main() {
   float u = vUv.x;
   float vt = 1.0 - vUv.y;
@@ -325,6 +328,10 @@ void main() {
   float y = texture2D(tY, s).r;
   float cb = texture2D(tU, s).r - 0.5;
   float cr = texture2D(tV, s).r - 0.5;
+  // Rentang video (16-235 / 16-240): renggangkan ke rentang penuh supaya hitam = hitam, putih = putih
+  y = mix(y, (y - 0.0627451) * 1.164384, uVideo);
+  cb = mix(cb, cb * 1.138393, uVideo);
+  cr = mix(cr, cr * 1.138393, uVideo);
   float r = y + 1.402 * cr;
   float g = y - 0.344136 * cb - 0.714136 * cr;
   float b = y + 1.772 * cb;

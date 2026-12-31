@@ -389,7 +389,7 @@ class TencentBeautyModule : Module() {
           a.setImageOrientation(when (lkRot) { 90 -> TEImageOrientation.ROTATION_90; 180 -> TEImageOrientation.ROTATION_180; 270 -> TEImageOrientation.ROTATION_270; else -> TEImageOrientation.ROTATION_0 })
         }
         applyPending(a)
-        val inp = g.renderInput(lkY!!, lkU!!, lkV!!, fw, fh, rot)
+        val inp = g.renderInput(lkY!!, lkU!!, lkV!!, fw, fh, rot, true)
         var outTex = a.process(inp[0], inp[1], inp[2])
         if (outTex <= 0) { lastError = "process=$outTex err=${a.latestProcessError}"; outTex = inp[0] }
         val need = inp[1] * inp[2] * 4
