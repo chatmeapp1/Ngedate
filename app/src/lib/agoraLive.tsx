@@ -77,7 +77,7 @@ export const BEAUTY_PRESETS: { key: string; label: string; icon: 'sparkles-outli
 ];
 export const NATURAL_BEAUTY = BEAUTY_PRESETS[0].values;
 /** Nilai awal siaran LiveKit (Tencent): ringan supaya gambar tetap jernih (Cerah/Merona Tencent memutihkan seluruh gambar) */
-export const LIVEKIT_BEAUTY: Beauty = { ...NO_BEAUTY, smooth: 0.3, bright: 0.1, red: 0.1, sharp: 0.2 };
+export const LIVEKIT_BEAUTY: Beauty = { ...NO_BEAUTY, smooth: 0.3, bright: 0, red: 0, sharp: 0.2 };
 export const hasBeauty = (b: Beauty) => b.smooth > 0 || b.bright > 0 || b.red > 0 || b.sharp > 0 || (b.thin ?? 0) > 0 || (b.eye ?? 0) > 0 || (b.lip ?? 0) > 0 || EXTRA_KEYS.some((k) => (b[k] ?? 0) > 0);
 export const sameBeauty = (a: Beauty, b: Beauty) =>
   a.smooth === b.smooth && a.bright === b.bright && a.red === b.red && a.sharp === b.sharp && (a.thin ?? 0) === (b.thin ?? 0) && (a.eye ?? 0) === (b.eye ?? 0) && (a.lip ?? 0) === (b.lip ?? 0) && EXTRA_KEYS.every((k) => (a[k] ?? 0) === (b[k] ?? 0));
