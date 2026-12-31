@@ -430,6 +430,7 @@ export function useLiveKitHost(enabled: boolean, tencentAllowed = false, tencent
 // Kualitas & suara penonton (dipanggil lewat holdLowQuality / setViewerMuted / setViewerSaveData di agoraLive)
 let lowHolds = 0;
 let saveData = false;
+let hd = false;
 let muted = false;
 let target: { video?: RemoteTrackPublication; audio?: RemoteTrackPublication } | null = null;
 
@@ -437,7 +438,7 @@ function applyQuality() {
   const l = lk();
   if (!l || !target?.video) return;
   try {
-    target.video.setVideoQuality(lowHolds > 0 || saveData ? l.c.VideoQuality.LOW : l.c.VideoQuality.HIGH);
+    target.video.setVideoQuality((lowHolds > 0 && !hd) || saveData ? l.c.VideoQuality.LOW : l.c.VideoQuality.HIGH);
   } catch {
     /* abaikan */
   }
@@ -455,6 +456,10 @@ export function lkSetViewerMuted(on: boolean) {
 }
 export function lkSetViewerSaveData(on: boolean) {
   saveData = on;
+  applyQuality();
+}
+export function lkSetViewerHd(on: boolean) {
+  hd = on;
   applyQuality();
 }
 export function lkHoldLow(delta: 1 | -1) {

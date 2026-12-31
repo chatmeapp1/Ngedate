@@ -26,7 +26,7 @@ import { LiveHostBar } from '@/components/LiveHostBar';
 import { LiveRoomTools } from '@/components/LiveRoomTools';
 import { GameList } from '@/components/GameList';
 import { ParkGame } from '@/components/ParkGame';
-import { holdLowQuality, setViewerMuted, setViewerSaveData } from '@/lib/agoraLive';
+import { holdLowQuality, setViewerHd, setViewerMuted, setViewerSaveData } from '@/lib/agoraLive';
 import { useLiveTools } from '@/lib/liveTools';
 import { useAuth } from '@/context/auth';
 import { useNoCapture } from '@/lib/noCapture';
@@ -173,11 +173,15 @@ export default function LiveRoom() {
   useEffect(() => {
     setViewerSaveData(tools.saveData);
   }, [tools.saveData]);
+  useEffect(() => {
+    setViewerHd(tools.hd);
+  }, [tools.hd]);
   // Keluar dari ruangan: kembalikan ke normal supaya tidak terbawa ke siaran/app lain
   useEffect(
     () => () => {
       setViewerMuted(false);
       setViewerSaveData(false);
+      setViewerHd(false);
     },
     []
   );
