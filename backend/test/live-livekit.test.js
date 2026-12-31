@@ -177,6 +177,8 @@ test('livekit: host uji (LIVEKIT_TEST_HOSTS) memakai LiveKit walau penyedia serv
     config.livekitApiKey = 'APIuji123';
     config.livekitApiSecret = 'rahasia-livekit-uji-yang-cukup-panjang-123';
     config.livekitTestHosts = [tester.id];
+    // LiveKit otomatis mati: hanya host uji
+    await db.query(`INSERT INTO settings (key, value) VALUES ('livekit_auto', '0') ON CONFLICT (key) DO UPDATE SET value = '0'`);
 
     assert.equal((await api('GET', '/api/live/mine?lk=1', { token: tester.token })).body.provider, 'livekit');
     assert.equal((await api('GET', '/api/live/mine?lk=1', { token: biasa.token })).body.provider, 'agora');
@@ -212,5 +214,40 @@ test('livekit: host uji (LIVEKIT_TEST_HOSTS) memakai LiveKit walau penyedia serv
     await live.endByHost(biasa.id, b.id);
   } finally {
     keys.forEach((k, i) => (config[k] = prev[i]));
+  }
+});
+
+test('livekit otomatis (livekit_auto=1): semua host APK baru memakai LiveKit, APK lama tetap Agora', async () => {
+  const config = require('../src/config');
+  const keys = ['liveProvider', 'agoraAppId', 'agoraAppCertificate', 'livekitUrl', 'livekitApiUrl', 'livekitApiKey', 'livekitApiSecret', 'livekitTestHosts'];
+  const prev = keys.map((k) => config[k]);
+  try {
+    const baru = await makeHost('hostapkbaru');
+    const lama = await makeHost('hostapklama');
+    config.liveProvider = 'agora';
+    config.agoraAppId = '0123456789abcdef0123456789abcdef';
+    config.agoraAppCertificate = 'fedcba9876543210fedcba9876543210';
+    config.livekitUrl = 'wss://live.example.test';
+    config.livekitApiUrl = 'http://127.0.0.1:9';
+    config.livekitApiKey = 'APIuji123';
+    config.livekitApiSecret = 'rahasia-livekit-uji-yang-cukup-panjang-123';
+    config.livekitTestHosts = [];
+    await db.query(`INSERT INTO settings (key, value) VALUES ('livekit_auto', '1') ON CONFLICT (key) DO UPDATE SET value = '1'`);
+
+    assert.equal((await api('GET', '/api/live/mine?lk=1', { token: baru.token })).body.provider, 'livekit');
+    assert.equal((await api('GET', '/api/live/mine', { token: lama.token })).body.provider, 'agora');
+    const a = (await api('POST', '/api/live/start', { token: baru.token, body: { title: 'baru', lk: true } })).body;
+    const b = (await api('POST', '/api/live/start', { token: lama.token, body: { title: 'lama' } })).body;
+    assert.equal(a.provider, 'livekit');
+    assert.ok(a.livekit && a.livekit.token);
+    assert.equal(b.provider, 'agora');
+    // tanpa API key LiveKit: kembali ke Agora walau otomatis aktif
+    config.livekitApiKey = '';
+    assert.equal((await api('GET', '/api/live/mine?lk=1', { token: baru.token })).body.provider, 'agora');
+    await live.endByHost(baru.id, a.id);
+    await live.endByHost(lama.id, b.id);
+  } finally {
+    keys.forEach((k, i) => (config[k] = prev[i]));
+    await db.query(`DELETE FROM settings WHERE key = 'livekit_auto'`);
   }
 });

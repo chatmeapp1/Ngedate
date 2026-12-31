@@ -175,6 +175,8 @@ const DEFAULTS = {
   salary_require_live: 1,
   // Batas durasi SEKALI siaran live (menit). 0 = tanpa batas. Siaran diputus otomatis saat batas tercapai; host boleh langsung mulai lagi.
   live_max_minutes: 120,
+  // LiveKit otomatis: 1 = semua host dengan APK yang mendukung LiveKit siaran lewat LiveKit (APK lama tetap Agora); 0 = hanya host uji LIVEKIT_TEST_HOSTS
+  livekit_auto: 1,
   // Bukti siaran: app host menanyakan "Kamu masih di sana?" bila sunyi & tanpa aktivitas selama N menit (0 = mati); foto bukti disimpan N hari
   presence_check_minutes: 5,
   snapshot_keep_days: 7,
