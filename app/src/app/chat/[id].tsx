@@ -22,7 +22,7 @@ import { useNoCapture } from '@/lib/noCapture';
 import { useRealtime } from '@/context/realtime';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { compact, lastSeen, number } from '@/lib/format';
-import { playGift, playWaUnlocked } from '@/lib/giftFx';
+import { isOpenChat, playGift, playWaUnlocked, setOpenChat } from '@/lib/giftFx';
 import { emitRealtime, onRealtime, onRealtimeConnect } from '@/lib/realtime';
 import { DarkStatus } from '@/components/DarkStatus';
 import { usePalette, type Palette } from '@/lib/palette';
@@ -41,6 +41,15 @@ export default function ChatRoom() {
   const s = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const convId = Number(id);
+  // Tandai obrolan ini sedang tampil: efek gift DM hanya diputar di sini
+  useFocusEffect(
+    useCallback(() => {
+      setOpenChat(convId);
+      return () => {
+        if (isOpenChat(convId)) setOpenChat(null);
+      };
+    }, [convId])
+  );
   const insets = useSafeAreaInsets();
   const { user, refreshMe } = useAuth();
   // Pengguna biasa tidak bisa screenshot / rekam layar di sini (host & admin tetap bisa)
@@ -176,7 +185,8 @@ export default function ChatRoom() {
           setTyping(false);
           markRead();
         }
-        if (e.message.type === 'gift' && e.message.gift) {
+        // Efek gift hanya saat obrolan ini sedang tampil (bukan saat room live terbuka di atasnya)
+        if (e.message.type === 'gift' && e.message.gift && isOpenChat(convId)) {
           const g = e.message.gift;
           playGift({
             messageId: e.message.id,
