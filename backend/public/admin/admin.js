@@ -766,7 +766,9 @@ async function pageUsers(param, kind = 'user') {
         h('dt', {}, 'Device ID'), h('dd', { style: 'word-break:break-all;font-size:12px' }, u.lastDeviceId || '-'),
         h('dt', {}, 'Login terakhir'), h('dd', {}, u.lastLoginAt ? ago(u.lastLoginAt) : '-')),
       u.deviceOthers ? h('div', { class: 'pill amber', style: 'margin-top:6px' }, '⚠ ' + u.deviceOthers + ' akun lain memakai device ini') : null,
-      h('div', { style: 'margin-top:8px' }, h('button', { class: 'btn sm', onclick: () => showLogins(u) }, 'Riwayat login')),
+      h('div', { class: 'row wrap', style: 'margin-top:8px;gap:6px' },
+        h('button', { class: 'btn sm', onclick: () => showLogins(u) }, 'Riwayat login'),
+        isOwner ? h('a', { class: 'btn sm', href: '#riwayat/' + u.id + (u.role === 'host' ? '-diamond' : ''), style: 'text-decoration:none' }, u.role === 'host' ? '📒 Riwayat penghasilan' : '📒 Riwayat transaksi') : null),
       isAdmin ? null : h('div', { class: 'row wrap', style: 'margin-top:12px;gap:6px' },
         isOwner ? h('a', { class: 'btn sm', href: '#topup/' + u.id, style: 'text-decoration:none' }, '💰 Top up koin') : null,
         !isOwner ? null : h('button', { class: 'btn sm', onclick: async () => {
@@ -786,6 +788,97 @@ async function pageUsers(param, kind = 'user') {
         } }, u.status === 'suspended' ? 'Aktifkan' : 'Tangguhkan'))));
   }
   root.append(grid);
+  return root;
+}
+
+// ----- Riwayat transaksi pengguna (koin) & penghasilan host (diamond) -----
+// #riwayat/ID atau #riwayat/ID-diamond
+const histFilt = { currency: 'coin', group: '', days: '30' };
+const HIST_GROUPS = {
+  coin: [['', 'Semua'], ['topup', 'Top up'], ['gift', 'Gift & Lucky'], ['game', 'Game (taruhan & menang)'], ['chat', 'Chat & media'], ['bonus', 'Bonus & hadiah'], ['other', 'Lainnya']],
+  diamond: [['', 'Semua'], ['gift', 'Gift'], ['chat', 'Chat'], ['media', 'Foto/video'], ['bonus', 'Bonus & gaji'], ['withdraw', 'Penarikan'], ['admin', 'Admin'], ['other', 'Lainnya']],
+};
+async function pageHistory(param) {
+  const m = /^(\d+)(?:-(coin|diamond))?$/.exec(param || '');
+  const root = h('div', {}, pageHead('Riwayat transaksi', 'Koin: top up, gift, Lucky, game (taruhan & menang), chat, bonus. Diamond: riwayat penghasilan host dan penarikan. Waktu dalam WIB.'));
+  const idInput = h('input', { type: 'search', placeholder: 'ID pengguna / host', value: m ? m[1] : '', onkeydown: (e) => { if (e.key === 'Enter') openId(); } });
+  const openId = () => { const id = idInput.value.trim(); if (/^\d+$/.test(id)) location.hash = 'riwayat/' + id + (histFilt.currency === 'diamond' ? '-diamond' : ''); };
+  root.append(h('div', { class: 'search' }, idInput, h('button', { class: 'btn pri', onclick: openId }, 'Buka')));
+  if (!m) return [root, empty('Masukkan ID pengguna atau host. Bisa juga dari tombol Riwayat di menu Pengguna / Host.')];
+  const id = m[1];
+  if (m[2]) histFilt.currency = m[2];
+  const cur = histFilt.currency;
+  if (!HIST_GROUPS[cur].some(([k]) => k === histFilt.group)) histFilt.group = '';
+  const box = h('div');
+  const unit = cur === 'diamond' ? '💎' : '🪙';
+  const sign = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n));
+  const load = async (before) => {
+    const qs = new URLSearchParams({ currency: cur, group: histFilt.group, days: histFilt.days });
+    if (before) qs.set('before', before);
+    return get('/api/admin/users/' + id + '/history?' + qs.toString());
+  };
+  const r = await load();
+  const u = r.user;
+  root.append(h('div', { class: 'card', style: 'margin-bottom:12px' },
+    h('div', { class: 'row wrap', style: 'gap:8px' },
+      h('b', {}, u.displayName), h('span', { class: 'dim' }, '@' + u.username + ' · ID ' + u.id),
+      h('span', { class: 'pill ' + (u.role === 'host' ? 'purple' : '') }, u.role),
+      h('span', { class: 'sp' }),
+      h('span', { class: 'pill' }, '🪙 ' + fmt(u.coins)), h('span', { class: 'pill purple' }, '💎 ' + fmt(u.diamonds)))));
+  const tabs = h('div', { class: 'row wrap', style: 'gap:6px;margin-bottom:10px' },
+    [['coin', '🪙 Transaksi koin'], ['diamond', '💎 Penghasilan diamond']].map(([k, l]) => h('a', { class: 'btn sm' + (cur === k ? ' pri' : ''), href: '#riwayat/' + id + '-' + k, style: 'text-decoration:none' }, l)));
+  const grp = h('select', { onchange: () => { histFilt.group = grp.value; render(); } }, HIST_GROUPS[cur].map(([k, l]) => h('option', { value: k, selected: histFilt.group === k }, l)));
+  const days = h('select', { onchange: () => { histFilt.days = days.value; render(); } }, [['1', 'Hari ini (24 jam)'], ['7', '7 hari'], ['30', '30 hari'], ['90', '90 hari'], ['0', 'Semua waktu']].map(([k, l]) => h('option', { value: k, selected: histFilt.days === k }, l)));
+  root.append(tabs, h('div', { class: 'search' }, grp, days));
+
+  // ringkasan per kelompok untuk periode terpilih
+  const names = Object.fromEntries(HIST_GROUPS[cur]);
+  const sum = Object.entries(r.summary);
+  if (sum.length) {
+    const tot = sum.reduce((a, [, s]) => ({ in: a.in + s.in, out: a.out + s.out }), { in: 0, out: 0 });
+    root.append(h('div', { class: 'grid g2', style: 'margin-bottom:12px' },
+      HIST_GROUPS[cur].filter(([k]) => k && r.summary[k]).map(([k]) => {
+        const s = r.summary[k];
+        return h('div', { class: 'card' },
+          h('div', { class: 'dim' }, names[k] + ' · ' + fmt(s.count) + 'x'),
+          h('div', { class: 'row wrap', style: 'gap:10px;margin-top:4px' },
+            s.in ? h('b', { style: 'color:var(--ok,#16a34a)' }, 'Masuk ' + unit + ' ' + fmt(s.in)) : null,
+            s.out ? h('b', { style: 'color:var(--bad,#dc2626)' }, 'Keluar ' + unit + ' ' + fmt(-s.out)) : null,
+            k === 'game' ? h('span', { class: 'pill ' + (s.in + s.out >= 0 ? 'green' : 'red') }, 'Selisih ' + sign(s.in + s.out)) : null));
+      }),
+      h('div', { class: 'card' }, h('div', { class: 'dim' }, 'Total periode ini'),
+        h('div', { class: 'row wrap', style: 'gap:10px;margin-top:4px' }, h('b', {}, 'Masuk ' + fmt(tot.in)), h('b', {}, 'Keluar ' + fmt(-tot.out)), h('span', { class: 'pill' }, 'Bersih ' + sign(tot.in + tot.out))))));
+  }
+
+  const rowOf = (x) => h('tr', {},
+    h('td', { style: 'white-space:nowrap' }, new Date(x.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })),
+    h('td', {}, h('b', {}, x.label),
+      x.giftName ? h('div', { class: 'dim' }, '🎁 ' + x.giftName + (x.giftCount > 1 ? ' x' + x.giftCount : '')) : null,
+      x.peer ? h('div', { class: 'dim' }, (x.amount < 0 ? 'ke ' : 'dari ') + x.peer.displayName + ' (ID ' + x.peer.id + ')') : null,
+      x.note ? h('div', { class: 'dim', style: 'font-size:12px;word-break:break-all' }, x.note) : null),
+    h('td', {}, x.place ? h('span', { class: 'pill' }, x.place === 'live' ? 'Live' : x.place === 'chat' ? 'Chat' : 'Game') : ''),
+    h('td', { style: 'text-align:right;white-space:nowrap;font-weight:600;color:' + (x.amount >= 0 ? 'var(--ok,#16a34a)' : 'var(--bad,#dc2626)') }, sign(x.amount)),
+    h('td', { style: 'text-align:right;white-space:nowrap' }, fmt(x.balanceAfter)));
+  const tbody = h('tbody', {}, r.items.map(rowOf));
+  if (!r.items.length) box.append(empty('Tidak ada transaksi pada periode ini'));
+  else {
+    const th = (t, right) => h('th', { style: 'text-align:' + (right ? 'right' : 'left') + ';padding:8px 10px;font-size:12px;color:var(--dim,#888);border-bottom:1px solid var(--border,#eee)' }, t);
+    box.append(h('div', { class: 'card', style: 'overflow-x:auto;padding:6px' }, h('table', { class: 'tbl hist', style: 'width:100%;border-collapse:collapse;font-size:13px' },
+      h('thead', {}, h('tr', {}, th('Waktu'), th('Transaksi'), th('Tempat'), th('Jumlah ' + unit, true), th('Saldo', true))), tbody)),
+      h('style', {}, '.hist td{padding:8px 10px;border-bottom:1px solid var(--border,#eee);vertical-align:top}'));
+    let last = r.items[r.items.length - 1].id;
+    if (r.items.length >= 100) {
+      const more = h('button', { class: 'btn', style: 'margin-top:10px', onclick: async () => {
+        more.disabled = true;
+        const n = await load(last);
+        n.items.forEach((x) => tbody.append(rowOf(x)));
+        if (n.items.length) last = n.items[n.items.length - 1].id;
+        if (n.items.length < 100) more.remove(); else more.disabled = false;
+      } }, 'Muat lebih banyak');
+      box.append(more);
+    }
+  }
+  root.append(box);
   return root;
 }
 
@@ -2303,6 +2396,7 @@ const pages = {
   gaji: { title: 'Gaji pokok host', icon: '🧾', fn: pageSalary },
   pengguna: { title: 'Pengguna', icon: '👥', fn: (p) => pageUsers(p, 'user') },
   daftarhost: { title: 'Host', icon: '🎤', fn: (p) => pageUsers(p, 'host') },
+  riwayat: { title: 'Riwayat transaksi', icon: '📒', fn: pageHistory },
   topup: { title: 'Top up koin', icon: '💰', fn: pageTopup },
   diamond: { title: 'Transfer diamond', icon: '💎', fn: pageDiamond },
   seller: { title: 'Seller koin', icon: '🏪', fn: pageSellers },
@@ -2341,7 +2435,7 @@ const pages = {
   set_candy: { title: SETTING_GROUPS.candy.title, icon: '🍬', fn: () => settingsGroup('candy') },
 };
 // Menu khusus Owner (uang, pengaturan, akun admin); admin biasa tidak melihatnya dan servernya juga menolak
-for (const k of ['gaji', 'topup', 'diamond', 'seller', 'paket', 'promo', 'tugasmingguan', 'penarikan', 'apk', 'admins', 'audit']) if (pages[k]) pages[k].owner = true;
+for (const k of ['gaji', 'riwayat', 'topup', 'diamond', 'seller', 'paket', 'promo', 'tugasmingguan', 'penarikan', 'apk', 'admins', 'audit']) if (pages[k]) pages[k].owner = true;
 // Pengaturan hanya Owner, kecuali "Host & Beranda" (admin biasa boleh)
 for (const k of Object.keys(pages)) if (k.startsWith('set_') && k !== 'set_host') pages[k].owner = true;
 // Umpan balik ditangani admin biasa, tidak masuk ke Owner

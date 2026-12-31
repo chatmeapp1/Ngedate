@@ -7,7 +7,7 @@ const { forbidden } = require('../lib/errors');
  * Penegakan di server (bukan sekadar menyembunyikan menu).
  */
 const OWNER_ONLY = [
-  /^\/users\/\d+\/(coins|diamonds|role|reset-password|first-topup)$/,
+  /^\/users\/\d+\/(coins|diamonds|role|reset-password|first-topup|history)$/,
   /^\/(coin-log|diamond-log|rank-rewards|jackpot|lucky|margin|withdrawals|agency-withdrawals|packages|topup-promos|salary|salary-levels|host-tasks|apk|admins|audit|sellers|seller-transfers)(\/|$)/,
 ];
 
