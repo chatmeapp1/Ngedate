@@ -2,6 +2,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const db = require('../db');
 const panel = require('../services/agencyPanel');
+const subAgency = require('../services/subAgency');
 const { verifyAgencyToken } = require('../lib/tokens');
 const { wrap, unauthorized, forbidden } = require('../lib/errors');
 
@@ -17,6 +18,15 @@ router.post(
   rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false }),
   wrap(async (req, res) => {
     res.json(await panel.login(req.body.username, req.body.password));
+  })
+);
+
+// Pendaftaran sub-agency (publik, dari halaman /daftar-agency); dibatasi supaya tidak dibanjiri
+router.post(
+  '/apply',
+  rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false }),
+  wrap(async (req, res) => {
+    res.status(201).json(await subAgency.apply(req.body || {}));
   })
 );
 
@@ -48,6 +58,7 @@ router.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: tr
 
 router.get('/overview', wrap(async (req, res) => res.json(await panel.overview(req.agency.id))));
 router.get('/hosts', wrap(async (req, res) => res.json(await panel.hosts(req.agency.id))));
+router.get('/sub-agencies', wrap(async (req, res) => res.json(await subAgency.forParent(req.agency.id))));
 router.get('/earnings', wrap(async (req, res) => res.json(await panel.earnings(req.agency.id))));
 
 router.post('/password', wrap(async (req, res) => res.json(await panel.changePassword(req.agency.id, req.body || {}))));

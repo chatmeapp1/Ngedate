@@ -6,6 +6,8 @@ const DEFAULTS = {
   host_share: 0.3, // pesan chat berbayar
   // Gift: host menerima 10% dari harga gift; gift bertanda x2 menjadi 20% (pengali diatur per gift di panel admin)
   gift_host_share: 0.1,
+  // Sub-agency: agency pengundang (induk) menerima persen ini DARI komisi sub-agency yang ia undang (dipotong dari bagian sub-agency)
+  sub_agency_rate: 0.02,
   chat_price_min: 0,
   chat_price_max: 10000,
   wa_threshold_min: 10000,

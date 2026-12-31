@@ -94,6 +94,32 @@ function createApp() {
     }
   });
 
+  // Pendaftaran sub-agency dari tautan undangan agency: /daftar-agency?ref=KODE (menunggu persetujuan admin)
+  const agencyApplyPage = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'site', 'pages', 'daftar-agency.html'), 'utf8');
+  app.get(['/daftar-agency', '/agency-signup'], async (req, res, next) => {
+    try {
+      const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const raw = String(req.query.ref || req.query.code || '').trim().toUpperCase().slice(0, 16);
+      const parent = raw ? await require('./services/subAgency').parentByCode(raw) : null;
+      const panel = esc(`${req.protocol}://${req.get('host')}`.replace('//amoralive.net', '//api.amoralive.net') + '/agency');
+      const inviter = parent
+        ? `Kamu diundang oleh agency <b>${esc(parent.name)}</b>. Isi formulir di bawah; pendaftaran aktif setelah disetujui admin.`
+        : '<span class="bad">Tautan pendaftaran tidak valid. Minta tautan yang benar ke agency yang mengundangmu.</span>';
+      res
+        .set('Cache-Control', 'no-cache')
+        .type('html')
+        .send(
+          agencyApplyPage
+            .replace('{{INVITER}}', inviter)
+            .replace('{{HIDE_IF_NO_REF}}', parent ? '' : 'hidden')
+            .replace('{{REF}}', parent ? esc(parent.code) : '')
+            .replace(/\{\{PANEL\}\}/g, panel)
+        );
+    } catch (e) {
+      next(e);
+    }
+  });
+
   // Halaman publik cara menghapus akun (dibutuhkan formulir Data Safety Google Play)
   const deletePage = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'hapus-akun.html'), 'utf8');
   app.get(['/hapus-akun', '/delete-account'], (req, res) => {

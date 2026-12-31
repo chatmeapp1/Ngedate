@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Daftar Agency — Amora Live</title>
+<meta name="description" content="Daftar menjadi agency Amora Live." />
+<meta name="theme-color" content="#0f0a1f" />
+<meta property="og:title" content="Daftar menjadi agency Amora Live" />
+<meta property="og:description" content="Kamu diundang untuk membuka agency di Amora Live." />
+<meta property="og:image" content="/icon.png" />
+<link rel="icon" href="/favicon.png" />
+<style>
+:root{--bg:#0f0a1f;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.12);--text:#f6f2ff;--dim:#b3a8cf;--pink:#ec4899;--grad:linear-gradient(135deg,#8b5cf6,#ec4899)}
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:radial-gradient(700px 420px at 10% -10%,rgba(139,92,246,.35),transparent),radial-gradient(600px 380px at 100% 10%,rgba(236,72,153,.2),transparent),var(--bg);color:var(--text);line-height:1.55;min-height:100vh}
+.wrap{max-width:480px;margin:0 auto;padding:36px 20px 48px;text-align:center}
+.logo{width:84px;height:84px;border-radius:22px;box-shadow:0 12px 40px rgba(236,72,153,.35)}
+h1{font-size:28px;margin:18px 0 6px;font-weight:800;letter-spacing:-.5px}
+.lead{color:var(--dim);font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;margin-top:22px}
+.label{color:var(--dim);font-size:13px;text-transform:uppercase;letter-spacing:1.5px;font-weight:700}
+.code{font-size:36px;font-weight:900;letter-spacing:4px;margin:6px 0 12px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px 22px;border-radius:999px;font-weight:800;font-size:16px;background:var(--grad);color:#fff;border:0;cursor:pointer;text-decoration:none;box-shadow:0 10px 30px rgba(236,72,153,.35)}
+.btn.ghost{background:var(--card);border:1px solid var(--line);box-shadow:none;font-size:14px;padding:11px 18px;width:auto;display:inline-flex}
+.steps{text-align:left;margin-top:22px;padding:0;list-style:none;counter-reset:s}
+.steps li{position:relative;padding:12px 12px 12px 52px;border-bottom:1px solid var(--line);font-size:15px}
+.steps li:last-child{border-bottom:0}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:10px;top:12px;width:28px;height:28px;border-radius:50%;background:var(--grad);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}
+.steps b{color:#fff}
+.dim{color:var(--dim);font-size:13px;margin-top:18px}
+.bad{color:#fca5a5}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#22c55e;color:#04210f;font-weight:800;padding:10px 18px;border-radius:999px;opacity:0;transition:opacity .2s}
+.toast.on{opacity:1}
+.f{text-align:left;margin-top:14px}
+.f label{display:block;color:var(--dim);font-size:13px;font-weight:700;margin-bottom:6px}
+.f input,.f select{width:100%;padding:13px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--text);font-size:15px}
+.f small{display:block;color:var(--dim);font-size:12px;margin-top:4px}
+.err{color:#fca5a5;font-weight:700;margin-top:12px;min-height:20px}
+.ok{background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4);border-radius:16px;padding:16px;margin-top:18px;text-align:left}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <img class="logo" src="/icon.png" alt="Amora" />
+  <h1>Daftar agency Amora Live</h1>
+  <p class="lead">{{INVITER}}</p>
+  <form class="card" id="form" {{HIDE_IF_NO_REF}}>
+    <input type="hidden" name="ref" value="{{REF}}" />
+    <div class="f"><label>Nama agency</label><input name="name" required minlength="2" maxlength="80" placeholder="Contoh: Bintang Agency" /></div>
+    <div class="f"><label>Nomor WhatsApp</label><input name="contact" required minlength="6" maxlength="120" inputmode="tel" placeholder="Contoh: 6281234567890" /><small>Admin menghubungi nomor ini untuk konfirmasi.</small></div>
+    <div class="f"><label>Negara</label><select name="countryCode"><option value="ID">Indonesia (penarikan Rupiah)</option><option value="XX">Negara lain (penarikan USDT)</option></select></div>
+    <div class="f"><label>Username panel agency</label><input name="username" required minlength="4" maxlength="40" pattern="[a-zA-Z0-9._\-]+" autocomplete="username" placeholder="huruf/angka, tanpa spasi" /></div>
+    <div class="f"><label>Password panel agency</label><input name="password" type="password" required minlength="8" maxlength="100" autocomplete="new-password" placeholder="minimal 8 karakter" /></div>
+    <div class="err" id="err"></div>
+    <button class="btn" type="submit" id="btn" style="margin-top:8px">Kirim pendaftaran</button>
+  </form>
+  <div class="ok" id="ok" hidden>
+    <b>Pendaftaran terkirim ✅</b>
+    <p class="lead" style="margin-top:6px">Admin Amora akan memeriksa pendaftaranmu. Setelah disetujui, masuk ke panel agency di <b>{{PANEL}}</b> dengan username dan password yang kamu buat tadi.</p>
+  </div>
+  <p class="dim">Sudah punya agency? Masuk di {{PANEL}}</p>
+</div>
+<script>
+(function () {
+  var f = document.getElementById('form'); if (!f) return;
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var d = {}; new FormData(f).forEach(function (v, k) { d[k] = String(v).trim(); });
+    d.password = f.password.value;
+    var btn = document.getElementById('btn'), err = document.getElementById('err');
+    err.textContent = ''; btn.disabled = true; btn.textContent = 'Mengirim…';
+    fetch('/api/agency/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        if (!x.ok) throw new Error((x.j && (x.j.error && x.j.error.message || x.j.message)) || 'Gagal mengirim');
+        f.hidden = true; document.getElementById('ok').hidden = false;
+      })
+      .catch(function (e2) { err.textContent = e2.message || 'Gagal mengirim, coba lagi'; })
+      .then(function () { btn.disabled = false; btn.textContent = 'Kirim pendaftaran'; });
+  });
+})();
+</script>
+</body>
+</html>

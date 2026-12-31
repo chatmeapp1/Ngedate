@@ -650,6 +650,7 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('lucky_ticker_min', 'Kemenangan Lucky di pil sementara (koin)', 0, 1e10);
   for (const k of ['announce_gift_min', 'announce_lucky_min', 'lucky_chat_min', 'lucky_ticker_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('jackpot_host_share', 'Bagian host Lucky Gift', 0, 1);
+  whole('sub_agency_rate', 'Bagian agency induk dari komisi sub-agency', 0, 0.5);
   whole('jackpot_max_win', 'Batas kemenangan Lucky Gift per undian', 0, 1e9);
   whole('jackpot_pity', 'Jaminan menang Lucky Gift', 0, 100000);
   whole('jackpot_rtp_max', 'RTP maksimal Lucky Gift (%)', 1, 99);
@@ -1222,6 +1223,8 @@ function mapAgency(a) {
     countryCode: a.country_code ? a.country_code.trim() : null,
     contact: a.contact,
     hosts: a.hosts === undefined ? undefined : Number(a.hosts),
+    parentId: a.parent_id ? Number(a.parent_id) : null,
+    parentName: a.parent_name || null,
     createdAt: a.created_at,
   };
 }
@@ -1240,9 +1243,15 @@ router.put('/agencies/:id/login', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Pendaftaran sub-agency (dari tautan undangan agency)
+router.get('/agency-applications', wrap(async (req, res) => res.json(await require('../services/subAgency').adminList(req.query.status))));
+router.post('/agency-applications/:id/approve', wrap(async (req, res) => res.json(await require('../services/subAgency').adminApprove(req.params.id, req.body || {}))));
+router.post('/agency-applications/:id/reject', wrap(async (req, res) => res.json(await require('../services/subAgency').adminReject(req.params.id, req.body || {}))));
+
 router.get('/agencies', wrap(async (req, res) => {
   const { rows } = await db.query(
-    `SELECT a.*, (SELECT COUNT(*) FROM users u WHERE u.agency_id = a.id) AS hosts FROM agencies a ORDER BY a.id`
+    `SELECT a.*, p.name AS parent_name, (SELECT COUNT(*) FROM users u WHERE u.agency_id = a.id) AS hosts
+     FROM agencies a LEFT JOIN agencies p ON p.id = a.parent_id ORDER BY a.id`
   );
   res.json(rows.map(mapAgency));
 }));
