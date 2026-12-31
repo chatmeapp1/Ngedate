@@ -48,6 +48,7 @@ async function dokuCheckout({ orderId, amount, itemName, userId, name, method })
       order: { amount, invoice_number: orderId, currency: 'IDR', line_items: [{ name: itemName, price: amount, quantity: 1 }] },
       payment: { payment_due_date: 120, ...(types ? { payment_method_types: types } : {}) },
       customer: { id: String(userId), name },
+      ...(config.dokuNotifyUrl ? { additional_info: { override_notification_url: config.dokuNotifyUrl } } : {}),
     });
     const requestId = crypto.randomUUID();
     const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');

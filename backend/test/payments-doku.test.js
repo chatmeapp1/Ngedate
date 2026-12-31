@@ -12,6 +12,7 @@ process.env.MIDTRANS_SERVER_KEY = 'SB-Mid-server-testkey';
 process.env.DOKU_CLIENT_ID = 'BRN-test-client';
 process.env.DOKU_SECRET_KEY = 'SK-doku-test-secret';
 process.env.DOKU_SANDBOX = 'true';
+process.env.DOKU_NOTIFY_URL = 'https://api.contoh.test/api/payments/doku';
 if (!process.env.DATABASE_URL || !/test/.test(process.env.DATABASE_URL)) {
   throw new Error('Set DATABASE_URL ke database khusus test (nama mengandung "test")');
 }
@@ -110,6 +111,7 @@ test('DOKU: pesanan bertanda tangan, webhook sah menambah koin sekali; tanda tan
   assert.equal(calls[0].body.order.invoice_number, r.body.orderId);
   assert.equal(calls[0].body.order.amount, p.priceIdr);
   assert.deepEqual(calls[0].body.payment.payment_method_types, ['QRIS']);
+  assert.equal(calls[0].body.additional_info.override_notification_url, 'https://api.contoh.test/api/payments/doku');
 
   const before = await coinsOf(u);
   const n = { order: { invoice_number: r.body.orderId, amount: p.priceIdr }, transaction: { status: 'SUCCESS' }, channel: { id: 'QRIS' } };
