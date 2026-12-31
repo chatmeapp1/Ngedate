@@ -19,6 +19,10 @@ module.exports = {
   dokuClientId: process.env.DOKU_CLIENT_ID || '',
   dokuSecretKey: process.env.DOKU_SECRET_KEY || '',
   dokuSandbox: process.env.DOKU_SANDBOX === 'true',
+  // Alamat webhook yang dikirim di tiap pesanan DOKU (tidak perlu diisi di dashboard). Bawaan: https://<ADMIN_HOST pertama>/api/payments/doku
+  dokuNotifyUrl:
+    process.env.DOKU_NOTIFY_URL ||
+    ((process.env.ADMIN_HOST || '').split(',')[0].trim() ? `https://${(process.env.ADMIN_HOST || '').split(',')[0].trim()}/api/payments/doku` : ''),
   port: Number(process.env.PORT || 3000),
   databaseUrl: required('DATABASE_URL', 'postgres://postgres@127.0.0.1:5432/ngedate'),
   databaseSsl: process.env.DATABASE_SSL === 'true',
