@@ -9,7 +9,8 @@ function createApp() {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
   app.use(cors());
-  app.use(express.json({ limit: '100kb' }));
+  // Webhook DOKU memeriksa tanda tangan dari isi mentah (Digest), jadi simpan salinannya
+  app.use(express.json({ limit: '100kb', verify: (req, res, buf) => { if (req.originalUrl.startsWith('/api/payments/doku')) req.rawBody = buf; } }));
 
   app.get('/health', (req, res) => res.json({ ok: true }));
 

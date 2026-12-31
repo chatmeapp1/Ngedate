@@ -7,14 +7,79 @@ const { getSettings } = require('./settings');
 const { badRequest, notFound, ApiError } = require('../lib/errors');
 
 /**
- * Top up koin lewat Midtrans Snap.
+ * Top up koin lewat Midtrans Snap atau DOKU Checkout (dipilih admin di menu Paket koin).
+ * Midtrans:
  * Alur: app minta pesanan -> server buat transaksi Snap -> pengguna bayar di halaman Midtrans
  * -> Midtrans memanggil webhook -> server memeriksa tanda tangan lalu menambah koin (sekali saja).
  * Kunci Midtrans hanya dibaca dari environment server.
  */
 const configured = () => !!config.midtransServerKey;
-// Top up Midtrans tampil di app hanya bila kunci terpasang DAN dinyalakan admin (Paket koin)
-const enabled = (settings) => configured() && Number(settings && settings.topup_midtrans) === 1;
+const dokuConfigured = () => !!(config.dokuClientId && config.dokuSecretKey);
+// Penyedia aktif: dipilih admin (Paket koin) DAN kuncinya terpasang di server; null = mati (app memakai WhatsApp)
+function provider(settings) {
+  const g = Number(settings && settings.topup_gateway);
+  if (g === 1 && configured()) return 'midtrans';
+  if (g === 2 && dokuConfigured()) return 'doku';
+  return null;
+}
+const enabled = (settings) => provider(settings) !== null;
+const dokuBase = () => (config.dokuSandbox ? 'https://api-sandbox.doku.com' : 'https://api.doku.com');
+
+// Tanda tangan DOKU: HMAC-SHA256 (Secret Key) atas Client-Id, Request-Id, Request-Timestamp, Request-Target dan Digest isi
+function dokuSignature({ clientId, requestId, timestamp, target, body }) {
+  const lines = [`Client-Id:${clientId}`, `Request-Id:${requestId}`, `Request-Timestamp:${timestamp}`, `Request-Target:${target}`];
+  if (body !== undefined && body !== null) lines.push(`Digest:${crypto.createHash('sha256').update(body).digest('base64')}`);
+  return 'HMACSHA256=' + crypto.createHmac('sha256', config.dokuSecretKey).update(lines.join('\n')).digest('base64');
+}
+
+// Metode di layar app -> payment_method_types DOKU (null = semua metode yang aktif di akun DOKU)
+const DOKU_METHODS = {
+  qris: ['QRIS'],
+  shopeepay: ['EMONEY_SHOPEE_PAY'],
+  bank: ['VIRTUAL_ACCOUNT_BCA', 'VIRTUAL_ACCOUNT_BANK_MANDIRI', 'VIRTUAL_ACCOUNT_BRI', 'VIRTUAL_ACCOUNT_BNI', 'VIRTUAL_ACCOUNT_BANK_PERMATA', 'VIRTUAL_ACCOUNT_DOKU'],
+  gopay: null,
+  all: null,
+};
+
+async function dokuCheckout({ orderId, amount, itemName, userId, name, method }) {
+  const target = '/checkout/v1/payment';
+  const send = async (types) => {
+    const body = JSON.stringify({
+      order: { amount, invoice_number: orderId, currency: 'IDR', line_items: [{ name: itemName, price: amount, quantity: 1 }] },
+      payment: { payment_due_date: 120, ...(types ? { payment_method_types: types } : {}) },
+      customer: { id: String(userId), name },
+    });
+    const requestId = crypto.randomUUID();
+    const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const res = await fetch(dokuBase() + target, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'Client-Id': config.dokuClientId,
+        'Request-Id': requestId,
+        'Request-Timestamp': timestamp,
+        Signature: dokuSignature({ clientId: config.dokuClientId, requestId, timestamp, target, body }),
+      },
+      body,
+    });
+    return { res, data: await res.json().catch(() => ({})) };
+  };
+  let out;
+  try {
+    const types = DOKU_METHODS[method] || null;
+    out = await send(types);
+    // Metode yang belum aktif di akun DOKU ditolak: coba lagi dengan semua metode yang tersedia
+    if (!out.res.ok && types) out = await send(null);
+  } catch {
+    throw new ApiError(502, 'PAYMENT_UNAVAILABLE', 'Layanan pembayaran tidak terjangkau, coba lagi');
+  }
+  const url = out.data && out.data.response && out.data.response.payment && out.data.response.payment.url;
+  if (!out.res.ok || !url) {
+    console.error('[doku] gagal membuat pembayaran:', out.res.status, JSON.stringify(out.data).slice(0, 300));
+    throw new ApiError(502, 'PAYMENT_FAILED', 'Gagal membuat pembayaran, coba lagi nanti');
+  }
+  return { token: out.data.response.payment.token_id || null, url };
+}
 const sandbox = () => config.midtransServerKey.startsWith('SB-');
 const apiBase = () => (sandbox() ? 'https://app.sandbox.midtrans.com' : 'https://app.midtrans.com');
 
@@ -29,7 +94,8 @@ const METHODS = {
 
 async function createOrder(userId, packageId, method = 'all', promo = false) {
   if (!Object.prototype.hasOwnProperty.call(METHODS, method)) throw badRequest('Metode pembayaran tidak dikenal', 'BAD_METHOD');
-  if (!enabled(await getSettings())) throw badRequest('Pembayaran otomatis belum aktif', 'PAYMENT_DISABLED');
+  const via = provider(await getSettings());
+  if (!via) throw badRequest('Pembayaran otomatis belum aktif', 'PAYMENT_DISABLED');
   let p;
   let promoId = null;
   if (promo) {
@@ -48,6 +114,17 @@ async function createOrder(userId, packageId, method = 'all', promo = false) {
   const amount = Number(p.price_idr);
   const { rows: u } = await db.query(`SELECT display_name FROM users WHERE id = $1`, [userId]);
   const orderId = `AMR-${userId}-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+  const itemName = (promo ? `Promo 3 hari ${coins.toLocaleString('id-ID')} koin` : `${coins.toLocaleString('id-ID')} koin Amora`).slice(0, 50);
+  const custName = String((u[0] && u[0].display_name) || 'Pengguna').slice(0, 40);
+
+  if (via === 'doku') {
+    const d = await dokuCheckout({ orderId, amount, itemName, userId, name: custName, method });
+    await db.query(
+      `INSERT INTO topup_orders (order_id, user_id, package_id, coins, amount, snap_token, redirect_url, promo_id, provider) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'doku')`,
+      [orderId, userId, promo ? null : p.id, coins, amount, d.token, d.url, promoId]
+    );
+    return { orderId, redirectUrl: d.url, amount, coins };
+  }
 
   let res;
   try {
@@ -60,8 +137,8 @@ async function createOrder(userId, packageId, method = 'all', promo = false) {
       },
       body: JSON.stringify({
         transaction_details: { order_id: orderId, gross_amount: amount },
-        item_details: [{ id: `${promo ? 'promo' : 'pkg'}-${p.id}`, price: amount, quantity: 1, name: (promo ? `Promo 3 hari ${coins.toLocaleString('id-ID')} koin` : `${coins.toLocaleString('id-ID')} koin Amora`).slice(0, 50) }],
-        customer_details: { first_name: String((u[0] && u[0].display_name) || 'Pengguna').slice(0, 40) },
+        item_details: [{ id: `${promo ? 'promo' : 'pkg'}-${p.id}`, price: amount, quantity: 1, name: itemName }],
+        customer_details: { first_name: custName },
         expiry: { unit: 'hours', duration: 2 },
         ...(METHODS[method] ? { enabled_payments: METHODS[method] } : {}),
       }),
@@ -106,16 +183,54 @@ function validSignature(n) {
 async function handleNotification(n) {
   if (!configured() || !validSignature(n)) throw new ApiError(401, 'BAD_SIGNATURE', 'Tanda tangan tidak valid');
   const ts = n.transaction_status;
-  const paid = ts === 'settlement' || (ts === 'capture' && n.fraud_status === 'accept');
-  const failed = ['deny', 'cancel', 'failure'].includes(ts);
-  const expired = ts === 'expire';
+  return settle({
+    provider: 'midtrans',
+    orderId: n.order_id,
+    amount: n.gross_amount,
+    paid: ts === 'settlement' || (ts === 'capture' && n.fraud_status === 'accept'),
+    failed: ['deny', 'cancel', 'failure'].includes(ts),
+    expired: ts === 'expire',
+    paymentType: n.payment_type || null,
+  });
+}
 
+/** Notifikasi DOKU (HTTP Notification). headers = header permintaan, raw = isi mentah, target = path webhook. */
+async function handleDokuNotification(headers, raw, target) {
+  const got = String(headers['signature'] || '');
+  const clientId = String(headers['client-id'] || '');
+  const requestId = String(headers['request-id'] || '');
+  const timestamp = String(headers['request-timestamp'] || '');
+  if (!dokuConfigured() || !raw || !got || clientId !== config.dokuClientId) throw new ApiError(401, 'BAD_SIGNATURE', 'Tanda tangan tidak valid');
+  const expected = Buffer.from(dokuSignature({ clientId, requestId, timestamp, target, body: raw }));
+  const g = Buffer.from(got);
+  if (expected.length !== g.length || !crypto.timingSafeEqual(expected, g)) throw new ApiError(401, 'BAD_SIGNATURE', 'Tanda tangan tidak valid');
+  let n;
+  try {
+    n = JSON.parse(raw.toString('utf8'));
+  } catch {
+    throw badRequest('Isi notifikasi tidak valid', 'BAD_BODY');
+  }
+  const st = String((n.transaction && n.transaction.status) || '').toUpperCase();
+  return settle({
+    provider: 'doku',
+    orderId: n.order && n.order.invoice_number,
+    amount: n.order && n.order.amount,
+    paid: st === 'SUCCESS',
+    failed: st === 'FAILED',
+    expired: st === 'EXPIRED',
+    paymentType: (n.channel && n.channel.id) || (n.service && n.service.id) || null,
+  });
+}
+
+async function settle({ provider: via, orderId, amount, paid, failed, expired, paymentType }) {
+  const n = { payment_type: paymentType };
   const out = await db.tx(async (client) => {
-    const { rows } = await client.query(`SELECT * FROM topup_orders WHERE order_id = $1 FOR UPDATE`, [n.order_id]);
+    const { rows } = await client.query(`SELECT * FROM topup_orders WHERE order_id = $1 FOR UPDATE`, [String(orderId || '')]);
     if (!rows.length) return { unknown: true };
     const o = rows[0];
+    if ((o.provider || 'midtrans') !== via) return { unknown: true };
     if (o.status === 'paid') return { credited: false, userId: Number(o.user_id) };
-    if (Number(n.gross_amount) !== Number(o.amount)) throw badRequest('Jumlah tidak cocok', 'AMOUNT_MISMATCH');
+    if (Number(amount) !== Number(o.amount)) throw badRequest('Jumlah tidak cocok', 'AMOUNT_MISMATCH');
     if (!paid) {
       if (failed || expired) await client.query(`UPDATE topup_orders SET status = $2 WHERE order_id = $1`, [o.order_id, expired ? 'expired' : 'failed']);
       return { credited: false, userId: Number(o.user_id) };
@@ -144,7 +259,7 @@ async function handleNotification(n) {
         // Promo yang sama terbayar dua kali (dua pesanan dibuat sebelum salah satunya lunas): koin seluruh paket langsung masuk,
         // supaya pembayaran kedua tidak hilang
         day1 = coins;
-        if (coins > 0) await wallet.creditCoins(client, userId, coins, 'topup', { type: 'midtrans', note: `${o.order_id} promo-duplicate` });
+        if (coins > 0) await wallet.creditCoins(client, userId, coins, 'topup', { type: via, note: `${o.order_id} promo-duplicate` });
       }
       await client.query(`UPDATE topup_orders SET status = 'paid', paid_at = now(), payment_type = $2 WHERE order_id = $1`, [o.order_id, n.payment_type || null]);
       return { credited: true, promo: true, userId, coins: day1, bonus: 0, referralPaid };
@@ -153,8 +268,8 @@ async function handleNotification(n) {
     if (await membership.firstTopupEligible(client, userId)) bonus = membership.firstTopupBonus(coins, settings);
     const referralPaid = await require('./referral').payReferrer(client, userId, coins, settings);
     await membership.addTopup(client, userId, coins);
-    await wallet.creditCoins(client, userId, coins, 'topup', { type: 'midtrans', note: o.order_id });
-    if (bonus > 0) await wallet.creditCoins(client, userId, bonus, 'first_topup_bonus', { type: 'midtrans', note: 'Bonus top up pertama' });
+    await wallet.creditCoins(client, userId, coins, 'topup', { type: via, note: o.order_id });
+    if (bonus > 0) await wallet.creditCoins(client, userId, bonus, 'first_topup_bonus', { type: via, note: 'Bonus top up pertama' });
     await client.query(`UPDATE topup_orders SET status = 'paid', paid_at = now(), payment_type = $2, bonus_coins = $3 WHERE order_id = $1`, [o.order_id, n.payment_type || null, bonus]);
     return { credited: true, userId, coins, bonus, referralPaid };
   });
@@ -210,4 +325,4 @@ async function claimPromoDay(userId, day) {
   });
 }
 
-module.exports = { promoFor, claimPromoDay, METHODS, enabled, configured, sandbox, createOrder, orderStatus, handleNotification };
+module.exports = { promoFor, claimPromoDay, METHODS, enabled, provider, configured, dokuConfigured, dokuSignature, sandbox, createOrder, orderStatus, handleNotification, handleDokuNotification };

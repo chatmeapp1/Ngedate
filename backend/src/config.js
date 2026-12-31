@@ -15,6 +15,10 @@ module.exports = {
   midtransClientKey: process.env.MIDTRANS_CLIENT_KEY || '',
   // Kunci untuk memeriksa tanda tangan notifikasi (Signature Secret Key di dashboard). Kosong = pakai Server Key.
   midtransSignatureKey: process.env.MIDTRANS_SIGNATURE_KEY || '',
+  // DOKU Checkout (top up koin). Client ID + Secret Key dari dashboard DOKU. DOKU_SANDBOX=true = server sandbox.
+  dokuClientId: process.env.DOKU_CLIENT_ID || '',
+  dokuSecretKey: process.env.DOKU_SECRET_KEY || '',
+  dokuSandbox: process.env.DOKU_SANDBOX === 'true',
   port: Number(process.env.PORT || 3000),
   databaseUrl: required('DATABASE_URL', 'postgres://postgres@127.0.0.1:5432/ngedate'),
   databaseSsl: process.env.DATABASE_SSL === 'true',

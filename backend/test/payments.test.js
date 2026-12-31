@@ -82,7 +82,7 @@ test('buat pesanan Midtrans, bayar lewat webhook: koin + bonus pertama masuk sek
   const off = await api('POST', `/api/packages/${(await api('GET', '/api/packages', { token: u.token })).body.packages[0].id}/order`, { token: u.token });
   assert.equal(off.status, 400);
   assert.equal(off.body.error.code, 'PAYMENT_DISABLED');
-  assert.equal((await api('PATCH', '/api/admin/settings', { token: admin, body: { topup_midtrans: 1 } })).status, 200);
+  assert.equal((await api('PATCH', '/api/admin/settings', { token: admin, body: { topup_gateway: 1 } })).status, 200);
   const pk = (await api('GET', '/api/packages', { token: u.token })).body;
   assert.equal(pk.pay, true);
   const p = pk.packages[0];
