@@ -332,6 +332,9 @@ class TencentBeautyModule : Module() {
   private var lkV: ByteBuffer? = null
   private var lkOut = ByteArray(0)
   private var lkOutBuf: ByteBuffer? = null
+  // Arah deteksi wajah Tencent: dicari otomatis (0/90/180/270) sampai wajah ketemu, seperti mode filter Agora
+  @Volatile private var lkRot = 0
+  @Volatile private var lkOrient = -1
 
   /**
    * Dipanggil di thread kamera WebRTC untuk tiap frame. Frame disalin ke I420 milik kita, diputar tegak + diproses
@@ -376,6 +379,15 @@ class TencentBeautyModule : Module() {
     val size = g.call(150) {
       try {
         val a = api ?: return@call null
+        val now = System.currentTimeMillis()
+        if (now - lastFaceAt > (if (orientFound) 5000 else 1500) && now - orientTryAt > 1000) {
+          if (orientTryAt != 0L) lkRot = (lkRot + 90) % 360
+          orientTryAt = now
+        }
+        if (lkRot != lkOrient) {
+          lkOrient = lkRot
+          a.setImageOrientation(when (lkRot) { 90 -> TEImageOrientation.ROTATION_90; 180 -> TEImageOrientation.ROTATION_180; 270 -> TEImageOrientation.ROTATION_270; else -> TEImageOrientation.ROTATION_0 })
+        }
         applyPending(a)
         val inp = g.renderInput(lkY!!, lkU!!, lkV!!, fw, fh, rot)
         var outTex = a.process(inp[0], inp[1], inp[2])
@@ -402,7 +414,7 @@ class TencentBeautyModule : Module() {
       YuvHelper.ABGRToI420(ob, ow * 4, out.dataY, out.strideY, out.dataU, out.strideU, out.dataV, out.strideV, ow, oh)
       processed++
       lastMs = (System.nanoTime() - t0) / 1_000_000
-      lkInfo = "${w}x$h rot=$rot -> ${ow}x$oh wajah=$faces"
+      lkInfo = "${w}x$h rot=$rot -> ${ow}x$oh arah=$lkOrient wajah=$faces"
       VideoFrame(out, 0, frame.timestampNs)
     } catch (e: Throwable) {
       lastError = "lk tulis: ${e.javaClass.simpleName}: ${e.message}"
@@ -770,6 +782,7 @@ class TencentBeautyModule : Module() {
         if (be.isNotEmpty()) return@Function be
         prefs.edit().putBoolean("starting", false).apply()
         extBypass = false
+        lkRot = 0; lkOrient = -1; orientTryAt = 0L; orientFound = false; lastFaceAt = 0L; faces = 0
         TencentLiveKit.handler = { f -> processLk(f) }
         TencentLiveKit.register()
         lkRunning = true
