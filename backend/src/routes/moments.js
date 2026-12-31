@@ -61,8 +61,8 @@ router.post('/', storage.single, wrap(async (req, res) => {
   let url = null;
   if (req.file) url = (await storage.save(req)).url;
   if (!body && !url) throw badRequest('Isi teks atau pilih foto');
-  // Foto dicek admin dulu (mencegah konten tidak pantas); teks saja langsung tampil
-  const { rows } = await db.query(`INSERT INTO moments (host_id, body, image_url, status) VALUES ($1, $2, $3, $4) RETURNING id`, [req.user.id, body, url, url ? 'pending' : 'approved']);
+  // Langsung tampil tanpa menunggu admin; admin tetap bisa menolak (foto dihapus) atau menghapus lewat menu Momen / laporan
+  const { rows } = await db.query(`INSERT INTO moments (host_id, body, image_url, status) VALUES ($1, $2, $3, 'approved') RETURNING id`, [req.user.id, body, url]);
   const { rows: r } = await db.query(`${SELECT} WHERE m.id = $2`, [req.user.id, rows[0].id]);
   res.status(201).json(mapMoment(r[0]));
 }));

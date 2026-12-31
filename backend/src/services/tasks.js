@@ -6,7 +6,7 @@ const { conflict, notFound, badRequest } = require('../lib/errors');
 /**
  * Tugas host. Hadiah berupa DIAMOND (mata uang host), jumlahnya diatur admin (task_reward_*).
  *   Tugas pemula (sekali seumur akun):
- *     moment  posting 1 momen berfoto dan lolos review admin
+ *     moment  posting 1 momen berfoto (yang tidak ditolak admin)
  *     photos  3 foto album lolos review admin
  *   Tugas mingguan (tabel host_weekly_tasks, diatur admin; reset Senin 00:00 WIB):
  *     target pendapatan diamond seminggu, hadiah DIAMOND
@@ -33,7 +33,7 @@ async function counts(client, hostId) {
 
 function definitions(s, c) {
   return [
-    { key: 'moment', group: 'beginner', title: 'Sapa: Posting 1 Momen berfoto & Lolos Review', reward: s.task_reward_moment, progress: Math.min(1, c.moments), target: 1, period: 'once', go: 'moment' },
+    { key: 'moment', group: 'beginner', title: 'Sapa: Posting 1 Momen berfoto', reward: s.task_reward_moment, progress: Math.min(1, c.moments), target: 1, period: 'once', go: 'moment' },
     { key: 'photos', group: 'beginner', title: `Tampilkan Dirimu: Tambah (${Math.min(PHOTO_TARGET, c.photos)}/${PHOTO_TARGET}) Foto & Lolos Review`, reward: s.task_reward_photos, progress: Math.min(PHOTO_TARGET, c.photos), target: PHOTO_TARGET, period: 'once', go: 'photos' },
     { key: 'checkin', group: 'daily', title: 'Check-in', reward: s.task_reward_checkin, progress: 1, target: 1, period: c.today, go: 'checkin' },
     { key: 'like', group: 'daily', title: `Sukai (${Math.min(s.task_like_target, c.likes)}/${s.task_like_target}) pengguna`, reward: s.task_reward_like, progress: Math.min(s.task_like_target, c.likes), target: s.task_like_target, period: c.today, go: 'like' },
@@ -48,7 +48,7 @@ const EARN_REASONS = ['chat_income', 'free_card_income', 'gift_income', 'media_i
 const METRICS = {
   earnings: { unit: 'diamond' }, // pendapatan diamond
   live_minutes: { unit: 'menit' }, // menit siaran live
-  moments: { unit: 'momen' }, // momen berfoto yang lolos review
+  moments: { unit: 'momen' }, // momen berfoto (tidak ditolak admin)
 };
 
 async function metricValue(client, hostId, metric, period) {
