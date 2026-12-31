@@ -89,6 +89,8 @@ export function useLiveKitHost(enabled: boolean) {
   const [res, setResState] = useState<ResolutionKey>('standar');
   const [beauty, setBeautyState] = useState<Beauty>(NO_BEAUTY);
   const [video, setVideo] = useState<LocalVideoTrack | null>(null);
+  // Naik setiap kamera ditangkap ulang (ganti resolusi/kamera) supaya pratinjau dipasang ulang, tidak membeku di gambar lama
+  const [camGen, setCamGen] = useState(0);
   const [mirror, setMirrorState] = useState(true);
   const tracks = useRef<{ video: LocalVideoTrack; audio: LocalAudioTrack } | null>(null);
   const room = useRef<Room | null>(null);
@@ -223,7 +225,10 @@ export function useLiveKitHost(enabled: boolean) {
     const t = tracks.current;
     if (!t) return;
     frontRef.current = !frontRef.current;
-    t.video.restartTrack({ facingMode: frontRef.current ? 'user' : 'environment', resolution: { width: RESOLUTIONS[resRef.current].height, height: RESOLUTIONS[resRef.current].width, frameRate: FPS } }).catch(() => {});
+    t.video
+      .restartTrack({ facingMode: frontRef.current ? 'user' : 'environment', resolution: { width: RESOLUTIONS[resRef.current].height, height: RESOLUTIONS[resRef.current].width, frameRate: FPS } })
+      .then(() => setCamGen((g) => g + 1))
+      .catch(() => {});
   }, []);
 
   const mute = useCallback((m: boolean) => {
@@ -233,26 +238,33 @@ export function useLiveKitHost(enabled: boolean) {
     (m ? a.mute() : a.unmute()).catch(() => {});
   }, []);
 
-  // Ganti resolusi: kamera ditangkap ulang; saat siaran, video dipublikasikan ulang dengan bitrate baru
-  const setResolution = useCallback(
-    (k: ResolutionKey) => {
-      resRef.current = k;
-      setResState(k);
-      const t = tracks.current;
-      if (!t) return;
-      const r = RESOLUTIONS[k];
-      t.video
-        .restartTrack({ facingMode: frontRef.current ? 'user' : 'environment', resolution: { width: r.height, height: r.width, frameRate: FPS } })
-        .then(async () => {
-          const rm = room.current;
-          if (!rm || rm.state !== 'connected') return;
-          await rm.localParticipant.unpublishTrack(t.video, false);
-          await publishVideo(rm, t.video);
-        })
-        .catch(() => {});
-    },
-    [publishVideo]
-  );
+  // Ganti resolusi: kamera ditangkap ulang (track yang sama, penonton tidak terputus), lalu batas bitrate lapisan
+  // tertinggi disesuaikan langsung di pengirim. Tidak dipublikasikan ulang: itu membuat video penonton berhenti.
+  const setResolution = useCallback((k: ResolutionKey) => {
+    resRef.current = k;
+    setResState(k);
+    const t = tracks.current;
+    if (!t) return;
+    const r = RESOLUTIONS[k];
+    t.video
+      .restartTrack({ facingMode: frontRef.current ? 'user' : 'environment', resolution: { width: r.height, height: r.width, frameRate: FPS } })
+      .then(async () => {
+        setCamGen((g) => g + 1);
+        const sender = t.video.sender;
+        if (!sender) return;
+        const params = sender.getParameters();
+        const enc = params.encodings || [];
+        if (!enc.length) return;
+        // Lapisan dengan bitrate terbesar = lapisan utama
+        let top = 0;
+        enc.forEach((e, i) => {
+          if ((e.maxBitrate || 0) > (enc[top].maxBitrate || 0)) top = i;
+        });
+        enc[top].maxBitrate = ENC[k].kbps * 1000;
+        await sender.setParameters(params);
+      })
+      .catch(() => {});
+  }, []);
 
   const setBeauty = useCallback((b: Beauty) => setBeautyState(b), []);
   /** Foto bukti siaran belum didukung di jalur LiveKit: null = server memakai jalur tanpa foto. */
@@ -263,8 +275,8 @@ export function useLiveKitHost(enabled: boolean) {
     const l = lk();
     if (!l || !video) return null;
     const V = l.rn.VideoView;
-    return <V videoTrack={video as unknown as VideoTrack} style={StyleSheet.absoluteFill as object} objectFit="cover" mirror={mirror && frontRef.current} />;
-  }, [video, mirror]);
+    return <V key={camGen} videoTrack={video as unknown as VideoTrack} style={StyleSheet.absoluteFill as object} objectFit="cover" mirror={mirror && frontRef.current} />;
+  }, [video, mirror, camGen]);
 
   return {
     mirror,
