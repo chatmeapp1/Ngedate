@@ -1541,7 +1541,6 @@ async function pagePackages() {
     { name: 'priceIdr', label: 'Harga Rupiah (Indonesia)', type: 'number', value: pk ? pk.priceIdr : '', hint: 'Diabaikan jika hitung otomatis dicentang' },
     { name: 'priceUsd', label: 'Harga USD (negara lain)', type: 'number', value: pk ? +(pk.priceUsdCents / 100).toFixed(2) : '', hint: 'Dalam dolar, mis. 2.70' },
     { name: 'badge', label: 'Label (opsional)', value: pk ? pk.badge || '' : '', hint: 'Mis. Populer, Hemat. Maks 20 karakter.' },
-    { name: 'vipMin', label: 'Khusus VIP', type: 'select', value: g ? String(g.vipMin || 0) : '0', options: [{ value: '0', label: 'Semua pengguna' }, { value: '1', label: 'VIP 1 ke atas' }, { value: '2', label: 'VIP 2 ke atas' }, { value: '3', label: 'VIP 3 ke atas' }, { value: '4', label: 'VIP 4 ke atas' }, { value: '5', label: 'VIP 5' }], hint: 'Gift bertanda VIP hanya bisa dikirim pengguna dengan level VIP ini atau lebih. Level VIP dihitung dari total top up.' },
     { name: 'sortOrder', label: 'Urutan', type: 'number', value: pk ? pk.sortOrder : list.length + 1, hint: 'Angka kecil tampil lebih dulu' },
     { name: 'active', label: 'Aktif (tampil di aplikasi)', type: 'checkbox', value: pk ? pk.active : true },
   ];
@@ -1771,6 +1770,7 @@ async function pageGifts() {
     { name: 'layout', label: 'Video bermask (alpha dikemas)', type: 'select', value: '', options: [{ value: '', label: 'Bukan — video biasa' }, { value: 'half', label: 'Warna kiri, mask hitam-putih kanan (sama besar, 50/50)' }, { value: 'half-r', label: 'Mask hitam-putih kiri, warna kanan (sama besar, 50/50)' }, { value: 'vap', label: 'Warna 2/3 kiri, mask kecil di kanan atas (format VAP / Baobab)' }], hint: 'Untuk video yang dibuat dengan mask. Server mengubahnya jadi video berlatar hitam yang bersih lalu otomatis memakai mode transparan. Pilihan 50/50 (kiri/kanan) dan VAP juga disimpan utuh untuk pemutar alpha di APK baru: transparan murni tanpa latar hitam (posisi warna/mask VAP dibaca otomatis dari file). Perlu ffmpeg di server. Pilih sesuai tata letak videomu.' },
     { name: 'blend', label: 'Latar video hitam → jadikan transparan', type: 'checkbox', value: g ? g.animationBlend : false },
     { name: 'autoThumb', label: 'Buat gambar gift otomatis dari video (jika gambar kosong)', type: 'checkbox', value: true },
+    { name: 'vipMin', label: 'Khusus VIP', type: 'select', value: g ? String(g.vipMin || 0) : '0', options: [{ value: '0', label: 'Semua pengguna' }, { value: '1', label: 'VIP 1 ke atas' }, { value: '2', label: 'VIP 2 ke atas' }, { value: '3', label: 'VIP 3 ke atas' }, { value: '4', label: 'VIP 4 ke atas' }, { value: '5', label: 'VIP 5' }], hint: 'Gift bertanda VIP hanya bisa dikirim pengguna dengan level VIP ini atau lebih. Level VIP dihitung dari total top up.' },
     { name: 'active', label: 'Aktif (tampil di panel gift)', type: 'checkbox', value: g ? g.active : true },
   ];
 
