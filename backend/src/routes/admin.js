@@ -77,6 +77,20 @@ router.get('/users/:id/logins', wrap(async (req, res) => {
   });
 }));
 
+// Riwayat transaksi pengguna (koin) & penghasilan host (diamond): top up, gift, game, chat, bonus, penarikan
+router.get('/users/:id/history', wrap(async (req, res) => {
+  const id = v.id(req.params.id);
+  const currency = req.query.currency === 'diamond' ? 'diamond' : 'coin';
+  const group = String(req.query.group || '');
+  if (group && !/^(topup|gift|game|chat|media|bonus|withdraw|admin|other)$/.test(group)) throw badRequest('Kelompok tidak dikenal');
+  const days = v.int(req.query.days ?? 0, 'days', { min: 0, max: 3650 });
+  const before = req.query.before ? v.id(req.query.before, 'before') : null;
+  const u = (await db.query(`SELECT id, username, display_name, role, coins, diamonds FROM users WHERE id = $1`, [id])).rows[0];
+  if (!u) throw notFound('Pengguna tidak ditemukan');
+  const h = await require('../services/adminHistory').history(id, { currency, group, days, before });
+  res.json({ user: { id: Number(u.id), username: u.username, displayName: u.display_name, role: u.role, coins: Number(u.coins), diamonds: Number(u.diamonds) }, ...h });
+}));
+
 // ----- Banner beranda -----
 const banners = require('../services/banners');
 const bannerFields = (b, optional) => ({
