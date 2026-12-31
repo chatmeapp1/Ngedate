@@ -2435,7 +2435,7 @@ const pages = {
   set_candy: { title: SETTING_GROUPS.candy.title, icon: '🍬', fn: () => settingsGroup('candy') },
 };
 // Menu khusus Owner (uang, pengaturan, akun admin); admin biasa tidak melihatnya dan servernya juga menolak
-for (const k of ['gaji', 'riwayat', 'topup', 'diamond', 'seller', 'paket', 'promo', 'tugasmingguan', 'penarikan', 'apk', 'admins', 'audit']) if (pages[k]) pages[k].owner = true;
+for (const k of ['riwayat', 'topup', 'diamond', 'seller', 'paket', 'promo', 'tugasmingguan', 'penarikan', 'apk', 'admins', 'audit']) if (pages[k]) pages[k].owner = true;
 // Pengaturan hanya Owner, kecuali "Host & Beranda" (admin biasa boleh)
 for (const k of Object.keys(pages)) if (k.startsWith('set_') && k !== 'set_host') pages[k].owner = true;
 // Umpan balik ditangani admin biasa, tidak masuk ke Owner
