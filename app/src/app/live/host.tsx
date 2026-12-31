@@ -304,7 +304,7 @@ export default function LiveHost() {
 
   const load = useCallback(async () => {
     try {
-      const r = await api.get<{ current: LiveCurrent | null; provider?: 'mediamtx' | 'agora' | 'livekit'; agoraAppId?: string | null; beautyEngine?: BeautyEngine }>('/api/live/mine');
+      const r = await api.get<{ current: LiveCurrent | null; provider?: 'mediamtx' | 'agora' | 'livekit'; agoraAppId?: string | null; beautyEngine?: BeautyEngine }>(`/api/live/mine${hasLiveKit() ? '?lk=1' : ''}`);
       setProvider(r.provider ?? 'mediamtx');
       setBeautyEngine('agora');
       setAgoraAppId(r.agoraAppId ?? null);
@@ -347,7 +347,7 @@ export default function LiveHost() {
     }
     setBusy(true);
     try {
-      const r = await api.post<LiveIngest>('/api/live/start', { title: title.trim() });
+      const r = await api.post<LiveIngest>('/api/live/start', { title: title.trim(), lk: hasLiveKit() });
       setIngest(r);
       if (r.provider === 'agora' && r.agora) agora.start(r.agora);
       else if (r.provider === 'livekit' && r.livekit) {

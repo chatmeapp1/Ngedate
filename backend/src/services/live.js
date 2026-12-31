@@ -66,9 +66,12 @@ function agoraInfo(row, userId, publisher) {
   return { appId: config.agoraAppId, channel: row.public_id, uid, token };
 }
 
-/** Penyedia untuk siaran baru host ini: host uji LiveKit (LIVEKIT_TEST_HOSTS) memakai LiveKit, lainnya LIVE_PROVIDER. */
-function providerForHost(hostId) {
-  if (config.liveProvider !== 'livekit' && config.livekitApiKey && config.livekitTestHosts.includes(Number(hostId))) return 'livekit';
+/**
+ * Penyedia untuk siaran baru host ini: host uji LiveKit (LIVEKIT_TEST_HOSTS) memakai LiveKit, lainnya LIVE_PROVIDER.
+ * clientLk = app host memang bisa LiveKit (APK baru / PWA). APK lama tetap Agora supaya tidak jatuh ke layar RTMP.
+ */
+function providerForHost(hostId, clientLk = true) {
+  if (config.liveProvider !== 'livekit' && clientLk && config.livekitApiKey && config.livekitTestHosts.includes(Number(hostId))) return 'livekit';
   return config.liveProvider;
 }
 /** Penyedia siaran yang sudah ada (tersimpan saat mulai; siaran lama mengikuti LIVE_PROVIDER). */
@@ -126,7 +129,7 @@ async function enforceLimits() {
   return ended;
 }
 
-async function start(hostId, titleRaw) {
+async function start(hostId, titleRaw, clientLk = true) {
   const title = String(titleRaw || '').trim().slice(0, 60);
   if (title && containsContact(title)) {
     throw new ApiError(422, 'CONTACT_BLOCKED', 'Judul tidak boleh berisi nomor HP, link, atau akun sosial media');
@@ -148,14 +151,14 @@ async function start(hostId, titleRaw) {
       if (cur[0].status === 'live') throw conflict('Siaran kamu sedang berlangsung', 'LIVE_ACTIVE');
       const { rows } = await client.query(
         `UPDATE live_streams SET title = $2, secret_hash = $3, created_at = now(), provider = $4 WHERE id = $1 RETURNING *`,
-        [cur[0].id, title, sha(secret), providerForHost(hostId)]
+        [cur[0].id, title, sha(secret), providerForHost(hostId, clientLk)]
       );
       return ingestInfo(rows[0], secret, hostId);
     }
     const publicId = crypto.randomBytes(8).toString('hex');
     const { rows } = await client.query(
       `INSERT INTO live_streams (host_id, title, public_id, secret_hash, provider) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [hostId, title, publicId, sha(secret), providerForHost(hostId)]
+      [hostId, title, publicId, sha(secret), providerForHost(hostId, clientLk)]
     );
     return ingestInfo(rows[0], secret, hostId);
   });

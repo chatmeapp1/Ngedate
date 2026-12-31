@@ -24,7 +24,8 @@ let libs: Libs | null | undefined;
 export function lk(): Libs | null {
   if (libs !== undefined) return libs;
   libs = null;
-  if (Platform.OS !== 'android' || !NativeModules.WebRTCModule) return libs;
+  // Modul native @livekit/react-native-webrtc terdaftar sebagai LKRNWebRTCModule (APK lama tidak punya)
+  if (Platform.OS !== 'android' || !NativeModules.LKRNWebRTCModule) return libs;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const rn = require('@livekit/react-native') as RN;

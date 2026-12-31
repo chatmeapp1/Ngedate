@@ -21,7 +21,7 @@ router.get('/', wrap(async (req, res) => {
 router.get('/mine', wrap(async (req, res) => {
   if (req.user.role !== 'host') throw forbidden('Hanya host');
   const gs = await settings.getSettings();
-  const provider = live.providerForHost(req.user.id);
+  const provider = live.providerForHost(req.user.id, req.query.lk === '1');
   res.json({ current: await live.hostCurrent(req.user.id), provider, agoraAppId: provider === 'agora' ? config.agoraAppId : null, livekitUrl: provider === 'livekit' ? config.livekitUrl : null, beautyEngine: Number(gs.beauty_gpupixel) >= 1 ? 'nosmai' : 'agora' });
 }));
 
@@ -58,7 +58,7 @@ router.get('/history/:id', wrap(async (req, res) => {
 
 router.post('/start', wrap(async (req, res) => {
   if (req.user.role !== 'host') throw forbidden('Hanya host yang bisa live');
-  res.status(201).json(await live.start(req.user.id, req.body && req.body.title));
+  res.status(201).json(await live.start(req.user.id, req.body && req.body.title, !!(req.body && req.body.lk === true)));
 }));
 
 // Host mengirim detak tiap beberapa detik selama siaran berjalan (Agora)
