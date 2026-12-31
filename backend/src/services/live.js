@@ -67,13 +67,16 @@ function agoraInfo(row, userId, publisher) {
 }
 
 /**
- * Penyedia untuk siaran baru host ini: host uji LiveKit (LIVEKIT_TEST_HOSTS) memakai LiveKit, lainnya LIVE_PROVIDER.
+ * Penyedia untuk siaran baru host ini.
  * clientLk = app host memang bisa LiveKit (APK baru / PWA). APK lama tetap Agora supaya tidak jatuh ke layar RTMP.
+ * auto = pengaturan livekit_auto: 1 = SEMUA host dengan app yang mendukung LiveKit memakai LiveKit;
+ * 0 = hanya host uji (LIVEKIT_TEST_HOSTS). Tanpa API key LiveKit di server, selalu LIVE_PROVIDER.
  */
-function providerForHost(hostId, clientLk = true) {
-  if (config.liveProvider !== 'livekit' && clientLk && config.livekitApiKey && config.livekitTestHosts.includes(Number(hostId))) return 'livekit';
+function providerForHost(hostId, clientLk = true, auto = false) {
+  if (config.liveProvider !== 'livekit' && clientLk && config.livekitApiKey && config.livekitUrl && (auto || config.livekitTestHosts.includes(Number(hostId)))) return 'livekit';
   return config.liveProvider;
 }
+const lkAuto = (st) => Number(st && st.livekit_auto) >= 1;
 /** Penyedia siaran yang sudah ada (tersimpan saat mulai; siaran lama mengikuti LIVE_PROVIDER). */
 const providerOf = (row) => (row && row.provider) || config.liveProvider;
 
@@ -146,19 +149,20 @@ async function start(hostId, titleRaw, clientLk = true) {
     }
 
     const { rows: cur } = await client.query(`SELECT * FROM live_streams WHERE host_id = $1 AND status <> 'ended' FOR UPDATE`, [hostId]);
+    const provider = providerForHost(hostId, clientLk, lkAuto(await getSettings(client)));
     const secret = crypto.randomBytes(12).toString('hex');
     if (cur.length) {
       if (cur[0].status === 'live') throw conflict('Siaran kamu sedang berlangsung', 'LIVE_ACTIVE');
       const { rows } = await client.query(
         `UPDATE live_streams SET title = $2, secret_hash = $3, created_at = now(), provider = $4 WHERE id = $1 RETURNING *`,
-        [cur[0].id, title, sha(secret), providerForHost(hostId, clientLk)]
+        [cur[0].id, title, sha(secret), provider]
       );
       return ingestInfo(rows[0], secret, hostId);
     }
     const publicId = crypto.randomBytes(8).toString('hex');
     const { rows } = await client.query(
       `INSERT INTO live_streams (host_id, title, public_id, secret_hash, provider) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [hostId, title, publicId, sha(secret), providerForHost(hostId, clientLk)]
+      [hostId, title, publicId, sha(secret), provider]
     );
     return ingestInfo(rows[0], secret, hostId);
   });
@@ -1180,6 +1184,7 @@ module.exports = {
   agoraInfo,
   rtcInfo,
   providerForHost,
+  lkAuto,
   viewerProfile,
   summary,
   history,

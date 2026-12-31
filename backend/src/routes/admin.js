@@ -646,6 +646,8 @@ router.patch('/settings', wrap(async (req, res) => {
   // Hanya dua pilihan: 0 = Agora (bawaan), 1 = Nosmai. Nilai lama 2 (Nosmai) disamakan menjadi 1.
   if (b.beauty_gpupixel !== undefined) b.beauty_gpupixel = Number(b.beauty_gpupixel) >= 1 ? 1 : 0;
   whole('live_bots', 'Penonton bot per room live', 0, 50);
+  whole('livekit_auto', 'LiveKit otomatis', 0, 1);
+  if (b.livekit_auto !== undefined) b.livekit_auto = Number(b.livekit_auto) >= 1 ? 1 : 0;
   whole('lucky_chat_min', 'Kemenangan Lucky di obrolan (koin)', 0, 1e10);
   whole('lucky_ticker_min', 'Kemenangan Lucky di pil sementara (koin)', 0, 1e10);
   for (const k of ['announce_gift_min', 'announce_lucky_min', 'lucky_chat_min', 'lucky_ticker_min']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
