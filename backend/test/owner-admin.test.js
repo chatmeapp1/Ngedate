@@ -87,7 +87,6 @@ test('admin biasa ditolak di semua menu uang/pengaturan (403 OWNER_ONLY)', async
     ['GET', '/api/admin/margin'],
     ['POST', '/api/admin/jackpot/pool', { amount: 1 }],
     ['GET', '/api/admin/lucky'],
-    ['GET', '/api/admin/salary'],
     ['GET', '/api/admin/jackpot'],
     ['GET', '/api/admin/apk'],
     ['GET', '/api/admin/admins'],
@@ -114,8 +113,8 @@ test('admin biasa tetap bisa moderasi; Owner bisa semua', async () => {
   assert.equal((await api('GET', '/api/admin/settings', { token: owner })).status, 200);
 });
 
-test('admin biasa: Agency, Gift, Efek VIP, Laporan, dan Pengaturan Host & Beranda boleh', async () => {
-  for (const p of ['/api/admin/agencies', '/api/admin/gifts', '/api/admin/vip-effects', '/api/admin/reports']) {
+test('admin biasa: Agency, Gift, Efek VIP, Laporan, Gaji pokok host, dan Pengaturan Host & Beranda boleh', async () => {
+  for (const p of ['/api/admin/agencies', '/api/admin/gifts', '/api/admin/vip-effects', '/api/admin/reports', '/api/admin/salary', '/api/admin/salary-levels']) {
     assert.equal((await api('GET', p, { token: staff })).status, 200, p);
   }
   const g = await api('GET', '/api/admin/settings', { token: staff });

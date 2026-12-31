@@ -3,12 +3,12 @@ const { forbidden } = require('../lib/errors');
 
 /**
  * Pembagian Owner / Admin biasa untuk /api/admin.
- * Owner: semua. Admin biasa: moderasi harian saja (verifikasi, foto, momen, laporan, live, banner, gift, status akun).
+ * Owner: semua. Admin biasa: moderasi harian (verifikasi, foto, momen, laporan, live, banner, gift, status akun) dan Gaji pokok host.
  * Penegakan di server (bukan sekadar menyembunyikan menu).
  */
 const OWNER_ONLY = [
   /^\/users\/\d+\/(coins|diamonds|role|reset-password|first-topup|history)$/,
-  /^\/(coin-log|diamond-log|rank-rewards|jackpot|lucky|margin|withdrawals|agency-withdrawals|packages|topup-promos|salary|salary-levels|host-tasks|apk|admins|audit|sellers|seller-transfers)(\/|$)/,
+  /^\/(coin-log|diamond-log|rank-rewards|jackpot|lucky|margin|withdrawals|agency-withdrawals|packages|topup-promos|host-tasks|apk|admins|audit|sellers|seller-transfers)(\/|$)/,
 ];
 
 // Admin biasa boleh membaca/mengubah Pengaturan "Host & Beranda" saja (GET: ditambah dua angka bagi hasil, hanya baca)
