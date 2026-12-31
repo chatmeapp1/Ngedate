@@ -156,6 +156,8 @@ export default function Home() {
       <View style={{ flex: 1, backgroundColor: darkHome.bg }} {...swipe.panHandlers}>
         <Image source={require('../../../assets/home/bg.webp')} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" pointerEvents="none" />
         {focused ? <StatusBar style="light" /> : null}
+        {/* Bagian atas tetap diam; hanya daftar yang bergulir */}
+        {header}
         <MemberGrid
           dark
           members={members.hosts}
@@ -164,8 +166,6 @@ export default function Home() {
           error={members.error}
           onRefresh={() => members.reload(true)}
           onEndReached={members.loadMore}
-          header={header}
-          onScroll={(y) => (scrollY.current = y)}
           emptyText={tab === 'online' ? 'Belum ada pengguna yang online' : 'Belum ada pengguna'}
         />
       </View>
@@ -176,6 +176,8 @@ export default function Home() {
     <View style={{ flex: 1, backgroundColor: darkHome.bg }} {...swipe.panHandlers}>
       <Image source={require('../../../assets/home/bg.webp')} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" pointerEvents="none" />
       {focused ? <StatusBar style="light" /> : null}
+      {/* Bagian atas tetap diam; hanya daftar yang bergulir */}
+      {header}
       <HostGrid
         dark
         hosts={list.hosts}
@@ -187,9 +189,7 @@ export default function Home() {
           list.reload(true);
         }}
         onEndReached={list.loadMore}
-        header={header}
         liveMode={tab === 'live'}
-        onScroll={(y) => (scrollY.current = y)}
         emptyText={tab === 'live' ? 'Belum ada host yang sedang live' : tab === 'online' ? 'Belum ada host yang online' : 'Belum ada host'}
       />
     </View>
