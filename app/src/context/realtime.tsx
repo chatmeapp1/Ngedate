@@ -54,7 +54,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       onRealtime('notification:new', () => refreshNotifUnread()),
       onRealtime<{ message: Message; conversation?: Conversation }>('message:new', (e) => {
         if (e.message.senderId !== userId) refreshUnread();
-        // Efek gift tampil di layar mana pun (dobel dengan layar chat dicegah lewat key pesan)
+        // Efek gift DM hanya diputar bila obrolannya sedang terbuka (tidak tampil di room live / layar lain)
         if (e.message.senderId !== userId) playGiftMessage(e.message, isHost, e.conversation?.peer?.displayName);
       }),
       onRealtimeConnect(() => {

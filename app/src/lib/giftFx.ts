@@ -116,9 +116,22 @@ export function playWaUnlocked(conversationId: number, hostName?: string, link?:
   push({ kind: 'wa', key: `wa${conversationId}`, hostName, link });
 }
 
-/** Putar efek untuk pesan gift (dari realtime / sinkron ulang). Hanya gift dari lawan bicara. */
+/**
+ * Obrolan DM yang sedang terbuka di layar. Efek gift DM hanya diputar di obrolan itu sendiri,
+ * tidak di layar lain (misalnya room live), supaya gift DM tidak tampil di room.
+ */
+let openChatId: number | null = null;
+export function setOpenChat(id: number | null) {
+  openChatId = id;
+}
+export function isOpenChat(id: number) {
+  return openChatId === id;
+}
+
+/** Putar efek untuk pesan gift (dari realtime / sinkron ulang). Hanya gift dari lawan bicara, dan hanya di obrolannya. */
 export function playGiftMessage(m: Message, isHost: boolean, peerName?: string) {
   if (m.type !== 'gift' || !m.gift) return;
+  if (openChatId == null || Number(m.conversationId) !== openChatId) return;
   const g = m.gift;
   playGift({
     messageId: m.id,
