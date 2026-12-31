@@ -121,8 +121,8 @@ async function hosts(agencyId) {
 
 async function earnings(agencyId) {
   const { rows } = await db.query(
-    `SELECT e.id, e.amount, e.source, e.created_at, u.id AS host_id, u.display_name
-     FROM agency_earnings e JOIN users u ON u.id = e.host_id
+    `SELECT e.id, e.amount, e.source, e.created_at, u.id AS host_id, u.display_name, sa.id AS sub_id, sa.name AS sub_name
+     FROM agency_earnings e JOIN users u ON u.id = e.host_id LEFT JOIN agencies sa ON sa.id = e.sub_agency_id
      WHERE e.agency_id = $1 ORDER BY e.id DESC LIMIT 100`,
     [agencyId]
   );
@@ -132,6 +132,7 @@ async function earnings(agencyId) {
     source: r.source,
     createdAt: r.created_at,
     host: { id: Number(r.host_id), displayName: r.display_name },
+    subAgency: r.sub_id ? { id: Number(r.sub_id), name: r.sub_name } : null,
   }));
 }
 

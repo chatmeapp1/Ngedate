@@ -803,9 +803,28 @@ async function showLogins(u) {
 
 // ----- Agency -----
 async function pageAgency() {
-  const [list, settings] = await Promise.all([get('/api/admin/agencies'), get('/api/admin/settings')]);
+  const [list, settings, apps] = await Promise.all([get('/api/admin/agencies'), get('/api/admin/settings'), get('/api/admin/agency-applications?status=pending')]);
   const share = Number(settings.host_share); // admin biasa hanya melihat angka ini (baca saja)
-  const root = h('div', {}, pageHead('Agency', 'Komisi agency adalah persen dari penghasilan host, dibayar dari bagian app (host tidak berkurang).'));
+  const subPct = +(Number(settings.sub_agency_rate ?? 0.02) * 100).toFixed(2);
+  const root = h('div', {}, pageHead('Agency', 'Komisi agency adalah persen dari penghasilan host, dibayar dari bagian app (host tidak berkurang). Sub-agency: agency pengundang menerima ' + subPct + '% dari komisi sub-agency.'));
+  if (apps.length) {
+    root.append(h('div', { class: 'card', style: 'margin-bottom:14px' },
+      h('b', {}, 'Pendaftaran sub-agency menunggu (' + apps.length + ')'),
+      apps.map((ap) => h('div', { class: 'row wrap', style: 'padding:10px 0;border-top:1px solid var(--border);gap:8px' },
+        h('div', { class: 'sp', style: 'min-width:200px' },
+          h('b', {}, ap.name),
+          h('div', { class: 'dim' }, 'Diundang: ' + ap.parent.name + ' (' + ap.parent.code + ') · WA ' + ap.contact + ' · username ' + ap.username + ' · ' + (ap.countryCode === 'ID' ? 'Rupiah' : 'USDT') + ' · ' + ago(ap.createdAt))),
+        h('button', { class: 'btn sm pri', onclick: async () => {
+          const r = await formModal({ title: 'Setujui: ' + ap.name, submit: 'Setujui', fields: [
+            { name: 'commission', label: 'Komisi agency (% dari penghasilan host)', type: 'number', value: 10, hint: 'Agency pengundang menerima ' + subPct + '% dari komisi ini.' },
+          ] });
+          if (r && await act(() => post('/api/admin/agency-applications/' + ap.id + '/approve', { commissionRate: (r.commission ?? 10) / 100 }), 'Sub-agency dibuat')) render();
+        } }, 'Setujui'),
+        h('button', { class: 'btn sm', onclick: async () => {
+          const r = await formModal({ title: 'Tolak: ' + ap.name, submit: 'Tolak', danger: true, fields: [{ name: 'note', label: 'Alasan (opsional, terlihat oleh agency pengundang)' }] });
+          if (r && await act(() => post('/api/admin/agency-applications/' + ap.id + '/reject', { note: r.note || undefined }), 'Pendaftaran ditolak')) render();
+        } }, 'Tolak')))));
+  }
   const fields = (a) => [
     { name: 'name', label: 'Nama agency', value: a && a.name },
     ...(a ? [] : [{ name: 'code', label: 'Kode undangan', hint: 'Kosongkan untuk dibuat otomatis (4–16 huruf/angka)' }]),
@@ -829,6 +848,7 @@ async function pageAgency() {
         h('button', { class: 'btn sm', onclick: () => { (navigator.clipboard ? navigator.clipboard.writeText(a.code) : Promise.reject()).then(() => toast('Kode disalin'), () => toast('Salin manual: ' + a.code)); } }, 'Salin')),
       h('dl', { class: 'kv' },
         h('dt', {}, 'Komisi'), h('dd', {}, +(a.commissionRate * 100).toFixed(2) + '%'),
+        ...(a.parentName ? [h('dt', {}, 'Diundang oleh'), h('dd', {}, a.parentName + ' (sub-agency)')] : []),
         h('dt', {}, 'Host'), h('dd', {}, fmt(a.hosts)),
         h('dt', {}, 'Total pendapatan'), h('dd', {}, fmt(a.earningsTotal) + ' diamond'),
         h('dt', {}, 'Saldo belum ditarik'), h('dd', {}, fmt(a.balance) + ' diamond'),
@@ -1973,7 +1993,7 @@ function jackpotCard(jp) {
 
 // ----- Pengaturan -----
 const SETTING_GROUPS = {
-  keuangan: { title: 'Keuangan & bagi hasil', keys: ['gift_host_share', 'host_share', 'chat_price_min', 'chat_price_max', 'wa_threshold_min', 'wa_threshold_max', 'reply_window_hours', 'coin_price_idr', 'first_topup_bonus_percent', 'first_topup_bonus_max', 'infra_agora_rp_per_min', 'infra_avg_viewers', 'infra_server_rp_month'] },
+  keuangan: { title: 'Keuangan & bagi hasil', keys: ['gift_host_share', 'host_share', 'sub_agency_rate', 'chat_price_min', 'chat_price_max', 'wa_threshold_min', 'wa_threshold_max', 'reply_window_hours', 'coin_price_idr', 'first_topup_bonus_percent', 'first_topup_bonus_max', 'infra_agora_rp_per_min', 'infra_avg_viewers', 'infra_server_rp_month'] },
   penarikan: { title: 'Kurs & biaya penarikan', keys: ['withdraw_diamonds_per_usd', 'withdraw_usd_idr', 'withdraw_min_diamonds', 'withdraw_fee_percent', 'withdraw_usdt_fee_usd'] },
   level: { title: 'Level, VIP & check-in', keys: ['level_thresholds', 'checkin_rewards', 'host_level_thresholds', 'vip_thresholds', 'free_cards_per_day', 'vip_media_per_day', 'free_card_host_diamonds'] },
   host: { title: 'Host & Beranda', keys: ['host_media_price_max', 'host_media_per_day', 'host_video_max_seconds', 'salary_require_live', 'top_host_count', 'host_hot_count', 'host_hot_min_views', 'host_new_days', 'task_reward_moment', 'task_reward_photos', 'task_reward_checkin', 'task_reward_like', 'task_like_target'] },
@@ -2117,6 +2137,7 @@ async function settingsGroup(gk) {
     { k: 'beauty_gpupixel', label: 'Mesin Beauty host: 0 = Agora, 1 = Nosmai', hint: '0 = Agora: host memakai Kecantikan bawaan Agora (sederhana, ringan). 1 = Nosmai: menu Kecantikan memakai Nosmai dengan saklar aktif/nonaktif, tab Perawatan Kulit, Bentuk Wajah, dan Filter. Nosmai butuh APK yang memuat kunci lisensi dan paket Growth; HP yang tidak mendukung otomatis kembali ke Agora. Bila siaran atau gift mewah terasa lag di HP host, set 0 tanpa build ulang.', min: 0, max: 1 },
     { k: 'lucky_chat_min', label: 'Obrolan live: tampilkan kemenangan Lucky minimal (koin)', hint: 'Kemenangan di bawah angka ini tidak ditampilkan sebagai baris di obrolan (pengirim tetap melihat ringkasan pribadinya). 0 = tampilkan semua.', min: 0 },
     { k: 'announce_lucky_min', label: 'Pengumuman global: menang Lucky minimal (koin)', hint: 'Kemenangan Lucky sebesar ini atau lebih diumumkan ke semua ruang live. 0 = nonaktif.', min: 0 },
+    { k: 'sub_agency_rate', label: 'Sub-agency: bagian agency pengundang (% dari komisi sub-agency)', hint: 'Agency yang mengundang agency lain menerima persen ini dari setiap komisi sub-agency. Dipotong dari komisi sub-agency, jadi host dan app tidak berkurang. Bawaan 2: komisi sub-agency 100 diamond → pengundang 2, sub-agency 98.', conv: (v) => v * 100, back: (v) => v / 100, min: 0, max: 50 },
     { k: 'jackpot_host_share', label: 'Lucky Gift: bagian host dari harga gift (%)', hint: 'Host selalu menerima persen ini dari harga gift Lucky (bawaan 1, supaya kemenangan besar pengirim yang diputar ulang ke gift Lucky tidak menggelembungkan penghasilan host). 1 = gift 1000 koin → 10 diamond; dibulatkan ke bawah per kiriman.', conv: (v) => v * 100, back: (v) => v / 100, min: 0, max: 100 },
     { k: 'jackpot_table', list: true, table: true, label: 'Lucky Gift: tabel pengali dan peluang', hint: 'Format pengali:peluang% dipisah koma, mis. 2:12, 3:4, 5:2. Pengirim menang koin = harga gift × pengali. Jumlah peluang maks 100%. Server menolak tabel yang membuat RTP / bagian host kasus terburuk melewati batas.' },
     { k: 'jackpot_max_win', label: 'Batas kemenangan per undian (koin)', hint: 'Kemenangan satu undian dipotong sampai batas ini. 0 = tanpa batas.', min: 0 },
