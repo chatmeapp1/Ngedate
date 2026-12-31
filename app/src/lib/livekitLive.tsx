@@ -93,7 +93,7 @@ function setTrackFx(v: LocalVideoTrack | null | undefined, on: boolean) {
  * tencentAllowed = efek kecantikan Tencent boleh dipakai (APK memuat modul + lisensi, HP belum pernah crash):
  * frame kamera LiveKit diproses Tencent sebelum dikirim. Tanpa itu beautyOk false (tombol Cantik disembunyikan).
  */
-export function useLiveKitHost(enabled: boolean, tencentAllowed = false) {
+export function useLiveKitHost(enabled: boolean, tencentAllowed = false, tencentWhy = '') {
   const available = enabled && hasLiveKit();
   const [ready, setReady] = useState(false);
   const [streaming, setStreaming] = useState(false);
@@ -108,6 +108,9 @@ export function useLiveKitHost(enabled: boolean, tencentAllowed = false) {
   const [mirror, setMirrorState] = useState(true);
   const [fxActive, setFxActive] = useState(false);
   const [fxWhy, setFxWhy] = useState('');
+  // true selama Tencent sedang dicoba / aktif (layar host memasang tanda pengaman crash dari sini)
+  const [fxTrying, setFxTrying] = useState(false);
+  const [fxStep, setFxStep] = useState('belum');
   const fxRef = useRef(false);
   const fxOnRef = useRef(true);
   const beautyRef = useRef<Beauty>(NO_BEAUTY);
@@ -291,31 +294,65 @@ export function useLiveKitHost(enabled: boolean, tencentAllowed = false) {
 
   // Efek kecantikan Tencent: dimulai setelah kamera siap; gagal = tetap siaran tanpa efek (gpuWhy berisi alasan)
   useEffect(() => {
-    if (!ready || !tencentAllowed) return;
+    if (!ready) {
+      setFxStep('menunggu kamera');
+      return;
+    }
+    if (!tencentAllowed) {
+      setFxStep('tidak diizinkan' + (tencentWhy ? ` (${tencentWhy})` : ''));
+      return;
+    }
     const m = tencentBeauty();
-    if (!m?.startLk || !m.isAvailable()) {
-      setFxWhy('');
+    if (!m) {
+      setFxStep('modul Tencent tidak ada di APK');
       return;
     }
-    let err = '';
+    if (!m.startLk) {
+      setFxStep('APK belum memuat Tencent untuk LiveKit');
+      return;
+    }
+    let avail = false;
     try {
-      err = m.startLk() || '';
-    } catch (e) {
-      err = e instanceof Error ? e.message : 'gagal memulai';
+      avail = m.isAvailable();
+    } catch {
+      avail = false;
     }
-    if (err) {
-      setFxWhy(err);
+    if (!avail) {
+      setFxStep('kunci lisensi Tencent tidak ada di APK');
       return;
     }
-    fxRef.current = true;
-    setFxWhy('');
-    setFxActive(true);
-    const b = beautyRef.current;
-    m.setBeauty(b.smooth, b.bright, b.red, b.lip ?? 0, b.thin ?? 0, b.eye ?? 0);
-    m.setExtra(b.teeth ?? 0, b.circle ?? 0, b.nose ?? 0, b.chin ?? 0, b.jaw ?? 0, b.sharp);
-    m.setExtBypass?.(!fxOnRef.current);
-    setTrackFx(tracks.current?.video, true);
+    // Tanda pengaman crash dipasang dulu (oleh layar host), baru Tencent dimulai sesaat kemudian
+    setFxTrying(true);
+    setFxStep('memulai');
+    let started = false;
+    const timer = setTimeout(() => {
+      let err = '';
+      try {
+        err = m.startLk!() || '';
+      } catch (e) {
+        err = e instanceof Error ? e.message : 'gagal memulai';
+      }
+      if (err) {
+        setFxWhy(err);
+        setFxStep('gagal: ' + err);
+        setFxTrying(false);
+        return;
+      }
+      started = true;
+      setFxStep('aktif');
+      fxRef.current = true;
+      setFxWhy('');
+      setFxActive(true);
+      const b = beautyRef.current;
+      m.setBeauty(b.smooth, b.bright, b.red, b.lip ?? 0, b.thin ?? 0, b.eye ?? 0);
+      m.setExtra(b.teeth ?? 0, b.circle ?? 0, b.nose ?? 0, b.chin ?? 0, b.jaw ?? 0, b.sharp);
+      m.setExtBypass?.(!fxOnRef.current);
+      setTrackFx(tracks.current?.video, true);
+    }, 700);
     return () => {
+      clearTimeout(timer);
+      setFxTrying(false);
+      if (!started) return;
       fxRef.current = false;
       setFxActive(false);
       setTrackFx(tracks.current?.video, false);
@@ -325,7 +362,7 @@ export function useLiveKitHost(enabled: boolean, tencentAllowed = false) {
         /* abaikan */
       }
     };
-  }, [ready, tencentAllowed]);
+  }, [ready, tencentAllowed, tencentWhy]);
 
   const setBeauty = useCallback((b: Beauty) => {
     beautyRef.current = b;
@@ -381,7 +418,8 @@ export function useLiveKitHost(enabled: boolean, tencentAllowed = false) {
     filterClear: () => {
       if (fxRef.current) tencentBeauty()?.clearFilter?.();
     },
-    gpuStatus: () => 'LiveKit' + (tencentBeauty() ? '\n' + (tencentBeauty()?.status?.() ?? '') : '') + (fxWhy ? '\n' + fxWhy : ''),
+    fxTrying,
+    gpuStatus: () => 'LiveKit: efek ' + fxStep + (tencentBeauty() ? '\n' + (tencentBeauty()?.status?.() ?? '') : '') + (fxWhy ? '\n' + fxWhy : ''),
   };
 }
 

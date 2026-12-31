@@ -156,18 +156,18 @@ export default function LiveHost() {
   // Beauty (Tencent) terpisah dari Kecantikan biasa: admin mengizinkan (beautyEngine) dan host memilih sendiri
   const [useGpu, setUseGpu] = useState(false);
   useEffect(() => {
-    // Pengaman putaran crash: 'amora.live.try' = 1 selama Beauty belum terbukti stabil. Bila masih 1 saat app dibuka,
+    // Pengaman putaran crash: 'amora.live.try2' = 1 selama Beauty belum terbukti stabil. Bila masih 1 saat app dibuka,
     // berarti app mati ketika Beauty menyala, jadi Beauty dimatikan dulu supaya app bisa dipakai.
-    // 'amora.live.bad' = 1: HP ini pernah mati saat Beauty menyala, jadi Beauty tidak dicoba lagi otomatis (tidak ada putaran crash).
-    Promise.all([storage.get('amora.live.bad'), storage.get('amora.live.try'), apkStamp()])
+    // 'amora.live.bad2' = 1: HP ini pernah mati saat Beauty menyala, jadi Beauty tidak dicoba lagi otomatis (tidak ada putaran crash).
+    Promise.all([storage.get('amora.live.bad2'), storage.get('amora.live.try2'), apkStamp()])
       .then(([bad, t, st]) => {
         // Kecantikan langsung memakai Tencent bila tersedia (satu panel, tanpa tab Efek Pro); gagal = otomatis Agora
         setUseGpu(bad !== st && t !== st);
         if (bad === st) {
           setNosBad(true);
         } else if (t === st) {
-          storage.set('amora.live.bad', st).catch(() => {});
-          storage.set('amora.live.try', '0').catch(() => {});
+          storage.set('amora.live.bad2', st).catch(() => {});
+          storage.set('amora.live.try2', '0').catch(() => {});
           setNosBad(true);
         }
       })
@@ -188,7 +188,11 @@ export default function LiveHost() {
   }, []);
   const agoraHost = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, gpuAllowed && useGpu ? nosEngine : 'agora');
   // LiveKit tidak punya kecantikan bawaan: efek selalu lewat Tencent bila HP/APK mendukung
-  const lkHost = useLiveKitHost(lkWanted && camOk, gpuAllowed);
+  const lkHost = useLiveKitHost(
+    lkWanted && camOk,
+    gpuAllowed,
+    !PRO_ENABLED ? 'dimatikan di app' : nosBad ? 'HP ini pernah mati saat efek menyala' : !gpuSupported(nosEngine) ? 'modul/lisensi Tencent tidak ada' : ''
+  );
   // Satu antarmuka untuk dua penyedia: layar memakai `agora` apa pun penyedianya
   const agora = (lkWanted ? lkHost : agoraHost) as unknown as typeof agoraHost;
   const setGpuPref = (on: boolean) => {
@@ -207,26 +211,26 @@ export default function LiveHost() {
   // Syarat gpuWhy terisi mencegah salah baca saat Beauty baru dipilih dan kamera belum dimulai ulang.
   useEffect(() => {
     if (useGpu && agora.ready && !agora.gpuActive && agora.gpuWhy) {
-      if (/dimatikan sementara|app mati/i.test(agora.gpuWhy)) { apkStamp().then((st) => storage.set('amora.live.bad', st)).catch(() => {}); setNosBad(true); }
+      if (/dimatikan sementara|app mati/i.test(agora.gpuWhy)) { apkStamp().then((st) => storage.set('amora.live.bad2', st)).catch(() => {}); setNosBad(true); }
       setGpuPref(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useGpu, agora.ready, agora.gpuActive, agora.gpuWhy]);
   // Tandai "sedang dicoba" selama Beauty menyala sampai stabil 4 detik; keluar layar dengan normal juga menghapus tandanya
   // (LiveKit memakai Tencent tanpa saklar Pro, jadi tanda yang sama juga dipasang di sana)
-  const tencentTrying = gpuAllowed && (useGpu || lkWanted);
+  const tencentTrying = gpuAllowed && (lkWanted ? lkHost.fxTrying : useGpu);
   useEffect(() => {
     if (!tencentTrying) {
-      storage.set('amora.live.try', '0').catch(() => {});
+      storage.set('amora.live.try2', '0').catch(() => {});
       return;
     }
-    apkStamp().then((st) => storage.set('amora.live.try', st)).catch(() => {});
-    const t = agora.gpuActive ? setTimeout(() => storage.set('amora.live.try', '0').catch(() => {}), 4000) : null;
+    apkStamp().then((st) => storage.set('amora.live.try2', st)).catch(() => {});
+    const t = agora.gpuActive ? setTimeout(() => storage.set('amora.live.try2', '0').catch(() => {}), 4000) : null;
     return () => {
       if (t) clearTimeout(t);
     };
   }, [tencentTrying, agora.gpuActive]);
-  useEffect(() => () => { storage.set('amora.live.try', '0').catch(() => {}); }, []); // keluar layar normal = bukan crash
+  useEffect(() => () => { storage.set('amora.live.try2', '0').catch(() => {}); }, []); // keluar layar normal = bukan crash
   const setFx = (on: boolean) => {
     if (on === fxOn) return;
     setFxOn(on);
