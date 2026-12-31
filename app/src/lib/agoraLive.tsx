@@ -711,6 +711,7 @@ let viewerTarget: { appId: string; uid: number } | null = null;
 let lowHolds = 0;
 let viewerSaveData = false; // pilihan penonton: selalu kualitas rendah
 let viewerMuted = false; // pilihan penonton: suara dibisukan
+let viewerHd = false; // pilihan penonton: selalu kualitas tertinggi (abaikan stream kecil saat animasi gift)
 
 function applyViewerQuality() {
   const a = agoraLib();
@@ -718,7 +719,7 @@ function applyViewerQuality() {
   try {
     const e = getEngine(viewerTarget.appId);
     const T = (a as any).VideoStreamType;
-    (e as any)?.setRemoteVideoStreamType?.(viewerTarget.uid, lowHolds > 0 || viewerSaveData ? (T?.VideoStreamLow ?? 1) : (T?.VideoStreamHigh ?? 0));
+    (e as any)?.setRemoteVideoStreamType?.(viewerTarget.uid, (lowHolds > 0 && !viewerHd) || viewerSaveData ? (T?.VideoStreamLow ?? 1) : (T?.VideoStreamHigh ?? 0));
   } catch {
     /* abaikan */
   }
@@ -756,6 +757,13 @@ export function setViewerSaveData(on: boolean) {
   viewerSaveData = on;
   applyViewerQuality();
   lkViewer()?.lkSetViewerSaveData(on);
+}
+
+/** Menu ruang live: HD = selalu video host kualitas tertinggi, juga saat animasi gift / PK. */
+export function setViewerHd(on: boolean) {
+  viewerHd = on;
+  applyViewerQuality();
+  lkViewer()?.lkSetViewerHd(on);
 }
 
 /** Minta stream kecil selama dipakai; panggil fungsi yang dikembalikan untuk melepas. */

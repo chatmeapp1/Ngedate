@@ -75,7 +75,8 @@ export function LiveRoomTools({ visible, onClose, hostId, hostName, onClearScree
               <Tool icon="tv-outline" label="Bersihkan layar" onPress={() => { onClose(); onClearScreen(); }} />
               <Tool icon={t.noNotify ? 'notifications-off' : 'notifications-off-outline'} label="Tanpa notif" on={t.noNotify} onPress={() => setLiveTools({ noNotify: !t.noNotify })} />
               <Tool icon={t.muted ? 'volume-mute' : 'volume-mute-outline'} label="Bisukan suara" on={t.muted} onPress={() => setLiveTools({ muted: !t.muted })} />
-              <Tool icon="speedometer-outline" label="Hemat data" on={t.saveData} onPress={() => setLiveTools({ saveData: !t.saveData })} />
+              <Tool icon="sparkles" label="Kualitas HD" on={t.hd} onPress={() => setLiveTools(t.hd ? { hd: false } : { hd: true, saveData: false })} />
+              <Tool icon="speedometer-outline" label="Hemat data" on={t.saveData} onPress={() => setLiveTools(t.saveData ? { saveData: false } : { saveData: true, hd: false })} />
               <Tool icon="sparkles-outline" label="Efek gift mati" on={t.giftFxOff} onPress={() => setLiveTools({ giftFxOff: !t.giftFxOff })} />
             </View>
           </>
