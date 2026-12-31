@@ -255,7 +255,8 @@ export default function LiveHost() {
   // Tombol pintas kecantikan: mati/nyala, nyala memakai pilihan terakhir (awal: Natural)
   // LiveKit punya nilai awal & pilihan tersimpan sendiri (lebih ringan), Agora tetap seperti sebelumnya
   const startBeauty = lkWanted ? LIVEKIT_BEAUTY : NATURAL_BEAUTY;
-  const prefsKey = lkWanted ? 'amora.live.prefs.lk' : 'amora.live.prefs';
+  // .lk2: nilai bawaan LiveKit tanpa Cerah/Merona (pengaturan .lk lama membuat gambar berkabut putih)
+  const prefsKey = lkWanted ? 'amora.live.prefs.lk2' : 'amora.live.prefs';
   const lastBeauty = useRef<Beauty | null>(null);
   const toggleBeauty = () => {
     const cur = agora.beauty;
