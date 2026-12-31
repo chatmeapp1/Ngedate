@@ -40,9 +40,12 @@ export function lk(): Libs | null {
 }
 export const hasLiveKit = () => !!lk();
 
-/** Bitrate per resolusi (kbps), frame rate sama dengan Agora (15 fps) */
-const ENC: Record<ResolutionKey, { kbps: number }> = { hemat: { kbps: 500 }, standar: { kbps: 800 }, hd: { kbps: 1600 } };
-const FPS = 15;
+/**
+ * Bitrate per resolusi (kbps) dan frame rate. LiveKit server sendiri tidak dihitung per menit seperti Agora,
+ * jadi pakai 24 fps supaya gerakan (mis. lambaian tangan) halus dan terasa sinkron; bitrate dinaikkan sebanding.
+ */
+const ENC: Record<ResolutionKey, { kbps: number }> = { hemat: { kbps: 650 }, standar: { kbps: 1000 }, hd: { kbps: 2000 } };
+const FPS = 24;
 
 let audioStarted = 0;
 async function startAudio(l: Libs) {
@@ -145,8 +148,10 @@ export function useLiveKitHost(enabled: boolean) {
       source: l.c.Track.Source.Camera,
       simulcast: true,
       videoEncoding: { maxBitrate: ENC[k].kbps * 1000, maxFramerate: FPS },
+      // Sinyal lemah: turunkan ketajaman dulu, jangan frame rate (gerakan tetap lancar)
+      degradationPreference: 'maintain-framerate',
       // Lapisan kecil untuk penonton di HP lemah / saat animasi gift berat (seperti stream kecil Agora)
-      videoSimulcastLayers: [new l.c.VideoPreset(Math.round(low.width * 0.75), Math.round(low.height * 0.75), 260_000, FPS)],
+      videoSimulcastLayers: [new l.c.VideoPreset(Math.round(low.width * 0.75), Math.round(low.height * 0.75), 320_000, FPS)],
     });
   }, []);
 
