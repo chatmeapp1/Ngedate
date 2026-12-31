@@ -86,6 +86,7 @@ function loginView() {
 const PAGES = {
   ringkasan: ['Ringkasan', '📊', pageOverview],
   host: ['Host saya', '👩', pageHosts],
+  undang: ['Undang host', '🔗', pageInvite],
   riwayat: ['Riwayat komisi', '🧾', pageEarnings],
   tarik: ['Tarik komisi', '💸', pageWithdraw],
   akun: ['Akun', '⚙️', pageAccount],
@@ -130,6 +131,39 @@ async function pageOverview() {
     stat(fmt(o.earningsTotal), 'Total komisi seumur hidup'), stat(fmt(o.hostsApproved) + ' / ' + fmt(o.hosts), 'Host aktif / terdaftar'),
     stat((o.paidIdr ? rupiah(o.paidIdr) : '') + (o.paidIdr && o.paidUsdCents ? ' + ' : '') + (o.paidUsdCents ? usd(o.paidUsdCents) : '') || '-', 'Sudah dicairkan')));
   root.append(h('p', { class: 'dim', style: 'margin-top:16px' }, 'Komisi dihitung otomatis dari penghasilan host setiap ada gift atau pesan berbayar. Penarikan minimal ' + fmt(o.minDiamonds) + ' diamond, dibayar manual oleh admin.'));
+  return root;
+}
+
+// ---------- Undang host ----------
+async function pageInvite() {
+  const o = await get('/overview');
+  const code = o.agency.code;
+  // Tautan publik di situs utama (panel bisa dibuka dari domain lain, mis. api.)
+  const base = location.origin.replace('//api.', '//');
+  const link = base + '/undang?code=' + encodeURIComponent(code);
+  const msg = 'Yuk jadi host di Amora Live! Unduh aplikasinya lewat tautan ini lalu masukkan kode agency ' + code + ' saat melengkapi profil: ' + link;
+  const copy = (text, label) => {
+    const ok = () => toast(label + ' disalin');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, () => toast('Gagal menyalin', true));
+    else { const i = h('input', { value: text }); document.body.append(i); i.select(); try { document.execCommand('copy'); ok(); } catch (e) { toast('Gagal menyalin', true); } i.remove(); }
+  };
+  const root = h('div', {}, head('Undang host', 'Bagikan tautan ini ke calon host. Host yang mendaftar dengan kode Anda otomatis masuk ke daftar host Anda.'));
+  root.append(h('div', { class: 'card', style: 'margin-bottom:14px;background:linear-gradient(135deg,#f3e8ff,#ffe4f1);border-color:#e9d5ff' },
+    h('div', { class: 'dim' }, 'Tautan undangan'),
+    h('div', { style: 'font-size:16px;font-weight:800;word-break:break-all;margin:6px 0 12px' }, link),
+    h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
+      h('button', { class: 'btn pri', onclick: () => copy(link, 'Tautan') }, '📋 Salin tautan'),
+      h('a', { class: 'btn', href: 'https://wa.me/?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', style: 'text-decoration:none' }, '💬 Bagikan ke WhatsApp'),
+      h('a', { class: 'btn', href: link, target: '_blank', rel: 'noopener', style: 'text-decoration:none' }, '👁 Lihat halaman'))));
+  root.append(h('div', { class: 'card', style: 'margin-bottom:14px' },
+    h('div', { class: 'dim' }, 'Kode agency'),
+    h('div', { style: 'font-size:28px;font-weight:900;letter-spacing:3px;margin:4px 0 10px' }, code),
+    h('button', { class: 'btn', onclick: () => copy(code, 'Kode') }, '📋 Salin kode')));
+  root.append(h('div', { class: 'card' },
+    h('div', { class: 'dim', style: 'margin-bottom:6px' }, 'Pesan siap kirim'),
+    h('div', { style: 'white-space:pre-wrap' }, msg),
+    h('div', { style: 'margin-top:10px' }, h('button', { class: 'btn', onclick: () => copy(msg, 'Pesan') }, '📋 Salin pesan'))));
+  root.append(h('p', { class: 'dim', style: 'margin-top:16px' }, 'Calon host: unduh app dari tautan, masuk, pilih Wanita di Lengkapi profil, lalu isi Kode undangan agency ' + code + '.'));
   return root;
 }
 

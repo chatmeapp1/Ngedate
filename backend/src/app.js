@@ -65,6 +65,35 @@ function createApp() {
     });
   }
 
+  // Undangan host dari agency: /undang?code=KODE (tautan dibagikan dari panel agency)
+  const invitePage = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'site', 'pages', 'undang.html'), 'utf8');
+  app.get(['/undang', '/invite'], async (req, res, next) => {
+    try {
+      const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const raw = String(req.query.code || '').trim().toUpperCase().slice(0, 16);
+      const { rows } = raw ? await require('./db').query(`SELECT name, code FROM agencies WHERE upper(code) = $1 AND active`, [raw]) : { rows: [] };
+      const ag = rows[0];
+      const dl = String((await require('./services/settings').getSettings()).app_download_url || '').trim() || (require('./services/apk').info() ? '/amora.apk' : '/#unduh');
+      const inviter = ag
+        ? `Kamu diundang oleh agency <b>${esc(ag.name)}</b>. Unduh aplikasinya dan masukkan kode agency di bawah saat melengkapi profil.`
+        : raw
+          ? '<span class="bad">Kode agency tidak ditemukan atau sudah tidak aktif. Tanyakan kode yang benar ke agency yang mengundangmu.</span>'
+          : 'Unduh aplikasinya, lalu masukkan kode dari agency yang mengundangmu saat melengkapi profil.';
+      res
+        .set('Cache-Control', 'no-cache')
+        .type('html')
+        .send(
+          invitePage
+            .replace(/\{\{CODE\}\}/g, ag ? esc(ag.code) : '')
+            .replace('{{INVITER}}', inviter)
+            .replace('{{HIDE_IF_NO_CODE}}', ag ? '' : 'hidden')
+            .replace('{{DL}}', esc(dl))
+        );
+    } catch (e) {
+      next(e);
+    }
+  });
+
   // Halaman publik cara menghapus akun (dibutuhkan formulir Data Safety Google Play)
   const deletePage = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'hapus-akun.html'), 'utf8');
   app.get(['/hapus-akun', '/delete-account'], (req, res) => {
