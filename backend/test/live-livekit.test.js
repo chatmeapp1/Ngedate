@@ -178,10 +178,12 @@ test('livekit: host uji (LIVEKIT_TEST_HOSTS) memakai LiveKit walau penyedia serv
     config.livekitApiSecret = 'rahasia-livekit-uji-yang-cukup-panjang-123';
     config.livekitTestHosts = [tester.id];
 
-    assert.equal((await api('GET', '/api/live/mine', { token: tester.token })).body.provider, 'livekit');
-    assert.equal((await api('GET', '/api/live/mine', { token: biasa.token })).body.provider, 'agora');
+    assert.equal((await api('GET', '/api/live/mine?lk=1', { token: tester.token })).body.provider, 'livekit');
+    assert.equal((await api('GET', '/api/live/mine?lk=1', { token: biasa.token })).body.provider, 'agora');
+    // APK lama (tanpa LiveKit) milik host uji tetap Agora, tidak jatuh ke RTMP
+    assert.equal((await api('GET', '/api/live/mine', { token: tester.token })).body.provider, 'agora');
 
-    const a = (await api('POST', '/api/live/start', { token: tester.token, body: { title: 'uji' } })).body;
+    const a = (await api('POST', '/api/live/start', { token: tester.token, body: { title: 'uji', lk: true } })).body;
     const b = (await api('POST', '/api/live/start', { token: biasa.token, body: { title: 'biasa' } })).body;
     assert.equal(a.provider, 'livekit');
     assert.ok(a.livekit && a.livekit.token);
@@ -205,7 +207,7 @@ test('livekit: host uji (LIVEKIT_TEST_HOSTS) memakai LiveKit walau penyedia serv
 
     // tanpa API key LiveKit: host uji kembali ke Agora (tidak macet)
     config.livekitApiKey = '';
-    assert.equal((await api('GET', '/api/live/mine', { token: tester.token })).body.provider, 'agora');
+    assert.equal((await api('GET', '/api/live/mine?lk=1', { token: tester.token })).body.provider, 'agora');
     await live.endByHost(tester.id, a.id);
     await live.endByHost(biasa.id, b.id);
   } finally {

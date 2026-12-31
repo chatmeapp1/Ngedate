@@ -113,7 +113,7 @@ export default function LiveHostWeb() {
   /** Penyedia live dari server (Agora / LiveKit). Track kamera harus dibuat dengan SDK yang sama dengan saat siaran. */
   const ensureProvider = useCallback(async () => {
     if (providerRef.current) return providerRef.current;
-    const r = await api.get<{ provider: 'agora' | 'livekit' | 'mediamtx' }>('/api/live/mine');
+    const r = await api.get<{ provider: 'agora' | 'livekit' | 'mediamtx' }>('/api/live/mine?lk=1');
     providerRef.current = r.provider;
     setProvider(r.provider);
     return r.provider;
@@ -276,7 +276,7 @@ export default function LiveHostWeb() {
 
   const loadMine = useCallback(async () => {
     try {
-      const r = await api.get<{ current: { id: number; status: string } | null; provider: 'agora' | 'livekit' | 'mediamtx' }>('/api/live/mine');
+      const r = await api.get<{ current: { id: number; status: string } | null; provider: 'agora' | 'livekit' | 'mediamtx' }>('/api/live/mine?lk=1');
       providerRef.current = r.provider;
       setProvider(r.provider);
       if (r.current?.id) setStatus('Masih ada sesi live yang tercatat. Akhiri dari perangkat yang memulainya.');
@@ -311,7 +311,7 @@ export default function LiveHostWeb() {
     let createdLiveId: number | null = null;
     try {
       setStatus('DEBUG 1/5: Meminta sesi dan token live…');
-      const r = await api.post<LiveIngest>('/api/live/start', { title: title.trim() });
+      const r = await api.post<LiveIngest>('/api/live/start', { title: title.trim(), lk: true });
       setStatus('DEBUG 2/5: API start berhasil, memeriksa token Agora…');
       createdLiveId = r.id;
       const lk = r.provider === 'livekit' ? r.livekit : null;
