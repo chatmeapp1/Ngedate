@@ -25,6 +25,9 @@ export interface TencentBeautyNative {
   extNames?(): string[];
   setExtTuning?(flip: boolean, rotOffset: number): void;
   setExtBypass?(bypass: boolean): void;
+  /** Mode LiveKit (kamera dipegang LiveKit): '' = siap; lalu pasang efek lkEffectName() di track kamera */
+  startLk?(): string;
+  lkEffectName?(): string;
   /** Make-up Tencent: kind = lips|blush|contour|shadow|liner|lash|brow|eyeball, style = berkas gambar SDK ('' = mati), value 0..1 */
   setMakeup?(kind: string, style: string, value: number): void;
 }

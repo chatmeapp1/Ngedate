@@ -3,6 +3,7 @@ import { AppState, NativeModules, Platform, StyleSheet, View, useWindowDimension
 import type { LocalAudioTrack, LocalVideoTrack, RemoteTrackPublication, Room, VideoTrack } from 'livekit-client';
 import { storage } from '@/lib/storage';
 import { NO_BEAUTY, RESOLUTIONS, type Beauty, type ResolutionKey } from '@/lib/agoraLive';
+import { tencentBeauty } from '../../modules/tencent-beauty';
 
 /**
  * Live lewat LiveKit (server sendiri) di Android. Modul native (WebRTC) hanya ada di APK baru, jadi semuanya dimuat
@@ -75,11 +76,24 @@ async function makeTracks(l: Libs, k: ResolutionKey, front: boolean) {
   };
 }
 
+/** Pasang / lepas efek Tencent di track kamera LiveKit (track baru setelah ganti kamera/resolusi perlu dipasang lagi). */
+function setTrackFx(v: LocalVideoTrack | null | undefined, on: boolean) {
+  const m = tencentBeauty();
+  const mst = v?.mediaStreamTrack as unknown as { _setVideoEffects?: (n: string[]) => void } | undefined;
+  if (!mst?._setVideoEffects || !m?.lkEffectName) return;
+  try {
+    mst._setVideoEffects(on ? [m.lkEffectName()] : []);
+  } catch {
+    /* track sudah berhenti */
+  }
+}
+
 /**
  * Pemancar host lewat LiveKit. enabled false = tidak dipakai (provider lain / izin kamera belum ada).
- * Efek kecantikan belum tersedia di jalur ini (beautyOk false: tombol Cantik disembunyikan).
+ * tencentAllowed = efek kecantikan Tencent boleh dipakai (APK memuat modul + lisensi, HP belum pernah crash):
+ * frame kamera LiveKit diproses Tencent sebelum dikirim. Tanpa itu beautyOk false (tombol Cantik disembunyikan).
  */
-export function useLiveKitHost(enabled: boolean) {
+export function useLiveKitHost(enabled: boolean, tencentAllowed = false) {
   const available = enabled && hasLiveKit();
   const [ready, setReady] = useState(false);
   const [streaming, setStreaming] = useState(false);
@@ -92,6 +106,11 @@ export function useLiveKitHost(enabled: boolean) {
   // Naik setiap kamera ditangkap ulang (ganti resolusi/kamera) supaya pratinjau dipasang ulang, tidak membeku di gambar lama
   const [camGen, setCamGen] = useState(0);
   const [mirror, setMirrorState] = useState(true);
+  const [fxActive, setFxActive] = useState(false);
+  const [fxWhy, setFxWhy] = useState('');
+  const fxRef = useRef(false);
+  const fxOnRef = useRef(true);
+  const beautyRef = useRef<Beauty>(NO_BEAUTY);
   const tracks = useRef<{ video: LocalVideoTrack; audio: LocalAudioTrack } | null>(null);
   const room = useRef<Room | null>(null);
   const resRef = useRef<ResolutionKey>('standar');
@@ -227,7 +246,10 @@ export function useLiveKitHost(enabled: boolean) {
     frontRef.current = !frontRef.current;
     t.video
       .restartTrack({ facingMode: frontRef.current ? 'user' : 'environment', resolution: { width: RESOLUTIONS[resRef.current].height, height: RESOLUTIONS[resRef.current].width, frameRate: FPS } })
-      .then(() => setCamGen((g) => g + 1))
+      .then(() => {
+        setCamGen((g) => g + 1);
+        if (fxRef.current) setTrackFx(t.video, true);
+      })
       .catch(() => {});
   }, []);
 
@@ -250,6 +272,7 @@ export function useLiveKitHost(enabled: boolean) {
       .restartTrack({ facingMode: frontRef.current ? 'user' : 'environment', resolution: { width: r.height, height: r.width, frameRate: FPS } })
       .then(async () => {
         setCamGen((g) => g + 1);
+        if (fxRef.current) setTrackFx(t.video, true);
         const sender = t.video.sender;
         if (!sender) return;
         const params = sender.getParameters();
@@ -266,7 +289,57 @@ export function useLiveKitHost(enabled: boolean) {
       .catch(() => {});
   }, []);
 
-  const setBeauty = useCallback((b: Beauty) => setBeautyState(b), []);
+  // Efek kecantikan Tencent: dimulai setelah kamera siap; gagal = tetap siaran tanpa efek (gpuWhy berisi alasan)
+  useEffect(() => {
+    if (!ready || !tencentAllowed) return;
+    const m = tencentBeauty();
+    if (!m?.startLk || !m.isAvailable()) {
+      setFxWhy('');
+      return;
+    }
+    let err = '';
+    try {
+      err = m.startLk() || '';
+    } catch (e) {
+      err = e instanceof Error ? e.message : 'gagal memulai';
+    }
+    if (err) {
+      setFxWhy(err);
+      return;
+    }
+    fxRef.current = true;
+    setFxWhy('');
+    setFxActive(true);
+    const b = beautyRef.current;
+    m.setBeauty(b.smooth, b.bright, b.red, b.lip ?? 0, b.thin ?? 0, b.eye ?? 0);
+    m.setExtra(b.teeth ?? 0, b.circle ?? 0, b.nose ?? 0, b.chin ?? 0, b.jaw ?? 0, b.sharp);
+    m.setExtBypass?.(!fxOnRef.current);
+    setTrackFx(tracks.current?.video, true);
+    return () => {
+      fxRef.current = false;
+      setFxActive(false);
+      setTrackFx(tracks.current?.video, false);
+      try {
+        m.stop();
+      } catch {
+        /* abaikan */
+      }
+    };
+  }, [ready, tencentAllowed]);
+
+  const setBeauty = useCallback((b: Beauty) => {
+    beautyRef.current = b;
+    setBeautyState(b);
+    if (!fxRef.current) return;
+    const m = tencentBeauty();
+    m?.setBeauty(b.smooth, b.bright, b.red, b.lip ?? 0, b.thin ?? 0, b.eye ?? 0);
+    m?.setExtra(b.teeth ?? 0, b.circle ?? 0, b.nose ?? 0, b.chin ?? 0, b.jaw ?? 0, b.sharp);
+  }, []);
+  // Saklar "Efek kecantikan": hanya melewati Tencent, pengaturan & filter tetap tersimpan
+  const setFxEnabled = useCallback((on: boolean) => {
+    fxOnRef.current = on;
+    if (fxRef.current) tencentBeauty()?.setExtBypass?.(!on);
+  }, []);
   /** Foto bukti siaran belum didukung di jalur LiveKit: null = server memakai jalur tanpa foto. */
   const snapshot = useCallback((): Promise<string | null> => Promise.resolve(null), []);
   const silentMs = useCallback(() => Date.now() - lastVoiceAt.current, []);
@@ -281,7 +354,7 @@ export function useLiveKitHost(enabled: boolean) {
   return {
     mirror,
     setMirror,
-    setFxEnabled: (_on: boolean) => {},
+    setFxEnabled,
     available,
     ready,
     streaming,
@@ -299,14 +372,16 @@ export function useLiveKitHost(enabled: boolean) {
     setResolution,
     beauty,
     setBeauty,
-    beautyOk: false,
-    gpuActive: false,
-    gpuWanted: false,
-    gpuWhy: '',
-    filterList: async () => [] as { id: string; name: string }[],
-    filterApply: async (_id: string) => 'Filter belum tersedia di LiveKit',
-    filterClear: () => {},
-    gpuStatus: () => 'LiveKit: efek kecantikan belum tersedia',
+    beautyOk: fxActive,
+    gpuActive: fxActive,
+    gpuWanted: tencentAllowed,
+    gpuWhy: fxWhy,
+    filterList: async () => (fxRef.current ? ((await tencentBeauty()?.filters?.()) ?? []) : []),
+    filterApply: async (id: string) => (fxRef.current ? ((await tencentBeauty()?.applyFilter?.(id)) ?? 'Beauty belum aktif') : 'Beauty belum aktif'),
+    filterClear: () => {
+      if (fxRef.current) tencentBeauty()?.clearFilter?.();
+    },
+    gpuStatus: () => 'LiveKit' + (tencentBeauty() ? '\n' + (tencentBeauty()?.status?.() ?? '') : '') + (fxWhy ? '\n' + fxWhy : ''),
   };
 }
 

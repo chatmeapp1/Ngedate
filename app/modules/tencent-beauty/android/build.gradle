@@ -38,6 +38,8 @@ android {
 dependencies {
   implementation 'com.tencent.mediacloud:TencentEffect_S1-07:4.4.0.5'
   compileOnly project(':react-native-agora')
+  // Efek kecantikan untuk siaran LiveKit (prosesor video @livekit/react-native-webrtc)
+  compileOnly project(':livekit_react-native-webrtc')
   implementation 'com.facebook.react:react-android'
   implementation 'androidx.core:core-ktx:1.13.1'
 }

@@ -14,6 +14,9 @@ import io.agora.rtc.ng.react.AgoraRtcNgModule
 import org.json.JSONObject
 import java.io.File
 import java.nio.ByteBuffer
+import livekit.org.webrtc.JavaI420Buffer
+import livekit.org.webrtc.VideoFrame
+import livekit.org.webrtc.YuvHelper
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -319,6 +322,95 @@ class TencentBeautyModule : Module() {
     return true
   }
 
+  // ===== Mode LiveKit: kamera dipegang LiveKit (WebRTC), frame diproses lewat prosesor video =====
+  @Volatile private var lkRunning = false
+  @Volatile private var lkInfo = ""
+  private var lkW = 0
+  private var lkH = 0
+  private var lkY: ByteBuffer? = null
+  private var lkU: ByteBuffer? = null
+  private var lkV: ByteBuffer? = null
+  private var lkOut = ByteArray(0)
+  private var lkOutBuf: ByteBuffer? = null
+
+  /**
+   * Dipanggil di thread kamera WebRTC untuk tiap frame. Frame disalin ke I420 milik kita, diputar tegak + diproses
+   * Tencent di thread GL, lalu hasil RGBA diubah kembali ke I420 sebagai frame baru (rotasi 0).
+   * null = Tencent tidak siap / telat: LiveKit mengirim frame asli supaya siaran tetap jalan.
+   */
+  private fun processLk(frame: VideoFrame): VideoFrame? {
+    if (!lkRunning || extBypass) return null
+    val g = gl ?: return null
+    if (!glBusy.compareAndSet(false, true)) { dropped++; return null }
+    val t0 = System.nanoTime()
+    var w = 0
+    var h = 0
+    var i420: VideoFrame.I420Buffer? = null
+    try {
+      i420 = frame.buffer.toI420()
+      if (i420 == null) { glBusy.set(false); return null }
+      w = i420.width
+      h = i420.height
+      val cw = w / 2
+      val ch = h / 2
+      if (w != lkW || h != lkH || lkY == null) {
+        lkW = w; lkH = h
+        lkY = ByteBuffer.allocateDirect(w * h)
+        lkU = ByteBuffer.allocateDirect(cw * ch)
+        lkV = ByteBuffer.allocateDirect(cw * ch)
+      }
+      lkY!!.clear(); lkU!!.clear(); lkV!!.clear()
+      YuvHelper.copyPlane(i420.dataY, i420.strideY, lkY, w, w, h)
+      YuvHelper.copyPlane(i420.dataU, i420.strideU, lkU, cw, cw, ch)
+      YuvHelper.copyPlane(i420.dataV, i420.strideV, lkV, cw, cw, ch)
+    } catch (e: Throwable) {
+      glBusy.set(false)
+      lastError = "lk salin: ${e.javaClass.simpleName}: ${e.message}"
+      return null
+    } finally {
+      try { i420?.release() } catch (_: Throwable) {}
+    }
+    val rot = frame.rotation
+    val fw = w
+    val fh = h
+    val size = g.call(150) {
+      try {
+        val a = api ?: return@call null
+        applyPending(a)
+        val inp = g.renderInput(lkY!!, lkU!!, lkV!!, fw, fh, rot)
+        var outTex = a.process(inp[0], inp[1], inp[2])
+        if (outTex <= 0) { lastError = "process=$outTex err=${a.latestProcessError}"; outTex = inp[0] }
+        val need = inp[1] * inp[2] * 4
+        if (lkOut.size != need) lkOut = ByteArray(need)
+        if (g.readOutput(outTex, inp[1], inp[2], flipV, mirror, lkOut)) intArrayOf(inp[1], inp[2]) else null
+      } catch (e: Throwable) {
+        lastError = "lk: ${e.javaClass.simpleName}: ${e.message}"
+        null
+      } finally {
+        glBusy.set(false)
+      }
+    }
+    if (size == null) { dropped++; return null }
+    return try {
+      val ow = size[0]
+      val oh = size[1]
+      val need = ow * oh * 4
+      var ob = lkOutBuf
+      if (ob == null || ob.capacity() < need) { ob = ByteBuffer.allocateDirect(need); lkOutBuf = ob }
+      ob!!.clear(); ob.put(lkOut, 0, need); ob.flip()
+      val out = JavaI420Buffer.allocate(ow, oh)
+      YuvHelper.ABGRToI420(ob, ow * 4, out.dataY, out.strideY, out.dataU, out.strideU, out.dataV, out.strideV, ow, oh)
+      processed++
+      lastMs = (System.nanoTime() - t0) / 1_000_000
+      lkInfo = "${w}x$h rot=$rot -> ${ow}x$oh wajah=$faces"
+      VideoFrame(out, 0, frame.timestampNs)
+    } catch (e: Throwable) {
+      lastError = "lk tulis: ${e.javaClass.simpleName}: ${e.message}"
+      dropped++
+      null
+    }
+  }
+
   @Synchronized
   private fun push(data: ByteArray, w: Int, h: Int) {
     if (!running || System.currentTimeMillis() < pausedUntil) return
@@ -608,12 +700,15 @@ class TencentBeautyModule : Module() {
         (appContext.reactContext?.getSharedPreferences("tencentbeauty", Context.MODE_PRIVATE)?.getString("javaCrash", "")?.takeIf { it.isNotEmpty() }?.let { "\nCRASH JAVA: $it" } ?: "") +
         (try { "\nriwayat tutup app: " + exitHistory() } catch (_: Throwable) { "" }) +
         (if (TencentFilterBridge.loaded) "\n" + (try { TencentFilterBridge.nativeStats() } catch (_: Throwable) { "-" }) + " mode=" + (if (extRunning) "filter" else "-") + " $extInfo" else "") +
+        (if (lkRunning) "\nmode=livekit $lkInfo" else "") +
         (if (lastError.isNotEmpty()) "\nkesalahan: $lastError" else "")
     }
 
     Function("stop") {
       running = false
       extRunning = false
+      lkRunning = false
+      TencentLiveKit.handler = null
       TencentFilterBridge.handler = null
       appContext.reactContext?.getSharedPreferences("tencentbeauty", Context.MODE_PRIVATE)?.edit()?.putBoolean("starting", false)?.apply()
       camera?.stop()
@@ -661,6 +756,33 @@ class TencentBeautyModule : Module() {
         "${e.javaClass.simpleName}: ${e.message}"
       }
     }
+
+    /** Mode LiveKit: siapkan Tencent (tanpa kamera sendiri) dan daftarkan prosesor video LiveKit. '' = siap. */
+    Function("startLk") {
+      val ctx = appContext.reactContext ?: return@Function "reactContext null"
+      if (lkRunning) return@Function ""
+      if (running || extRunning) return@Function "mode lain masih jalan"
+      val lic = readLicense() ?: return@Function "kunci lisensi Tencent tidak ada di APK ini"
+      val prefs = ctx.getSharedPreferences("tencentbeauty", Context.MODE_PRIVATE)
+      installCrashCatcher(prefs)
+      try {
+        val be = boot(ctx, prefs, lic)
+        if (be.isNotEmpty()) return@Function be
+        prefs.edit().putBoolean("starting", false).apply()
+        extBypass = false
+        TencentLiveKit.handler = { f -> processLk(f) }
+        TencentLiveKit.register()
+        lkRunning = true
+        mark("6l prosesor LiveKit siap")
+        ""
+      } catch (e: Throwable) {
+        lkRunning = false
+        "${e.javaClass.simpleName}: ${e.message}"
+      }
+    }
+
+    /** Nama efek untuk mediaStreamTrack._setVideoEffect */
+    Function("lkEffectName") { TencentLiveKit.NAME }
 
     /** Cadangan: daftarkan provider langsung (bila enableExtension menolak). Hasil = status daftar. */
     Function("extRegisterDirect") { try { TencentFilterBridge.nativeRegisterDirect() } catch (_: Throwable) { -9 } }

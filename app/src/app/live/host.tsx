@@ -187,7 +187,8 @@ export default function LiveHost() {
     applySavedMakeup(); // make-up Tencent tersimpan dipasang lagi
   }, []);
   const agoraHost = useAgoraHost(agoraWanted && camOk ? agoraAppId : null, gpuAllowed && useGpu ? nosEngine : 'agora');
-  const lkHost = useLiveKitHost(lkWanted && camOk);
+  // LiveKit tidak punya kecantikan bawaan: efek selalu lewat Tencent bila HP/APK mendukung
+  const lkHost = useLiveKitHost(lkWanted && camOk, gpuAllowed);
   // Satu antarmuka untuk dua penyedia: layar memakai `agora` apa pun penyedianya
   const agora = (lkWanted ? lkHost : agoraHost) as unknown as typeof agoraHost;
   const setGpuPref = (on: boolean) => {
@@ -212,8 +213,10 @@ export default function LiveHost() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useGpu, agora.ready, agora.gpuActive, agora.gpuWhy]);
   // Tandai "sedang dicoba" selama Beauty menyala sampai stabil 4 detik; keluar layar dengan normal juga menghapus tandanya
+  // (LiveKit memakai Tencent tanpa saklar Pro, jadi tanda yang sama juga dipasang di sana)
+  const tencentTrying = gpuAllowed && (useGpu || lkWanted);
   useEffect(() => {
-    if (!(gpuAllowed && useGpu)) {
+    if (!tencentTrying) {
       storage.set('amora.live.try', '0').catch(() => {});
       return;
     }
@@ -222,7 +225,7 @@ export default function LiveHost() {
     return () => {
       if (t) clearTimeout(t);
     };
-  }, [gpuAllowed, useGpu, agora.gpuActive]);
+  }, [tencentTrying, agora.gpuActive]);
   useEffect(() => () => { storage.set('amora.live.try', '0').catch(() => {}); }, []); // keluar layar normal = bukan crash
   const setFx = (on: boolean) => {
     if (on === fxOn) return;
