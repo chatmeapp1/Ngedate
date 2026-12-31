@@ -32,7 +32,7 @@ import { api, errorMessage, getServerUrl, getSiteUrl, imageForm } from '@/lib/ap
 import { pickImage } from '@/lib/pickImage';
 import { LIVE_WELCOME } from '@/lib/liveNotice';
 import { hasLiveKit, LiveKitOpponentView, useLiveKitHost, type LiveKitJoin } from '@/lib/livekitLive';
-import { AgoraOpponentView, gpuSupported, hasAgora, hasBeauty, NATURAL_BEAUTY, NO_BEAUTY, useAgoraHost, type Beauty, type BeautyEngine, type ResolutionKey } from '@/lib/agoraLive';
+import { AgoraOpponentView, gpuSupported, hasAgora, hasBeauty, LIVEKIT_BEAUTY, NATURAL_BEAUTY, NO_BEAUTY, useAgoraHost, type Beauty, type BeautyEngine, type ResolutionKey } from '@/lib/agoraLive';
 import { tencentBeauty } from '../../../modules/tencent-beauty';
 import { storage } from '@/lib/storage';
 import { applySavedMakeup } from '@/lib/makeup';
@@ -253,23 +253,26 @@ export default function LiveHost() {
 
   // Pilihan kecantikan & resolusi diingat untuk siaran berikutnya
   // Tombol pintas kecantikan: mati/nyala, nyala memakai pilihan terakhir (awal: Natural)
-  const lastBeauty = useRef<Beauty>(NATURAL_BEAUTY);
+  // LiveKit punya nilai awal & pilihan tersimpan sendiri (lebih ringan), Agora tetap seperti sebelumnya
+  const startBeauty = lkWanted ? LIVEKIT_BEAUTY : NATURAL_BEAUTY;
+  const prefsKey = lkWanted ? 'amora.live.prefs.lk' : 'amora.live.prefs';
+  const lastBeauty = useRef<Beauty | null>(null);
   const toggleBeauty = () => {
     const cur = agora.beauty;
-    const next = hasBeauty(cur) ? NO_BEAUTY : lastBeauty.current;
+    const next = hasBeauty(cur) ? NO_BEAUTY : lastBeauty.current ?? startBeauty;
     if (hasBeauty(cur)) lastBeauty.current = cur;
     agora.setBeauty(next);
     savePrefs({ beauty: next, res: agora.res });
   };
-  const savePrefs = (p: { beauty: Beauty; res: ResolutionKey }) => storage.set('amora.live.prefs', JSON.stringify(p)).catch(() => {});
+  const savePrefs = (p: { beauty: Beauty; res: ResolutionKey }) => storage.set(prefsKey, JSON.stringify(p)).catch(() => {});
   useEffect(() => {
     if (!useAgora || !agora.ready) return;
     storage
-      .get('amora.live.prefs')
+      .get(prefsKey)
       .then((raw) => {
-        // Pertama kali (belum ada pilihan tersimpan): mulai dengan kecantikan Natural
+        // Pertama kali (belum ada pilihan tersimpan): mulai dengan kecantikan Natural (LiveKit: nilai ringan)
         if (!raw) {
-          agora.setBeauty(NATURAL_BEAUTY);
+          agora.setBeauty(startBeauty);
           return;
         }
         const p = JSON.parse(raw) as { beauty?: Beauty; res?: ResolutionKey };
