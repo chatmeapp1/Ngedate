@@ -26,29 +26,33 @@ export function levelStyle(level: number) {
   return LEVEL_STYLES[Math.max(0, Math.min(LEVEL_STYLES.length - 1, level))];
 }
 
-/** Lencana level: lambang bulat bercincin + angka pada pil gradasi. */
+/** Lencana level pengguna: gambar dari desain (level 1-10, angka sudah ada di gambar). Level 0: pil abu-abu polos. */
+const USER_LEVEL_IMG = [
+  null,
+  require('../../assets/userlevel/lv1.webp'),
+  require('../../assets/userlevel/lv2.webp'),
+  require('../../assets/userlevel/lv3.webp'),
+  require('../../assets/userlevel/lv4.webp'),
+  require('../../assets/userlevel/lv5.webp'),
+  require('../../assets/userlevel/lv6.webp'),
+  require('../../assets/userlevel/lv7.webp'),
+  require('../../assets/userlevel/lv8.webp'),
+  require('../../assets/userlevel/lv9.webp'),
+  require('../../assets/userlevel/lv10.webp'),
+];
+
+/** `size` sama seperti lencana lama (tinggi pil); gambar 2:1 sedikit lebih tinggi supaya lambangnya terbaca. */
 export function LevelBadge({ level, size = 26, style }: { level: number; size?: number; style?: ViewStyle }) {
-  const st = levelStyle(level);
-  const emblem = size * 1.18;
-  return (
-    <View style={{ height: emblem, justifyContent: 'center', paddingLeft: emblem * 0.5, alignSelf: 'flex-start', ...style }}>
-      <LinearGradient
-        colors={st.colors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ height: size, minWidth: size * 2.1, borderRadius: size / 2, paddingLeft: emblem * 0.62, paddingRight: size * 0.5, justifyContent: 'center' }}
-      >
-        <Text style={{ color: '#fff', fontWeight: '900', fontSize: size * 0.6, textShadowColor: 'rgba(0,0,0,0.3)', textShadowRadius: 2, textShadowOffset: { width: 0, height: 1 } }}>
-          {level}
-        </Text>
-      </LinearGradient>
-      <View style={{ position: 'absolute', left: 0, width: emblem, height: emblem, borderRadius: emblem / 2, borderWidth: Math.max(2, size * 0.1), borderColor: st.ring, overflow: 'hidden' }}>
-        <LinearGradient colors={[st.colors[0], st.colors[1]]} style={s.center}>
-          <MaterialCommunityIcons name={st.icon} size={emblem * 0.58} color="#fff" />
-        </LinearGradient>
+  const img = USER_LEVEL_IMG[Math.max(0, Math.min(USER_LEVEL_IMG.length - 1, level))];
+  const h = size * 1.25;
+  if (!img) {
+    return (
+      <View style={[{ height: h * 0.72, width: h * 1.2, borderRadius: h, backgroundColor: 'rgba(160,165,180,0.45)', alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' }, style]}>
+        <Text style={{ color: '#fff', fontSize: h * 0.42, fontWeight: '500' }}>0</Text>
       </View>
-    </View>
-  );
+    );
+  }
+  return <Image source={img} style={[{ height: h, width: h * 2, alignSelf: 'flex-start' }, style as object]} contentFit="contain" />;
 }
 
 /** Lencana level host: gambar dari desain (level 1-10). Level 0 (host baru) belum punya gambar: pil abu-abu polos. */

@@ -67,6 +67,7 @@ export default function Home() {
   // Geser kiri/kanan di area daftar host untuk pindah tab (kiri = tab berikutnya). Hanya di bawah header supaya
   // banner dan baris tab tetap bisa digeser sendiri.
   const headerH = useRef(0);
+  const listHeaderH = useRef(0);
   const scrollY = useRef(0);
   const swipeTab = useRef((_dir: 1 | -1) => {});
   swipeTab.current = (dir) => {
@@ -79,7 +80,7 @@ export default function Home() {
       onMoveShouldSetPanResponderCapture: (e, g) => {
         // y awal sentuhan (di web y0 bisa 0, jadi turunkan dari posisi sekarang)
         const y0 = g.y0 || (e.nativeEvent.pageY ?? 0) - g.dy;
-        return Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 2.2 && y0 > headerH.current - scrollY.current + 4;
+        return Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 2.2 && y0 > headerH.current + Math.max(0, listHeaderH.current - scrollY.current) + 4;
       },
       onPanResponderRelease: (_e, g) => {
         if (g.dx < -60) swipeTab.current(1);
@@ -106,9 +107,9 @@ export default function Home() {
     }, [loadRegions, refreshMe])
   );
 
-  const header = (
-    <View onLayout={(e) => (headerH.current = e.nativeEvent.layout.height)}>
-      <View style={[s.hero, { paddingTop: insets.top + 10 }]}>
+  // Baris logo & ikon: selalu diam di atas
+  const fixedTop = (
+    <View onLayout={(e) => (headerH.current = e.nativeEvent.layout.height)} style={[s.hero, { paddingTop: insets.top + 10, paddingBottom: isHost ? 8 : 0 }]}>
         <View style={s.titleRow}>
           <View>
             <Image source={require('../../../assets/home/logo.webp')} style={s.logo} contentFit="contain" />
@@ -132,7 +133,11 @@ export default function Home() {
             </Pressable>
           </View>
         </View>
-
+    </View>
+  );
+  const header = (
+    <View onLayout={(e) => (listHeaderH.current = e.nativeEvent.layout.height)}>
+      <View style={[s.hero, { paddingTop: 0 }]}>
         <View style={s.regionGrid}>
           {(isHost ? [] : regions.filter((r) => ['asia', 'arab', 'india'].includes(r.key))).map((r) => (
             <View key={r.key} style={s.regionCell}>
@@ -156,7 +161,8 @@ export default function Home() {
       <View style={{ flex: 1, backgroundColor: darkHome.bg }} {...swipe.panHandlers}>
         <Image source={require('../../../assets/home/bg.webp')} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" pointerEvents="none" />
         {focused ? <StatusBar style="light" /> : null}
-        {/* Bagian atas tetap diam; hanya daftar yang bergulir */}
+        {/* Beranda host: bagian atas tetap diam; hanya daftar yang bergulir */}
+        {fixedTop}
         {header}
         <MemberGrid
           dark
@@ -176,8 +182,8 @@ export default function Home() {
     <View style={{ flex: 1, backgroundColor: darkHome.bg }} {...swipe.panHandlers}>
       <Image source={require('../../../assets/home/bg.webp')} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" pointerEvents="none" />
       {focused ? <StatusBar style="light" /> : null}
-      {/* Bagian atas tetap diam; hanya daftar yang bergulir */}
-      {header}
+      {/* Beranda pengguna: baris logo & ikon diam; wilayah, banner dan tab ikut bergulir supaya kartu host lebih banyak terlihat */}
+      {fixedTop}
       <HostGrid
         dark
         hosts={list.hosts}
@@ -189,7 +195,9 @@ export default function Home() {
           list.reload(true);
         }}
         onEndReached={list.loadMore}
+        header={header}
         liveMode={tab === 'live'}
+        onScroll={(y) => (scrollY.current = y)}
         emptyText={tab === 'live' ? 'Belum ada host yang sedang live' : tab === 'online' ? 'Belum ada host yang online' : 'Belum ada host'}
       />
     </View>
