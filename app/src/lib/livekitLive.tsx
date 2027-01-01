@@ -48,6 +48,19 @@ export const hasLiveKit = () => !!lk();
 const ENC: Record<ResolutionKey, { kbps: number }> = { hemat: { kbps: 650 }, standar: { kbps: 1000 }, hd: { kbps: 2000 } };
 const FPS = 24;
 
+/**
+ * Penguat suara penonton: suara host lewat LiveKit di Android terdengar lebih pelan dari Agora
+ * (Agora menaikkan gain sendiri). Gain 0-10 (1 = asli) diterapkan di track audio yang diterima.
+ */
+const REMOTE_GAIN = Platform.OS === 'android' ? 2.5 : 1.5;
+function boostVolume(t: unknown) {
+  try {
+    (t as { setVolume?: (v: number) => void }).setVolume?.(REMOTE_GAIN);
+  } catch {
+    /* abaikan */
+  }
+}
+
 let audioStarted = 0;
 async function startAudio(l: Libs) {
   if (audioStarted++ > 0) return;
@@ -238,6 +251,9 @@ export function useLiveKitHost(enabled: boolean, tencentAllowed = false, tencent
           if (pub.kind === l.c.Track.Kind.Audio) pub.setSubscribed(true);
         };
         r.on(E.TrackPublished, (pub) => subAudio(pub));
+        r.on(E.TrackSubscribed, (t) => {
+          if (t.kind === l.c.Track.Kind.Audio) boostVolume(t);
+        });
         await r.connect(j.url, j.token, { autoSubscribe: false });
         r.remoteParticipants.forEach((p) => p.trackPublications.forEach((pub) => subAudio(pub as RemoteTrackPublication)));
         await publishVideo(r, t.video);
@@ -594,6 +610,7 @@ function useRemote(join: LiveKitJoin, opts: { audio: boolean; low: boolean; main
         applyOpts();
       } else if (t.kind === l.c.Track.Kind.Audio) {
         if (!pubs.current.audios.includes(pub)) pubs.current.audios.push(pub);
+        boostVolume(t);
         applyOpts();
       }
     });
