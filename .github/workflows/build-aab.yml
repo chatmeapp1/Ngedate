@@ -22,9 +22,11 @@ jobs:
     env:
       STORE: play
       EXPO_PUBLIC_STORE: play
-      # Play Console menolak versionCode yang sama / lebih kecil: naik otomatis tiap build
-      PLAY_VERSION_CODE: ${{ 1000 + github.run_number }}
     steps:
+      # Play Console menolak versionCode yang sama / lebih kecil: naik otomatis tiap build
+      - name: Nomor versi (versionCode)
+        working-directory: .
+        run: echo "PLAY_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
