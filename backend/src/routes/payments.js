@@ -34,3 +34,4 @@ router.post('/doku', wrap(async (req, res) => {
 }));
 
 module.exports = router;
+module.exports.afterSettle = afterSettle;

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '@/components/I18nText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { DarkStatus } from '@/components/DarkStatus';
 import { usePalette, type Palette } from '@/lib/palette';
 import { gradients, radius } from '@/lib/theme';
 import { IS_PLAY } from '@/lib/store';
+import * as playBilling from '@/lib/playBilling';
 import type { CoinPackage, TopupInfo } from '@/lib/types';
 
 const bonusOf = (coins: number, fb?: { percent: number; max: number; eligible: boolean }) => (fb && fb.eligible && fb.percent > 0 ? Math.min(fb.max, Math.floor((coins * fb.percent) / 100)) : 0);
@@ -41,6 +42,49 @@ export default function Topup() {
 
   useFocusEffect(load);
 
+  // Versi Play Store: harga dari Google Play, hasil pembelian, dan pembelian yang tertunda diproses ulang
+  const [playPrices, setPlayPrices] = useState<Record<string, string>>({});
+  const [buying, setBuying] = useState<string | null>(null);
+  useEffect(() => {
+    if (!IS_PLAY) return;
+    playBilling.setPurchaseListener((e) => {
+      setBuying(null);
+      if (e.type === 'done') {
+        refreshMe?.();
+        if (e.result.credited) Alert.alert('Top up berhasil', `${number(e.result.coins + e.result.bonus)} koin sudah masuk ke saldomu.`);
+      } else if (e.type === 'pending') {
+        Alert.alert('Menunggu pembayaran', 'Koin akan masuk otomatis setelah pembayaran selesai di Google Play.');
+      } else if (e.type === 'error') {
+        Alert.alert('Pembelian gagal', e.message);
+      }
+    });
+    playBilling.recover().then((c) => {
+      if (c > 0) {
+        refreshMe?.();
+        Alert.alert('Top up berhasil', `${number(c)} koin dari pembelian sebelumnya sudah masuk.`);
+      }
+    });
+    return () => playBilling.setPurchaseListener(null);
+  }, [refreshMe]);
+  useEffect(() => {
+    if (!IS_PLAY || !info?.packages.length) return;
+    playBilling.prices(info.packages.map((p) => p.productId || `coins_${p.coins}`)).then(setPlayPrices);
+  }, [info]);
+
+  const buyPlay = async (p: CoinPackage) => {
+    if (!user || buying) return;
+    if (info && info.playBilling === false) return Alert.alert('Segera hadir', 'Pembelian koin lewat Google Play sedang disiapkan.');
+    const id = p.productId || `coins_${p.coins}`;
+    if (!playPrices[id]) return Alert.alert('Paket belum tersedia', 'Paket ini belum tersedia di Google Play. Coba lagi nanti.');
+    setBuying(id);
+    try {
+      await playBilling.buy(id, user.id);
+    } catch (e) {
+      setBuying(null);
+      Alert.alert('Pembelian gagal', errorMessage(e));
+    }
+  };
+
   const chooseWa = async (p: CoinPackage) => {
     if (!info?.contact) {
       Alert.alert('Pemesanan belum tersedia', 'Kontak admin untuk top up belum diatur. Coba lagi nanti.');
@@ -57,8 +101,8 @@ export default function Topup() {
   };
 
   const open = (p: CoinPackage) => {
-    // Versi Play Store: pembelian koin wajib lewat Google Play Billing (tahap berikutnya)
-    if (IS_PLAY) return Alert.alert('Segera hadir', 'Pembelian koin lewat Google Play sedang disiapkan.');
+    // Versi Play Store: pembelian koin wajib lewat Google Play Billing
+    if (IS_PLAY) return buyPlay(p);
     if (!info?.pay) return chooseWa(p);
     router.push({ pathname: '/topup-pay', params: { id: String(p.id) } });
   };
@@ -181,7 +225,9 @@ export default function Topup() {
                       ) : null}
                     </View>
                     <LinearGradient colors={['#FB923C', '#F97316']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.price}>
-                      <Text style={s.priceText}>{priceText(p, cur)}</Text>
+                      <Text style={s.priceText}>
+                        {IS_PLAY && buying === (p.productId || `coins_${p.coins}`) ? '...' : (IS_PLAY && playPrices[p.productId || `coins_${p.coins}`]) || priceText(p, cur)}
+                      </Text>
                     </LinearGradient>
                   </Pressable>
                 );
