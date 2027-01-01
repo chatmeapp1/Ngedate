@@ -169,6 +169,28 @@ router.post('/upload', storage.single, wrap(async (req, res) => {
   res.status(201).json({ url });
 }));
 
+// Setujui host yang masih pending langsung dari kartu pengguna (Owner & Admin biasa: moderasi).
+// Bila ada verifikasi wajah yang menunggu, ikut disetujui (centang biru); tanpa verifikasi: tampil sebagai host tanpa centang biru.
+router.post('/users/:id/approve-host', wrap(async (req, res) => {
+  const userId = v.id(req.params.id);
+  const out = await db.tx(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE users SET host_status = 'approved', profile_completed = true, updated_at = now()
+       WHERE id = $1 AND role = 'host' AND status <> 'deleted' AND host_status IS DISTINCT FROM 'approved' RETURNING id`,
+      [userId]
+    );
+    if (!rows.length) throw notFound('Host pending tidak ditemukan');
+    await client.query(`INSERT INTO host_profiles (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, [userId]);
+    const vf = await client.query(
+      `UPDATE verifications SET status = 'approved', reviewed_by = $2, reviewed_at = now() WHERE user_id = $1 AND status = 'pending' RETURNING id`,
+      [userId, req.user.id]
+    );
+    if (vf.rows.length) await client.query(`UPDATE users SET verified = true WHERE id = $1`, [userId]);
+    return { verified: vf.rows.length > 0 };
+  });
+  res.json({ ok: true, ...out });
+}));
+
 // Jadikan user sebagai host (atau kembalikan ke user)
 router.patch('/users/:id/role', wrap(async (req, res) => {
   const userId = v.id(req.params.id);

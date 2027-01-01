@@ -770,6 +770,11 @@ async function pageUsers(param, kind = 'user') {
         h('button', { class: 'btn sm', onclick: () => showLogins(u) }, 'Riwayat login'),
         isOwner ? h('a', { class: 'btn sm', href: '#riwayat/' + u.id + (u.role === 'host' ? '-diamond' : ''), style: 'text-decoration:none' }, u.role === 'host' ? '📒 Riwayat penghasilan' : '📒 Riwayat transaksi') : null),
       isAdmin ? null : h('div', { class: 'row wrap', style: 'margin-top:12px;gap:6px' },
+        u.role === 'host' && u.hostStatus !== 'approved' && u.status !== 'deleted' ? h('button', { class: 'btn ok sm', onclick: async () => {
+          if (!(await confirmModal('Setujui host', u.displayName + ' akan tampil sebagai host di beranda. Jika ada verifikasi wajah yang menunggu, ikut disetujui (centang biru). Tanpa verifikasi wajah, host tampil tanpa centang biru.', 'Setujui'))) return;
+          const r = await act(() => post('/api/admin/users/' + u.id + '/approve-host'));
+          if (r) { toast(r.verified ? 'Host disetujui (dengan centang biru)' : 'Host disetujui'); render(); }
+        } }, '✅ Setujui host') : null,
         isOwner ? h('a', { class: 'btn sm', href: '#topup/' + u.id, style: 'text-decoration:none' }, '💰 Top up koin') : null,
         !isOwner ? null : h('button', { class: 'btn sm', onclick: async () => {
           const to = u.role === 'host' ? 'user' : 'host';
