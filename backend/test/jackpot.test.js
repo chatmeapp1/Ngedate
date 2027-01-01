@@ -462,12 +462,23 @@ test('jatah menang besar: gift mahal lebih susah (harga acuan) dan batas koin me
   await setSetting({ jackpot_big_enabled: 0 });
 });
 
-test('setelan aman Lucky Gift (tombol panel) diterima server dan RTP di bawah batas', async () => {
-  const r = await setSetting({
-    jackpot_table: '2:12, 3:4, 5:2, 10:0.8, 50:0.2, 100:0.04, 500:0.0048', jackpot_max_win: 50000, jackpot_luck_good: 120, jackpot_luck_bad: 50,
-    jackpot_big_mult: 100, jackpot_big_daily: 0, jackpot_big_per_user: 1, jackpot_big_price_ref: 50, jackpot_big_max_win: 50000,
-  });
-  assert.equal(r.status, 200, JSON.stringify(r.body));
-  const st = (await api('GET', '/api/admin/jackpot', { token: admin })).body;
-  assert.ok(st.stats ? st.stats.rtp <= 75 : true);
+test('mode simpel Lucky Gift (Wangi/Normal/Bau/Sangat bau) diterima server, RTP sesuai mode', async () => {
+  const COMMON = { jackpot_luck_enabled: 0, jackpot_max_win: 50000, jackpot_pool_enabled: 1, jackpot_pool_hot: 0, jackpot_pool_boost: 100,
+    jackpot_room_new_minutes: 0, jackpot_room_new_boost: 100, jackpot_room_hot: 0, jackpot_big_daily: 0 };
+  const modes = [
+    ['2:12.72, 3:4.24, 5:2.12, 10:0.848, 50:0.212, 100:0.0424, 500:0.0051', 75],
+    ['2:11.04, 3:3.68, 5:1.84, 10:0.736, 50:0.184, 100:0.0368, 500:0.0044', 65],
+    ['2:8.52, 3:2.84, 5:1.42, 10:0.568, 50:0.142, 100:0.0284, 500:0.0034', 50],
+    ['2:6, 3:2, 5:1, 10:0.4, 50:0.1, 100:0.02, 500:0.0024', 35],
+  ];
+  for (const [table, pool] of modes) {
+    const r = await setSetting({ ...COMMON, jackpot_table: table, jackpot_pool_percent: pool });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const s = (await api('GET', '/api/admin/settings', { token: admin })).body;
+    assert.equal(s.jackpot_table.map((p) => p.join(':')).join(', '), table, 'panel mengenali mode yang aktif');
+    const st = (await api('GET', '/api/admin/jackpot', { token: admin })).body;
+    const rtp = (st.stats || st).rtp;
+    if (rtp !== undefined) assert.ok(rtp <= pool + 0.01, `RTP ${rtp} <= ${pool}`);
+  }
+  await setSetting({ jackpot_pool_enabled: 0 });
 });
