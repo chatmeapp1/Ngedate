@@ -200,7 +200,15 @@ async function claimBig(client, userId, gift, settings) {
   const daily = Math.round(Number(settings.jackpot_big_daily) || 0);
   const mult = Math.round(Number(settings.jackpot_big_mult) || 0);
   if (!Number(settings.jackpot_big_enabled) || daily <= 0 || mult <= 0) return 0;
-  if (Number(gift.price) < Number(settings.jackpot_big_min_price || 0)) return 0;
+  const price = Number(gift.price);
+  if (price < Number(settings.jackpot_big_min_price || 0)) return 0;
+  // Gift mahal: peluang mengambil jatah = harga acuan / harga (gift 1.000 dengan acuan 100 = 10%); gagal = jatah tetap untuk kiriman berikutnya
+  const ref = Number(settings.jackpot_big_price_ref) || 0;
+  if (ref > 0 && price > ref && crypto.randomInt(0, 1_000_000) >= Math.floor((ref / price) * 1_000_000)) return 0;
+  // Batas koin jatah besar: pengali diturunkan supaya harga x pengali tidak melebihi batas
+  const capWin = Number(settings.jackpot_big_max_win) || 0;
+  const eff = capWin > 0 ? Math.min(mult, Math.floor(capWin / price)) : mult;
+  if (eff < 2) return 0;
   await client.query(`SELECT pg_advisory_xact_lock(860086)`);
   const { rows: st } = await client.query(
     `SELECT COUNT(*)::int AS total, COUNT(user_id)::int AS claimed, COUNT(*) FILTER (WHERE user_id = $1)::int AS mine
@@ -223,9 +231,9 @@ async function claimBig(client, userId, gift, settings) {
     `UPDATE jackpot_big_slots SET user_id = $1, gift_id = $2, mult = $3, win = $4, claimed_at = now()
      WHERE id = (SELECT id FROM jackpot_big_slots WHERE day = ${WIB_DAY} AND user_id IS NULL AND release_at <= now() ORDER BY release_at LIMIT 1)
      RETURNING id`,
-    [userId, gift.id, mult, Number(gift.price) * mult]
+    [userId, gift.id, eff, price * eff]
   );
-  return rows.length ? mult : 0;
+  return rows.length ? eff : 0;
 }
 
 /** Ringkasan jatah besar hari ini untuk panel. */
