@@ -138,10 +138,11 @@ async function start(hostId, titleRaw, clientLk = true) {
     throw new ApiError(422, 'CONTACT_BLOCKED', 'Judul tidak boleh berisi nomor HP, link, atau akun sosial media');
   }
   return db.tx(async (client) => {
-    const { rows: u } = await client.query(`SELECT role, status, host_status, verified FROM users WHERE id = $1 FOR UPDATE`, [hostId]);
+    const { rows: u } = await client.query(`SELECT role, status, host_status, verified, gender FROM users WHERE id = $1 FOR UPDATE`, [hostId]);
     if (!u.length || u[0].role !== 'host') throw forbidden('Hanya host yang bisa live');
     if (u[0].status !== 'active' || u[0].host_status !== 'approved') throw forbidden('Akun host belum aktif');
-    if (!u[0].verified) throw new ApiError(403, 'NOT_VERIFIED', 'Selesaikan verifikasi wajah dulu sebelum live');
+    // Host cowok tidak perlu verifikasi wajah (cukup disetujui admin)
+    if (!u[0].verified && u[0].gender !== 'male') throw new ApiError(403, 'NOT_VERIFIED', 'Selesaikan verifikasi wajah dulu sebelum live');
     const { rows: bn } = await client.query(`SELECT live_banned_until FROM users WHERE id = $1 AND live_banned_until > now()`, [hostId]);
     if (bn.length) {
       const until = new Date(bn[0].live_banned_until).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' });

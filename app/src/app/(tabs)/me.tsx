@@ -72,6 +72,13 @@ function HostHeader({ top }: { top: number }) {
                 <Ionicons name="checkmark-circle" size={13} color="#1D9BF0" />
                 <Text style={s.verifiedText}>Terverifikasi</Text>
               </View>
+            ) : user.gender === 'male' ? (
+              user.hostStatus !== 'approved' ? (
+                <View style={s.unverifiedChip}>
+                  <Ionicons name="hourglass-outline" size={13} color="#B45309" />
+                  <Text style={s.unverifiedText}>Menunggu persetujuan admin</Text>
+                </View>
+              ) : null
             ) : (
               <Pressable style={s.unverifiedChip} onPress={() => router.push('/verification')}>
                 <Ionicons name="scan-outline" size={13} color="#B45309" />
@@ -270,7 +277,7 @@ export default function Me() {
             <Item icon="stats-chart-outline" label="Pendapatan" onPress={() => router.push('/earnings')} />
             {salaryOn ? <Item icon="wallet-outline" label="Gaji pokok" onPress={() => router.push('/salary')} /> : null}
             <Item icon="options-outline" label="Pengaturan host (tarif & WhatsApp)" onPress={() => router.push('/host-settings')} />
-            {!user.verified ? (
+            {!user.verified && user.gender !== 'male' ? (
               <Item
                 icon="scan-outline"
                 label={user.verificationStatus === 'pending' ? 'Verifikasi wajah (sedang ditinjau)' : 'Verifikasi wajah'}

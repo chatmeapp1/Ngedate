@@ -28,7 +28,8 @@ router.get('/agency/:code', wrap(async (req, res) => {
 
 /**
  * Lengkapi profil (sekali saja, setelah login pertama).
- *   male   -> user biasa
+ *   male tanpa kode agency -> user biasa
+ *   male + kode agency     -> host cowok, status "pending" sampai disetujui admin (tanpa verifikasi wajah); tampil di daftar Live saja
  *   female -> host (wajib kode undangan agency), status "pending" sampai verifikasi wajah disetujui admin
  * Foto profil wajib sudah diunggah lewat POST /api/me/avatar sebelumnya.
  */
@@ -47,7 +48,8 @@ router.post('/complete', wrap(async (req, res) => {
     if (me.role === 'admin') throw forbidden('Admin tidak perlu melengkapi profil');
     if (!me.avatar_url) throw badRequest('Unggah foto profil dulu', 'AVATAR_REQUIRED');
 
-    if (gender === 'male') {
+    const maleHost = gender === 'male' && String(b.inviteCode || '').trim() !== '';
+    if (gender === 'male' && !maleHost) {
       await client.query(
         `UPDATE users SET gender = 'male', display_name = $2, birth_date = $3,
            profile_completed = true, updated_at = now() WHERE id = $1`,
@@ -60,10 +62,10 @@ router.post('/complete', wrap(async (req, res) => {
     if (!agency) throw badRequest('Kode undangan agency tidak valid', 'INVALID_INVITE');
     agencyName = agency.name;
     await client.query(
-      `UPDATE users SET gender = 'female', display_name = $2, birth_date = $3, role = 'host',
+      `UPDATE users SET gender = $5, display_name = $2, birth_date = $3, role = 'host',
          host_status = 'pending', agency_id = $4, profile_completed = true, updated_at = now()
        WHERE id = $1`,
-      [me.id, displayName, birthDate, agency.id]
+      [me.id, displayName, birthDate, agency.id, gender]
     );
     await client.query(`INSERT INTO host_profiles (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, [me.id]);
   });
