@@ -91,7 +91,17 @@ jobs:
           KP: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
         run: |
           if [ -n "$KS" ] && [ -n "$SP" ] && [ -n "$KA" ]; then
-            echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            # Bersihkan spasi / baris baru yang ikut tersalin dari terminal
+            printf %s "$KS" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/upload.jks"
+            SP="$(printf %s "$SP" | tr -d '\r\n')"; KA="$(printf %s "$KA" | tr -d ' \r\n')"; KP="$(printf %s "$KP" | tr -d '\r\n')"
+            # Sidik jari file kunci (bukan rahasia): cocokkan dengan `sha256sum ~/amora-upload.jks` di server
+            echo "Ukuran keystore: $(wc -c < "$RUNNER_TEMP/upload.jks") byte"
+            echo "SHA-256 keystore: $(sha256sum "$RUNNER_TEMP/upload.jks" | cut -d' ' -f1)"
+            if ! keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass "$SP" -alias "$KA" > /dev/null 2>&1; then
+              echo "::error::Keystore tidak bisa dibuka dengan password/alias di secret. Cocokkan SHA-256 di atas dengan server; kalau beda, isi ulang PLAY_UPLOAD_KEYSTORE_BASE64. Kalau sama, ketik ulang PLAY_UPLOAD_STORE_PASSWORD."
+              exit 1
+            fi
+            echo "Keystore + password + alias cocok"
             {
               echo "AMORA_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.jks"
               echo "AMORA_UPLOAD_STORE_PASSWORD=$SP"
