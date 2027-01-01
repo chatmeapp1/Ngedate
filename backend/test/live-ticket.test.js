@@ -130,6 +130,14 @@ test('room tiket: host mengunci dengan gift, penonton harus membayar tiket (host
   const other = await api('POST', `/api/live/${liveId}/gift`, { token: fan.token, body: { giftId: cheap, count: 1 } });
   assert.equal(other.status, 403);
   assert.equal(other.body.error.code, 'TICKET_REQUIRED');
+  // Lucky Box tidak bisa dipakai sebagai tiket murah, walaupun gift tiket ikut diundi
+  await db.query(`UPDATE gifts SET lucky_weight = CASE WHEN id = $1 THEN 100 ELSE 0 END`, [apple]);
+  const cLucky = await coinsOf(fan.id);
+  const lb = await api('POST', `/api/live/${liveId}/lucky`, { token: fan.token, body: { count: 1 } });
+  assert.equal(lb.status, 403, JSON.stringify(lb.body));
+  assert.equal(lb.body.error.code, 'TICKET_REQUIRED');
+  assert.equal(await coinsOf(fan.id), cLucky, 'koin tidak terpotong');
+  await db.query(`UPDATE gifts SET lucky_weight = 0`);
 
   // beli tiket: koin 2.000 dipotong, host dapat 10% (200 diamond), langsung boleh masuk
   const cBefore = await coinsOf(fan.id);

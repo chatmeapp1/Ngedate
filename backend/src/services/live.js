@@ -952,7 +952,8 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null, opts = {}
   if (hostId === userId) throw forbidden('Host tidak bisa mengirim gift ke siarannya sendiri');
   // Room tiket: yang belum punya tiket hanya boleh mengirim gift tiketnya (gift itu sekaligus menjadi tiket)
   const ticketNeeded = !!s.ticket_gift_id && !(await hasAccess(s, userId));
-  if (ticketNeeded && giftId !== Number(s.ticket_gift_id)) throw new ApiError(403, 'TICKET_REQUIRED', 'Beli tiket dulu untuk masuk room ini');
+  // Lucky Box tidak bisa dipakai untuk membeli tiket (gift tiket yang keluar dari kotak hanya seharga kotak)
+  if (ticketNeeded && (lucky || giftId !== Number(s.ticket_gift_id))) throw new ApiError(403, 'TICKET_REQUIRED', 'Beli tiket dulu untuk masuk room ini');
 
   await pk.checkLimit(Number(id), userId, giftId, count, lucky);
   const result = await db.tx(async (client) => {
