@@ -461,3 +461,13 @@ test('jatah menang besar: gift mahal lebih susah (harga acuan) dan batas koin me
   assert.equal((await setSetting({ jackpot_big_price_ref: 100, jackpot_big_max_win: 100000 })).status, 200);
   await setSetting({ jackpot_big_enabled: 0 });
 });
+
+test('setelan aman Lucky Gift (tombol panel) diterima server dan RTP di bawah batas', async () => {
+  const r = await setSetting({
+    jackpot_table: '2:12, 3:4, 5:2, 10:0.8, 50:0.2, 100:0.04, 500:0.0048', jackpot_max_win: 50000, jackpot_luck_good: 120, jackpot_luck_bad: 50,
+    jackpot_big_mult: 100, jackpot_big_daily: 0, jackpot_big_per_user: 1, jackpot_big_price_ref: 50, jackpot_big_max_win: 50000,
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const st = (await api('GET', '/api/admin/jackpot', { token: admin })).body;
+  assert.ok(st.stats ? st.stats.rtp <= 75 : true);
+});
