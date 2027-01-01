@@ -208,7 +208,7 @@ async function adminSave(adminId, hostIdRaw, body, { create }) {
   const rk = await risk(cfg.reward, cfg.income_target, cfg.minutes_per_day * cfg.days_required);
   if (rk.risky && body.force !== true) {
     const e = badRequest(
-      `Berisiko rugi: gaji ${cfg.reward.toLocaleString('id-ID')} diamond (±Rp ${rk.salaryRp.toLocaleString('id-ID')}) bisa melebihi untung app bila target dicapai hanya lewat chat (biaya Agora ±Rp ${rk.infraRp.toLocaleString('id-ID')} per host per minggu sudah dihitung) ` +
+      `Berisiko rugi: gaji ${cfg.reward.toLocaleString('id-ID')} diamond (±Rp ${rk.salaryRp.toLocaleString('id-ID')}) bisa melebihi untung app bila target dicapai hanya lewat chat ${rk.infraRp ? `(biaya Agora ±Rp ${rk.infraRp.toLocaleString('id-ID')} per host per minggu sudah dihitung) ` : ''}` +
         `(rugi ±Rp ${rk.chatOnly.lossRp.toLocaleString('id-ID')} per host per minggu). Jika lewat gift, app tetap untung ±Rp ${(-rk.giftOnly.lossRp).toLocaleString('id-ID')}.`,
       'LOSS_RISK'
     );
@@ -251,7 +251,7 @@ async function adminSaveLevel(code, body) {
   const rk = await risk(cfg.reward, cfg.income_target, cfg.minutes_per_day * cfg.days_required);
   if (rk.risky && body.force !== true) {
     throw badRequest(
-      `Berisiko rugi: gaji ${cfg.reward.toLocaleString('id-ID')} diamond (±Rp ${rk.salaryRp.toLocaleString('id-ID')}) bisa melebihi untung app bila target dicapai hanya lewat chat (biaya Agora ±Rp ${rk.infraRp.toLocaleString('id-ID')} per host per minggu sudah dihitung) ` +
+      `Berisiko rugi: gaji ${cfg.reward.toLocaleString('id-ID')} diamond (±Rp ${rk.salaryRp.toLocaleString('id-ID')}) bisa melebihi untung app bila target dicapai hanya lewat chat ${rk.infraRp ? `(biaya Agora ±Rp ${rk.infraRp.toLocaleString('id-ID')} per host per minggu sudah dihitung) ` : ''}` +
         `(rugi ±Rp ${rk.chatOnly.lossRp.toLocaleString('id-ID')} per host per minggu).`,
       'LOSS_RISK'
     );

@@ -354,6 +354,13 @@ test('pengaman gaji pokok menghitung biaya Agora: penonton banyak = lebih berisi
   assert.equal(m.infra.agoraRpPerHostHour, 68 * 60 * 4);
   assert.equal(m.infra.serverRpMonth, 1500000);
   assert.equal((await A('PATCH', '/api/admin/settings', { infra_avg_viewers: -1 })).status, 400);
+  // LiveKit otomatis = 1: tidak pakai Agora lagi, biaya Agora tidak dihitung
+  const cfg = require('../src/config');
+  cfg.livekitApiKey = 'k'; cfg.livekitUrl = 'wss://lk.test';
+  const lk = await salary.risk(50000, 30000, minutes);
+  assert.equal(lk.infraRp, 0);
+  assert.equal((await A('GET', '/api/admin/margin')).body.infra.agoraRpPerHostHour, 0);
+  cfg.livekitApiKey = ''; cfg.livekitUrl = '';
   await setInfra(0, 0);
 });
 
