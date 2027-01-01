@@ -7,7 +7,7 @@ const liveSnap = require('../services/liveSnap');
 const pk = require('../services/pk');
 const settings = require('../services/settings');
 const storage = require('../lib/storage');
-const { wrap, forbidden, badRequest } = require('../lib/errors');
+const { wrap, forbidden, badRequest, ApiError } = require('../lib/errors');
 const realtime = require('../realtime');
 
 /** Daftar & tonton live, obrolan live, dan kendali siaran host. Dipasang di /api/live (wajib login). */
@@ -148,6 +148,10 @@ router.get('/:id', wrap(async (req, res) => {
 }));
 
 router.post('/:id/gift', wrap(async (req, res) => {
+  if (require('../middleware/playStore').isPlay(req)) {
+    const { rows } = await require('../db').query(`SELECT jackpot FROM gifts WHERE id = $1`, [Number(req.body && req.body.giftId) || 0]);
+    if (rows.length && rows[0].jackpot) throw new ApiError(403, 'PLAY_UNAVAILABLE', 'Fitur ini tidak tersedia di versi Google Play');
+  }
   res.status(201).json(await live.sendGift(req.user.id, v.id(req.params.id), req.body && req.body.giftId, req.body && req.body.count));
 }));
 

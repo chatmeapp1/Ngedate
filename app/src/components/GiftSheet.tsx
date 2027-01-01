@@ -12,6 +12,7 @@ import { Coin, Diamond } from '@/components/ui';
 import { useAuth } from '@/context/auth';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { compact, number } from '@/lib/format';
+import { IS_PLAY } from '@/lib/store';
 import { emitLuckyResult, playBoxResults, playBoxReveal } from '@/lib/luckyFx';
 import { LUXURY_PRICE, playGift, playWaUnlocked } from '@/lib/giftFx';
 import { gradients, radius } from '@/lib/theme';
@@ -172,7 +173,8 @@ export function GiftSheet({
   // Lucky (kotak + gift jackpot) hanya di live dan punya tab sendiri; tab Populer/Mewah tidak memuatnya
   // Daftar Gift host (viewOnly): tab Lucky ikut tampil supaya host tahu gift Lucky & diamond yang diterima (tanpa Lucky Box)
   const hasJackpot = (gifts ?? []).some((g) => g.jackpot);
-  const luckyTab = viewOnly ? hasJackpot : !asHost && liveId != null && (!!lucky?.enabled || hasJackpot);
+  // Versi Play Store: Lucky Gift/Lucky Box (hadiah acak berbayar) tidak ditampilkan
+  const luckyTab = IS_PLAY ? false : viewOnly ? hasJackpot : !asHost && liveId != null && (!!lucky?.enabled || hasJackpot);
   const list = (gifts ?? []).filter((g) => (tab === 'lucky' ? !!g.jackpot && luckyTab : !g.jackpot && (tab === 'luxury') === isLuxury(g)));
   const showBox = luckyTab && !viewOnly && !!lucky?.enabled && tab === 'lucky';
   const coins = user?.coins ?? 0;

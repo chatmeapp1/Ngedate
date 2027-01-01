@@ -58,3 +58,13 @@ jobs:
         run: |
           MSG="$(git log -1 --pretty=%s)"
           npx eas-cli@latest update --channel production --platform android --message "$MSG" --non-interactive
+
+      # Versi Google Play Store memakai kanal OTA sendiri: bundle tanpa game / Lucky / top up di luar Google
+      - name: Publish OTA update (Play Store)
+        if: steps.token.outputs.ok == 'true'
+        env:
+          STORE: play
+          EXPO_PUBLIC_STORE: play
+        run: |
+          MSG="$(git log -1 --pretty=%s)"
+          npx eas-cli@latest update --channel play --platform android --message "[play] $MSG" --non-interactive
