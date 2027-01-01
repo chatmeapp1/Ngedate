@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, View, type DimensionValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/I18nText';
 import { Avatar } from '@/components/ui';
@@ -71,8 +71,8 @@ function SeatBubble({ guest, label, badge, pending, onPress }: { guest: GuestSea
   );
 }
 
-/** Penonton: kursi tamu di kanan bawah (di atas baris komentar). Kosong = ketuk untuk minta naik; tamu = ketuk untuk turun. */
-export function ViewerGuestSeat({ liveId, initial, myId, bottom, hidden }: { liveId: number; initial: GuestSeat | null | undefined; myId?: number; bottom: number; hidden?: boolean }) {
+/** Penonton: kursi tamu di kanan tengah layar. Kosong = ketuk untuk minta naik; tamu = ketuk untuk turun. */
+export function ViewerGuestSeat({ liveId, initial, myId, bottom, hidden }: { liveId: number; initial: GuestSeat | null | undefined; myId?: number; bottom: DimensionValue; hidden?: boolean }) {
   const [guest] = useGuestSeat(liveId, initial);
   const [pending, setPending] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -163,7 +163,7 @@ export function ViewerGuestSeat({ liveId, initial, myId, bottom, hidden }: { liv
 }
 
 /** Host: kursi tamu + daftar permintaan (badge jumlah). */
-export function HostGuestSeat({ liveId, bottom, hidden }: { liveId: number; bottom: number; hidden?: boolean }) {
+export function HostGuestSeat({ liveId, bottom, hidden }: { liveId: number; bottom: DimensionValue; hidden?: boolean }) {
   const insets = useSafeAreaInsets();
   const [guest, setGuest] = useGuestSeat(liveId, null);
   const [items, setItems] = useState<GuestUser[]>([]);

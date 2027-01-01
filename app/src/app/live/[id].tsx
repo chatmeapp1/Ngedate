@@ -266,7 +266,7 @@ export default function LiveRoom() {
 
       <LiveStatsRow stats={stats} top={insets.top + 62} />
       {/* Kursi tamu suara: hanya siaran LiveKit di APK yang mendukung, bukan saat PK / room tiket belum dibayar */}
-      {lkJoin && !ended && !d?.locked && !pk && user && d && d.host.id !== user.id ? <ViewerGuestSeat liveId={liveId} initial={d.guest} myId={user.id} bottom={insets.bottom + 66} hidden={kbShown} /> : null}
+      {lkJoin && !ended && !d?.locked && !pk && user && d && d.host.id !== user.id ? <ViewerGuestSeat liveId={liveId} initial={d.guest} myId={user.id} bottom="40%" hidden={kbShown} /> : null}
       {!ended && d?.challenges?.length ? (
         <LiveChallengeList
           items={d.challenges}
