@@ -27,9 +27,7 @@ function mapGift(g) {
 }
 
 router.get('/', wrap(async (req, res) => {
-  // Versi Google Play: gift Lucky (jackpot) tidak ditampilkan
-  const play = require('../middleware/playStore').isPlay(req);
-  const { rows } = await db.query(`SELECT * FROM gifts WHERE active ${play ? 'AND NOT jackpot' : ''} ORDER BY sort_order, price`);
+  const { rows } = await db.query(`SELECT * FROM gifts WHERE active ORDER BY sort_order, price`);
   // Host melihat diamond yang akan ia terima dari tiap gift (bukan harga koin)
   const st = req.user && req.user.role === 'host' ? await getSettings(db) : null;
   const share = st ? Number(st.gift_host_share) : null;

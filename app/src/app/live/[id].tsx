@@ -26,7 +26,6 @@ import { LiveHostBar } from '@/components/LiveHostBar';
 import { LiveRoomTools } from '@/components/LiveRoomTools';
 import { ViewerGuestSeat } from '@/components/LiveGuestSeat';
 import { GameList } from '@/components/GameList';
-import { IS_PLAY } from '@/lib/store';
 import { ParkGame } from '@/components/ParkGame';
 import { holdLowQuality, setViewerHd, setViewerMuted, setViewerSaveData } from '@/lib/agoraLive';
 import { useLiveTools } from '@/lib/liveTools';
@@ -297,7 +296,7 @@ export default function LiveRoom() {
       ) : null}
 
       {!ended ? <LiveNotePill note={d?.note} top={insets.top + 140} /> : null}
-      {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended && !d?.locked} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setToolsOpen(true)} onGame={canPark && !IS_PLAY ? () => setGameListOpen(true) : undefined} onOpenGame={canPark && !IS_PLAY ? (g) => (setGameKey(g === 'Lucky Gem' ? 'gem' : g === 'Teen Pati' ? 'patti' : g === 'Luck 77' ? 'luck' : g === 'Slot 77' ? 'slots' : g === 'Sweet Candy' ? 'candy' : 'park'), setGameOpen(true)) : undefined} onGift={d && user && d.host.id !== user.id && !d.locked ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
+      {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended && !d?.locked} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setToolsOpen(true)} onGame={canPark ? () => setGameListOpen(true) : undefined} onOpenGame={canPark ? (g) => (setGameKey(g === 'Lucky Gem' ? 'gem' : g === 'Teen Pati' ? 'patti' : g === 'Luck 77' ? 'luck' : g === 'Slot 77' ? 'slots' : g === 'Sweet Candy' ? 'candy' : 'park'), setGameOpen(true)) : undefined} onGift={d && user && d.host.id !== user.id && !d.locked ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
       {!ended && !tools.noNotify ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
       {!ended && !tools.noNotify ? <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} /> : null}
       {!ended && quick && !giftOpen ? <LiveQuickGift key={quick.at} liveId={liveId} gift={quick.gift} step={quick.count} bottom={insets.bottom + 235} onGone={() => setQuick(null)} /> : null}

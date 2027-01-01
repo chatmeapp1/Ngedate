@@ -56,35 +56,23 @@ after(async () => {
 
 
 
-test('versi Play: game, Lucky, seller dan top up di luar Google ditolak; versi APK tetap normal', async () => {
+test('versi Play: fitur sama dengan APK, kecuali top up di luar Google Play ditolak', async () => {
   const u = await register('penggunaplay');
   await A('PATCH', '/api/admin/settings', { topup_contact: '6281234567890', topup_gateway: 1 });
-  // daftar gift: gift jackpot disembunyikan untuk Play
-  await db.query(`INSERT INTO gifts (name, price, jackpot, active) VALUES ('GiftLuckyTes', 10, true, true), ('GiftBiasaTes', 10, false, true)`);
-  const gApk = (await api('GET', '/api/gifts', { token: u.token })).body.map((g) => g.name);
-  const gPlay = (await api('GET', '/api/gifts', { token: u.token, play: true })).body.map((g) => g.name);
-  assert.ok(gApk.includes('GiftLuckyTes'));
-  assert.ok(!gPlay.includes('GiftLuckyTes'));
-  assert.ok(gPlay.includes('GiftBiasaTes'));
-
-  for (const p of ['/api/park', '/api/gem/state', '/api/slots/spin', '/api/candy', '/api/patti', '/api/luck', '/api/lucky', '/api/jackpot', '/api/seller']) {
-    const r = await api('GET', p, { token: u.token, play: true });
-    assert.equal(r.status, 403, p);
-    assert.equal(r.body.error.code, 'PLAY_UNAVAILABLE', p);
-  }
-  assert.equal((await api('POST', '/api/live/1/lucky', { token: u.token, play: true, body: {} })).status, 403);
-  const jg = (await db.query(`SELECT id FROM gifts WHERE name = 'GiftLuckyTes'`)).rows[0].id;
-  assert.equal((await api('POST', '/api/live/1/gift', { token: u.token, play: true, body: { giftId: jg } })).body.error.code, 'PLAY_UNAVAILABLE');
+  await db.query(`INSERT INTO gifts (name, price, jackpot, active) VALUES ('GiftLuckyTes', 10, true, true)`);
+  // gift Lucky, Lucky Box dan game tetap ada untuk versi Play
+  assert.ok((await api('GET', '/api/gifts', { token: u.token, play: true })).body.some((g) => g.name === 'GiftLuckyTes'));
+  assert.notEqual((await api('GET', '/api/lucky', { token: u.token, play: true })).status, 403);
 
   const pk = (await api('GET', '/api/packages', { token: u.token, play: true })).body;
   assert.equal(pk.contact, null);
   assert.equal(pk.pay, false);
   assert.equal(pk.promo, null);
   assert.ok(pk.packages.length > 0);
-  assert.equal((await api('POST', `/api/packages/${pk.packages[0].id}/order`, { token: u.token, play: true })).status, 403);
+  const o = await api('POST', `/api/packages/${pk.packages[0].id}/order`, { token: u.token, play: true });
+  assert.equal(o.status, 403);
+  assert.equal(o.body.error.code, 'PLAY_UNAVAILABLE');
 
   // versi APK: tidak terpengaruh
-  const apk = (await api('GET', '/api/packages', { token: u.token })).body;
-  assert.equal(apk.contact, '6281234567890');
-  assert.notEqual((await api('GET', '/api/lucky', { token: u.token })).status, 403);
+  assert.equal((await api('GET', '/api/packages', { token: u.token })).body.contact, '6281234567890');
 });

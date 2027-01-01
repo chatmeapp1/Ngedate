@@ -1,22 +1,16 @@
 const { ApiError } = require('../lib/errors');
 
 /**
- * Versi Google Play Store mengirim header x-app-store: play. Fitur yang dilarang kebijakan Google Play untuk app ini
- * ditolak di server (bukan hanya disembunyikan di app): game taruhan koin, Lucky Box / Lucky Gift (hadiah acak berbayar),
- * transfer koin seller, dan pembayaran top up di luar Google Play.
+ * Versi Google Play Store mengirim header x-app-store: play. Fiturnya sama dengan APK, kecuali top up: pembayaran di luar
+ * Google Play (DOKU / Midtrans) ditolak di server, karena barang digital di app Play wajib lewat Google Play Billing.
  */
 const isPlay = (req) => String(req.headers['x-app-store'] || '').toLowerCase() === 'play';
 
-const BLOCKED = [
-  /^\/api\/(park|patti|luck|gem|slots|candy|jackpot|lucky|seller)(\/|$)/,
-  /^\/api\/packages\/(\d+|promo\/\d+)\/order$/,
-  /^\/api\/live\/\d+\/lucky$/,
-  /^\/api\/conversations\/\d+\/lucky$/,
-];
+const BLOCKED = [/^\/api\/packages\/(\d+|promo\/\d+)\/order$/];
 
 function playGate(req, res, next) {
   if (isPlay(req) && BLOCKED.some((re) => re.test(req.baseUrl + req.path))) {
-    return next(new ApiError(403, 'PLAY_UNAVAILABLE', 'Fitur ini tidak tersedia di versi Google Play'));
+    return next(new ApiError(403, 'PLAY_UNAVAILABLE', 'Di versi Google Play, top up hanya lewat Google Play'));
   }
   next();
 }
