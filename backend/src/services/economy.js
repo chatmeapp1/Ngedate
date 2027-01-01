@@ -48,6 +48,8 @@ async function currentMargin(client = db, overrides = {}) {
   const diamondRp = usdIdr / Number(s.withdraw_diamonds_per_usd);
 
   const input = { pricePerCoin: price, hostShare, agencyRate, diamondRp };
+  const cfg = require('../config');
+  const lk = cfg.liveProvider === 'livekit' || (Number(s.livekit_auto) >= 1 && !!cfg.livekitApiKey && !!cfg.livekitUrl);
   return {
     pricePerCoin: price,
     hostShare,
@@ -56,11 +58,13 @@ async function currentMargin(client = db, overrides = {}) {
     giftMultiplier,
     agencyRate,
     diamondRp,
+    // Live lewat LiveKit (server sendiri, tanpa biaya per menit): biaya Agora tidak dihitung lagi
     infra: {
-      agoraRpPerMin: Number(s.infra_agora_rp_per_min) || 0,
+      livekit: lk,
+      agoraRpPerMin: lk ? 0 : Number(s.infra_agora_rp_per_min) || 0,
       avgViewers: Number(s.infra_avg_viewers) || 0,
       serverRpMonth: Number(s.infra_server_rp_month) || 0,
-      agoraRpPerHostHour: (Number(s.infra_agora_rp_per_min) || 0) * 60 * (1 + (Number(s.infra_avg_viewers) || 0)),
+      agoraRpPerHostHour: (lk ? 0 : Number(s.infra_agora_rp_per_min) || 0) * 60 * (1 + (Number(s.infra_avg_viewers) || 0)),
     },
     worst: { playFee: PLAY_FEE_WORST, ...compute(input, PLAY_FEE_WORST) },
     best: { playFee: PLAY_FEE_BEST, ...compute(input, PLAY_FEE_BEST) },
