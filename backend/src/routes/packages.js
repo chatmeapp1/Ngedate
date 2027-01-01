@@ -20,10 +20,12 @@ router.get('/', wrap(async (req, res) => {
     getSettings(),
   ]);
   const isId = String((me[0] && me[0].country_code) || '').trim().toUpperCase() === 'ID';
+  // Versi Google Play: top up hanya lewat Google Play Billing (tanpa WhatsApp, DOKU/Midtrans, promo)
+  const play = require('../middleware/playStore').isPlay(req);
   res.json({
     currency: isId ? 'IDR' : 'USD',
-    contact: settings.topup_contact || null,
-    pay: payments.enabled(settings), // true = bayar otomatis lewat Midtrans tersedia
+    contact: play ? null : settings.topup_contact || null,
+    pay: play ? false : payments.enabled(settings), // true = bayar otomatis lewat Midtrans tersedia
     note: settings.topup_note || '',
     // bonus top up pertama untuk pengguna ini (eligible = belum pernah top up)
     firstBonus: {
@@ -31,7 +33,7 @@ router.get('/', wrap(async (req, res) => {
       max: Number(settings.first_topup_bonus_max) || 0,
       eligible: (Number(settings.first_topup_bonus_percent) || 0) > 0 && (await membership.firstTopupEligible(db, req.user.id)),
     },
-    promo: await payments.promoFor(db, req.user.id),
+    promo: play ? null : await payments.promoFor(db, req.user.id),
     packages: pk.map((r) => ({
       id: r.id,
       coins: Number(r.coins),

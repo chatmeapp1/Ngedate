@@ -2,6 +2,7 @@ import { storage } from '@/lib/storage';
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import { Alert, Platform } from 'react-native';
+import { IS_PLAY } from '@/lib/store';
 
 const KEY_SERVER = 'amora.server';
 const KEY_SESSION = 'amora.session';
@@ -120,6 +121,7 @@ async function request<T>(method: string, path: string, body?: Body, retry = tru
   if (!serverUrl) throw new ApiError(0, 'NO_SERVER', 'Alamat server belum diatur');
   const headers: Record<string, string> = {};
   if (deviceId) headers['x-device-id'] = deviceId;
+  if (IS_PLAY) headers['x-app-store'] = 'play'; // server mematikan fitur yang dilarang Google untuk versi Play
   if (session) headers.authorization = `Bearer ${session.accessToken}`;
   let payload: BodyInit | undefined;
   if (body instanceof FormData) payload = body;

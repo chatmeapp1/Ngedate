@@ -12,6 +12,7 @@ import { number } from '@/lib/format';
 import { DarkStatus } from '@/components/DarkStatus';
 import { usePalette, type Palette } from '@/lib/palette';
 import { gradients, radius } from '@/lib/theme';
+import { IS_PLAY } from '@/lib/store';
 import type { CoinPackage, TopupInfo } from '@/lib/types';
 
 const bonusOf = (coins: number, fb?: { percent: number; max: number; eligible: boolean }) => (fb && fb.eligible && fb.percent > 0 ? Math.min(fb.max, Math.floor((coins * fb.percent) / 100)) : 0);
@@ -56,6 +57,8 @@ export default function Topup() {
   };
 
   const open = (p: CoinPackage) => {
+    // Versi Play Store: pembelian koin wajib lewat Google Play Billing (tahap berikutnya)
+    if (IS_PLAY) return Alert.alert('Segera hadir', 'Pembelian koin lewat Google Play sedang disiapkan.');
     if (!info?.pay) return chooseWa(p);
     router.push({ pathname: '/topup-pay', params: { id: String(p.id) } });
   };
@@ -147,7 +150,7 @@ export default function Topup() {
               <Text style={s.noteText}>{info.note}</Text>
             </View>
           ) : null}
-          {!info.contact && !info.pay ? (
+          {!IS_PLAY && !info.contact && !info.pay ? (
             <View style={[s.note, { backgroundColor: colors.dark ? 'rgba(245,158,11,0.16)' : '#FEF3C7' }]}>
               <Ionicons name="alert-circle-outline" size={20} color="#B45309" />
               <Text style={[s.noteText, { color: colors.dark ? '#FCD34D' : '#92400E' }]}>Pemesanan belum dibuka. Kontak admin belum diatur.</Text>
@@ -186,7 +189,9 @@ export default function Topup() {
             </View>
           )}
 
-          {info.pay ? (
+          {IS_PLAY ? (
+            <Text style={s.footer}>Pembayaran lewat Google Play. Koin masuk ke akun dengan ID {user?.id} setelah pembayaran berhasil.</Text>
+          ) : info.pay ? (
             <>
               <Text style={s.footer}>Pembayaran otomatis. Koin masuk ke akun dengan ID {user?.id} setelah pembayaran diterima.</Text>
               {info.contact ? (

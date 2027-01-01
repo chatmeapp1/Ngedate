@@ -156,6 +156,7 @@ function createApp() {
   app.use('/api/live-media', require('./routes/live').mediaAuth);
   app.use('/live-hls', require('./routes/live').hls);
 
+  app.use('/api', require('./middleware/playStore').playGate);
   app.use('/api/payments', require('./routes/payments'));
   app.use('/api/auth', require('./routes/auth'));
   app.use('/api/me', authenticate, require('./routes/me'));

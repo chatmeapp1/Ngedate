@@ -1,0 +1,115 @@
+name: Build AAB (Play Store)
+
+# Versi Google Play Store: bundle AAB bertanda tangan upload key, tanpa game / Lucky / top up di luar Google.
+# Jalankan manual (Actions -> Build AAB (Play Store) -> Run workflow), atau otomatis dari branch claude/play-*.
+# Secret yang dibutuhkan untuk AAB yang bisa diunggah ke Play Console:
+#   PLAY_UPLOAD_KEYSTORE_BASE64  (isi file .jks upload key, base64)
+#   PLAY_UPLOAD_STORE_PASSWORD, PLAY_UPLOAD_KEY_ALIAS, PLAY_UPLOAD_KEY_PASSWORD
+# Tanpa secret itu AAB tetap dibuat (debug key) untuk pengecekan saja.
+
+on:
+  push:
+    branches: ['claude/play-**']
+    paths: ['app/**', '.github/workflows/build-aab.yml']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    env:
+      STORE: play
+      EXPO_PUBLIC_STORE: play
+    steps:
+      # Play Console menolak versionCode yang sama / lebih kecil: naik otomatis tiap build
+      - name: Nomor versi (versionCode)
+        working-directory: .
+        run: echo "PLAY_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      # Tencent Effect (beauty): SDK dari Maven Central; kunci lisensi dari secret TENCENT_EFFECT_LICENSE_URL dan
+      # TENCENT_EFFECT_LICENSE_KEY, ditulis ke aset modul (tidak ada di repo). Tanpa secret, beauty Tencent tidak aktif.
+      - name: Pasang lisensi Tencent Effect
+        working-directory: .
+        env:
+          TE_URL: ${{ secrets.TENCENT_EFFECT_LICENSE_URL }}
+          TE_KEY: ${{ secrets.TENCENT_EFFECT_LICENSE_KEY }}
+        run: |
+          D=app/modules/tencent-beauty/android/src/main/assets
+          mkdir -p "$D"
+          if [ -n "$TE_URL" ] && [ -n "$TE_KEY" ]; then
+            jq -n --arg url "$TE_URL" --arg key "$TE_KEY" '{url:$url,key:$key}' > "$D/tencent_license.json"
+            echo "Lisensi Tencent Effect dipasang dari secret"
+          else
+            echo "::notice::Secret Tencent Effect tidak diisi: beauty Tencent tidak akan aktif"
+          fi
+      # Header C++ Agora 4.6.4 (repo publik AgoraIO/API-Examples) untuk filter video Efek Pro
+      - name: Unduh header Agora untuk filter Efek Pro
+        working-directory: .
+        run: |
+          set -e
+          T=$(mktemp -d)
+          git clone -q --depth 1 --branch 4.6.4 --filter=blob:none --sparse https://github.com/AgoraIO/API-Examples.git "$T/ax"
+          git -C "$T/ax" sparse-checkout set Android/APIExample/agora-simple-filter/src/main/cpp/AgoraRtcKit
+          D=app/modules/tencent-beauty/android/src/main/cpp/AgoraRtcKit
+          rm -rf "$D" && cp -r "$T/ax/Android/APIExample/agora-simple-filter/src/main/cpp/AgoraRtcKit" "$D"
+          ls "$D" | wc -l
+      - run: npm ci
+      - run: npx tsc --noEmit
+      # Notifikasi push: isi secret GOOGLE_SERVICES_JSON (isi file google-services.json dari Firebase,
+      # boleh polos atau base64). Tanpa secret, APK tetap jadi tapi tanpa notifikasi push.
+      - name: Siapkan google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ] && [ ! -f google-services.json ]; then
+            if echo "$GOOGLE_SERVICES_JSON" | head -c1 | grep -q '{'; then
+              echo "$GOOGLE_SERVICES_JSON" > google-services.json
+            else
+              echo "$GOOGLE_SERVICES_JSON" | base64 -d > google-services.json
+            fi
+            echo "google-services.json dipasang dari secret"
+          else
+            echo "::notice::GOOGLE_SERVICES_JSON tidak diisi / file sudah ada: lanjut tanpa mengganti"
+          fi
+      - run: npx expo prebuild -p android --clean --no-install
+      - name: Pasang upload key
+        env:
+          KS: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          SP: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+          KA: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+          KP: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS" ] && [ -n "$SP" ] && [ -n "$KA" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            {
+              echo "AMORA_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.jks"
+              echo "AMORA_UPLOAD_STORE_PASSWORD=$SP"
+              echo "AMORA_UPLOAD_KEY_ALIAS=$KA"
+              echo "AMORA_UPLOAD_KEY_PASSWORD=${KP:-$SP}"
+            } >> "$GITHUB_ENV"
+            echo "Upload key dipasang"
+          else
+            echo "::warning::Secret upload key belum diisi: AAB ditandatangani debug key dan TIDAK bisa diunggah ke Play Console"
+          fi
+      - run: ./gradlew bundleRelease --no-daemon --stacktrace
+        working-directory: app/android
+      - name: Info AAB
+        run: |
+          ls -l android/app/build/outputs/bundle/release/*.aab
+          echo "versionCode: $PLAY_VERSION_CODE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amora-play-aab-${{ env.PLAY_VERSION_CODE }}
+          path: app/android/app/build/outputs/bundle/release/*.aab
+          compression-level: 0
