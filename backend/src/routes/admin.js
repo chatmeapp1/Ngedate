@@ -711,7 +711,9 @@ router.patch('/settings', wrap(async (req, res) => {
   whole('jackpot_big_daily', 'Jatah menang besar: berapa kali per hari', 0, 1000);
   whole('jackpot_big_per_user', 'Jatah menang besar: maks per pengguna per hari', 0, 1000);
   whole('jackpot_big_min_price', 'Jatah menang besar: harga gift minimal', 0, 1e9);
-  for (const k of ['jackpot_big_enabled', 'jackpot_big_mult', 'jackpot_big_daily', 'jackpot_big_per_user', 'jackpot_big_min_price']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
+  whole('jackpot_big_price_ref', 'Jatah menang besar: harga acuan', 0, 1e9);
+  whole('jackpot_big_max_win', 'Jatah menang besar: batas koin', 0, 1e12);
+  for (const k of ['jackpot_big_enabled', 'jackpot_big_mult', 'jackpot_big_daily', 'jackpot_big_per_user', 'jackpot_big_min_price', 'jackpot_big_price_ref', 'jackpot_big_max_win']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   for (const k of ['jackpot_luck_enabled', 'jackpot_luck_good', 'jackpot_luck_bad']) if (b[k] !== undefined) b[k] = Math.round(Number(b[k]));
   whole('jackpot_room_enabled', 'Kolam per room', 0, 1);
   whole('jackpot_room_global_share', 'Persen isi kolam ke kolam global', 0, 100);

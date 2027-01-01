@@ -115,6 +115,10 @@ const DEFAULTS = {
   jackpot_big_daily: 3,
   jackpot_big_per_user: 1,
   jackpot_big_min_price: 0,
+  // Gift mahal lebih susah mendapat jatah menang besar: peluang mengambil jatah = harga acuan / harga gift (maks 100%).
+  // Acuan 100: gift <= 100 selalu, gift 1.000 = 10%, gift 5.000 = 2%. 0 = semua harga sama. jackpot_big_max_win = batas koin jatah besar (0 = tanpa batas).
+  jackpot_big_price_ref: 100,
+  jackpot_big_max_win: 0,
   // Kolam hadiah Lucky Gift: aktif = kemenangan dibayar dari kolam yang diisi jackpot_pool_percent (%) dari tiap kiriman.
   // Saat saldo kolam >= jackpot_pool_hot (koin, 0 = nonaktif) peluang menang dikali jackpot_pool_boost (%).
   jackpot_pool_enabled: 0,

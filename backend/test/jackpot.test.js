@@ -431,3 +431,33 @@ test('jatah menang besar harian: kiriman x1 setelah jadwal tiba dapat x500, comb
   assert.equal(st.body.bigToday.claimed, 2);
   await setSetting({ jackpot_big_enabled: 0 });
 });
+
+test('jatah menang besar: gift mahal lebih susah (harga acuan) dan batas koin menurunkan pengali', async () => {
+  const day = `(now() AT TIME ZONE 'Asia/Jakarta')::date`;
+  const base = { jackpot_big_enabled: 1, jackpot_big_mult: 500, jackpot_big_daily: 1000, jackpot_big_per_user: 0, jackpot_big_min_price: 0 };
+  const run = async (price, extra, n) => {
+    await db.query(`DELETE FROM jackpot_big_slots`);
+    await db.query(`INSERT INTO jackpot_big_slots (day, release_at) SELECT ${day}, now() - interval '1 minute' FROM generate_series(1, 1000)`);
+    let won = 0;
+    let last = 0;
+    for (let i = 0; i < n; i++) {
+      const m = await db.tx((c) => jackpot.claimBig(c, fan.id, { id: gid, price }, { ...base, ...extra }));
+      if (m) { won++; last = m; }
+    }
+    return { won, last };
+  };
+  // acuan 100: gift 100 selalu dapat, gift 1.000 sekitar 10%
+  assert.equal((await run(100, { jackpot_big_price_ref: 100 }, 20)).won, 20);
+  const rare = await run(1000, { jackpot_big_price_ref: 100 }, 400);
+  assert.ok(rare.won > 10 && rare.won < 90, 'gift 1.000 sekitar 10%: ' + rare.won);
+  // acuan 0 = semua harga sama
+  assert.equal((await run(1000, { jackpot_big_price_ref: 0 }, 20)).won, 20);
+  // batas koin 100.000: gift 1.000 maksimal x100, gift 50 tetap x500
+  assert.equal((await run(1000, { jackpot_big_price_ref: 0, jackpot_big_max_win: 100000 }, 1)).last, 100);
+  assert.equal((await run(50, { jackpot_big_price_ref: 0, jackpot_big_max_win: 100000 }, 1)).last, 500);
+  // batas terlalu kecil untuk harga ini (pengali < 2): tidak dapat jatah
+  assert.equal((await run(1000, { jackpot_big_price_ref: 0, jackpot_big_max_win: 1500 }, 3)).won, 0);
+  await db.query(`DELETE FROM jackpot_big_slots`);
+  assert.equal((await setSetting({ jackpot_big_price_ref: 100, jackpot_big_max_win: 100000 })).status, 200);
+  await setSetting({ jackpot_big_enabled: 0 });
+});
