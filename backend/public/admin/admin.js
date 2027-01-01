@@ -2131,7 +2131,7 @@ const SETTING_GROUPS = {
   pk: { title: 'Battle PK', keys: ['pk_enabled', 'pk_minutes', 'pk_invite_seconds', 'pk_reward_hours', 'pk_user_daily_limit'] },
   luckybox: { title: 'Lucky Box', keys: ['lucky_box_price', 'lucky_daily_limit', 'lucky_warn_percent', 'lucky_max_percent'] },
   // basic = yang tampil langsung; sisanya di 'Pengaturan lanjutan' (tertutup)
-  lucky: { title: 'Lucky Gift', basic: ['jackpot_big_enabled', 'jackpot_big_mult', 'jackpot_big_daily', 'jackpot_big_per_user', 'jackpot_big_price_ref', 'jackpot_big_max_win', 'jackpot_luck_good', 'jackpot_luck_bad', 'jackpot_max_win'], keys: ['jackpot_host_share', 'jackpot_table', 'jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit', 'jackpot_luck_enabled', 'jackpot_luck_good', 'jackpot_luck_bad', 'jackpot_big_enabled', 'jackpot_big_mult', 'jackpot_big_daily', 'jackpot_big_per_user', 'jackpot_big_min_price', 'jackpot_big_price_ref', 'jackpot_big_max_win', 'jackpot_pool_enabled', 'jackpot_pool_percent', 'jackpot_pool_hot', 'jackpot_pool_boost', 'jackpot_room_enabled', 'jackpot_room_global_share', 'jackpot_room_seed', 'jackpot_room_seed_daily', 'jackpot_room_new_minutes', 'jackpot_room_new_boost', 'jackpot_room_hot'] },
+  lucky: { title: 'Lucky Gift', basic: [], keys: ['jackpot_host_share', 'jackpot_table', 'jackpot_max_win', 'jackpot_pity', 'jackpot_rtp_max', 'jackpot_worst_max', 'jackpot_daily_spend_limit', 'jackpot_luck_enabled', 'jackpot_luck_good', 'jackpot_luck_bad', 'jackpot_big_enabled', 'jackpot_big_mult', 'jackpot_big_daily', 'jackpot_big_per_user', 'jackpot_big_min_price', 'jackpot_big_price_ref', 'jackpot_big_max_win', 'jackpot_pool_enabled', 'jackpot_pool_percent', 'jackpot_pool_hot', 'jackpot_pool_boost', 'jackpot_room_enabled', 'jackpot_room_global_share', 'jackpot_room_seed', 'jackpot_room_seed_daily', 'jackpot_room_new_minutes', 'jackpot_room_new_boost', 'jackpot_room_hot'] },
 };
 
 /** Satu halaman pengaturan per kelompok (menu terpisah di sidebar). */
@@ -2142,25 +2142,27 @@ async function settingsGroup(gk) {
   if (margin) root.append(marginCard(margin));
   if (jpState && jpState.poolState && jpState.poolState.enabled) root.append(poolCard(jpState.poolState, render));
   if (gk === 'lucky') {
-    // Satu tombol: setelan aman (kemenangan besar susah keluar). Tetap lewat pengaman RTP server.
-    const SAFE = {
-      jackpot_table: '2:12, 3:4, 5:2, 10:0.8, 50:0.2, 100:0.04, 500:0.0048',
-      jackpot_max_win: 50000,
-      jackpot_luck_good: 120,
-      jackpot_luck_bad: 50,
-      jackpot_big_mult: 100,
-      jackpot_big_daily: 0,
-      jackpot_big_per_user: 1,
-      jackpot_big_price_ref: 50,
-      jackpot_big_max_win: 50000,
+    // Mode simpel: satu pilihan mengatur semua angka Lucky Gift (tetap lewat pengaman RTP server)
+    const COMMON = {
+      jackpot_luck_enabled: 0, jackpot_max_win: 50000, jackpot_pool_enabled: 1, jackpot_pool_hot: 0, jackpot_pool_boost: 100,
+      jackpot_room_new_minutes: 0, jackpot_room_new_boost: 100, jackpot_room_hot: 0, jackpot_big_daily: 0,
     };
+    const MODES = [
+      { k: 'wangi', icon: '🌸', label: 'Wangi', desc: 'Sering menang. Kembali ke pengguna maks 75%.', table: '2:12.72, 3:4.24, 5:2.12, 10:0.848, 50:0.212, 100:0.0424, 500:0.0051', pool: 75 },
+      { k: 'normal', icon: '🙂', label: 'Normal', desc: 'Seimbang. Kembali maks 65%.', table: '2:11.04, 3:3.68, 5:1.84, 10:0.736, 50:0.184, 100:0.0368, 500:0.0044', pool: 65 },
+      { k: 'bau', icon: '😐', label: 'Bau', desc: 'Jarang menang. Kembali maks 50%.', table: '2:8.52, 3:2.84, 5:1.42, 10:0.568, 50:0.142, 100:0.0284, 500:0.0034', pool: 50 },
+      { k: 'sangatbau', icon: '💀', label: 'Sangat bau', desc: 'Sangat jarang menang. Kembali maks 35%.', table: '2:6, 3:2, 5:1, 10:0.4, 50:0.1, 100:0.02, 500:0.0024', pool: 35 },
+    ];
+    const curTable = (s.jackpot_table || []).map((p) => p.join(':')).join(', ');
+    const cur = MODES.find((m) => m.table === curTable && Number(s.jackpot_pool_percent) === m.pool);
     root.append(h('div', { class: 'card', style: 'max-width:520px;margin-bottom:14px' },
-      h('b', {}, 'Setelan aman: kemenangan besar susah keluar'),
-      h('div', { class: 'dim', style: 'margin:6px 0 10px' }, 'Tabel x100 = 0,04% dan x500 = 0,0048% (RTP ±70%), batas menang per undian 50.000, hari wangi 120% / bau 50%, menang besar harian mati (0 kali), bila dinyalakan lagi: x100, harga acuan 50, batas 50.000.'),
-      h('button', { class: 'btn pri', onclick: async () => {
-        if (!(await confirmModal('Terapkan setelan aman', 'Pengaturan Lucky Gift di bawah akan diganti dengan setelan aman. Lanjutkan?', 'Terapkan'))) return;
-        if (await act(() => patch('/api/admin/settings', SAFE), 'Setelan aman diterapkan')) render();
-      } }, 'Terapkan setelan aman')));
+      h('b', {}, 'Mode Lucky Gift'),
+      h('div', { class: 'dim', style: 'margin:6px 0 10px' }, cur ? 'Sekarang: ' + cur.icon + ' ' + cur.label : 'Sekarang: pengaturan manual (lihat Pengaturan lanjutan)'),
+      h('div', { class: 'grid', style: 'grid-template-columns:1fr 1fr;gap:8px' }, MODES.map((m) =>
+        h('button', { class: 'btn' + (cur && cur.k === m.k ? ' pri' : ''), style: 'flex-direction:column;align-items:flex-start;height:auto;padding:10px;text-align:left;white-space:normal', onclick: async () => {
+          if (!(await confirmModal('Mode ' + m.label, m.desc + ' Kemenangan per undian maks 50.000 koin, menang besar harian mati.', 'Terapkan'))) return;
+          if (await act(() => patch('/api/admin/settings', { ...COMMON, jackpot_table: m.table, jackpot_pool_percent: m.pool }), 'Mode ' + m.label + ' diterapkan')) render();
+        } }, h('b', {}, m.icon + ' ' + m.label), h('small', { class: cur && cur.k === m.k ? '' : 'dim' }, m.desc))))));
   }
   const allDefs = [
     { k: 'gift_host_share', label: 'Bagian host dari gift (%)', hint: 'Host menerima persen ini dari harga gift (gift bertanda x2 = dua kalinya, diatur di halaman Gift). 10 = harga 1 juta koin → 100 ribu koin ke host.', conv: (v) => v * 100, back: (v) => v / 100, min: 0, max: 100 },
