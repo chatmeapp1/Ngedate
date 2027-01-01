@@ -34,12 +34,15 @@ router.get('/', wrap(async (req, res) => {
       eligible: (Number(settings.first_topup_bonus_percent) || 0) > 0 && (await membership.firstTopupEligible(db, req.user.id)),
     },
     promo: play ? null : await payments.promoFor(db, req.user.id),
+    // versi Play: true = pembelian lewat Google Play Billing sudah aktif di server
+    ...(play ? { playBilling: require('../services/googlePlay').configured() } : {}),
     packages: pk.map((r) => ({
       id: r.id,
       coins: Number(r.coins),
       priceIdr: Number(r.price_idr),
       priceUsdCents: r.price_usd_cents,
       badge: r.badge,
+      productId: payments.playProductId(r.coins), // ID produk Google Play
     })),
   });
 }));
@@ -54,6 +57,15 @@ router.post('/promo/claim/:day', wrap(async (req, res) => {
   const b = await require('../services/wallet').balances(db, req.user.id);
   if (b) require('../realtime').emitTo(req.user.id, 'wallet:update', b);
   res.json({ ...r, promo: await payments.promoFor(db, req.user.id) });
+}));
+
+// Versi Play Store: app mengirim token pembelian Google Play, server memeriksanya ke Google lalu menambah koin
+router.post('/play/verify', wrap(async (req, res) => {
+  const b = req.body || {};
+  const r = await payments.verifyPlayPurchase(req.user.id, b.productId, b.purchaseToken);
+  if (r.credited) await require('./payments').afterSettle(r);
+  const bal = await require('../services/wallet').balances(db, req.user.id);
+  res.json({ ok: !r.pending, pending: !!r.pending, credited: !!r.credited, coins: r.coins || 0, bonus: r.bonus || 0, balance: bal });
 }));
 
 // Buat pesanan pembayaran Midtrans untuk sebuah paket; app membuka redirectUrl

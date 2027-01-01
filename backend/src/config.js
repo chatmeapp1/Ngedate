@@ -23,6 +23,10 @@ module.exports = {
   dokuNotifyUrl:
     process.env.DOKU_NOTIFY_URL ||
     ((process.env.ADMIN_HOST || '').split(',')[0].trim() ? `https://${(process.env.ADMIN_HOST || '').split(',')[0].trim()}/api/payments/doku` : ''),
+  // Google Play Billing: file JSON akun layanan (service account) Google Cloud yang punya akses ke Play Console.
+  // Kosong = top up versi Play nonaktif. Simpan file di server saja (jangan di repo).
+  googlePlayServiceAccountFile: process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_FILE || '',
+  googlePlayPackage: process.env.GOOGLE_PLAY_PACKAGE || 'app.amora.chat',
   port: Number(process.env.PORT || 3000),
   databaseUrl: required('DATABASE_URL', 'postgres://postgres@127.0.0.1:5432/ngedate'),
   databaseSsl: process.env.DATABASE_SSL === 'true',

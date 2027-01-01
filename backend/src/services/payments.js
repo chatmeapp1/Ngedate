@@ -326,4 +326,55 @@ async function claimPromoDay(userId, day) {
   });
 }
 
-module.exports = { promoFor, claimPromoDay, METHODS, enabled, provider, configured, dokuConfigured, dokuSignature, sandbox, createOrder, orderStatus, handleNotification, handleDokuNotification };
+// ---------- Google Play Billing (versi Play Store) ----------
+// ID produk di Play Console = "coins_<jumlah koin>", contoh coins_1000. Satu produk sekali pakai (consumable) per paket.
+const playProductId = (coins) => `coins_${Number(coins)}`;
+
+/**
+ * Memeriksa pembelian Google Play ke server Google lalu menambah koin (sekali per token pembelian).
+ * Mengembalikan hasil settle ({ credited, userId, coins, bonus, ... }), atau { pending: true } bila pembayaran masih tertunda.
+ */
+async function verifyPlayPurchase(userId, productId, purchaseToken) {
+  const googlePlay = require('./googlePlay');
+  const pid = String(productId || '').trim();
+  const token = String(purchaseToken || '').trim();
+  const m = /^coins_(\d{1,9})$/.exec(pid);
+  if (!m || !token || token.length > 2000) throw badRequest('Data pembelian tidak valid', 'INVALID_PURCHASE');
+
+  const already = async () => {
+    const { rows } = await db.query(`SELECT user_id, status, coins FROM topup_orders WHERE purchase_token = $1`, [token]);
+    if (!rows.length) return null;
+    if (Number(rows[0].user_id) !== Number(userId)) throw new ApiError(409, 'PURCHASE_USED', 'Pembelian ini sudah dipakai akun lain');
+    return { credited: false, already: true, userId: Number(userId), coins: Number(rows[0].coins), status: rows[0].status };
+  };
+  const done = await already();
+  if (done && done.status === 'paid') return done;
+
+  // Paket tetap dihormati walau sudah dinonaktifkan: pengguna sudah membayar ke Google
+  const { rows: pk } = await db.query(`SELECT id, coins, price_idr FROM coin_packages WHERE coins = $1 ORDER BY active DESC, id LIMIT 1`, [Number(m[1])]);
+  if (!pk.length) throw notFound('Paket koin untuk produk ini tidak ditemukan');
+  const p = pk[0];
+
+  const gp = await googlePlay.getPurchase(pid, token);
+  if (!gp) throw badRequest('Pembelian tidak dikenali Google Play', 'INVALID_PURCHASE');
+  if (Number(gp.purchaseState) === 2) return { pending: true };
+  if (Number(gp.purchaseState) !== 0) throw badRequest('Pembelian dibatalkan', 'PURCHASE_CANCELLED');
+  if (gp.obfuscatedExternalAccountId && String(gp.obfuscatedExternalAccountId) !== String(userId)) {
+    throw new ApiError(403, 'PURCHASE_OTHER_USER', 'Pembelian ini milik akun lain');
+  }
+
+  const orderId = String(gp.orderId || `GP-${crypto.createHash('sha256').update(token).digest('hex').slice(0, 24)}`).slice(0, 80);
+  const amount = Number(p.price_idr);
+  await db.query(
+    `INSERT INTO topup_orders (order_id, user_id, package_id, coins, amount, provider, purchase_token) VALUES ($1, $2, $3, $4, $5, 'play', $6) ON CONFLICT DO NOTHING`,
+    [orderId, userId, p.id, Number(p.coins), amount, token]
+  );
+  const again = await already();
+  if (!again) throw new ApiError(409, 'PURCHASE_CONFLICT', 'Pesanan bentrok, coba lagi');
+  const r = await settle({ provider: 'play', orderId, amount, paid: true, paymentType: Number(gp.purchaseType) === 0 ? 'google_play_test' : 'google_play' });
+  if (r.unknown) throw new ApiError(409, 'PURCHASE_CONFLICT', 'Pesanan bentrok, coba lagi');
+  await googlePlay.consume(pid, token);
+  return r;
+}
+
+module.exports = { playProductId, verifyPlayPurchase, promoFor, claimPromoDay, METHODS, enabled, provider, configured, dokuConfigured, dokuSignature, sandbox, createOrder, orderStatus, handleNotification, handleDokuNotification };

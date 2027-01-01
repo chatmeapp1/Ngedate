@@ -348,9 +348,13 @@ export interface CoinPackage {
   priceIdr: number;
   priceUsdCents: number;
   badge: string | null;
+  /** ID produk Google Play (coins_<jumlah koin>) */
+  productId?: string;
 }
 
 export interface TopupInfo {
+  /** versi Play: true = pembelian Google Play aktif di server */
+  playBilling?: boolean;
   /** IDR untuk pengguna di Indonesia, USD untuk negara lain */
   currency: 'IDR' | 'USD';
   /** nomor WhatsApp admin (angka saja), null jika belum diatur */

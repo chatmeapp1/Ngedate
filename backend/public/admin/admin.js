@@ -1577,7 +1577,8 @@ async function pagePackages() {
           pk.active ? null : h('div', { style: 'margin-top:4px' }, h('span', { class: 'pill red' }, 'Nonaktif')))),
       h('dl', { class: 'kv', style: 'margin-top:10px' },
         h('dt', {}, 'Harga Rupiah'), h('dd', {}, 'Rp ' + fmt(pk.priceIdr)),
-        h('dt', {}, 'Harga USD'), h('dd', {}, '$' + (pk.priceUsdCents / 100).toFixed(2))),
+        h('dt', {}, 'Harga USD'), h('dd', {}, '$' + (pk.priceUsdCents / 100).toFixed(2)),
+        h('dt', {}, 'ID produk Google Play'), h('dd', {}, h('code', {}, 'coins_' + pk.coins))),
       h('div', { class: 'row wrap', style: 'margin-top:12px;gap:6px' },
         h('button', { class: 'btn sm', onclick: async () => {
           const r = await formModal({ title: 'Ubah paket', fields: fields(pk) });
