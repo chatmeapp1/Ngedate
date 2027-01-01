@@ -2569,6 +2569,9 @@ function showLogin(message) {
 }
 
 window.addEventListener('hashchange', () => { if (session) render(); });
+// Error di tombol/formulir ditampilkan sebagai pesan merah supaya mudah dilaporkan (bukan diam saja)
+window.addEventListener('error', (e) => { try { toast('Error: ' + (e.message || e.error), true); } catch {} });
+window.addEventListener('unhandledrejection', (e) => { try { toast('Error: ' + ((e.reason && e.reason.message) || e.reason), true); } catch {} });
 
 if (session && session.accessToken) {
   // Pastikan sesi masih berlaku & benar-benar admin
