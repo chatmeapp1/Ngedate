@@ -482,3 +482,20 @@ test('mode simpel Lucky Gift (Wangi/Normal/Bau/Sangat bau) diterima server, RTP 
   }
   await setSetting({ jackpot_pool_enabled: 0 });
 });
+
+test('mode simpel game (Wangi/Normal/Bau/Sangat bau) diterima server', async () => {
+  const modes = [
+    [{ game_luck_days: 4, game_luck_good_rtp: 1.2, game_luck_good_rolls: 2, game_luck_good_max_profit: 200000, game_luck_bad_rtp: 0.7, game_luck_bad_chance: 0.4 }, 300000],
+    [{ game_luck_days: 3, game_luck_good_rtp: 1, game_luck_good_rolls: 1, game_luck_good_max_profit: 100000, game_luck_bad_rtp: 0.6, game_luck_bad_chance: 0.5 }, 200000],
+    [{ game_luck_days: 2, game_luck_good_rtp: 0.9, game_luck_good_rolls: 1, game_luck_good_max_profit: 50000, game_luck_bad_rtp: 0.5, game_luck_bad_chance: 0.7 }, 100000],
+    [{ game_luck_days: 1, game_luck_good_rtp: 0.8, game_luck_good_rolls: 1, game_luck_good_max_profit: 20000, game_luck_bad_rtp: 0.3, game_luck_bad_chance: 0.85 }, 50000],
+  ];
+  for (const [v, max] of modes) {
+    const r = await setSetting({ game_luck_enabled: 1, ...v, gem_max_win: max, slots_max_win: max, candy_max_win: max });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const s = (await api('GET', '/api/admin/settings', { token: admin })).body;
+    for (const [k, x] of Object.entries(v)) assert.ok(Math.abs(Number(s[k]) - x) < 1e-9, k);
+    assert.equal(Number(s.candy_max_win), max);
+  }
+  await setSetting({ game_luck_enabled: 0 });
+});

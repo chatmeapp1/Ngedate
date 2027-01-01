@@ -2125,7 +2125,7 @@ const SETTING_GROUPS = {
   gem: { title: 'Game Lucky Gem', keys: ['gem_enabled', 'gem_max_win', 'gem_win_notify_min'] },
   luck: { title: 'Game Luck 77', keys: ['luck_enabled', 'luck_bet_seconds', 'luck_max_bet_round', 'luck_max_exposure', 'luck_win_notify_min'] },
   patti: { title: 'Game Teen Patti', keys: ['patti_enabled', 'patti_bet_seconds', 'patti_max_bet_round', 'patti_max_exposure', 'patti_win_notify_min'] },
-  luckday: { title: 'Hari wangi / hari bau game', keys: ['game_luck_enabled', 'game_luck_days', 'game_luck_good_rtp', 'game_luck_good_rolls', 'game_luck_good_max_profit', 'game_luck_bad_rtp', 'game_luck_bad_chance'] },
+  luckday: { title: 'Hari wangi / hari bau game', basic: [], keys: ['game_luck_enabled', 'game_luck_days', 'game_luck_good_rtp', 'game_luck_good_rolls', 'game_luck_good_max_profit', 'game_luck_bad_rtp', 'game_luck_bad_chance'] },
   game: { title: 'Game Taman', keys: ['game_min_level', 'park_enabled', 'park_bet_seconds', 'park_max_bet_round', 'park_max_exposure', 'park_win_notify_min', 'park_max_slots'] },
   situs: { title: 'Situs & unduhan', keys: ['app_download_url'] },
   pk: { title: 'Battle PK', keys: ['pk_enabled', 'pk_minutes', 'pk_invite_seconds', 'pk_reward_hours', 'pk_user_daily_limit'] },
@@ -2141,6 +2141,29 @@ async function settingsGroup(gk) {
   const root = h('div', {}, pageHead('Pengaturan: ' + grp.title, 'Berlaku langsung untuk semua pengguna.'));
   if (margin) root.append(marginCard(margin));
   if (jpState && jpState.poolState && jpState.poolState.enabled) root.append(poolCard(jpState.poolState, render));
+  if (gk === 'luckday') {
+    // Mode simpel game (Lucky Gem, Slot 77, Sweet Candy): satu pilihan mengatur hari wangi/bau dan batas menang
+    const GMODES = [
+      { k: 'wangi', icon: '🌸', label: 'Wangi', desc: '4 hari wangi/minggu, sering menang. Menang maks 300.000/putaran.',
+        v: { game_luck_days: 4, game_luck_good_rtp: 1.2, game_luck_good_rolls: 2, game_luck_good_max_profit: 200000, game_luck_bad_rtp: 0.7, game_luck_bad_chance: 0.4 }, max: 300000 },
+      { k: 'normal', icon: '🙂', label: 'Normal', desc: '3 hari wangi/minggu, seimbang. Menang maks 200.000/putaran.',
+        v: { game_luck_days: 3, game_luck_good_rtp: 1, game_luck_good_rolls: 1, game_luck_good_max_profit: 100000, game_luck_bad_rtp: 0.6, game_luck_bad_chance: 0.5 }, max: 200000 },
+      { k: 'bau', icon: '😐', label: 'Bau', desc: '2 hari wangi/minggu, jarang menang. Menang maks 100.000/putaran.',
+        v: { game_luck_days: 2, game_luck_good_rtp: 0.9, game_luck_good_rolls: 1, game_luck_good_max_profit: 50000, game_luck_bad_rtp: 0.5, game_luck_bad_chance: 0.7 }, max: 100000 },
+      { k: 'sangatbau', icon: '💀', label: 'Sangat bau', desc: '1 hari wangi/minggu, sangat jarang menang. Menang maks 50.000/putaran.',
+        v: { game_luck_days: 1, game_luck_good_rtp: 0.8, game_luck_good_rolls: 1, game_luck_good_max_profit: 20000, game_luck_bad_rtp: 0.3, game_luck_bad_chance: 0.85 }, max: 50000 },
+    ];
+    const gcur = GMODES.find((m) => Number(s.game_luck_enabled) === 1 && Number(s.gem_max_win) === m.max && Object.entries(m.v).every(([k, v]) => Math.abs(Number(s[k]) - v) < 1e-9));
+    root.append(h('div', { class: 'card', style: 'max-width:520px;margin-bottom:14px' },
+      h('b', {}, 'Mode game (Lucky Gem, Slot 77, Sweet Candy)'),
+      h('div', { class: 'dim', style: 'margin:6px 0 10px' }, gcur ? 'Sekarang: ' + gcur.icon + ' ' + gcur.label : 'Sekarang: pengaturan manual (lihat Pengaturan lanjutan)'),
+      h('div', { class: 'grid', style: 'grid-template-columns:1fr 1fr;gap:8px' }, GMODES.map((m) =>
+        h('button', { class: 'btn' + (gcur && gcur.k === m.k ? ' pri' : ''), style: 'flex-direction:column;align-items:flex-start;height:auto;padding:10px;text-align:left;white-space:normal', onclick: async () => {
+          if (!(await confirmModal('Mode game ' + m.label, m.desc + ' Berlaku untuk Lucky Gem, Slot 77 dan Sweet Candy.', 'Terapkan'))) return;
+          const body = { game_luck_enabled: 1, ...m.v, gem_max_win: m.max, slots_max_win: m.max, candy_max_win: m.max };
+          if (await act(() => patch('/api/admin/settings', body), 'Mode game ' + m.label + ' diterapkan')) render();
+        } }, h('b', {}, m.icon + ' ' + m.label), h('small', { class: gcur && gcur.k === m.k ? '' : 'dim' }, m.desc))))));
+  }
   if (gk === 'lucky') {
     // Mode simpel: satu pilihan mengatur semua angka Lucky Gift (tetap lewat pengaman RTP server)
     const COMMON = {
