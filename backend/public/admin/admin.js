@@ -2141,6 +2141,27 @@ async function settingsGroup(gk) {
   const root = h('div', {}, pageHead('Pengaturan: ' + grp.title, 'Berlaku langsung untuk semua pengguna.'));
   if (margin) root.append(marginCard(margin));
   if (jpState && jpState.poolState && jpState.poolState.enabled) root.append(poolCard(jpState.poolState, render));
+  if (gk === 'lucky') {
+    // Satu tombol: setelan aman (kemenangan besar susah keluar). Tetap lewat pengaman RTP server.
+    const SAFE = {
+      jackpot_table: '2:12, 3:4, 5:2, 10:0.8, 50:0.2, 100:0.04, 500:0.0048',
+      jackpot_max_win: 50000,
+      jackpot_luck_good: 120,
+      jackpot_luck_bad: 50,
+      jackpot_big_mult: 100,
+      jackpot_big_daily: 0,
+      jackpot_big_per_user: 1,
+      jackpot_big_price_ref: 50,
+      jackpot_big_max_win: 50000,
+    };
+    root.append(h('div', { class: 'card', style: 'max-width:520px;margin-bottom:14px' },
+      h('b', {}, 'Setelan aman: kemenangan besar susah keluar'),
+      h('div', { class: 'dim', style: 'margin:6px 0 10px' }, 'Tabel x100 = 0,04% dan x500 = 0,0048% (RTP ±70%), batas menang per undian 50.000, hari wangi 120% / bau 50%, menang besar harian mati (0 kali), bila dinyalakan lagi: x100, harga acuan 50, batas 50.000.'),
+      h('button', { class: 'btn pri', onclick: async () => {
+        if (!(await confirmModal('Terapkan setelan aman', 'Pengaturan Lucky Gift di bawah akan diganti dengan setelan aman. Lanjutkan?', 'Terapkan'))) return;
+        if (await act(() => patch('/api/admin/settings', SAFE), 'Setelan aman diterapkan')) render();
+      } }, 'Terapkan setelan aman')));
+  }
   const allDefs = [
     { k: 'gift_host_share', label: 'Bagian host dari gift (%)', hint: 'Host menerima persen ini dari harga gift (gift bertanda x2 = dua kalinya, diatur di halaman Gift). 10 = harga 1 juta koin → 100 ribu koin ke host.', conv: (v) => v * 100, back: (v) => v / 100, min: 0, max: 100 },
     { k: 'host_share', label: 'Bagian host dari pesan chat (%)', hint: 'Host menerima persen ini dari tiap koin pesan berbayar. Komisi agency (per agency) dibayar dari bagian app, bukan dari host.', conv: (v) => v * 100, back: (v) => v / 100, min: 0, max: 100 },
