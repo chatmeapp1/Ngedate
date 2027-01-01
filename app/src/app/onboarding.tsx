@@ -31,7 +31,7 @@ export default function Onboarding() {
   // Cek kode undangan agency saat diketik
   useEffect(() => {
     const c = code.trim();
-    if (gender !== 'female' || c.length < 4) {
+    if (!gender || c.length < 4) {
       setAgency({ state: 'idle' });
       return;
     }
@@ -49,6 +49,8 @@ export default function Onboarding() {
 
   // PWA hanya menerima pendaftaran host; native tetap menampilkan dua pilihan.
   const female = Platform.OS === 'web' || gender === 'female';
+  // Pria: kode agency opsional. Diisi = daftar sebagai host cowok (disetujui admin, tanpa verifikasi wajah)
+  const maleHost = !female && code.trim() !== '';
   const total = 3;
 
   const choosePhoto = async () => {
@@ -71,7 +73,7 @@ export default function Onboarding() {
         gender: Platform.OS === 'web' ? 'female' : gender,
         displayName: nickname.trim(),
         birthDate,
-        ...(female ? { inviteCode: code.trim() } : {}),
+        ...(female || maleHost ? { inviteCode: code.trim() } : {}),
       });
       setUser(me);
     } catch (e) {
@@ -84,7 +86,7 @@ export default function Onboarding() {
   const canNext = [
     !!gender,
     !!user.avatarUrl,
-    nickname.trim().length >= 2 && !!birthDate && (!female || agency.state === 'ok'),
+    nickname.trim().length >= 2 && !!birthDate && (female || maleHost ? agency.state === 'ok' : true),
   ][step];
 
   return (
@@ -127,7 +129,7 @@ export default function Onboarding() {
                 icon="male"
                 color="#3B82F6"
                 title="Pria"
-                desc="Cari teman ngobrol dan kenalan baru"
+                desc="Cari teman ngobrol dan kenalan baru. Mau jadi host cowok? Isi kode agency di langkah terakhir."
                 onPress={() => setGender('male')}
               />
             ) : null}
@@ -193,8 +195,8 @@ export default function Onboarding() {
                 )}
               </BirthDatePicker>
             </Field>
-            {female ? (
-              <Field label="Kode undangan agency">
+            {gender ? (
+              <Field label={female ? 'Kode undangan agency' : 'Kode agency (khusus host cowok, boleh dikosongkan)'}>
                 <View style={[s.input, s.inputRow, agency.state === 'bad' && { borderColor: colors.danger }, agency.state === 'ok' && { borderColor: colors.online }]}>
                   <TextInput
                     value={code}
@@ -202,7 +204,7 @@ export default function Onboarding() {
                     autoCapitalize="characters"
                     autoCorrect={false}
                     maxLength={16}
-                    placeholder="Minta kode ke agency kamu"
+                    placeholder={female ? 'Minta kode ke agency kamu' : 'Kosongkan jika bukan host'}
                     placeholderTextColor={colors.textDim}
                     style={{ flex: 1, color: colors.text, fontSize: 15, letterSpacing: 1 }}
                   />
@@ -220,7 +222,7 @@ export default function Onboarding() {
 
       <View style={[s.footer, { paddingBottom: insets.bottom + 16 }]}>
         <GradientButton
-          title={step < total - 1 ? 'Lanjut' : female ? 'Lanjut ke verifikasi wajah' : 'Selesai'}
+          title={step < total - 1 ? 'Lanjut' : female ? 'Lanjut ke verifikasi wajah' : maleHost ? 'Daftar sebagai host' : 'Selesai'}
           disabled={!canNext}
           loading={saving}
           onPress={() => (step < total - 1 ? setStep(step + 1) : submit())}

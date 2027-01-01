@@ -40,6 +40,7 @@ function AuthGate() {
     // (host yang sudah disetujui admin, mis. dijadikan host langsung oleh admin, tidak dipaksa)
     const needsVerification =
       user.role === 'host' &&
+      user.gender !== 'male' && // host cowok tidak perlu verifikasi wajah
       !user.verified &&
       user.hostStatus !== 'approved' &&
       ['none', 'rejected'].includes(user.verificationStatus ?? 'none');

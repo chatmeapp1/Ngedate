@@ -240,7 +240,7 @@ function HostLayout({ user, photos, uploading, changeAvatar, addPhoto, photoMenu
           </View>
         </Card>
 
-        <VerificationBanner user={user} />
+        {user.gender !== 'male' ? <VerificationBanner user={user} /> : null}
 
         <Card>
           <View style={h.cardHead}>

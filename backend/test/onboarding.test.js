@@ -266,3 +266,32 @@ test('bagi hasil: komisi agency 10% dari PENGHASILAN host, dibayar dari bagian a
   const { rows: u2 } = await db.query(`SELECT diamonds FROM users WHERE id = $1`, [host.id]);
   assert.equal(Number(u2[0].diamonds), 30 + 100 + 100);
 });
+
+test('pria + kode agency: jadi host cowok pending, disetujui admin, boleh live tanpa verifikasi wajah, tidak tampil di beranda', async () => {
+  await api('PATCH', `/api/admin/agencies/${agency.id}`, { token: admin, body: { active: true } });
+  const u = await withAvatar(await quickUser());
+  const bad = await api('POST', '/api/onboarding/complete', {
+    token: u.token,
+    body: { gender: 'male', displayName: 'Budi Host', birthDate: '1997-03-03', inviteCode: 'SALAH9' },
+  });
+  assert.equal(bad.body.error.code, 'INVALID_INVITE');
+  const r = await api('POST', '/api/onboarding/complete', {
+    token: u.token,
+    body: { gender: 'male', displayName: 'Budi Host', birthDate: '1997-03-03', inviteCode: agency.code },
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.role, 'host');
+  assert.equal(r.body.gender, 'male');
+  assert.equal(r.body.hostStatus, 'pending');
+
+  const early = await api('POST', '/api/live/start', { token: u.token, body: {} });
+  assert.equal(early.status, 403, 'belum disetujui admin');
+
+  assert.equal((await api('POST', `/api/admin/users/${u.id}/approve-host`, { token: admin })).status, 200);
+  const live = await api('POST', '/api/live/start', { token: u.token, body: {} });
+  assert.equal(live.status, 201, JSON.stringify(live.body));
+
+  const list = await api('GET', '/api/hosts', { token: u.token });
+  assert.ok(!list.body.some((h) => h.id === u.id), 'host cowok tidak tampil di beranda');
+  await api('POST', `/api/live/${live.body.id}/end`, { token: u.token, body: {} });
+});
