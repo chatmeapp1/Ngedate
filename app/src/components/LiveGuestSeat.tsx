@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, View, type DimensionValue } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Alert, Animated, Dimensions, Modal, PanResponder, PermissionsAndroid, Platform, Pressable, ScrollView, StyleSheet, View, type DimensionValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/I18nText';
 import { Avatar } from '@/components/ui';
@@ -44,6 +44,42 @@ async function micPermission(): Promise<boolean> {
   }
 }
 
+// Posisi geseran diingat selama app terbuka (dipakai lagi saat masuk room lain)
+const dragPos = { x: 0, y: 0 };
+
+/** Bungkus kursi tamu yang bisa digeser: tekan lalu geser; ketukan biasa tetap membuka kursi. */
+function DraggableSeat({ bottom, hidden, children }: { bottom: DimensionValue; hidden?: boolean; children: ReactNode }) {
+  const pos = useRef(new Animated.ValueXY({ x: dragPos.x, y: dragPos.y })).current;
+  const start = useRef({ x: 0, y: 0 });
+  const pan = useRef(
+    PanResponder.create({
+      // Baru dianggap geser setelah jari bergerak > 6px, supaya ketukan tetap sampai ke tombol
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6,
+      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6,
+      onPanResponderGrant: () => {
+        start.current = { x: dragPos.x, y: dragPos.y };
+      },
+      onPanResponderMove: (_, g) => {
+        const { width, height } = Dimensions.get('window');
+        const x = Math.min(0, Math.max(-(width - 80), start.current.x + g.dx));
+        const y = Math.max(-height * 0.5, Math.min(height * 0.35, start.current.y + g.dy));
+        pos.setValue({ x, y });
+        dragPos.x = x;
+        dragPos.y = y;
+      },
+      onPanResponderTerminationRequest: () => false,
+    })
+  ).current;
+  return (
+    <Animated.View
+      {...pan.panHandlers}
+      style={[s.wrap, { bottom, transform: pos.getTranslateTransform() }, hidden && { display: 'none' }]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
 function SeatBubble({ guest, label, badge, pending, onPress }: { guest: GuestSeat | null; label: string; badge?: number; pending?: boolean; onPress?: () => void }) {
   return (
     <Pressable onPress={onPress} hitSlop={6} style={s.seat}>
@@ -71,7 +107,7 @@ function SeatBubble({ guest, label, badge, pending, onPress }: { guest: GuestSea
   );
 }
 
-/** Penonton: kursi tamu di kanan tengah layar. Kosong = ketuk untuk minta naik; tamu = ketuk untuk turun. */
+/** Penonton: kursi tamu di kanan tengah layar (bisa digeser). Kosong = ketuk untuk minta naik; tamu = ketuk untuk turun. */
 export function ViewerGuestSeat({ liveId, initial, myId, bottom, hidden }: { liveId: number; initial: GuestSeat | null | undefined; myId?: number; bottom: DimensionValue; hidden?: boolean }) {
   const [guest] = useGuestSeat(liveId, initial);
   const [pending, setPending] = useState(false);
@@ -156,9 +192,9 @@ export function ViewerGuestSeat({ liveId, initial, myId, bottom, hidden }: { liv
   }, [busy, guest, isMe, liveId, pending]);
 
   return (
-    <View style={[s.wrap, { bottom }, hidden && { display: 'none' }]} pointerEvents="box-none">
+    <DraggableSeat bottom={bottom} hidden={hidden}>
       <SeatBubble guest={guest} pending={pending} label={pending ? 'Menunggu…' : 'Naik kursi'} onPress={press} />
-    </View>
+    </DraggableSeat>
   );
 }
 
@@ -214,9 +250,9 @@ export function HostGuestSeat({ liveId, bottom, hidden }: { liveId: number; bott
 
   return (
     <>
-      <View style={[s.wrap, { bottom }, hidden && { display: 'none' }]} pointerEvents="box-none">
+      <DraggableSeat bottom={bottom} hidden={hidden}>
         <SeatBubble guest={guest} badge={pendingN} label={pendingN ? 'Permintaan' : 'Kursi tamu'} onPress={() => (load(), setOpen(true))} />
-      </View>
+      </DraggableSeat>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)} statusBarTranslucent>
         <Pressable style={{ flex: 1 }} onPress={() => setOpen(false)} />
         <View style={[s.sheet, { paddingBottom: insets.bottom + 14 }]}>
