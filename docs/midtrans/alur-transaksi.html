@@ -11,6 +11,7 @@ th{background:#f5f3ff;width:32%}
 .flow div{background:#f5f3ff;border:1px solid #c4b5fd;border-radius:8px;padding:5px 8px;font-size:9pt}
 .flow span{color:#7c3aed;font-weight:bold}
 .step{display:flex;gap:14px;page-break-inside:avoid;margin:12px 0 18px}
+.phone.img{border:1px solid #ddd6fe;padding:0;overflow:hidden;background:#000}.phone img{width:100%;height:100%;object-fit:cover;object-position:top}
 .phone{flex:0 0 52mm;height:100mm;border:2px dashed #a78bfa;border-radius:14px;display:flex;align-items:center;justify-content:center;text-align:center;color:#8b5cf6;font-size:8.5pt;padding:6px;background:#faf8ff}
 .num{display:inline-block;background:#7c3aed;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px;font-weight:bold;margin-right:6px}
 .txt h3{margin:0 0 4px;font-size:11.5pt}
@@ -46,21 +47,21 @@ th{background:#f5f3ff;width:32%}
 <tr><th>Konfirmasi di app</th><td>App memeriksa status pesanan setiap 4 detik. Setelah lunas muncul pesan "Top up berhasil" dan saldo koin diperbarui.</td></tr>
 </table>
 
-<h2 class="pb">4. Langkah demi langkah (dengan screenshot)</h2>
+<h2 class="pb">4. Langkah demi langkah</h2>
 
-<div class="step"><div class="phone">[Screenshot 1]<br>Menu Saya – tombol Top up</div><div class="txt"><h3><span class="num">1</span>Masuk ke menu Top up</h3>Pengguna login ke aplikasi Amora, membuka tab <b>Saya</b>, lalu menekan tombol <b>Top up</b>. Tombol Top up juga tersedia di panel hadiah saat menonton live.</div></div>
+<div class="step"><div class="phone img"><img src="s1.jpg"></div><div class="txt"><h3><span class="num">1</span>Masuk ke menu Top up</h3>Pengguna login ke aplikasi Amora, membuka tab <b>Saya</b>, lalu pada kartu <b>Koin</b> menekan <b>Top up</b>. Tombol Top up juga tersedia di panel hadiah saat menonton live.</div></div>
 
-<div class="step"><div class="phone">[Screenshot 2]<br>Layar Top up – daftar paket koin</div><div class="txt"><h3><span class="num">2</span>Pilih paket koin</h3>Layar Top up menampilkan saldo koin pengguna dan daftar paket (jumlah koin dan harga dalam Rupiah). Pengguna menekan salah satu paket.</div></div>
+<div class="step"><div class="phone img"><img src="s2.jpg"></div><div class="txt"><h3><span class="num">2</span>Pilih paket koin</h3>Layar Top up menampilkan saldo koin pengguna dan daftar paket (jumlah koin dan harga dalam Rupiah). Pengguna menekan salah satu paket (contoh: 36.000 koin).</div></div>
 
-<div class="step"><div class="phone">[Screenshot 3]<br>Layar "Membayar" – pilih metode pembayaran</div><div class="txt"><h3><span class="num">3</span>Pilih metode pembayaran</h3>Layar <b>Membayar</b> menampilkan ringkasan paket (jumlah koin dan harga) serta pilihan metode:
+<div class="step"><div class="phone img"><img src="s3.jpg"></div><div class="txt"><h3><span class="num">3</span>Pilih metode pembayaran</h3>Layar <b>Membayar</b> menampilkan ringkasan paket (jumlah koin dan harga) serta pilihan metode:
 <ul><li>QRIS – semua e-wallet & m-banking</li><li>GoPay</li><li>ShopeePay</li><li>Transfer bank – Virtual Account BCA, BNI, BRI, Mandiri, Permata</li><li>Metode lain – semua pilihan di Midtrans</li></ul>
 Setelah pengguna memilih, server membuat pesanan dan transaksi Midtrans Snap.</div></div>
 
-<div class="step"><div class="phone">[Screenshot 4]<br>Halaman pembayaran Midtrans Snap</div><div class="txt"><h3><span class="num">4</span>Checkout di halaman Midtrans</h3>Halaman pembayaran Midtrans terbuka dengan nominal sesuai paket. Pengguna menyelesaikan pembayaran (scan QRIS, bayar GoPay/ShopeePay, atau transfer ke nomor Virtual Account).</div></div>
+<div class="step"><div class="phone img"><img src="s4.jpg"></div><div class="txt"><h3><span class="num">4</span>Checkout di halaman Midtrans</h3>Halaman pembayaran Midtrans (app.midtrans.com) terbuka dengan nama merchant <b>Amora live</b> dan nominal sesuai paket. Contoh pada screenshot: paket promo Rp 180.000 dibayar dengan QRIS, batas waktu bayar 2 jam. Pengguna menyelesaikan pembayaran (scan QRIS, bayar GoPay/ShopeePay, atau transfer ke nomor Virtual Account).</div></div>
 
-<div class="step"><div class="phone">[Screenshot 5]<br>App – "Menunggu pembayaran..."</div><div class="txt"><h3><span class="num">5</span>Menunggu konfirmasi</h3>Setelah kembali ke aplikasi, tampil pesan <i>"Menunggu pembayaran... Koin masuk otomatis."</i> App memeriksa status pesanan secara berkala (maksimal 10 menit di layar ini; pembayaran yang selesai setelahnya tetap diproses lewat notifikasi Midtrans).</div></div>
+<div class="step"><div class="phone"><div>Tampilan di app:<br><br><i>"Menunggu pembayaran... Selesaikan di halaman pembayaran lalu kembali ke app. Koin masuk otomatis."</i></div></div><div class="txt"><h3><span class="num">5</span>Menunggu konfirmasi</h3>Setelah kembali ke aplikasi, tampil pesan <i>"Menunggu pembayaran... Koin masuk otomatis."</i> App memeriksa status pesanan secara berkala (maksimal 10 menit di layar ini; pembayaran yang selesai setelahnya tetap diproses lewat notifikasi Midtrans).</div></div>
 
-<div class="step"><div class="phone">[Screenshot 6]<br>Pesan "Top up berhasil" / saldo koin bertambah</div><div class="txt"><h3><span class="num">6</span>Koin masuk</h3>Setelah Midtrans mengonfirmasi pembayaran, koin langsung ditambahkan ke akun dan muncul pesan <b>"Top up berhasil – … koin sudah masuk ke saldomu"</b>. Riwayat transaksi tercatat di akun pengguna.</div></div>
+<div class="step"><div class="phone"><div>Tampilan di app:<br><br><b>Top up berhasil</b><br><i>"… koin sudah masuk ke saldomu."</i></div></div><div class="txt"><h3><span class="num">6</span>Koin masuk</h3>Setelah Midtrans mengonfirmasi pembayaran, koin langsung ditambahkan ke akun dan muncul pesan <b>"Top up berhasil – … koin sudah masuk ke saldomu"</b>. Riwayat transaksi tercatat di akun pengguna.</div></div>
 
 <h2>5. Kebijakan</h2>
 <div class="note">
