@@ -53,7 +53,7 @@ export default function LiveRoom() {
   const { height: winH, width: winW } = useWindowDimensions();
   const { user } = useAuth();
   // Pengguna biasa tidak bisa screenshot / rekam layar di sini (host & admin tetap bisa)
-  useNoCapture(user?.role === 'user', 'live');
+  useNoCapture(user?.role === 'user' || user?.role === 'host', 'live');
   const canPark = user?.role === 'user' && (user.membership?.level ?? 0) >= (user.membership?.gameMinLevel ?? GAME_MIN_LEVEL);
   const { detail: d, failed, ended, viewers, viewerList, viewerUnit, stats, chat, giftNotes, joinQueue, doneJoin, rejoin } = useLiveRoom(Number.isFinite(liveId) ? liveId : null);
   // Membuka room penuh: jendela kecil (kalau ada) ditutup supaya tidak ada dua koneksi sekaligus
