@@ -671,7 +671,7 @@ function useRemote(join: LiveKitJoin, opts: { audio: boolean; low: boolean; main
 }
 
 /** Penonton: video host layar penuh. blur = pratinjau room tiket: kualitas rendah, tanpa suara, gambar buram. */
-export function LiveKitRemoteView({ join, onVideo, onStatus, blur }: { join: LiveKitJoin; onVideo?: (on: boolean) => void; onStatus?: (s: string) => void; blur?: boolean }) {
+export function LiveKitRemoteView({ join, onVideo, onStatus, blur, pixel }: { join: LiveKitJoin; onVideo?: (on: boolean) => void; onStatus?: (s: string) => void; blur?: boolean; pixel?: number }) {
   const win = useWindowDimensions();
   const { track, renderKey, status } = useRemote(join, { audio: !blur, low: !!blur, main: true });
   useEffect(() => {
@@ -685,16 +685,17 @@ export function LiveKitRemoteView({ join, onVideo, onStatus, blur }: { join: Liv
   const l = lk();
   if (!l || !track) return null;
   const V = l.rn.VideoView;
-  if (blur) {
-    const f = 40;
+  // blur = room tiket (gelap); pixel = Host Misteri (suara tetap jelas, gambar makin jelas tiap tahap)
+  const f = blur ? 40 : pixel && pixel > 1 ? pixel : 0;
+  if (f) {
     const w = Math.ceil(win.width / f);
     const h = Math.ceil(win.height / f);
     return (
       <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
         <View style={{ position: 'absolute', width: w, height: h, left: (win.width - w) / 2, top: (win.height - h) / 2, transform: [{ scale: f }] }}>
-          <V key={renderKey} videoTrack={track} style={StyleSheet.absoluteFill as object} objectFit="cover" />
+          <V key={`${renderKey}-${f}`} videoTrack={track} style={StyleSheet.absoluteFill as object} objectFit="cover" />
         </View>
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,6,20,0.45)' }]} />
+        {blur ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,6,20,0.45)' }]} /> : null}
       </View>
     );
   }

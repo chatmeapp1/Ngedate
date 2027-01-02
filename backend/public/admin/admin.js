@@ -2112,7 +2112,7 @@ function jackpotCard(jp) {
 
 // ----- Pengaturan -----
 const SETTING_GROUPS = {
-  keuangan: { title: 'Keuangan & bagi hasil', keys: ['gift_host_share', 'host_share', 'sub_agency_rate', 'chat_price_min', 'chat_price_max', 'wa_threshold_min', 'wa_threshold_max', 'reply_window_hours', 'coin_price_idr', 'first_topup_bonus_percent', 'first_topup_bonus_max', 'infra_agora_rp_per_min', 'infra_avg_viewers', 'infra_server_rp_month'] },
+  keuangan: { title: 'Keuangan & bagi hasil', keys: ['gift_host_share', 'host_share', 'sub_agency_rate', 'chat_price_min', 'chat_price_max', 'wa_threshold_min', 'wa_threshold_max', 'mystery_target_min', 'mystery_target_max', 'reply_window_hours', 'coin_price_idr', 'first_topup_bonus_percent', 'first_topup_bonus_max', 'infra_agora_rp_per_min', 'infra_avg_viewers', 'infra_server_rp_month'] },
   penarikan: { title: 'Kurs & biaya penarikan', keys: ['withdraw_diamonds_per_usd', 'withdraw_usd_idr', 'withdraw_min_diamonds', 'withdraw_fee_percent', 'withdraw_usdt_fee_usd'] },
   level: { title: 'Level, VIP & check-in', keys: ['level_thresholds', 'checkin_rewards', 'host_level_thresholds', 'vip_thresholds', 'free_cards_per_day', 'vip_media_per_day', 'free_card_host_diamonds'] },
   host: { title: 'Host & Beranda', keys: ['host_media_price_max', 'host_media_per_day', 'host_video_max_seconds', 'salary_require_live', 'top_host_count', 'host_hot_count', 'host_hot_min_views', 'host_new_days', 'task_reward_moment', 'task_reward_photos', 'task_reward_checkin', 'task_reward_like', 'task_like_target'] },
@@ -2194,6 +2194,8 @@ async function settingsGroup(gk) {
     { k: 'chat_price_max', label: 'Harga pesan maksimum (koin)', min: 0 },
     { k: 'wa_threshold_min', label: 'Syarat total gift untuk buka WA — minimum (koin)', min: 0 },
     { k: 'wa_threshold_max', label: 'Syarat total gift untuk buka WA — maksimum (koin)', min: 0 },
+    { k: 'mystery_target_min', label: 'Host Misteri: target koin minimum', hint: 'Batas terkecil target buka wajah yang boleh diisi host. Bawaan 10.000.', min: 1 },
+    { k: 'mystery_target_max', label: 'Host Misteri: target koin maksimum', hint: 'Batas terbesar target buka wajah yang boleh diisi host. Bawaan 10.000.000.', min: 1 },
     { k: 'reply_window_hours', label: 'Batas balas sebelum koin dikembalikan (jam)', min: 1 },
     { k: 'coin_price_idr', label: 'Harga jual 1 koin (Rupiah)', hint: 'Dipakai untuk menghitung harga otomatis paket koin. Tidak mengubah paket yang sudah ada.', min: 0.01 },
     { k: 'withdraw_diamonds_per_usd', label: 'Penarikan: diamond per 1 USD', hint: 'Makin besar angkanya, makin kecil nilai 1 diamond (Rp 17.000 ÷ angka ini). Awal 6.667 = Rp 2,55 per diamond. Server menolak nilai yang membuat app rugi.', min: 1 },

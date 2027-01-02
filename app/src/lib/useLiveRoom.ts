@@ -5,7 +5,7 @@ import { playGift } from '@/lib/giftFx';
 import { giftVideosFor, prefetchGiftVideos } from '@/lib/giftCache';
 import { emitRealtime, isRealtimeConnected, onRealtime, onRealtimeConnect } from '@/lib/realtime';
 import type { PkState } from '@/lib/pk';
-import type { LiveChatMessage, LiveDetail, LiveJoinEvent, LiveStats, LiveViewer } from '@/lib/types';
+import type { LiveChatMessage, LiveDetail, LiveHost, LiveJoinEvent, LiveMystery, LiveStats, LiveViewer } from '@/lib/types';
 
 /** Pemberitahuan gift singkat di layar live. value: diamond (host) atau koin (penonton). */
 export interface GiftNote {
@@ -251,6 +251,12 @@ export function useLiveRoom(liveId: number | null) {
         emitRealtime('live:join', { id: liveId, fresh: false }); // tetap melihat obrolan & penonton sebagai pratinjau
       }),
       onRealtime<{ id: number; note: { text: string; until: string | null } | null }>('live:note', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, note: e.note } : d))),
+      // Host Misteri: progres / tahap baru; saat terbuka, identitas host asli ikut dikirim
+      onRealtime<LiveMystery & { id: number; host: LiveHost | null; top: { id: number; displayName: string } | null }>('live:mystery', (e) => {
+        if (e.id !== liveId) return;
+        const { id: _i, host, top: _t, ...m } = e;
+        setDetail((d) => (d ? { ...d, mystery: m, host: host ? { ...d.host, ...host, mystery: false } : d.host } : d));
+      }),
       onRealtime<{ id: number; target: number | null }>('live:wa', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, waTarget: e.target } : d))),
       onRealtime<{ id: number; title: string }>('live:title', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, title: e.title } : d))),
       // Gift dari penonton lain: animasi ikut diputar di layar semua orang di room (pengirim sudah memutarnya sendiri)

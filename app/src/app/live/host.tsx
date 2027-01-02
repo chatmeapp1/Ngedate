@@ -25,6 +25,7 @@ import { PkOverlay } from '@/components/PkStage';
 import { pkLayout } from '@/lib/pk';
 import { LiveNotePill } from '@/components/LiveNotePill';
 import { LiveWaHost } from '@/components/LiveWa';
+import { LiveMysteryHost } from '@/components/LiveMystery';
 import { LiveViewers } from '@/components/LiveViewers';
 import { LiveStatsRow } from '@/components/LiveStatsRow';
 import { HostGuestSeat } from '@/components/LiveGuestSeat';
@@ -604,6 +605,7 @@ export default function LiveHost() {
           </Pressable>
         ) : null}
         {cur.status === 'live' && !pk ? <LiveWaHost liveId={cur.id} top={insets.top + 250} /> : null}
+          {cur.status === 'live' && !pk ? <LiveMysteryHost liveId={cur.id} top={insets.top + 310} /> : null}
         <LuckyTicker liveId={cur.id} bottom={insets.bottom + 290} />
         <LiveChatPanel liveId={cur.id} chat={room.chat} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setMenu(true)} onGift={() => setGiftList(true)} onGame={() => setGameList(true)} footer={<LuckySummaryHost liveId={cur.id} />} />
         <LiveJoinBanner events={room.joinQueue} onDone={room.doneJoin} bottom={insets.bottom + 300} />

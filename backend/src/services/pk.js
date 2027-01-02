@@ -121,6 +121,7 @@ async function candidates(hostId) {
   const { rows } = await db.query(
     `SELECT s.id, s.host_id, s.title, u.display_name, u.avatar_url FROM live_streams s JOIN users u ON u.id = s.host_id
      WHERE s.status = 'live' AND s.host_id <> $1 AND u.status = 'active' AND ${safety.notBlockedSql('u', 1)}
+       AND NOT (s.mystery_started_at IS NOT NULL AND s.mystery_revealed_at IS NULL)
        AND NOT EXISTS (SELECT 1 FROM live_pk p WHERE (p.a_stream_id = s.id OR p.b_stream_id = s.id) AND (p.status = 'active' OR (p.status = 'invited' AND p.invite_until > now())))
      ORDER BY s.started_at DESC LIMIT 30`,
     [hostId]
@@ -138,6 +139,8 @@ async function invite(hostId, targetHostId) {
   if (!b) throw conflict('Host itu tidak sedang live', 'TARGET_NOT_LIVE');
   if (await safety.blockerBetween(db, hostId, targetHostId)) throw notFound('Host tidak ditemukan');
   if ((await busy(a)) || (await busy(b))) throw conflict('Salah satu host sedang dalam PK atau undangan lain', 'PK_BUSY');
+  const { rows: my } = await db.query(`SELECT 1 FROM live_streams WHERE id IN ($1, $2) AND mystery_started_at IS NOT NULL AND mystery_revealed_at IS NULL`, [a, b]);
+  if (my.length) throw conflict('Host yang sedang dalam mode Host Misteri tidak bisa PK', 'MYSTERY_BUSY');
   const secs = Number(st.pk_invite_seconds) || 30;
   const { rows } = await db.query(
     `INSERT INTO live_pk (a_stream_id, b_stream_id, a_host_id, b_host_id, invite_until) VALUES ($1, $2, $3, $4, now() + make_interval(secs => $5::int)) RETURNING id`,

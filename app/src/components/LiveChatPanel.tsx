@@ -130,6 +130,14 @@ export function LiveChatPanel({ liveId, chat, canSend = true, bottomInset, onMor
               </View>
             );
           }
+          if (item.system) {
+            // Pengumuman sistem (mis. Host Misteri)
+            return (
+              <View style={[s.bubble, s.bubbleBox]}>
+                <Text style={s.boxText}>{item.body}</Text>
+              </View>
+            );
+          }
           if (item.parkWin) {
             return (
               <View style={[s.bubble, s.bubbleBox]}>

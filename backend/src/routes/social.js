@@ -24,11 +24,11 @@ async function counts(id) {
 router.get('/following', wrap(async (req, res) => {
   const { rows } = await db.query(
     `SELECT u.id, u.display_name, u.avatar_url, u.country_code, u.verified, f.created_at,
-            (SELECT s.id FROM live_streams s WHERE s.host_id = u.id AND s.status = 'live' ORDER BY s.started_at DESC LIMIT 1) AS live_id
+            (SELECT s.id FROM live_streams s WHERE s.host_id = u.id AND s.status = 'live' AND NOT (s.mystery_started_at IS NOT NULL AND s.mystery_revealed_at IS NULL) ORDER BY s.started_at DESC LIMIT 1) AS live_id
        FROM follows f JOIN users u ON u.id = f.followee_id
       WHERE f.follower_id = $1 AND u.status = 'active' AND u.role = 'host'
         AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = $1 AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = $1))
-      ORDER BY (SELECT 1 FROM live_streams s WHERE s.host_id = u.id AND s.status = 'live' LIMIT 1) NULLS LAST, f.created_at DESC
+      ORDER BY (SELECT 1 FROM live_streams s WHERE s.host_id = u.id AND s.status = 'live' AND NOT (s.mystery_started_at IS NOT NULL AND s.mystery_revealed_at IS NULL) LIMIT 1) NULLS LAST, f.created_at DESC
       LIMIT 300`,
     [req.user.id]
   );
