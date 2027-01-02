@@ -89,6 +89,24 @@ function clock(sec: number) {
 let stampP: Promise<string> | null = null;
 const apkStamp = () => (stampP ??= Application.getLastUpdateTimeAsync().then((d) => String(d.getTime())).catch(() => '0'));
 
+/**
+ * Apakah riwayat tutup app (Android 11+) memuat crash sungguhan: 4 = crash Java, 5 = crash native, 6 = ANR.
+ * Ditutup sendiri dari daftar aplikasi terbaru (alasan 10) atau dimatikan sistem di latar bukan kesalahan efek kecantikan.
+ * null = riwayat tidak bisa dibaca (Android lama / modul tidak ada): pakai pengaman lama.
+ */
+function recentRealCrash(): boolean | null {
+  try {
+    const st = tencentBeauty()?.status?.() ?? '';
+    const i = st.indexOf('riwayat tutup app:');
+    if (i < 0) return null;
+    const codes = [...st.slice(i).matchAll(/alasan=(\d+)/g)].map((m) => Number(m[1]));
+    if (!codes.length) return null;
+    return codes.some((c) => c === 4 || c === 5 || c === 6);
+  } catch {
+    return null;
+  }
+}
+
 export default function LiveHost() {
   useKeepScreenOn();
   const insets = useSafeAreaInsets();
@@ -163,6 +181,13 @@ export default function LiveHost() {
     Promise.all([storage.get('amora.live.bad2'), storage.get('amora.live.try2'), apkStamp()])
       .then(([bad, t, st]) => {
         // Kecantikan langsung memakai Tencent bila tersedia (satu panel, tanpa tab Efek Pro); gagal = otomatis Agora
+        // App yang hanya ditutup sendiri (diusap dari daftar terbaru) tidak dianggap crash: tanda lama dihapus
+        if ((bad === st || t === st) && recentRealCrash() === false) {
+          storage.set('amora.live.bad2', '0').catch(() => {});
+          storage.set('amora.live.try2', '0').catch(() => {});
+          setUseGpu(true);
+          return;
+        }
         setUseGpu(bad !== st && t !== st);
         if (bad === st) {
           setNosBad(true);
