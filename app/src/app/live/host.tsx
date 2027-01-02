@@ -25,6 +25,7 @@ import { PkOverlay } from '@/components/PkStage';
 import { pkLayout } from '@/lib/pk';
 import { LiveNotePill } from '@/components/LiveNotePill';
 import { LiveWaHost } from '@/components/LiveWa';
+import { useNoCapture } from '@/lib/noCapture';
 import { LiveViewers } from '@/components/LiveViewers';
 import { LiveStatsRow } from '@/components/LiveStatsRow';
 import { HostGuestSeat } from '@/components/LiveGuestSeat';
@@ -110,6 +111,8 @@ function recentRealCrash(): boolean | null {
 
 export default function LiveHost() {
   useKeepScreenOn();
+  // Host juga tidak bisa screenshot / rekam layar selama di layar live (video kamera host tetap terkirim normal)
+  useNoCapture(true, 'live-host');
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
   const { user, setUser } = useAuth();
