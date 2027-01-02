@@ -523,6 +523,8 @@ async function detail(id, viewerId) {
     // penonton yang baru bergabung (60 detik terakhir): layar yang baru tersambung ulang menampilkannya
     joins: (joinBuffers.get(Number(s.id)) || []).filter((j) => Date.now() - new Date(j.at).getTime() < 60_000),
     pk: live_ ? await pk.forStream(Number(s.id), viewerId) : null,
+    // Buka WA: target koin host untuk siaran ini (null = mati). Nomor diambil lewat GET /:id/wa
+    waTarget: live && s.wa_target ? Number(s.wa_target) : null,
     guest: live_ ? await require('./liveGuest').seatOf(s) : null,
     chat: (chatBuffers.get(Number(s.id)) || []).map((m) => (Number(s.host_id) === viewerId ? m : viewerChat(m))),
   };
@@ -1075,7 +1077,9 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null, opts = {}
   realtime.emitTo(hostId, 'wallet:update', await wallet.balances(db, hostId));
   const b = await wallet.balances(db, userId);
   realtime.emitTo(userId, 'wallet:update', b);
-  return { ok: true, key: payload.key, coins: b.coins, hostIncome: result.hostIncome, jackpot: result.jackpot };
+  // Buka WA di room live: penonton yang baru mencapai target host langsung mendapat nomornya
+  const wa = await require('./liveWa').unlockIfReached(Number(id), userId).catch((e) => (console.error('[live-wa]', e.message), null));
+  return { ok: true, key: payload.key, coins: b.coins, hostIncome: result.hostIncome, jackpot: result.jackpot, waUnlocked: wa };
 }
 
 /** Baris ucapan Lucky Box di obrolan live. items = gift yang keluar (sudah dikelompokkan), boxes = jumlah kotak yang dibuka. */
