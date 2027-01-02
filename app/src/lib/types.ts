@@ -102,6 +102,8 @@ export interface Host extends User {
   liveTitle?: string | null;
   /** room terkunci: harga tiket (koin) siaran yang sedang berlangsung, null = tidak dikunci */
   liveTicket?: number | null;
+  /** Host Misteri: kartu tab Live disamarkan */
+  mystery?: boolean;
   /** 1..N bila host termasuk yang penghasilannya terbesar (tampil di atas dengan kartu berkilau) */
   /** label kartu: banyak dilihat 24 jam terakhir / baru bergabung */
   hot?: boolean;
@@ -467,6 +469,16 @@ export interface LiveHost {
   avatarUrl: string | null;
   verified: boolean;
   countryCode: string | null;
+  /** Host Misteri: data host disamarkan */
+  mystery?: boolean;
+}
+/** Host Misteri: progres buka wajah host di room */
+export interface LiveMystery {
+  target: number;
+  progress: number;
+  stage: number;
+  stages: number;
+  revealed: boolean;
 }
 /** Banner beranda dari panel admin */
 export interface Banner {
@@ -483,6 +495,8 @@ export interface LiveItem {
   startedAt: string | null;
   viewers: number;
   host: LiveHost;
+  /** daftar live: host sedang dalam Host Misteri */
+  mystery?: LiveMystery | boolean | null;
   /** room tiket: gift yang harus dikirim untuk masuk */
   ticket?: { name: string; price: number } | null;
 }
@@ -519,6 +533,8 @@ export interface LiveChatMessage {
   /** Lucky Box: ucapan selamat (nama pemenang di user, gift yang keluar, dan nilainya dalam koin) */
   boxInfo?: { gift: { name: string; icon: string | null; imageUrl: string | null }; value: number; hostIncome?: number; boxes?: number; items?: { name: string; count: number }[] };
   /** Lucky Gift menang: baris ucapan selamat (teks hijau) */
+  /** pengumuman sistem room (mis. Host Misteri) */
+  system?: boolean;
   /** Game Taman: kemenangan pemain di room ini */
   parkWin?: { coins: number; game?: string };
   winInfo?: { coins: number; bestMult: number; giftName?: string; icon: string | null; imageUrl: string | null };
@@ -571,6 +587,8 @@ export interface LiveDetail extends LiveItem {
   note?: { text: string; until: string | null } | null;
   /** Buka WA di room: target koin gift host untuk siaran ini (null = mati) */
   waTarget?: number | null;
+  /** Host Misteri: progres buka wajah (null = tidak ada misteri di siaran ini) */
+  mystery?: LiveMystery | null;
   status: 'waiting' | 'live' | 'ended';
   endedReason: string | null;
   playbackUrl: string | null;

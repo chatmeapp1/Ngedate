@@ -783,7 +783,7 @@ export function holdLowQuality(): () => void {
 
 /** Penonton: masuk channel sebagai audience dan menampilkan video host. */
 /** blur = pratinjau room tiket yang belum dibayar: aliran kecil, tanpa suara, gambar dibuat buram. */
-export function AgoraRemoteView({ join, hostUid, onVideo, blur }: { join: AgoraJoin; hostUid: number; onVideo?: (on: boolean) => void; blur?: boolean }) {
+export function AgoraRemoteView({ join, hostUid, onVideo, blur, pixel }: { join: AgoraJoin; hostUid: number; onVideo?: (on: boolean) => void; blur?: boolean; pixel?: number }) {
   const [remote, setRemote] = useState<number | null>(null);
   const win = useWindowDimensions();
   const [renderKey, setRenderKey] = useState(0);
@@ -897,17 +897,18 @@ export function AgoraRemoteView({ join, hostUid, onVideo, blur }: { join: AgoraJ
   }, [join.appId, join.channel, join.uid, join.token, hostUid]);
 
   if (!a || remote == null) return null;
-  if (blur) {
-    // Buram: video digambar sangat kecil lalu diperbesar (TextureView menghaluskan piksel), ditambah lapisan gelap
-    const f = 40;
+  // Buram: video digambar sangat kecil lalu diperbesar (TextureView menghaluskan piksel).
+  // blur = room tiket (ditambah lapisan gelap); pixel = Host Misteri (makin jelas tiap tahap, suara tetap jelas)
+  const f = blur ? 40 : pixel && pixel > 1 ? pixel : 0;
+  if (f) {
     const w = Math.ceil(win.width / f);
     const h = Math.ceil(win.height / f);
     return (
       <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
         <View style={{ position: 'absolute', width: w, height: h, left: (win.width - w) / 2, top: (win.height - h) / 2, transform: [{ scale: f }] }}>
-          <RenderView key={renderKey} a={a} style={StyleSheet.absoluteFill} canvas={{ uid: remote, renderMode: a.RenderModeType.RenderModeHidden }} />
+          <RenderView key={`${renderKey}-${f}`} a={a} style={StyleSheet.absoluteFill} canvas={{ uid: remote, renderMode: a.RenderModeType.RenderModeHidden }} />
         </View>
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,6,20,0.45)' }]} />
+        {blur ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,6,20,0.45)' }]} /> : null}
       </View>
     );
   }

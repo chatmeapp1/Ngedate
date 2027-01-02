@@ -32,6 +32,7 @@ import { holdLowQuality, setViewerHd, setViewerMuted, setViewerSaveData } from '
 import { useLiveTools } from '@/lib/liveTools';
 import { useAuth } from '@/context/auth';
 import { useNoCapture } from '@/lib/noCapture';
+import { LiveMysteryViewer, mysteryPixel } from '@/components/LiveMystery';
 import { AgoraOpponentView, AgoraRemoteView, hasAgora } from '@/lib/agoraLive';
 import { hasLiveKit, LiveKitOpponentView, LiveKitRemoteView } from '@/lib/livekitLive';
 import { PkOverlay } from '@/components/PkStage';
@@ -82,7 +83,8 @@ export default function LiveRoom() {
             ? 'Video belum tersedia di aplikasi ini'
             : null
         : null;
-  const canMini = rtcOn && !ended && !d?.locked;
+  // Host Misteri: jendela kecil dimatikan (video di jendela kecil tidak dipixel)
+  const canMini = rtcOn && !ended && !d?.locked && !(d?.mystery && !d.mystery.revealed);
   const minimize = () => {
     if (!d || !canMini) return;
     openMiniLive({ liveId, hostId: d.host.id, name: d.host.displayName, avatar: d.host.avatarUrl || avatar || null });
@@ -227,9 +229,9 @@ export default function LiveRoom() {
       {d && rtcOn && !ended ? (
         <View pointerEvents="none" style={pkL ? { position: 'absolute', overflow: 'hidden', ...pkL.vLeft } : StyleSheet.absoluteFill}>
           {lkJoin ? (
-            <LiveKitRemoteView join={lkJoin} onVideo={setAgoraVideo} onStatus={setLkStatus} blur={!!d.locked} />
+            <LiveKitRemoteView join={lkJoin} onVideo={setAgoraVideo} onStatus={setLkStatus} blur={!!d.locked} pixel={d.host.id !== user?.id ? mysteryPixel(d.mystery) : 0} />
           ) : agJoin ? (
-            <AgoraRemoteView join={agJoin} hostUid={d.host.id} onVideo={setAgoraVideo} blur={!!d.locked} />
+            <AgoraRemoteView join={agJoin} hostUid={d.host.id} onVideo={setAgoraVideo} blur={!!d.locked} pixel={d.host.id !== user?.id ? mysteryPixel(d.mystery) : 0} />
           ) : null}
         </View>
       ) : null}
@@ -245,7 +247,7 @@ export default function LiveRoom() {
       ) : null}
       {pkL && pk && !ended ? <PkOverlay pk={pk} width={winW} top={pkL.clip.top} /> : null}
       {url && !ended ? <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} /> : null}
-      {!ended && !(rtcOn ? agoraVideo : url ? hlsReady : false) ? <LiveLoading avatar={d?.host.avatarUrl || avatar} note={loadNote} /> : null}
+      {!ended && !(rtcOn ? agoraVideo : url ? hlsReady : false) ? <LiveLoading avatar={d?.host.mystery ? undefined : d?.host.avatarUrl || avatar} note={loadNote} /> : null}
 
 
       {/* Lapisan UI: bisa disembunyikan dengan geser ke kiri (layar bersih) */}
@@ -297,6 +299,7 @@ export default function LiveRoom() {
       ) : null}
 
       {!ended ? <LiveNotePill note={d?.note} top={insets.top + 140} /> : null}
+      {!ended && !d?.locked && d && user && d.host.id !== user.id ? <LiveMysteryViewer liveId={liveId} mystery={d.mystery} top={insets.top + 305} onGift={() => setGiftOpen(true)} /> : null}
       {!ended && !d?.locked && !pk && d && user && d.host.id !== user.id ? <LiveWaViewer liveId={liveId} target={d.waTarget} top={insets.top + 250} onGift={() => setGiftOpen(true)} /> : null}
       {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended && !d?.locked} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setToolsOpen(true)} onGame={canPark ? () => setGameListOpen(true) : undefined} onOpenGame={canPark ? (g) => (setGameKey(g === 'Lucky Gem' ? 'gem' : g === 'Teen Pati' ? 'patti' : g === 'Luck 77' ? 'luck' : g === 'Slot 77' ? 'slots' : g === 'Sweet Candy' ? 'candy' : 'park'), setGameOpen(true)) : undefined} onGift={d && user && d.host.id !== user.id && !d.locked ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
       {!ended && !tools.noNotify ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}

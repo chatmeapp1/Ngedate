@@ -21,13 +21,15 @@ import type { HostProfile } from '@/lib/types';
  * Pil host di layar penonton: avatar + nama + judul, dengan tombol "+" bulat kecil untuk mengikuti.
  * Ketuk pil untuk membuka profil mini host (ikuti, pesan, lapor/blokir lewat ⋯).
  */
-export function LiveHostBar({ host, title }: { host?: { id: number; displayName: string; avatarUrl: string | null; checkinFrame?: number }; title?: string }) {
+export function LiveHostBar({ host, title }: { host?: { id: number; displayName: string; avatarUrl: string | null; checkinFrame?: number; mystery?: boolean }; title?: string }) {
   const insets = useSafeAreaInsets();
   const [p, setP] = useState<HostProfile | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const hostId = host?.id;
+  // Host Misteri: profil host tidak dimuat / dibuka sampai misteri terbuka
+  const hidden = !!host?.mystery;
+  const hostId = hidden ? undefined : host?.id;
   const load = useCallback(() => {
     if (!hostId) return;
     api
@@ -57,8 +59,14 @@ export function LiveHostBar({ host, title }: { host?: { id: number; displayName:
   return (
     <>
       <View style={s.pill}>
-        <Pressable onPress={() => setOpen(true)} style={s.hit}>
-          <FramedAvatar uri={host?.avatarUrl} name={host?.displayName} size={34} checkinFrame={host?.checkinFrame ?? 0} />
+        <Pressable onPress={() => !hidden && setOpen(true)} style={s.hit}>
+          {hidden ? (
+            <View style={s.maskAvatar}>
+              <Text style={{ fontSize: 18 }}>🎭</Text>
+            </View>
+          ) : (
+            <FramedAvatar uri={host?.avatarUrl} name={host?.displayName} size={34} checkinFrame={host?.checkinFrame ?? 0} />
+          )}
           <View style={{ maxWidth: 110 }}>
             <Text style={s.name} numberOfLines={1}>
               {host?.displayName ?? ''}
@@ -68,7 +76,7 @@ export function LiveHostBar({ host, title }: { host?: { id: number; displayName:
             </Text>
           </View>
         </Pressable>
-        {p ? (
+        {p && !hidden ? (
           <Pressable onPress={follow} disabled={following} hitSlop={6} style={{ marginLeft: 6 }}>
             {following ? (
               <View style={[s.plus, { backgroundColor: 'rgba(255,255,255,0.22)' }]}>
@@ -184,6 +192,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 
 const s = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: 24, padding: 4, paddingRight: 6 },
+  maskAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#3B0A6E', alignItems: 'center', justifyContent: 'center' },
   hit: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { color: '#fff', fontWeight: '500', fontSize: 12 },
   sub: { color: 'rgba(255,255,255,0.8)', fontSize: 10, fontWeight: '400' },

@@ -736,7 +736,7 @@ async function sendChat(userId, id, bodyRaw, replyToRaw = null) {
   const replyTo = Number(replyToRaw);
   if (Number.isSafeInteger(replyTo) && replyTo > 0 && replyTo !== userId) {
     const { rows: m } = await db.query(`SELECT id, display_name FROM users WHERE id = $1 AND status = 'active'`, [replyTo]);
-    if (m.length) mention = { id: Number(m[0].id), displayName: m[0].display_name };
+    if (m.length) mention = { id: Number(m[0].id), displayName: Number(m[0].id) === Number(s.host_id) && mystery.active(s) ? mystery.MASK_NAME : m[0].display_name };
   }
   const message = {
     id: crypto.randomBytes(6).toString('hex'),

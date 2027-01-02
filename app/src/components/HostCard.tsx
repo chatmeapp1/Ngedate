@@ -34,7 +34,15 @@ function HostCardBase({ host, online, onPress, onMessage, liveMode, small }: { h
       {/* Bingkai tipis emas-ungu */}
       <LinearGradient colors={['#F5C453', '#A855F7', '#F5C453']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: radius.lg }]} />
       <View style={s.photo}>
-      {host.avatarUrl ? (
+      {host.mystery ? (
+        // Host Misteri: sampul ungu gelap + topeng, identitas disembunyikan sampai wajah terbuka di room
+        <LinearGradient colors={['#3B0A6E', '#1A0633', '#6D28D9']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, s.placeholder]}>
+          <Text style={{ fontSize: 56 }}>🎭</Text>
+          <View style={s.mysteryTag}>
+            <Text style={s.mysteryText}>Misteri</Text>
+          </View>
+        </LinearGradient>
+      ) : host.avatarUrl ? (
         <Image source={{ uri: host.avatarUrl }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
       ) : (
         <LinearGradient colors={gradients.soft} style={[StyleSheet.absoluteFill, s.placeholder]}>
@@ -132,6 +140,8 @@ const s = StyleSheet.create({
   photo: { position: 'absolute', left: 2.5, right: 2.5, top: 2.5, bottom: 2.5, borderRadius: radius.lg - 2, overflow: 'hidden', backgroundColor: colors.surfaceAlt },
   crown: { position: 'absolute', top: -13, left: -9, width: 36, height: 33 },
   placeholder: { alignItems: 'center', justifyContent: 'center' },
+  mysteryTag: { marginTop: 8, backgroundColor: 'rgba(232,121,249,0.9)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 3 },
+  mysteryText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%' },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 10, gap: 6 },
   liveTag: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, height: 24, borderRadius: radius.pill },
