@@ -129,6 +129,17 @@ function HostHeader({ top }: { top: number }) {
           </Pressable>
         </View>
       </LinearGradient>
+
+      {/* Koin: host juga bisa top up dan mengirim gift saat menonton live host lain */}
+      <Pressable onPress={() => router.push('/topup')} style={{ marginTop: 10 }}>
+        <LinearGradient colors={['#FFE9A8', '#FFC55C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hostCoin}>
+          <Coin size={20} />
+          <Text style={s.hostCoinValue}>{number(user.coins ?? 0)}</Text>
+          <Text style={s.hostCoinLabel}>Koin</Text>
+          <View style={{ flex: 1 }} />
+          <Text style={s.hostCoinAction}>Top up ›</Text>
+        </LinearGradient>
+      </Pressable>
     </View>
   );
 }
@@ -268,7 +279,7 @@ export default function Me() {
         {!isHost ? <Item icon="people-outline" label="Undang teman" onPress={() => router.push('/invite')} /> : null}
         {!isHost ? <Item icon="gift-outline" label="Imbalan tugas" onPress={() => router.push('/reward-tasks')} /> : null}
         {!isHost && user?.isSeller ? <Item icon="swap-horizontal-outline" label="TF Coin" onPress={() => router.push('/seller')} /> : null}
-        {!isHost ? <Item icon="receipt-outline" label="Detail penagihan" onPress={() => router.push('/billing')} /> : null}
+        <Item icon="receipt-outline" label="Detail penagihan" onPress={() => router.push('/billing')} />
         {isHost ? (
           <>
             <Item icon="eye-outline" label="Lihat profil saya" onPress={() => router.push({ pathname: '/host/[id]', params: { id: String(user.id) } })} />
@@ -336,6 +347,10 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   track: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.2)', overflow: 'hidden' },
   fill: { height: 4, borderRadius: 2, backgroundColor: '#FFD98A' },
   balances: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  hostCoin: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1.5, borderColor: 'rgba(245,196,83,0.8)', borderRadius: radius.md + 2, paddingHorizontal: 14, height: 50 },
+  hostCoinValue: { fontSize: 16, fontWeight: '500', color: '#1F1233' },
+  hostCoinLabel: { fontSize: 12, color: '#78350F' },
+  hostCoinAction: { fontSize: 12, fontWeight: '500', color: '#78350F' },
   balance: { borderWidth: 1.5, borderColor: 'rgba(245,196,83,0.8)', borderRadius: radius.md + 2, paddingHorizontal: 12, paddingVertical: 10, gap: 8, minHeight: 66, justifyContent: 'space-between' },
   balanceHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   balanceTitle: { fontSize: 13, fontWeight: '600' },

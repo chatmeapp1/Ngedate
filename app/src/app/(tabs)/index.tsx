@@ -50,19 +50,21 @@ export default function Home() {
       return () => setFocused(false);
     }, [])
   );
-  const list = useHosts({ tab, enabled: !isHost });
-  const members = useHosts<Member>({ tab: tab === 'popular' ? 'all' : tab, path: '/api/members', enabled: isHost });
+  // Akun host: tab Live menampilkan host lain yang sedang live (bisa ditonton); tab lain menampilkan pengguna
+  const hostLive = isHost && tab === 'live';
+  const list = useHosts({ tab, enabled: !isHost || hostLive });
+  const members = useHosts<Member>({ tab: tab === 'popular' || tab === 'live' ? 'all' : tab, path: '/api/members', enabled: isHost && !hostLive });
 
   // Tab Live: segarkan diam-diam tiap 8 detik supaya kartu muncul saat host mulai live dan hilang saat berakhir
   const reloadList = list.reload;
   useEffect(() => {
-    if (isHost || tab !== 'live') return;
+    if (tab !== 'live') return;
     const t = setInterval(() => reloadList(false, true), 8000);
     return () => clearInterval(t);
-  }, [isHost, tab, reloadList]);
+  }, [tab, reloadList]);
 
-  // Tab yang terlihat: host tidak punya tab Populer dan Live
-  const visibleTabs = TABS.filter((t) => !isHost || (t.key !== 'popular' && t.key !== 'live'));
+  // Tab yang terlihat: host tidak punya tab Populer
+  const visibleTabs = TABS.filter((t) => !isHost || t.key !== 'popular');
 
   // Geser kiri/kanan di area daftar host untuk pindah tab (kiri = tab berikutnya). Hanya di bawah header supaya
   // banner dan baris tab tetap bisa digeser sendiri.
@@ -164,6 +166,19 @@ export default function Home() {
         {/* Beranda host: bagian atas tetap diam; hanya daftar yang bergulir */}
         {fixedTop}
         {header}
+        {hostLive ? (
+          <HostGrid
+            dark
+            hosts={list.hosts.filter((h) => h.id !== user?.id)}
+            loading={list.loading}
+            refreshing={list.refreshing}
+            error={list.error}
+            onRefresh={() => list.reload(true)}
+            onEndReached={list.loadMore}
+            liveMode
+            emptyText="Belum ada host lain yang sedang live"
+          />
+        ) : (
         <MemberGrid
           dark
           members={members.hosts}
@@ -174,6 +189,7 @@ export default function Home() {
           onEndReached={members.loadMore}
           emptyText={tab === 'online' ? 'Belum ada pengguna yang online' : 'Belum ada pengguna'}
         />
+        )}
       </View>
     );
   }
