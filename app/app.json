@@ -75,6 +75,7 @@
       "@livekit/react-native-expo-plugin",
       "./plugins/withLiveKitSetup",
       "./plugins/withAbiFilters",
+      "./plugins/withoutScreenSharing",
       "./plugins/withGradleMemory",
       "expo-updates"
     ],
