@@ -398,12 +398,15 @@ const hostBrief = (r) => ({
   countryCode: r.country_code || null,
 });
 
-/** Host mana yang sedang siaran live: Map hostId -> { id, title }. Dipakai kartu host untuk lencana LIVE dan judul siaran. */
-async function liveInfoMap(hostIds) {
+/**
+ * Host mana yang sedang siaran live: Map hostId -> { id, title }. Dipakai kartu host untuk lencana LIVE dan judul siaran.
+ * Siaran Host Misteri yang belum terbuka tidak ikut (identitas host tidak boleh tertaut ke siarannya), kecuali includeMystery.
+ */
+async function liveInfoMap(hostIds, { includeMystery = false } = {}) {
   const ids = [...new Set((hostIds || []).map(Number).filter(Number.isFinite))];
   if (!ids.length) return new Map();
   const { rows } = await db.query(
-    `SELECT s.host_id, s.id, s.title, g.price AS ticket_price FROM live_streams s LEFT JOIN gifts g ON g.id = s.ticket_gift_id WHERE s.status = 'live' AND s.host_id = ANY($1::bigint[])`,
+    `SELECT s.host_id, s.id, s.title, g.price AS ticket_price FROM live_streams s LEFT JOIN gifts g ON g.id = s.ticket_gift_id WHERE s.status = 'live' AND s.host_id = ANY($1::bigint[])${includeMystery ? '' : ` AND NOT (s.mystery_started_at IS NOT NULL AND s.mystery_revealed_at IS NULL)`}`,
     [ids]
   );
   return new Map(rows.map((r) => [Number(r.host_id), { id: Number(r.id), title: r.title || null, ticketPrice: r.ticket_price ? Number(r.ticket_price) : null }]));

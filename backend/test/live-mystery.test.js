@@ -82,6 +82,10 @@ test('Host Misteri: host disamarkan, gift membuka bertahap, terbuka 100% dengan 
   const liveId = a.body.id;
   await db.query(`UPDATE live_streams SET status = 'live', started_at = now() WHERE id = $1`, [liveId]);
 
+  // fan mengikuti host sebelum misteri: di daftar Mengikuti host tampil LIVE
+  assert.equal((await api('POST', `/api/users/${host.id}/follow`, { token: fan.token })).status < 300, true);
+  assert.equal((await api('GET', '/api/users/following', { token: fan.token })).body.find((x) => x.id === host.id).liveId, liveId);
+
   // belum ada misteri
   const d0 = (await api('GET', `/api/live/${liveId}`, { token: fan.token })).body;
   assert.equal(d0.mystery, null);
@@ -125,6 +129,7 @@ test('Host Misteri: host disamarkan, gift membuka bertahap, terbuka 100% dengan 
   const real = allTab.find((c) => c.id === host.id);
   assert.equal(real.liveId, null, 'di tab lain lencana LIVE disembunyikan');
   assert.equal((await api('GET', `/api/hosts/${host.id}`, { token: fan.token })).body.liveId, null);
+  assert.equal((await api('GET', '/api/users/following', { token: fan.token })).body.find((x) => x.id === host.id).liveId, null, 'pengikut tidak melihat host sedang live');
 
   // obrolan host tampil sebagai Host Misteri
   await new Promise((r) => setTimeout(r, 1100));
@@ -162,6 +167,7 @@ test('Host Misteri: host disamarkan, gift membuka bertahap, terbuka 100% dengan 
   assert.ok(chats.some((m) => m.system && /40%/.test(m.body)), 'baris tahap 40% di obrolan');
   assert.ok(chats.some((m) => m.system && /100%/.test(m.body) && /fanmis2/.test(m.body)));
   assert.equal((await api('GET', '/api/hosts?tab=live', { token: fan.token })).body.find((c) => c.id === host.id).displayName, 'hostmis');
+  assert.equal((await api('GET', '/api/users/following', { token: fan.token })).body.find((x) => x.id === host.id).liveId, liveId, 'setelah terbuka tampil LIVE lagi');
   sFan.close();
 });
 

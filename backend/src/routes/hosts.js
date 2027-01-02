@@ -126,10 +126,9 @@ router.get('/', wrap(async (req, res) => {
   const { rows } = await db.query(sql, params);
   const { host_level_thresholds: th } = await getSettings();
   const cards = rows.map((r) => hostCard(r, th));
-  const lives = await require('../services/live').liveInfoMap(cards.map((c) => c.id));
-  // Host Misteri: di tab Live kartunya disamarkan; di tab lain lencana LIVE disembunyikan supaya identitasnya tidak ketahuan
-  const mysteryIds = await require('../services/liveMystery').activeHostIds(cards.map((c) => c.id));
-  for (const id of mysteryIds) if (tab !== 'live') lives.delete(id);
+  // Host Misteri: di tab Live kartunya disamarkan; di tab lain lencana LIVE tidak tampil (liveInfoMap melewatinya)
+  const lives = await require('../services/live').liveInfoMap(cards.map((c) => c.id), { includeMystery: tab === 'live' });
+  const mysteryIds = tab === 'live' ? await require('../services/liveMystery').activeHostIds(cards.map((c) => c.id)) : new Set();
   // Label kartu: HOT (banyak dilihat 24 jam terakhir) dan NEW (baru bergabung dalam N hari)
   const hots = await hotHostIds();
   const newDays = Math.max(0, Math.round(Number((await getSettings()).host_new_days) || 0));
@@ -224,9 +223,8 @@ router.get('/:id', wrap(async (req, res) => {
 
   const s = stats.rows[0];
   const c = conv.rows[0];
-  let liveNow = (await require('../services/live').liveInfoMap([hostId])).get(Number(hostId));
   // Host Misteri: profil tidak menautkan ke siaran yang sedang disamarkan
-  if (liveNow && viewer !== Number(hostId) && (await require('../services/liveMystery').activeHostIds([hostId])).has(Number(hostId))) liveNow = null;
+  const liveNow = (await require('../services/live').liveInfoMap([hostId])).get(Number(hostId));
   res.json({
     ...hostCard(rows[0], (await getSettings()).host_level_thresholds),
     liveId: liveNow?.id || null,

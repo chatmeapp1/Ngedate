@@ -17,7 +17,7 @@ router.get('/live', wrap(async (req, res) => {
     const u = await db.query(`SELECT id, display_name, avatar_url FROM users WHERE id = $1 AND status = 'active'`, [hostId]);
     if (u.rows.length) {
       host = u.rows[0];
-      const s = await db.query(`SELECT id FROM live_streams WHERE host_id = $1 AND status = 'live' ORDER BY started_at DESC LIMIT 1`, [hostId]);
+      const s = await db.query(`SELECT id FROM live_streams s WHERE host_id = $1 AND status = 'live' AND NOT (s.mystery_started_at IS NOT NULL AND s.mystery_revealed_at IS NULL) ORDER BY started_at DESC LIMIT 1`, [hostId]);
       if (s.rows.length) liveId = Number(s.rows[0].id);
     }
   }
