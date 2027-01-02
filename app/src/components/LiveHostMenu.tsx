@@ -431,7 +431,12 @@ export function LiveHostMenu(p: Props) {
                   </View>
                 ) : (
                   <>
-                {!p.beautyOk ? <Text style={s.warn}>Efek kecantikan belum didukung di HP atau versi app ini.</Text> : null}
+                {!p.beautyOk ? (
+                  <>
+                    <Text style={s.warn}>Efek kecantikan belum didukung di HP atau versi app ini.</Text>
+                    {p.gpuStatus ? <Text style={s.diagLine} selectable>Penyebab: {(() => { try { return p.gpuStatus!(); } catch { return '-'; } })()}</Text> : null}
+                  </>
+                ) : null}
                 {view !== 'gpu' ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                   {[{ key: 'off', label: 'Mati', icon: 'close-circle-outline' as const, values: NO_BEAUTY }, ...BEAUTY_PRESETS].map((pr) => {
@@ -603,6 +608,7 @@ const s = StyleSheet.create({
   tabOn: { backgroundColor: '#8B5CF6' },
   tabText: { color: '#C4B5FD', fontSize: 13, fontWeight: '600' },
   engine: { color: 'rgba(255,255,255,0.6)', fontSize: 11, fontWeight: '400', marginBottom: 8 },
+  diagLine: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: -4, marginBottom: 8 },
   warn: { color: '#FCD34D', fontSize: 12, fontWeight: '400' },
   presetChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.12)' },
   presetChipOn: { backgroundColor: '#8B5CF6' },
