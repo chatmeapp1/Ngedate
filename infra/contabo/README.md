@@ -13,14 +13,15 @@ Semuanya dipindah ke satu VPS Contabo. **App di HP tidak perlu diperbarui**: app
 
 ## 1. Siapkan server Contabo (sekali, server lama tetap jalan)
 
-Masuk ke Contabo (`ssh root@IP_CONTABO`), lalu:
+Semua perintah dijalankan dari **terminal EC2** (tidak perlu aplikasi SSH lain). Ganti `IP_CONTABO` dengan IP dari email Contabo:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/chatmeapp1/Ngedate/main/infra/contabo/1-siapkan-server.sh -o siapkan.sh
-bash siapkan.sh
+cd ~/ngedate && git pull
+scp ~/ngedate/infra/contabo/1-siapkan-server.sh root@IP_CONTABO:
+ssh root@IP_CONTABO bash 1-siapkan-server.sh
 ```
 
-Kalau repo privat dan `curl` gagal, salin isi file itu dengan `nano siapkan.sh` lalu jalankan.
+Ketik `yes` bila ditanya fingerprint, lalu password root Contabo (password tidak terlihat saat diketik). Tunggu ± 5 menit sampai tampil `Server siap`.
 
 ## 2. Uji coba (server lama tetap jalan)
 
