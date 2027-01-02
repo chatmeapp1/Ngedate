@@ -126,9 +126,9 @@ router.get('/', wrap(async (req, res) => {
   const { rows } = await db.query(sql, params);
   const { host_level_thresholds: th } = await getSettings();
   const cards = rows.map((r) => hostCard(r, th));
-  // Host Misteri: di tab Live kartunya disamarkan; di tab lain lencana LIVE tidak tampil (liveInfoMap melewatinya)
-  const lives = await require('../services/live').liveInfoMap(cards.map((c) => c.id), { includeMystery: tab === 'live' });
-  const mysteryIds = tab === 'live' ? await require('../services/liveMystery').activeHostIds(cards.map((c) => c.id)) : new Set();
+  // Host Misteri: di semua tab kartunya disamarkan (tanpa nama & foto) dengan tanda LIVE; ketuk = masuk room
+  const lives = await require('../services/live').liveInfoMap(cards.map((c) => c.id), { includeMystery: true });
+  const mysteryIds = await require('../services/liveMystery').activeHostIds(cards.map((c) => c.id));
   // Label kartu: HOT (banyak dilihat 24 jam terakhir) dan NEW (baru bergabung dalam N hari)
   const hots = await hotHostIds();
   const newDays = Math.max(0, Math.round(Number((await getSettings()).host_new_days) || 0));
@@ -145,7 +145,7 @@ router.get('/', wrap(async (req, res) => {
         liveTicket: lives.get(c.id)?.ticketPrice || null,
         topRank: tops.indexOf(c.id) >= 0 ? tops.indexOf(c.id) + 1 : null,
       };
-      if (tab !== 'live' || !mysteryIds.has(c.id)) return card;
+      if (!mysteryIds.has(c.id)) return card;
       return { ...mysteryMod.maskHost(card), level: undefined, waAvailable: false, waUnlockThreshold: null, hot: false, isNew: false, topRank: null, lastSeenAt: null };
     })
   );

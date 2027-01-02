@@ -127,7 +127,9 @@ test('Host Misteri: host disamarkan, gift membuka bertahap, terbuka 100% dengan 
   assert.equal(card.liveId, liveId);
   const allTab = (await api('GET', '/api/hosts', { token: fan.token })).body;
   const real = allTab.find((c) => c.id === host.id);
-  assert.equal(real.liveId, null, 'di tab lain lencana LIVE disembunyikan');
+  assert.equal(real.displayName, 'Host Misteri ❓', 'di tab lain kartu juga disamarkan');
+  assert.equal(real.avatarUrl, null);
+  assert.equal(real.liveId, liveId);
   assert.equal((await api('GET', `/api/hosts/${host.id}`, { token: fan.token })).body.liveId, null);
   assert.equal((await api('GET', '/api/users/following', { token: fan.token })).body.find((x) => x.id === host.id).liveId, null, 'pengikut tidak melihat host sedang live');
 
