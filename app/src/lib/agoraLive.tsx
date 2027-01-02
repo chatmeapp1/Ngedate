@@ -899,7 +899,9 @@ export function AgoraRemoteView({ join, hostUid, onVideo, blur, pixel }: { join:
   if (!a || remote == null) return null;
   // Buram: video digambar sangat kecil lalu diperbesar (TextureView menghaluskan piksel).
   // blur = room tiket (ditambah lapisan gelap); pixel = Host Misteri (makin jelas tiap tahap, suara tetap jelas)
-  const f = blur ? 40 : pixel && pixel > 1 ? pixel : 0;
+  const f = blur ? 90 : pixel && pixel > 1 ? pixel : 0;
+  // lapisan warna di atas gambar buram: room tiket gelap pekat; Host Misteri ungu, makin tipis tiap tahap
+  const tint = blur ? 'rgba(10,6,20,0.6)' : f >= 70 ? 'rgba(40,8,80,0.4)' : f >= 45 ? 'rgba(40,8,80,0.3)' : f >= 28 ? 'rgba(40,8,80,0.18)' : f >= 16 ? 'rgba(40,8,80,0.08)' : null;
   if (f) {
     const w = Math.ceil(win.width / f);
     const h = Math.ceil(win.height / f);
@@ -908,7 +910,7 @@ export function AgoraRemoteView({ join, hostUid, onVideo, blur, pixel }: { join:
         <View style={{ position: 'absolute', width: w, height: h, left: (win.width - w) / 2, top: (win.height - h) / 2, transform: [{ scale: f }] }}>
           <RenderView key={`${renderKey}-${f}`} a={a} style={StyleSheet.absoluteFill} canvas={{ uid: remote, renderMode: a.RenderModeType.RenderModeHidden }} />
         </View>
-        {blur ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(10,6,20,0.45)' }]} /> : null}
+        {tint ? <View style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} /> : null}
       </View>
     );
   }
