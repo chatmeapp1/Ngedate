@@ -127,20 +127,28 @@ router.get('/', wrap(async (req, res) => {
   const { host_level_thresholds: th } = await getSettings();
   const cards = rows.map((r) => hostCard(r, th));
   const lives = await require('../services/live').liveInfoMap(cards.map((c) => c.id));
+  // Host Misteri: di tab Live kartunya disamarkan; di tab lain lencana LIVE disembunyikan supaya identitasnya tidak ketahuan
+  const mysteryIds = await require('../services/liveMystery').activeHostIds(cards.map((c) => c.id));
+  for (const id of mysteryIds) if (tab !== 'live') lives.delete(id);
   // Label kartu: HOT (banyak dilihat 24 jam terakhir) dan NEW (baru bergabung dalam N hari)
   const hots = await hotHostIds();
   const newDays = Math.max(0, Math.round(Number((await getSettings()).host_new_days) || 0));
   const createdAt = new Map(rows.map((r) => [Number(r.id), r.created_at ? new Date(r.created_at).getTime() : 0]));
+  const mysteryMod = require('../services/liveMystery');
   res.json(
-    cards.map((c) => ({
-      ...c,
-      hot: hots.includes(c.id),
-      isNew: newDays > 0 && Date.now() - (createdAt.get(c.id) || 0) < newDays * 86400000,
-      liveId: lives.get(c.id)?.id || null,
-      liveTitle: lives.get(c.id)?.title || null,
-      liveTicket: lives.get(c.id)?.ticketPrice || null,
-      topRank: tops.indexOf(c.id) >= 0 ? tops.indexOf(c.id) + 1 : null,
-    }))
+    cards.map((c) => {
+      const card = {
+        ...c,
+        hot: hots.includes(c.id),
+        isNew: newDays > 0 && Date.now() - (createdAt.get(c.id) || 0) < newDays * 86400000,
+        liveId: lives.get(c.id)?.id || null,
+        liveTitle: lives.get(c.id)?.title || null,
+        liveTicket: lives.get(c.id)?.ticketPrice || null,
+        topRank: tops.indexOf(c.id) >= 0 ? tops.indexOf(c.id) + 1 : null,
+      };
+      if (tab !== 'live' || !mysteryIds.has(c.id)) return card;
+      return { ...mysteryMod.maskHost(card), level: undefined, waAvailable: false, waUnlockThreshold: null, hot: false, isNew: false, topRank: null, lastSeenAt: null };
+    })
   );
 }));
 
@@ -216,7 +224,9 @@ router.get('/:id', wrap(async (req, res) => {
 
   const s = stats.rows[0];
   const c = conv.rows[0];
-  const liveNow = (await require('../services/live').liveInfoMap([hostId])).get(Number(hostId));
+  let liveNow = (await require('../services/live').liveInfoMap([hostId])).get(Number(hostId));
+  // Host Misteri: profil tidak menautkan ke siaran yang sedang disamarkan
+  if (liveNow && viewer !== Number(hostId) && (await require('../services/liveMystery').activeHostIds([hostId])).has(Number(hostId))) liveNow = null;
   res.json({
     ...hostCard(rows[0], (await getSettings()).host_level_thresholds),
     liveId: liveNow?.id || null,

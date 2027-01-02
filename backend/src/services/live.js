@@ -10,6 +10,7 @@ const challenges = require('../routes/challenges');
 const safety = require('./safety');
 const { getSettings } = require('./settings');
 const pk = require('./pk');
+const mystery = require('./liveMystery');
 const { levelOf, vipOf, weekIncomeSql, assertVipForGift } = require('./membership');
 const { containsContact } = require('../lib/contactFilter');
 const jackpot = require('./jackpot');
@@ -416,14 +417,14 @@ async function liveIdMap(hostIds) {
 
 async function listLive(viewerId) {
   const { rows } = await db.query(
-    `SELECT s.id, s.title, s.started_at, s.host_id, u.display_name, u.avatar_url, u.verified, u.country_code, g.price AS ticket_price, g.name AS ticket_name
+    `SELECT s.id, s.title, s.started_at, s.host_id, s.status, s.mystery_target, s.mystery_started_at, s.mystery_revealed_at, u.display_name, u.avatar_url, u.verified, u.country_code, g.price AS ticket_price, g.name AS ticket_name
      FROM live_streams s JOIN users u ON u.id = s.host_id LEFT JOIN gifts g ON g.id = s.ticket_gift_id
      WHERE s.status = 'live' AND u.status = 'active' AND ${safety.notBlockedSql('u', 1)}
      ORDER BY s.started_at DESC LIMIT 50`,
     [viewerId]
   );
   const st = await getSettings(db);
-  return rows.map((r) => ({ id: Number(r.id), title: r.title, startedAt: r.started_at, viewers: realtime.liveCount(Number(r.id)) + liveBots.countFor(r, st), host: hostBrief(r), ticket: r.ticket_price ? { name: r.ticket_name, price: Number(r.ticket_price) } : null }));
+  return rows.map((r) => ({ id: Number(r.id), title: r.title, startedAt: r.started_at, viewers: realtime.liveCount(Number(r.id)) + liveBots.countFor(r, st), host: mystery.active(r) && Number(r.host_id) !== Number(viewerId) ? mystery.maskHost(hostBrief(r)) : hostBrief(r), mystery: mystery.active(r), ticket: r.ticket_price ? { name: r.ticket_name, price: Number(r.ticket_price) } : null }));
 }
 
 /** Info tiket room (gift yang harus dikirim) atau null bila room tidak dikunci. */
@@ -470,6 +471,9 @@ async function load(id, viewerId) {
   return s;
 }
 
+/** Data host untuk penonton: disamarkan selama Host Misteri berjalan (host sendiri tetap melihat aslinya). */
+const mask = (s, viewerId) => (mystery.active(s) && Number(s.host_id) !== Number(viewerId) ? mystery.maskHost(hostBrief(s)) : hostBrief(s));
+
 async function detail(id, viewerId) {
   const s = await load(id, viewerId);
   const live = s.status !== 'ended';
@@ -490,7 +494,8 @@ async function detail(id, viewerId) {
       endedReason: s.ended_reason,
       viewers: s.status === 'live' ? realtime.shownCount(Number(s.id)) : 0,
       playbackUrl: null,
-      host: hostBrief(s),
+      host: mask(s, viewerId),
+      mystery: await mystery.info(s),
       joins: [],
       chat: s.status === 'live' ? (chatBuffers.get(Number(s.id)) || []).map(viewerChat) : [],
       locked: true,
@@ -518,7 +523,9 @@ async function detail(id, viewerId) {
     viewers: realtime.shownCount(Number(s.id)),
     challenges: live ? await challenges.listFor(s.host_id) : [],
     playbackUrl: live && !isRtc(providerOf(s)) ? `/live-hls/live/${s.public_id}/index.m3u8` : null,
-    host: hostBrief(s),
+    host: mask(s, viewerId),
+    // Host Misteri: progres buka wajah (null = tidak ada misteri di siaran ini)
+    mystery: await mystery.info(s),
     // Penonton tidak perlu tahu berapa diamond yang diterima host dari tiap gift
     // penonton yang baru bergabung (60 detik terakhir): layar yang baru tersambung ulang menampilkannya
     joins: (joinBuffers.get(Number(s.id)) || []).filter((j) => Date.now() - new Date(j.at).getTime() < 60_000),
@@ -738,8 +745,9 @@ async function sendChat(userId, id, bodyRaw, replyToRaw = null) {
     ...(mention ? { mention } : {}),
     user: {
       id: Number(u.id),
-      displayName: u.display_name,
-      avatarUrl: u.avatar_url,
+      // Host Misteri: nama & foto host disembunyikan di obrolan
+      displayName: Number(u.id) === Number(s.host_id) && mystery.active(s) ? mystery.MASK_NAME : u.display_name,
+      avatarUrl: Number(u.id) === Number(s.host_id) && mystery.active(s) ? null : u.avatar_url,
       role: u.role,
       isHost: Number(u.id) === Number(s.host_id),
       // host: level dari penghasilan 7 hari (lencana level host); pengguna: level dari total top up
@@ -760,6 +768,23 @@ async function sendChat(userId, id, bodyRaw, replyToRaw = null) {
  * Kemenangan game Taman: satu baris di obrolan HANYA di room tempat pemain bermain, dan satu pil hijau di semua room live.
  * n = { roundId, liveId, userId, displayName, avatarUrl, coins }
  */
+/** Baris pengumuman sistem di obrolan satu room (mis. Host Misteri). */
+function pushSystemChat(liveId, body) {
+  const id = Number(liveId);
+  const message = {
+    id: crypto.randomBytes(6).toString('hex'),
+    at: new Date().toISOString(),
+    body,
+    system: true,
+    user: { id: 0, displayName: 'Amora', avatarUrl: null, role: 'system', isHost: false, level: null },
+  };
+  const buf = chatBuffers.get(id) || [];
+  buf.push(message);
+  if (buf.length > CHAT_KEEP) buf.shift();
+  chatBuffers.set(id, buf);
+  realtime.emitLive(id, 'live:chat', { id, message });
+}
+
 function postParkWin(n) {
   const id = Number(n.liveId);
   const user = { id: n.userId, displayName: n.displayName, avatarUrl: n.avatarUrl, role: 'user', isHost: false, level: null };
@@ -1079,6 +1104,7 @@ async function sendGift(userId, id, giftIdRaw, countRaw, lucky = null, opts = {}
   realtime.emitTo(userId, 'wallet:update', b);
   // Buka WA di room live: penonton yang baru mencapai target host langsung mendapat nomornya
   const wa = await require('./liveWa').unlockIfReached(Number(id), userId).catch((e) => (console.error('[live-wa]', e.message), null));
+  await mystery.afterGift(Number(id)).catch((e) => console.error('[mystery]', e.message));
   return { ok: true, key: payload.key, coins: b.coins, hostIncome: result.hostIncome, jackpot: result.jackpot, waUnlocked: wa };
 }
 
@@ -1200,6 +1226,7 @@ module.exports = {
   historyDetail,
   announceJoin,
   postParkWin,
+  pushSystemChat,
   sendGift,
   enforceLimits,
   setTitle,

@@ -12,6 +12,9 @@ const DEFAULTS = {
   chat_price_max: 10000,
   wa_threshold_min: 10000,
   wa_threshold_max: 100000000,
+  // Host Misteri: batas target koin room yang boleh diisi host
+  mystery_target_min: 10000,
+  mystery_target_max: 10000000,
   reply_window_hours: 24,
   // Penarikan diamond host. 6.667 diamond = 1 USD, yaitu 1 diamond = Rp 2,55 pada Rp 17.000/USD
   // (aman dari rugi: lihat services/economy.js)

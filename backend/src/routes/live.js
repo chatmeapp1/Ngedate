@@ -99,6 +99,15 @@ router.put('/:id/note', wrap(async (req, res) => {
 }));
 
 // Buka WhatsApp host di room live
+// Host Misteri: host memulai (target koin) / membuka lebih awal
+router.post('/:id/mystery', wrap(async (req, res) => {
+  if (req.user.role !== 'host') throw forbidden('Hanya host');
+  res.json(await require('../services/liveMystery').start(req.user.id, v.id(req.params.id), req.body || {}));
+}));
+router.post('/:id/mystery/reveal', wrap(async (req, res) => {
+  res.json(await require('../services/liveMystery').revealNow(req.user.id, v.id(req.params.id)));
+}));
+
 router.get('/:id/wa', wrap(async (req, res) => {
   res.json(await require('../services/liveWa').status(req.user.id, v.id(req.params.id)));
 }));
