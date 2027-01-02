@@ -1,0 +1,72 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>
+@page{size:A4;margin:16mm 15mm}
+body{font-family:'DejaVu Sans',Arial,sans-serif;color:#1f1830;font-size:10.5pt;line-height:1.5}
+h1{font-size:20pt;margin:0 0 2px;color:#7c3aed}
+h2{font-size:13pt;color:#7c3aed;border-bottom:2px solid #ede9fe;padding-bottom:3px;margin:18px 0 8px}
+.sub{color:#6b6380;margin:0 0 12px}
+table{border-collapse:collapse;width:100%;font-size:9.5pt}
+td,th{border:1px solid #ddd6fe;padding:5px 7px;text-align:left;vertical-align:top}
+th{background:#f5f3ff;width:32%}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.flow div{background:#f5f3ff;border:1px solid #c4b5fd;border-radius:8px;padding:5px 8px;font-size:9pt}
+.flow span{color:#7c3aed;font-weight:bold}
+.step{display:flex;gap:14px;page-break-inside:avoid;margin:12px 0 18px}
+.phone{flex:0 0 52mm;height:100mm;border:2px dashed #a78bfa;border-radius:14px;display:flex;align-items:center;justify-content:center;text-align:center;color:#8b5cf6;font-size:8.5pt;padding:6px;background:#faf8ff}
+.num{display:inline-block;background:#7c3aed;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center;line-height:22px;font-weight:bold;margin-right:6px}
+.txt h3{margin:0 0 4px;font-size:11.5pt}
+.txt ul{margin:4px 0 0 18px;padding:0}
+.note{background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:8px 10px;font-size:9.5pt}
+.pb{page-break-before:always}
+</style></head><body>
+<h1>Alur Transaksi Top Up Koin – Amora</h1>
+<p class="sub">Dokumen flow transaksi untuk aktivasi Midtrans · Aplikasi Amora (Android, app.amora.chat) · amoralive.net</p>
+
+<h2>1. Ringkasan</h2>
+<table>
+<tr><th>Nama aplikasi</th><td>Amora – aplikasi live streaming dan chat</td></tr>
+<tr><th>Platform</th><td>Android (package app.amora.chat), website amoralive.net</td></tr>
+<tr><th>Produk yang dijual</th><td>Koin virtual (produk digital) yang dipakai di dalam aplikasi untuk mengirim hadiah virtual saat live dan membuka fitur chat berbayar. Koin tidak dapat diuangkan kembali oleh pembeli.</td></tr>
+<tr><th>Pembeli</th><td>Pengguna terdaftar (sudah login). Koin masuk ke akun dengan ID pengguna yang melakukan pembelian.</td></tr>
+<tr><th>Harga</th><td>Paket koin dengan harga tetap dalam Rupiah. Daftar paket ditampilkan di layar Top up.</td></tr>
+<tr><th>Metode pembayaran</th><td>Midtrans Snap: QRIS, GoPay, ShopeePay, Virtual Account (BCA, BNI, BRI, Mandiri, Permata) dan metode lain yang tersedia di Snap.</td></tr>
+<tr><th>Pengiriman produk</th><td>Otomatis dan instan setelah Midtrans mengirim notifikasi status <i>settlement</i> ke server Amora.</td></tr>
+</table>
+
+<h2>2. Alur singkat</h2>
+<div class="flow">
+<div>Login</div><span>→</span><div>Menu Saya → Top up</div><span>→</span><div>Pilih paket koin</div><span>→</span><div>Pilih metode bayar</div><span>→</span><div>Halaman Midtrans Snap</div><span>→</span><div>Bayar</div><span>→</span><div>Notifikasi Midtrans ke server</div><span>→</span><div>Koin masuk otomatis</div>
+</div>
+
+<h2>3. Alur teknis (server)</h2>
+<table>
+<tr><th>Buat pesanan</th><td>App memanggil <code>POST /api/packages/{id}/order</code>. Server membuat <b>order_id</b> unik, menyimpan pesanan berstatus <i>pending</i>, lalu memanggil Midtrans Snap API (<code>/snap/v1/transactions</code>) dengan nominal sesuai harga paket.</td></tr>
+<tr><th>Pembayaran</th><td>Server mengembalikan <b>redirect_url</b> Snap. App membuka halaman pembayaran Midtrans. Pembeli menyelesaikan pembayaran di halaman Midtrans.</td></tr>
+<tr><th>Notifikasi</th><td>Midtrans mengirim HTTP notification ke <code>https://api.amoralive.net/api/payments/midtrans</code>. Server memverifikasi signature key dan nominal, lalu mengubah status pesanan.</td></tr>
+<tr><th>Pengiriman koin</th><td>Status <i>settlement</i> (atau <i>capture</i> + <i>accept</i>) → koin ditambahkan ke saldo akun satu kali saja (anti dobel). Status <i>expire/cancel/deny</i> → pesanan dibatalkan, koin tidak ditambahkan.</td></tr>
+<tr><th>Konfirmasi di app</th><td>App memeriksa status pesanan setiap 4 detik. Setelah lunas muncul pesan "Top up berhasil" dan saldo koin diperbarui.</td></tr>
+</table>
+
+<h2 class="pb">4. Langkah demi langkah (dengan screenshot)</h2>
+
+<div class="step"><div class="phone">[Screenshot 1]<br>Menu Saya – tombol Top up</div><div class="txt"><h3><span class="num">1</span>Masuk ke menu Top up</h3>Pengguna login ke aplikasi Amora, membuka tab <b>Saya</b>, lalu menekan tombol <b>Top up</b>. Tombol Top up juga tersedia di panel hadiah saat menonton live.</div></div>
+
+<div class="step"><div class="phone">[Screenshot 2]<br>Layar Top up – daftar paket koin</div><div class="txt"><h3><span class="num">2</span>Pilih paket koin</h3>Layar Top up menampilkan saldo koin pengguna dan daftar paket (jumlah koin dan harga dalam Rupiah). Pengguna menekan salah satu paket.</div></div>
+
+<div class="step"><div class="phone">[Screenshot 3]<br>Layar "Membayar" – pilih metode pembayaran</div><div class="txt"><h3><span class="num">3</span>Pilih metode pembayaran</h3>Layar <b>Membayar</b> menampilkan ringkasan paket (jumlah koin dan harga) serta pilihan metode:
+<ul><li>QRIS – semua e-wallet & m-banking</li><li>GoPay</li><li>ShopeePay</li><li>Transfer bank – Virtual Account BCA, BNI, BRI, Mandiri, Permata</li><li>Metode lain – semua pilihan di Midtrans</li></ul>
+Setelah pengguna memilih, server membuat pesanan dan transaksi Midtrans Snap.</div></div>
+
+<div class="step"><div class="phone">[Screenshot 4]<br>Halaman pembayaran Midtrans Snap</div><div class="txt"><h3><span class="num">4</span>Checkout di halaman Midtrans</h3>Halaman pembayaran Midtrans terbuka dengan nominal sesuai paket. Pengguna menyelesaikan pembayaran (scan QRIS, bayar GoPay/ShopeePay, atau transfer ke nomor Virtual Account).</div></div>
+
+<div class="step"><div class="phone">[Screenshot 5]<br>App – "Menunggu pembayaran..."</div><div class="txt"><h3><span class="num">5</span>Menunggu konfirmasi</h3>Setelah kembali ke aplikasi, tampil pesan <i>"Menunggu pembayaran... Koin masuk otomatis."</i> App memeriksa status pesanan secara berkala (maksimal 10 menit di layar ini; pembayaran yang selesai setelahnya tetap diproses lewat notifikasi Midtrans).</div></div>
+
+<div class="step"><div class="phone">[Screenshot 6]<br>Pesan "Top up berhasil" / saldo koin bertambah</div><div class="txt"><h3><span class="num">6</span>Koin masuk</h3>Setelah Midtrans mengonfirmasi pembayaran, koin langsung ditambahkan ke akun dan muncul pesan <b>"Top up berhasil – … koin sudah masuk ke saldomu"</b>. Riwayat transaksi tercatat di akun pengguna.</div></div>
+
+<h2>5. Kebijakan</h2>
+<div class="note">
+• Koin adalah produk digital untuk dipakai di dalam aplikasi dan tidak dapat ditukar kembali menjadi uang oleh pembeli.<br>
+• Pembayaran gagal atau kedaluwarsa tidak menambah koin; pembeli dapat mengulang pembelian.<br>
+• Kendala pembayaran dapat dilaporkan ke admin melalui tautan WhatsApp di layar Top up.<br>
+• Kebijakan privasi dan syarat layanan tersedia di aplikasi dan di amoralive.net.
+</div>
+</body></html>
