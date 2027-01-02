@@ -117,7 +117,7 @@ function HostCardBase({ host, online, onPress, onMessage, liveMode, small }: { h
             </Text>
           ) : null}
         </View>
-        {liveMode ? null : (
+        {liveMode || host.mystery ? null : (
           <Pressable onPress={onMessage} hitSlop={8}>
             <LinearGradient colors={['#C04BFF', '#7B2FF7']} style={[s.msgBtn, small && { width: 34, height: 34, borderRadius: 17 }]}>
               <Ionicons name="chatbubble-ellipses" size={small ? 19 : 21} color="#fff" />
