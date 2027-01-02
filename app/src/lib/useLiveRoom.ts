@@ -251,6 +251,7 @@ export function useLiveRoom(liveId: number | null) {
         emitRealtime('live:join', { id: liveId, fresh: false }); // tetap melihat obrolan & penonton sebagai pratinjau
       }),
       onRealtime<{ id: number; note: { text: string; until: string | null } | null }>('live:note', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, note: e.note } : d))),
+      onRealtime<{ id: number; target: number | null }>('live:wa', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, waTarget: e.target } : d))),
       onRealtime<{ id: number; title: string }>('live:title', (e) => e.id === liveId && setDetail((d) => (d ? { ...d, title: e.title } : d))),
       // Gift dari penonton lain: animasi ikut diputar di layar semua orang di room (pengirim sudah memutarnya sendiri)
       onRealtime<{ id: number; key: string; from: { id: number; displayName: string; avatarUrl?: string | null }; count: number; hostIncome: number; gift: GiftInfo }>('live:gift', (e) => {

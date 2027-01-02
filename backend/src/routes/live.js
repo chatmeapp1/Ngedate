@@ -98,6 +98,15 @@ router.put('/:id/note', wrap(async (req, res) => {
   res.json(await live.setNote(req.user.id, v.id(req.params.id), req.body && req.body.text));
 }));
 
+// Buka WhatsApp host di room live
+router.get('/:id/wa', wrap(async (req, res) => {
+  res.json(await require('../services/liveWa').status(req.user.id, v.id(req.params.id)));
+}));
+router.put('/:id/wa', wrap(async (req, res) => {
+  if (req.user.role !== 'host') throw forbidden('Hanya host');
+  res.json(await require('../services/liveWa').set(req.user.id, v.id(req.params.id), req.body || {}));
+}));
+
 router.get('/:id/summary', wrap(async (req, res) => {
   if (req.user.role !== 'host') throw forbidden('Hanya host');
   res.json(await live.summary(req.user.id, v.id(req.params.id)));
