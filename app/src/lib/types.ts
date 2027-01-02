@@ -569,6 +569,8 @@ export interface LiveDetail extends LiveItem {
   ticket?: { giftId: number; name: string; icon: string | null; imageUrl: string | null; price: number } | null;
   /** pengumuman host (pil di kanan atas), null bila tidak ada atau sudah habis */
   note?: { text: string; until: string | null } | null;
+  /** Buka WA di room: target koin gift host untuk siaran ini (null = mati) */
+  waTarget?: number | null;
   status: 'waiting' | 'live' | 'ended';
   endedReason: string | null;
   playbackUrl: string | null;

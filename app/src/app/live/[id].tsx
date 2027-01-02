@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GiftSheet } from '@/components/GiftSheet';
 import { LiveChallengeList } from '@/components/LiveChallengeList';
 import { LiveNotePill } from '@/components/LiveNotePill';
+import { LiveWaViewer } from '@/components/LiveWa';
 import { LiveTicketGate } from '@/components/LiveTicketGate';
 import { LiveQuickGift } from '@/components/LiveQuickGift';
 import { LuckyBoxReveal } from '@/components/LuckyBoxReveal';
@@ -296,6 +297,7 @@ export default function LiveRoom() {
       ) : null}
 
       {!ended ? <LiveNotePill note={d?.note} top={insets.top + 140} /> : null}
+      {!ended && !d?.locked && !pk && d && user && d.host.id !== user.id ? <LiveWaViewer liveId={liveId} target={d.waTarget} top={insets.top + 196} onGift={() => setGiftOpen(true)} /> : null}
       {ended ? null : <LiveChatPanel liveId={liveId} chat={chat} canSend={!ended && !d?.locked} bottomInset={kbShown ? 8 : insets.bottom + 8} kbListMax={pk ? 90 : undefined} listMax={pk ? 140 : undefined} onMore={() => setToolsOpen(true)} onGame={canPark ? () => setGameListOpen(true) : undefined} onOpenGame={canPark ? (g) => (setGameKey(g === 'Lucky Gem' ? 'gem' : g === 'Teen Pati' ? 'patti' : g === 'Luck 77' ? 'luck' : g === 'Slot 77' ? 'slots' : g === 'Sweet Candy' ? 'candy' : 'park'), setGameOpen(true)) : undefined} onGift={d && user && d.host.id !== user.id && !d.locked ? () => setGiftOpen(true) : undefined} footer={<LuckySummary />} />}
       {!ended && !tools.noNotify ? <LiveJoinBanner events={joinQueue} onDone={doneJoin} bottom={insets.bottom + 300} /> : null}
       {!ended && !tools.noNotify ? <LuckyTicker liveId={liveId} bottom={insets.bottom + 290} /> : null}
