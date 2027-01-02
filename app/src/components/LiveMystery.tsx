@@ -9,7 +9,7 @@ import type { LiveMystery } from '@/lib/types';
 const errText = (e: unknown, fb: string) => (e instanceof Error ? e.message : fb);
 
 /** Faktor pixel video host per tahap (0-4); tahap 5 = terbuka penuh. */
-const PIXEL = [40, 26, 16, 10, 6];
+const PIXEL = [90, 60, 36, 20, 10];
 export const mysteryPixel = (m?: LiveMystery | null) => (m && !m.revealed ? PIXEL[Math.max(0, Math.min(PIXEL.length - 1, m.stage))] : 0);
 
 /** Tulisan besar di tengah layar saat tahap naik / misteri terbuka (semua orang di room). */
